@@ -345,8 +345,9 @@ describe("the Jobs screen once jobs have run", () => {
 
   it("names the dashboard without linking it in the demo, which has no engine of its own", async () => {
     open(path);
-    // The description, with the Overview's link in it.
-    expect(await screen.findByText((_, el) => el?.tagName === "P" && /^Everything the engine has run or is running, started here or from the engine's dashboard: repairs \(from Cases and Repairs\), A\/B tests \(from A\/B tests or a finished repair's report\), new cases and solves \(from Solve and a run's page\), transient plans \(from a run's page or Cases\) and pictures \(from Pictures\)\. A repair run in a terminal shows on the Overview instead\. Only one big job runs at a time/.test(el.textContent ?? ""))).toBeInTheDocument();
+    // The description, and under How this screen works where each kind of job starts, with the Overview's link.
+    expect(await screen.findByText("Everything the engine has run or is running, one big job at a time to keep memory safe.")).toBeInTheDocument();
+    expect(screen.getByText((_, el) => el?.tagName === "DIV" && /^Jobs start here or from the engine's dashboard: repairs \(from Cases and Repairs\), A\/B tests \(from A\/B tests or a finished repair's report\), new cases and solves \(from Solve and a run's page\), transient plans \(from a run's page or Cases\) and pictures \(from Pictures\)\. A repair run in a terminal shows on the Overview instead\.$/.test(el.textContent ?? ""))).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/demo"); // the demo's own
     expect(screen.queryByRole("link", { name: "the engine's dashboard" })).toBeNull();
   });

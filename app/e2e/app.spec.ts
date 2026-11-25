@@ -339,10 +339,13 @@ test("once something has run, the Overview's Start a repair card (pointing to ea
   await main.getByRole("link", { name: "Cases screen" }).click();
   await expect(page).toHaveURL(/\/app\/cases$/);
   await expect(main.getByRole("button", { name: "Copy repair command: meshdoctor full wing wing-fix" })).toBeVisible();
-  // The Jobs screen, with its two jobs, says where they start. (One is running: the sidebar says "Jobs (1 active)".)
+  // The Jobs screen, with its two jobs, says where they start, under How this screen works. (One is running: the
+  // sidebar says "Jobs (1 active)".)
   await page.getByRole("complementary").getByRole("link", { name: /^Jobs\b/ }).click();
   await expect(page).toHaveURL(/\/app\/jobs$/);
   await expect(main.getByRole("button", { name: "old-fix", exact: true })).toBeVisible();
+  await expect(main.getByRole("link", { name: "the engine's dashboard" })).toHaveCount(0); // shut until it's opened
+  await main.getByText("How this screen works").click();
   await expect(main.getByRole("link", { name: "the engine's dashboard" })).toHaveAttribute("href", `${ENGINE}/meshdoctor`);
 });
 

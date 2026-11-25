@@ -83,11 +83,11 @@ export function Repairs() {
     <>
       <PageHeader
         title="Repairs"
-        description={
+        description="Every repair run, newest first, with its verdict: checkMesh before the repair and after it."
+        more={
           <>
-            Every repair run, newest first. A repair works on a copy of a case, so the case itself is never changed;
-            its verdict compares checkMesh before and after. Start one with New repair, or from its case on the{" "}
-            <Link to={to("/cases")} className={LINK}>Cases screen</Link>.
+            A repair works on a copy of a case, so the case itself is never changed. Start one with New repair, or
+            from its case on the <Link to={to("/cases")} className={LINK}>Cases screen</Link>.
           </>
         }
         actions={

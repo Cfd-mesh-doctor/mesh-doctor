@@ -83,12 +83,12 @@ export function Pictures() {
     <>
       <PageHeader
         title="Pictures"
-        description={
+        description="Pictures of a solved case's flow, drawn by ParaView on the engine's computer."
+        more={
           <>
-            Pictures of the flow of a solved case, drawn by ParaView on the engine&apos;s computer: plane cuts, the
-            vortices and the spots of unphysical pressure, at a written time, or of a transient run&apos;s mean flow.
-            They go in the engine&apos;s workspace; the case is only read. A run&apos;s page on the{" "}
-            <Link to={to("/solve")} className={LINK}>Solve screen</Link> lists its own.
+            Plane cuts, the vortices and the spots of unphysical pressure, at a written time, or of a transient
+            run&apos;s mean flow. They go in the engine&apos;s workspace; the case is only read. A run&apos;s page on
+            the <Link to={to("/solve")} className={LINK}>Solve screen</Link> lists its own.
           </>
         }
         actions={

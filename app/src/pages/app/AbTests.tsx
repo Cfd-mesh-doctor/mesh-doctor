@@ -73,13 +73,13 @@ export function AbTests() {
     <>
       <PageHeader
         title="A/B tests"
-        description={
+        description="Each A/B test solves a case twice and compares how far the runs converge: below 1×, the second run's residuals end lower."
+        more={
           <>
-            Each A/B test solves a case twice and compares how far each run converges: below 1× the second run&apos;s
-            residuals end lower. A test of a repair, on the <Link to={to("/repairs")} className={LINK}>Repairs
-            screen</Link>, solves the original mesh, then the repaired one, and has the repair&apos;s name; a test of
-            solver settings solves the original mesh with the case&apos;s settings, then with other ones, and is named
-            after the case and those settings. Start one here, or from a finished repair&apos;s report.
+            A test of a repair, on the <Link to={to("/repairs")} className={LINK}>Repairs screen</Link>, solves the
+            original mesh, then the repaired one, and has the repair&apos;s name; a test of solver settings solves the
+            original mesh with the case&apos;s settings, then with other ones, and is named after the case and those
+            settings. Start one here, or from a finished repair&apos;s report.
           </>
         }
         actions={(

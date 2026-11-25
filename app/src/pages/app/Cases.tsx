@@ -138,11 +138,12 @@ export function Cases() {
     <>
       <PageHeader
         title="Cases"
-        description={
+        description="The OpenFOAM cases in the engine's cases folder, each with its latest repair."
+        more={
           <>
-            OpenFOAM cases in the engine's cases folder. Mesh Doctor never changes them: every repair works on a copy,
-            and a new case from a template goes in a folder of its own. To repair one, press Repair under its name and follow the job on the Jobs screen, or copy its repair command
-            and run it in a WSL or Linux terminal. The run shows up here when it finishes.
+            Mesh Doctor never changes them: every repair works on a copy, and a new case from a template goes in a
+            folder of its own. To repair one, press Repair under its name and follow the job on the Jobs screen, or
+            copy its repair command and run it in a WSL or Linux terminal. The run shows up here when it finishes.
           </>
         }
       />

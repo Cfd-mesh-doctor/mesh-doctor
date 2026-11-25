@@ -1,20 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Pieces every screen uses: its header, number tiles, the empty state.
-import type { LucideIcon } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 
-export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+/**
+ * A screen's title, what it is for in a sentence, and its buttons. The rest of how it works, when there is more to
+ * say, is `more`: under a "How this screen works" that opens, so the screen itself comes first.
+ */
+export function PageHeader({ title, description, more, actions }: {
+  title: string; description?: ReactNode; more?: ReactNode; actions?: ReactNode;
+}) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-pretty text-muted-foreground">{description}</p>}
+    <div className="mb-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {description && <p className="mt-1 max-w-2xl text-sm text-pretty text-muted-foreground">{description}</p>}
+        </div>
+        {/* The buttons wrap on the smallest phones rather than pushing the page sideways (Solve has two). */}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {/* The buttons wrap on the smallest phones rather than pushing the page sideways (Solve has two). */}
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {/* Below the row of the title and the buttons, so opening it doesn't move the buttons. */}
+      {more && (
+        <details className="group mt-2 max-w-2xl">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md text-[13px] font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
+            How this screen works
+          </summary>
+          <div className="mt-2 border-l-2 border-border pl-3 text-sm text-pretty text-muted-foreground">{more}</div>
+        </details>
+      )}
     </div>
   );
 }

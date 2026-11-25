@@ -118,12 +118,12 @@ export function Results() {
     <>
       <PageHeader
         title="Results"
-        description={
+        description="Each solved case's drag, downforce or lift and L/D, averaged over the judge's window."
+        more={
           <>
-            The forces of each solved case, averaged over the judge&apos;s window: its drag, its downforce or lift and
-            L/D, with how sure each mean is, the judge&apos;s verdict and how far its forces still drift. A case&apos;s
-            own page has every force group, its coefficients and residuals, and averages over another window. Cases
-            solve on the <Link to={to("/solve")} className={LINK}>Solve screen</Link>.
+            Each mean comes with how sure it is, and each case with the judge&apos;s verdict and how far its forces
+            still drift. A case&apos;s own page has every force group, its coefficients and residuals, and averages
+            over another window. Cases solve on the <Link to={to("/solve")} className={LINK}>Solve screen</Link>.
           </>
         }
         actions={q.data && (

@@ -327,16 +327,16 @@ export function Jobs() {
     <>
       <PageHeader
         title="Jobs"
-        description={
+        description="Everything the engine has run or is running, one big job at a time to keep memory safe."
+        more={
           // Where each kind of job starts stays said once there are some (the empty list says it too, with its own
           // buttons), and where a repair run in a terminal shows instead, as it isn't a job.
           <>
-            Everything the engine has run or is running, started here or from <DashboardLink />: repairs (from Cases
-            and Repairs), A/B tests (from A/B tests or a finished repair&apos;s report), new cases and solves (from Solve
-            and a run&apos;s page), transient plans (from a run&apos;s page or Cases) and pictures (from Pictures). A
-            repair run in a terminal shows on the{" "}
+            Jobs start here or from <DashboardLink />: repairs (from Cases and Repairs), A/B tests (from A/B tests or
+            a finished repair&apos;s report), new cases and solves (from Solve and a run&apos;s page), transient plans
+            (from a run&apos;s page or Cases) and pictures (from Pictures). A repair run in a terminal shows on the{" "}
             <Link to={to()} className="font-medium text-primary underline-offset-4 hover:underline">Overview</Link>{" "}
-            instead. Only one big job runs at a time, to keep memory safe.
+            instead.
           </>
         }
         actions={
