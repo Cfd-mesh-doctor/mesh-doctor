@@ -363,7 +363,7 @@ test("a case you made is solved through a copy: the case, the copy's name, then 
 
 test("the demo has no solves, and says so", async ({ page }) => {
   await page.goto("/demo/solve");
-  await expect(page.getByText("Nothing to solve here yet")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No runs yet" })).toBeVisible();
   await page.goto("/demo/solve/ahmed25-medium");
   await expect(page.getByText("The engine has no solve of this case.")).toBeVisible();
 });

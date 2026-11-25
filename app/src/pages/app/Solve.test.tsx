@@ -40,9 +40,17 @@ const section = (name: string) => within(screen.getByRole("region", { name }));
 
 describe("the Solve screen's Ready to solve?", () => {
   it("lists what the demo engine's computer has, each section with its checks, and the meshes its memory takes", async () => {
+    const user = userEvent.setup();
     renderScreen(<Solve />, { path: "/demo/solve", transport: demoTransport(undefined, 0) });
     expect(screen.getByRole("heading", { name: "Solve", level: 1 })).toBeInTheDocument();
     expect(await screen.findByText("Ready")).toBeInTheDocument();
+    // All is well, so a line says what a solve needs most, and the list waits behind Show the checks.
+    expect(screen.getByText("OpenFOAM 14 · ParaView 5.10.0-RC1 · 20.8 GB available, enough to solve up to about 15.7 M cells"))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Python" })).toBeNull();
+    expect(screen.queryByText(/What the demo engine's computer has/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show the checks" }));
+    expect(screen.getByRole("button", { name: "Hide the checks" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/What the demo engine's computer has/)).toBeInTheDocument();
     expect(section("Python").getByText("3.10.12")).toBeInTheDocument();
     expect(section("Folders").getByText("private (700)")).toBeInTheDocument();
@@ -59,6 +67,9 @@ describe("the Solve screen's Ready to solve?", () => {
     expect(screen.getByText(/Checked /)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Copy/ })).toBeNull(); // nothing to fix, so no command to copy
     expect(document.title).toBe("Solve · Mesh Doctor");
+    await user.click(screen.getByRole("button", { name: "Hide the checks" }));
+    expect(screen.queryByRole("region", { name: "Python" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show the checks" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("says what's wrong, with the fix and its command, and that the programs wait for OpenFOAM", async () => {
@@ -71,6 +82,9 @@ describe("the Solve screen's Ready to solve?", () => {
     }, DEMO_READINESS.checks.filter((c) => c.group === "programs").map((c) => c.id)));
     renderScreen(<Solve />, { path, transport: t });
     expect(await screen.findByText("1 problem to fix")).toBeInTheDocument();
+    // The line says what needs seeing to, and the list is open by itself.
+    expect(screen.getByText("Cases folder: does not exist · OpenFOAM: no OpenFOAM environment")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide the checks" })).toHaveAttribute("aria-expanded", "true");
     const foam = section("OpenFOAM");
     expect(foam.getByText("no OpenFOAM environment")).toBeInTheDocument();
     // The engine's fix as a sentence, its setting as code, and its command to copy.
@@ -133,17 +147,22 @@ describe("the Solve screen's Ready to solve?", () => {
   });
 
   it("has no Pictures section for an engine that doesn't check ParaView (before API 1.14)", async () => {
+    const user = userEvent.setup();
     renderScreen(<Solve />, { path, transport: engine(withChecks({}, ["pvbatch"])) });
     expect(await screen.findByText("Ready")).toBeInTheDocument();
+    expect(screen.getByText(/^OpenFOAM 14 · 20\.8 GB available,/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show the checks" }));
     expect(section("Memory").getByText("20.8 GB available")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Pictures" })).toBeNull();
   });
 
   it("says when the free memory is the engine's RAM limit, and leaves out the meshes when it is unknown", async () => {
+    const user = userEvent.setup();
     const limited = withChecks({});
     limited.memory = { ...limited.memory, limitMb: 21_300 };
     const view = renderScreen(<Solve />, { path, transport: engine(limited) });
     expect(await screen.findByText("Ready")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show the checks" }));
     expect(section("Memory").getByText(/the engine's RAM limit/)).toBeInTheDocument();
     expect(section("Memory").getByText("ram_limit_mb").tagName).toBe("CODE");
     view.unmount();
@@ -164,9 +183,13 @@ describe("the Solve screen's Ready to solve?", () => {
     const t = engine(withChecks({ mpirun: { state: "fail", found: "not found", fix: "A/B tests and solves need it" } }), fixed);
     renderScreen(<Solve />, { path, transport: t });
     expect(await screen.findByText("1 problem to fix")).toBeInTheDocument();
+    expect(section("OpenFOAM").getByText("not found")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Check again" }));
     expect(await screen.findByText("Ready")).toBeInTheDocument();
     expect(t.asked).toBe(2);
+    // Fixed, so the list that opened by itself for the problem shuts again.
+    expect(screen.queryByRole("region", { name: "OpenFOAM" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show the checks" })).toBeInTheDocument();
   });
 
   it("tells an engine older than the check to update, with the same checks for a terminal", async () => {
@@ -189,24 +212,34 @@ describe("the Solve screen's Ready to solve?", () => {
 });
 
 describe("the Solve screen's other parts", () => {
-  it("lists what comes next on it, and where a first run is until then: the guided one, and the worked example", () => {
-    renderScreen(<Solve />, { path, transport: engine(withChecks({})) });
-    const next = within(screen.getByRole("heading", { name: "Coming next on this screen" }).closest("section")!);
-    expect(next.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/^A transient run's averaged flow \(its mean and how much it swings\) for pictures and results\. A solved run's page plans and starts one already, with the cells that set its time step/),
-    ]);
-    expect(next.getByRole("link", { name: "Try it on the Ahmed body" })).toHaveAttribute("href", "/app/first-run");
-    expect(next.getByRole("link", { name: /^the Ahmed body/ })).toHaveAttribute("href", expect.stringContaining("examples/ahmed-body"));
+  it("leads with its buttons, then Ready to solve?, Runs and Verify install, with nothing left coming next", async () => {
+    renderScreen(<Solve />, { path: "/demo/solve", transport: demoTransport(undefined, 0) });
+    const inOrder = [
+      screen.getByRole("button", { name: "Solve a case you made…" }),
+      screen.getByRole("button", { name: "New case" }),
+      screen.getByRole("heading", { name: "Ready to solve?" }),
+      screen.getByRole("heading", { name: "Runs" }),
+      screen.getByRole("heading", { name: "Verify install" }),
+    ];
+    inOrder.slice(1).forEach((el, i) => {
+      expect(inOrder[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+    expect(screen.getByRole("button", { name: "New case" })).toHaveAttribute("data-tour", "new-case"); // the tour's ring
+    expect(screen.queryByRole("heading", { name: "Coming next on this screen" })).toBeNull();
+    // With nothing made yet, Runs says where to start: the two buttons, and the guided first run.
+    const runs = within(screen.getByRole("heading", { name: "Runs" }).closest("section")!);
+    expect(await runs.findByRole("heading", { name: "No runs yet" })).toBeInTheDocument();
+    expect(runs.getByRole("link", { name: "Try it on the Ahmed body" })).toHaveAttribute("href", "/demo/first-run");
   });
 
-  it("makes a case from a template with New case", async () => {
+  it("makes a case from a template with New case, at the top, and gives the commands for a terminal under Runs", async () => {
     const user = userEvent.setup();
     renderScreen(<Solve />, { path: "/demo/solve", transport: demoTransport(undefined, 0) });
-    const card = within(screen.getByRole("heading", { name: "New case" }).closest("section")!);
-    expect(card.getByText(/^A ready-made case from a template: the Ahmed body/)).toBeInTheDocument();
-    expect(card.getByText("meshdoctor new").tagName).toBe("CODE");
+    const runs = within(screen.getByRole("heading", { name: "Runs" }).closest("section")!);
+    expect(runs.getByText("meshdoctor new").tagName).toBe("CODE");
+    expect(runs.getByText("meshdoctor solve <case>").tagName).toBe("CODE");
     expect(screen.queryByRole("dialog")).toBeNull();
-    await user.click(card.getByRole("button", { name: "New case" }));
+    await user.click(screen.getByRole("button", { name: "New case" }));
     expect(await screen.findByRole("dialog", { name: "New case" })).toBeInTheDocument();
   });
 

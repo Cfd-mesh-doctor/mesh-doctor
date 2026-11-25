@@ -252,7 +252,7 @@ describe("the Solve screen's runs", () => {
 
   it("says when no case was made yet, and tells an engine before the solve job to update", async () => {
     const view = solvePage({});
-    expect(await screen.findByText(/^Nothing to solve here yet/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No runs yet" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Solve a case you made…" })).toBeEnabled();
     view.unmount();
     solvePage({ made: { c: { template: "ahmed-body" } }, noRuns: true });

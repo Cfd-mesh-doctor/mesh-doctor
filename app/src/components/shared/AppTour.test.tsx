@@ -44,7 +44,8 @@ describe("the app tour", () => {
     const at = TOUR_STEPS.findIndex((s) => s.page === "/solve");
     expect(TOUR_STEPS[at - 1]!.page).toBe("/cases");
     expect(TOUR_STEPS[at]!.spot).toBe("new-case");
-    expect(TOUR_STEPS[at]!.text).toMatch(/New case makes a ready-made case from a template, such as the Ahmed body, and meshes it/);
+    expect(TOUR_STEPS[at]!.text).toMatch(/New case, at the top, makes a ready-made case from a template, such as the Ahmed body, and meshes it/);
+    expect(TOUR_STEPS[at]!.text).toMatch(/ Ready to solve\? says in a line whether the computer has everything a solve needs\. /);
     // ...and where the first run, step by step, is kept: the sidebar's foot (the phone's menu).
     expect(TOUR_STEPS[at]!.text).toMatch(/ For a first run step by step, open Try it on the Ahmed body, at the foot of the menu\.$/);
   });

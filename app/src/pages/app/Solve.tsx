@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Solve screen: OpenFOAM cases set up and run on the computer the engine runs on. It opens with Ready to solve?,
-// the engine's self check (GET /check, API 1.4: what `meshdoctor check` prints, as JSON): each check with what it
-// found, and a warning's or a problem's fix with its command to copy, then the largest mesh the free memory takes.
-// Then New case: a case made from a template (API 1.5, NewCase.tsx), and Runs: each case Mesh Doctor made with its
-// solve (API 1.6: GET /runs), what it is doing and how far it has come, a link to its page (Run.tsx) and Solve… for
-// one not solved yet (SolveDialog.tsx), and Solve a case you made…, which solves a copy of one of yours (CopyDialog):
-// /solve?copy=<case> opens it with that case picked, as the Cases screen's plan of a case you made links it.
-// A transient run of a solved run (started from that run's page) is listed as one, in seconds.
-// Verify install, under Ready to solve?, solves the coarse Ahmed body as the accuracy check did and compares its drag
-// (VerifyInstall.tsx). What the screen does next is listed under them until then.
-import { CircleCheck, CircleX, CopyPlus, ExternalLink, FolderPlus, Play, RefreshCw, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+// The Solve screen: OpenFOAM cases set up and run on the computer the engine runs on. It leads with what you came to
+// do: its buttons start a case, New case (a case made from a template, API 1.5, NewCase.tsx), and Solve a case you
+// made… (a copy of one of yours, which Mesh Doctor never changes, CopyDialog; /solve?copy=<case> opens it with that
+// case picked, as the Cases screen's plan of a case you made links it). Under them, Ready to solve?, the engine's self
+// check (GET /check, API 1.4: what `meshdoctor check` prints, as JSON), in a line: what it found that a solve needs
+// most, with Show the checks for the list (each check with what it found, and a warning's or a problem's fix with its
+// command to copy, then the largest mesh the free memory takes), which opens by itself for a warning or a problem.
+// Then Runs: each case Mesh Doctor made with its solve (API 1.6: GET /runs), what it is doing and how far it has come,
+// a link to its page (Run.tsx) and Solve… for one not solved yet (SolveDialog.tsx); a transient run of a solved run
+// (started from that run's page) is listed as one, in seconds. Last, Verify install solves the coarse Ahmed body as
+// the accuracy check did and compares its drag (VerifyInstall.tsx).
+import { ChevronDown, CircleCheck, CircleX, CopyPlus, FolderPlus, Play, RefreshCw, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { RunStateBadge } from "@/components/shared/badges";
 import { CopyCommand } from "@/components/shared/CopyCommand";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
-import { PageHeader } from "@/components/shared/page";
+import { EmptyState, PageHeader } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
@@ -26,12 +27,11 @@ import { asEngineError } from "@/engine/errors";
 import { useCases, useJobs, useReadiness, useRuns } from "@/engine/hooks";
 import { isActive, type Readiness, type ReadinessCheck } from "@/engine/types";
 import { formatCount, formatDateTime, formatInt, formatRelative } from "@/lib/format";
-import { DOCS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { NewCaseDialog } from "./NewCase";
 import { CopyDialog, SolveDialog } from "./SolveDialog";
-import { CHECK_COMMAND, OLD_ENGINE, cellsAtMost, sentence } from "./readiness";
+import { CHECK_COMMAND, OLD_ENGINE, cellsAtMost, foundLine, sentence } from "./readiness";
 import {
   OLD_ENGINE_RUNS, atText, current, isTransient, madeFrom, ofText, runRows, solveStep, stretchFraction, type RunRow,
 } from "./solveStart";
@@ -167,12 +167,19 @@ function Checks({ doc }: { doc: Readiness }) {
   );
 }
 
+/** Ready to solve?, in a line: what the engine's computer has that a solve needs most, and Show the checks for the
+ * list, which opens by itself while a check warns or fails, and shuts again once all pass (unless opened or shut by
+ * hand), so a computer with everything a solve needs takes no more of the screen than that line. */
 function ReadinessCard() {
   const { mode } = useEngine();
   const readiness = useReadiness();
   const doc = readiness.data;
   const old = readiness.isError && !doc && asEngineError(readiness.error).code === "not-found";
   const whose = mode === "demo" ? "the demo engine's computer" : "the engine's computer";
+  const needsSeeing = doc != null && doc.checks.some((c) => c.state !== "ok");
+  const [shown, setShown] = useState<boolean | null>(null);
+  const open = shown ?? needsSeeing;
+  const list = useId();
   return (
     <Card>
       <CardHeader className="block">
@@ -180,39 +187,50 @@ function ReadinessCard() {
           <CardTitle>Ready to solve?</CardTitle>
           {doc ? <Verdict doc={doc} /> : old ? <Badge>Not checked</Badge> : readiness.isPending ? <Skeleton className="h-5 w-16" /> : null}
         </CardTitleRow>
-        <CardDescription>
-          What {whose} has: Python, its folders, OpenFOAM 14 and the programs a repair, an A/B test and a solve run,
-          ParaView for pictures of the flow, and the memory that&apos;s free. A warning doesn&apos;t stop a job; a
-          problem does, until it&apos;s fixed.
-          {doc && <> Checked {formatDateTime(doc.checked)}.</>}
-        </CardDescription>
+        {doc && <CardDescription className="text-pretty">{foundLine(doc)}</CardDescription>}
       </CardHeader>
-      <CardContent>
-        {doc ? (
-          <Checks doc={doc} />
-        ) : old ? (
-          <div className="text-sm text-muted-foreground">
-            <p>
-              <TextWithCode text={OLD_ENGINE} />
+      {doc ? (
+        open && (
+          <CardContent id={list}>
+            <p className="mb-4 text-[13px] text-muted-foreground">
+              What {whose} has: Python, its folders, OpenFOAM 14 and the programs a repair, an A/B test and a solve
+              run, ParaView for pictures of the flow, and the memory that&apos;s free. A warning doesn&apos;t stop a
+              job; a problem does, until it&apos;s fixed.
             </p>
-            <CopyCommand command={CHECK_COMMAND} className="mt-3 max-w-sm" />
-          </div>
-        ) : readiness.isError ? (
-          <ErrorPanel compact error={readiness.error} onRetry={() => void readiness.refetch()} retrying={readiness.isFetching} />
-        ) : (
-          <div className="space-y-3" aria-busy>
-            <p role="status" className="text-sm text-muted-foreground">Checking the engine&apos;s computer…</p>
-            {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className={cn("h-4", i % 2 ? "w-56" : "w-72")} />)}
-          </div>
-        )}
-      </CardContent>
+            <Checks doc={doc} />
+          </CardContent>
+        )
+      ) : (
+        <CardContent>
+          {old ? (
+            <div className="text-sm text-muted-foreground">
+              <p>
+                <TextWithCode text={OLD_ENGINE} />
+              </p>
+              <CopyCommand command={CHECK_COMMAND} className="mt-3 max-w-sm" />
+            </div>
+          ) : readiness.isError ? (
+            <ErrorPanel compact error={readiness.error} onRetry={() => void readiness.refetch()} retrying={readiness.isFetching} />
+          ) : (
+            <div className="space-y-3" aria-busy>
+              <p role="status" className="text-sm text-muted-foreground">Checking the engine&apos;s computer…</p>
+              {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className={cn("h-4", i % 2 ? "w-56" : "w-72")} />)}
+            </div>
+          )}
+        </CardContent>
+      )}
       {doc && (
         <CardFooter className="flex-wrap">
-          <Button variant="secondary" size="sm" onClick={() => void readiness.refetch()} disabled={readiness.isFetching}>
+          <Button variant="secondary" size="sm" aria-expanded={open} aria-controls={open ? list : undefined}
+            onClick={() => setShown(!open)}>
+            <ChevronDown className={cn("transition-transform", open && "rotate-180")} aria-hidden />
+            {open ? "Hide the checks" : "Show the checks"}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => void readiness.refetch()} disabled={readiness.isFetching}>
             <RefreshCw className={cn(readiness.isFetching && "animate-spin")} /> {readiness.isFetching ? "Checking…" : "Check again"}
           </Button>
           <span className="text-muted-foreground">
-            It checks again when you come back to this page. In a terminal: <InlineCode text={CHECK_COMMAND} />
+            Checked {formatDateTime(doc.checked)}. In a terminal: <InlineCode text={CHECK_COMMAND} />
           </span>
         </CardFooter>
       )}
@@ -220,30 +238,47 @@ function ReadinessCard() {
   );
 }
 
-/** A case to try things on, made from a template: the button that opens the New case dialog. The tour's Solve step
- * rings it. */
-function NewCase() {
+/** New case, at the top: a ready-made case to try things on, made from a template (the Ahmed body, the standard shape
+ * for car aerodynamics, or a wheel and a front wing), which the engine copies into its cases folder and meshes; its
+ * dialog says so. The tour's Solve step rings it. */
+function NewCaseButton() {
   const [open, setOpen] = useState(false);
   return (
-    <Card className="mt-6" data-tour="new-case">
-      <CardHeader className="block">
-        <CardTitle>New case</CardTitle>
-        <CardDescription>
-          A ready-made case from a template: the Ahmed body, the standard shape for car aerodynamics, or a wheel and a
-          front wing. The engine copies it into its cases folder and meshes it; it then shows on Cases, where a repair
-          and an A/B test take it.
-        </CardDescription>
-      </CardHeader>
-      <CardFooter className="flex-wrap">
-        <Button size="sm" onClick={() => setOpen(true)}>
-          <FolderPlus aria-hidden /> New case
-        </Button>
-        <span className="text-muted-foreground">
-          In a terminal, <InlineCode text="meshdoctor new" /> lists the templates.
-        </span>
-      </CardFooter>
+    <>
+      <Button size="sm" data-tour="new-case" onClick={() => setOpen(true)}>
+        <FolderPlus aria-hidden /> New case
+      </Button>
       <NewCaseDialog open={open} onOpenChange={setOpen} />
-    </Card>
+    </>
+  );
+}
+
+/** Solve a case you made…, at the top: a copy of a case of yours, which Mesh Doctor never changes, made and solved in
+ * one job (CopyDialog). An address opens it with a case of yours picked (/solve?copy=<case>, as the Cases screen's
+ * plan of a case you made links it), then drops it, so coming back to this screen doesn't open it again. An engine
+ * from before the solve job (API 1.6) can't, as Runs says. */
+function SolveCopyButton() {
+  const runs = useRuns(false);
+  const old = runs.isError && !runs.data && asEngineError(runs.error).code === "not-found";
+  const [params, setParams] = useSearchParams();
+  const [copying, setCopying] = useState<string | null>(() => params.get("copy"));
+  useEffect(() => {
+    if (!params.has("copy")) return;
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("copy");
+      return next;
+    }, { replace: true, preventScrollReset: true });
+  }, [params, setParams]);
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => setCopying("")} disabled={old}>
+        <CopyPlus aria-hidden /> Solve a case you made…
+      </Button>
+      {copying != null && (
+        <CopyDialog open source={copying || undefined} onOpenChange={(o) => { if (!o) setCopying(null); }} />
+      )}
+    </>
   );
 }
 
@@ -315,19 +350,6 @@ function Runs() {
   const active = jobs.data?.items.some((j) => j.kind === "solve" && isActive(j.state)) ?? false;
   const runs = useRuns(active);
   const [solving, setSolving] = useState<string | null>(null);
-  // Solve a case you made… while it is open: the case it opens with picked, "" for the first of yours. An address
-  // opens it with a case of yours picked (/solve?copy=<case>, as the Cases screen's plan of a case you made links
-  // it), then drops it, so going back to this screen doesn't open it again.
-  const [params, setParams] = useSearchParams();
-  const [copying, setCopying] = useState<string | null>(() => params.get("copy"));
-  useEffect(() => {
-    if (!params.has("copy")) return;
-    setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      next.delete("copy");
-      return next;
-    }, { replace: true, preventScrollReset: true });
-  }, [params, setParams]);
   const to = useAppPath();
   const old = runs.isError && !runs.data && asEngineError(runs.error).code === "not-found";
   const rows = useMemo(() => runRows(cases.data?.made, runs.data?.items, jobs.data?.items), [cases.data, runs.data, jobs.data]);
@@ -337,10 +359,8 @@ function Runs() {
       <CardHeader className="block">
         <CardTitle>Runs</CardTitle>
         <CardDescription>
-          The solves of the cases Mesh Doctor made, on the engine&apos;s computer: the ones made with New case, and
-          copies of cases you made. A run&apos;s page draws its residuals and forces as it solves and says whether it
-          has converged; Stop ends it where it has reached, and Continue goes on from there. A solved run&apos;s page
-          plans a transient run of it, and starts one: it is listed here too, in seconds.
+          Each case Mesh Doctor made, with its solve. A run&apos;s page draws its residuals and forces as it solves,
+          says when it has converged, and stops, continues or plans a transient run of it.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -354,11 +374,12 @@ function Runs() {
             <Skeleton className="h-4 w-64" />
           </div>
         ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nothing to solve here yet: make a case with New case above, or solve a copy of a case you made. New
-            here? <Link to={to("/first-run")} className="font-medium text-primary underline-offset-4 hover:underline">
-            Try it on the Ahmed body</Link>, step by step.
-          </p>
+          <EmptyState icon={Play} title="No runs yet" className="py-6">
+            Make a case from a template with New case, or solve a copy of one of yours: both are at the top of this
+            screen. New here?{" "}
+            <Link to={to("/first-run")} className="font-medium text-primary underline-offset-4 hover:underline">
+              Try it on the Ahmed body</Link>, step by step.
+          </EmptyState>
         ) : (
           <ul className="-my-3 divide-y divide-border" aria-label="Runs">
             {rows.map((r) => (
@@ -371,51 +392,16 @@ function Runs() {
         )}
       </CardContent>
       <CardFooter className="flex-wrap">
-        <Button size="sm" variant="secondary" onClick={() => setCopying("")} disabled={old}>
-          <CopyPlus aria-hidden /> Solve a case you made…
-        </Button>
         <span className="text-muted-foreground">
-          Mesh Doctor never changes it: it solves a copy. In a terminal, <InlineCode text="meshdoctor solve <case>" />{" "}
-          solves a case made here, and <InlineCode text="meshdoctor solve <your-case> <name>" /> a copy of yours.
+          In a terminal: <InlineCode text="meshdoctor new" /> lists the templates,{" "}
+          <InlineCode text="meshdoctor solve <case>" /> solves a case made here, and{" "}
+          <InlineCode text="meshdoctor solve <your-case> <name>" /> a copy of one of yours.
         </span>
       </CardFooter>
       {solving && (
         <SolveDialog open onOpenChange={(o) => { if (!o) setSolving(null); }}
           target={{ name: solving, run: null, transientOf: cases.data?.made?.[solving]?.transientOf }} />
       )}
-      {copying != null && (
-        <CopyDialog open source={copying || undefined} onOpenChange={(o) => { if (!o) setCopying(null); }} />
-      )}
-    </Card>
-  );
-}
-
-/** What this screen does next, until it does. */
-function ComingNext() {
-  const to = useAppPath();
-  return (
-    <Card className="mt-6">
-      <CardHeader className="block">
-        <CardTitle>Coming next on this screen</CardTitle>
-        <CardDescription>
-          A first run from start to finish is on{" "}
-          <Link to={to("/first-run")} className="font-medium text-primary underline-offset-4 hover:underline">
-            Try it on the Ahmed body</Link>, each step started here; in a terminal, the worked example shows the same:{" "}
-          <a href={DOCS.example} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-            the Ahmed body <ExternalLink className="size-3.5" aria-hidden />
-          </a>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          <li>
-            A transient run&apos;s averaged flow (its mean and how much it swings) for pictures and results. A solved
-            run&apos;s page plans and starts one already, with the cells that set its time step (where they are, by
-            which wall, how fast the flow is there, and a cell set of them), and its page follows it in seconds: its
-            time step and Courant number, and its forces averaged from when they settled.
-          </li>
-        </ul>
-      </CardContent>
     </Card>
   );
 }
@@ -426,13 +412,12 @@ export function Solve() {
     <>
       <PageHeader
         title="Solve"
-        description="Set up and run OpenFOAM cases on the computer the engine runs on. First, whether it has everything a solve needs."
+        description="Make a case from a template, or solve a copy of one of yours, on the computer the engine runs on."
+        actions={<><SolveCopyButton /><NewCaseButton /></>}
       />
       <ReadinessCard />
-      <VerifyInstall />
-      <NewCase />
       <Runs />
-      <ComingNext />
+      <VerifyInstall />
     </>
   );
 }
