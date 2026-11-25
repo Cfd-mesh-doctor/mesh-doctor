@@ -176,7 +176,7 @@ export function Repairs() {
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
                       {link && (
-                        <Button variant="ghost" size="sm" asChild>
+                        <Button variant="link" size="sm" asChild>
                           <Link to={to(link.path)} aria-label={`${link.label} of ${r.name}`}>{link.label}</Link>
                         </Button>
                       )}

@@ -153,7 +153,7 @@ describe("Results", () => {
     expect(car.getByText("16.07")).toBeInTheDocument();
     expect(car.getByText("lift ± 0.1")).toBeInTheDocument();
     expect(car.getByText("0.997")).toBeInTheDocument();
-    expect(car.getByText("converged (steady)")).toBeInTheDocument();
+    expect(car.getByText("Converged")).toBeInTheDocument(); // the judge's "converged (steady)", why on hover
     expect(car.getByText("0.8 %")).toBeInTheDocument();
     expect(car.getByText("1 hour ago")).toBeInTheDocument();
     // only its total group: the mirrors' 30 % drift isn't its headline
@@ -161,7 +161,7 @@ describe("Results", () => {
 
     const wing = within(row("wing"));
     expect(wing.getByText("downforce ± 2.4")).toBeInTheDocument();
-    expect(wing.getByText("not converged (plateau/oscillation)")).toBeInTheDocument();
+    expect(wing.getByText("Not converged")).toBeInTheDocument();
     expect(wing.getByText("3.1 %").closest("[title]")).toHaveAttribute("title", expect.stringMatching(/run it longer before comparing/));
     expect(screen.queryByText("Not averaged yet")).not.toBeInTheDocument();
     // two cases with results, so two to compare
@@ -208,7 +208,8 @@ describe("Results on a phone", () => {
     const card = within((await screen.findByRole("link", { name: "car" })).closest("li")!);
     expect(screen.queryByRole("table")).toBeNull();
     expect(card.getByText("Steady · iterations 0 to 2,000 · 479 k cells")).toBeInTheDocument();
-    expect(card.getByText("converged (steady)")).toBeInTheDocument();
+    expect(card.getByText("Converged")).toBeInTheDocument();
+    expect(card.getByText("steady")).toBeInTheDocument(); // why, after it: a phone has no hover
     // each force with its label, the number and how sure it is together
     expect(card.getByText("Drag (N)").nextElementSibling).toHaveTextContent("16.12 ± 0.0097");
     expect(card.getByText("Lift (N)").nextElementSibling).toHaveTextContent("16.07 ± 0.1");
@@ -232,7 +233,8 @@ describe("a case's results", () => {
     expect(screen.getByText("0.01672 m²")).toBeInTheDocument();
     expect(screen.getByText("Cd 0.2986, over its forceCoeffs's 0.056 m²")).toBeInTheDocument();
     expect(screen.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)")).toBeInTheDocument();
-    expect(screen.getByText("converged (steady)")).toBeInTheDocument();
+    expect(screen.getByText("Converged")).toBeInTheDocument();
+    expect(screen.getByText("steady")).toBeInTheDocument(); // why, after it
     expect(screen.getByRole("button", { name: "The judge's window" })).toBeDisabled();
 
     // each group in both tables, the total one marked

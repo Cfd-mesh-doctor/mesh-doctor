@@ -7,6 +7,7 @@
 import { ArrowLeftRight, ChartLine, Hourglass, Play, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
+import { JudgeBadge } from "@/components/shared/badges";
 import { EmptyState, Field, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ import { comparePagePath } from "./compareView";
 import { formatCells, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
-import { judgeTone } from "@/report/summary";
+import { judgeText } from "@/report/summary";
 import {
   DRIFT_WARN, driftText, headlineDrift, newtons, plusMinus, resultsPagePath, spanText, totalGroup, verticalWord,
   waitingParts,
@@ -41,12 +42,6 @@ export function DriftBadge({ drift }: { drift: number | null }) {
     );
   }
   return <span className="text-[13px] tabular-nums text-muted-foreground">{driftText(drift)}</span>;
-}
-
-/** The judge's verdict, as the other screens show it. */
-export function VerdictBadge({ verdict }: { verdict: string | null }) {
-  if (!verdict) return <span className="text-muted-foreground">–</span>;
-  return <Badge tone={judgeTone(verdict)} className="whitespace-normal">{verdict}</Badge>;
 }
 
 /** A case's second line: steady or transient, the span its forces cover and its cells. */
@@ -74,7 +69,7 @@ function ResultCards({ items }: { items: readonly CaseResults[] }) {
               {doc.case}
             </Link>
             <div className="text-xs text-muted-foreground">{about(doc)}</div>
-            {doc.verdict && <div className="mt-2"><VerdictBadge verdict={doc.verdict} /></div>}
+            {doc.verdict && <div className="mt-2"><JudgeBadge verdict={doc.verdict} why /></div>}
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
               <Field label="Drag (N)">
                 <span className="tabular-nums">{newtons(g?.drag)}</span>{" "}
@@ -219,7 +214,7 @@ export function Results() {
                       </Link>
                       <div className="text-xs text-muted-foreground wrap-anywhere">
                         {about(doc)}
-                        {doc.verdict && <span className="md:hidden"> · {doc.verdict}</span>}
+                        {doc.verdict && <span className="md:hidden"> · {judgeText(doc.verdict).label}</span>}
                       </div>
                     </TD>
                     <TD className="text-right tabular-nums whitespace-nowrap">
@@ -233,7 +228,7 @@ export function Results() {
                       </div>
                     </TD>
                     <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(g?.LD, 3)}</TD>
-                    <TD className="hidden md:table-cell"><VerdictBadge verdict={doc.verdict} /></TD>
+                    <TD className="hidden md:table-cell"><JudgeBadge verdict={doc.verdict} /></TD>
                     <TD className="hidden md:table-cell"><DriftBadge drift={headlineDrift(doc)} /></TD>
                     <TD className="hidden text-[13px] whitespace-nowrap text-muted-foreground lg:table-cell"
                       title={doc.updated ? formatDateTime(doc.updated) : undefined}>

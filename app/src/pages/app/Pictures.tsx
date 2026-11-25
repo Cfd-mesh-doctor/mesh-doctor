@@ -152,7 +152,7 @@ export function Pictures() {
                       {s.made ? formatRelative(s.made) : "Being made"}
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
-                      <Button variant="ghost" size="sm" asChild>
+                      <Button variant="link" size="sm" asChild>
                         <Link to={path} aria-label={`Open the pictures of ${heading}`}>Open</Link>
                       </Button>
                     </TD>

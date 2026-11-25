@@ -21,7 +21,7 @@ test("the demo's results: the sidebar opens them, its case's page has its number
   const row = page.getByRole("row", { name: /ahmed-25-coarse/ });
   await expect(row).toContainText("Steady · iterations 0 to 2,000 · 479 k cells");
   await expect(row).toContainText("16.12");
-  await expect(row).toContainText("not converged (plateau/oscillation)");
+  await expect(row).toContainText("Not converged");
 
   await row.getByRole("link", { name: "ahmed-25-coarse", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\/results\/ahmed-25-coarse$/);
@@ -50,7 +50,7 @@ test("with your own engine, the results come with the key, and another window is
   const rows = page.getByRole("row");
   await expect(rows.nth(1)).toContainText("wing");
   await expect(rows.nth(2)).toContainText("motorBike");
-  await expect(rows.nth(1)).toContainText("converged (steady)");
+  await expect(rows.nth(1)).toContainText("Converged");
 
   await page.getByRole("link", { name: "wing", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/results\/wing$/);

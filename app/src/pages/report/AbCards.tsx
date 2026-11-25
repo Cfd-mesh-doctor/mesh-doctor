@@ -4,15 +4,15 @@
 // judge's verdict on a run. A test of solver settings names its runs by their settings, both on the original mesh.
 import { useMemo, useState, type ReactNode } from "react";
 import { LineChart, type LineSeries } from "@/components/charts/LineChart";
+import { JudgeBadge } from "@/components/shared/badges";
 import { withVariant } from "@/components/shared/withVariant";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { formatDateTime, formatInt, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { abWords } from "@/report/abtest";
-import { judgeTone, ratioChange, type JudgeSummary, type ReportSummary } from "@/report/summary";
+import { judgeText, ratioChange, type JudgeSummary, type ReportSummary } from "@/report/summary";
 import { changeText } from "./tone";
 
 export type AbSummary = NonNullable<ReportSummary["ab"]>;
@@ -174,7 +174,8 @@ export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?"
             </p>
           )}
         </div>
-        <Badge tone={judgeTone(judge.verdict)} className="whitespace-normal">{judge.verdict}</Badge>
+        {/* Why after it, unless the flags listed below say it already ("but check: k bounded in 90% of steps"). */}
+        <JudgeBadge verdict={judge.verdict} why={!judge.flags.some((f) => judgeText(judge.verdict).why.includes(f))} />
       </CardHeader>
       {judge.averages.length > 0 && (
         <Table>

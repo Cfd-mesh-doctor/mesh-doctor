@@ -124,14 +124,37 @@ export interface ReportSummary {
 
 export type JudgeTone = "success" | "info" | "warning" | "danger" | "neutral";
 
-/** The judge's verdicts: "converged", "statistically steady (...)", "still converging", "not converged (...)", "too short", ... */
+/** A verdict from a window shorter than the judge wants leads with that: "provisional (60-iteration window; needs
+ *  100+): still converging". */
+const PROVISIONAL = /^provisional \(([^)]*)\):\s*/i;
+
+/**
+ * The judge's verdicts: "converged", "statistically steady (...)", "still converging", "not converged (...)", "too
+ * short", ... One that doesn't settle the forces ("not converged", "still ...") is a warning rather than a failure: the
+ * solve ran, and its forces want a look, or a longer run, before they are compared.
+ */
 export function judgeTone(verdict: string): JudgeTone {
-  const v = verdict.toLowerCase();
-  if (v.startsWith("not converged")) return "danger";
+  const v = verdict.toLowerCase().replace(PROVISIONAL, "");
+  if (v.startsWith("not converged")) return "warning";
   if (v.includes("but check") || /^(still|too short|collecting)/.test(v)) return "warning";
   if (v.startsWith("converged")) return "success";
   if (v.startsWith("statistically")) return "info";
   return "neutral";
+}
+
+/**
+ * The judge's verdict as a badge says it, as a repair's says "Improved 4": its first words, capitalised ("Not
+ * converged"), and why, from what follows them in brackets or after a colon ("plateau/oscillation"). A provisional
+ * verdict says so in its why.
+ */
+export function judgeText(verdict: string): { label: string; why: string; tone: JudgeTone } {
+  const all = verdict.trim();
+  const p = PROVISIONAL.exec(all);
+  const v = p ? all.slice(p[0].length) : all;
+  const m = /^(.*?)\s*(?:\((.*)\)|:\s*(.*))$/.exec(v);
+  const head = (m?.[1] || v).trim();
+  const why = [m?.[2] ?? m?.[3], p && `provisional: ${p[1]}`].filter(Boolean).join("; ");
+  return { label: head.charAt(0).toUpperCase() + head.slice(1), why, tone: judgeTone(all) };
 }
 
 /** Below 0.98 the repaired mesh's residuals are lower (better); above 1.02 higher. */

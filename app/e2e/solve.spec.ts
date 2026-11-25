@@ -114,7 +114,8 @@ test("a run's page follows its solve, stops it and continues it", async ({ page 
   await expect(page.getByRole("img", { name: "Downforce from body per iteration" })).toBeVisible();
   await page.getByRole("radiogroup", { name: "Force" }).getByRole("radio", { name: "Drag" }).click();
   await expect(page.getByRole("img", { name: "Drag from body per iteration" })).toBeVisible();
-  await expect(page.getByText("not converged yet: the forces still drift")).toBeVisible();
+  await expect(page.getByText("Not converged yet", { exact: true })).toBeVisible();
+  await expect(page.getByText("the forces still drift", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Continue/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Stop" }).click();
@@ -123,7 +124,7 @@ test("a run's page follows its solve, stops it and continues it", async ({ page 
   await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
   // Once it has ended, the engine's judge on the whole run.
   await expect(page.getByText("The judge on the whole run")).toBeVisible();
-  await expect(page.getByText("converged", { exact: true })).toBeVisible();
+  await expect(page.getByText("Converged", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Continue…" }).click();
   const dialog = page.getByRole("dialog", { name: "Continue ahmed-coarse" });
@@ -250,7 +251,8 @@ test("a transient run's page follows it in seconds with the transient judge, sto
   await expect(page.getByRole("img", { name: "Initial residual of p per time step, log scale" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Downforce from body over time" })).toBeVisible();
   await expect(page.getByText("Judged over the last 12 time steps, flow along +x, z up")).toBeVisible();
-  await expect(page.getByText("still developing (force means still drifting; average later)")).toBeVisible();
+  await expect(page.getByText("Still developing", { exact: true })).toBeVisible();
+  await expect(page.getByText("force means still drifting; average later", { exact: true })).toBeVisible();
   await expect(page.getByText("Its forces haven't settled yet: the means are over the last two windows.")).toBeVisible();
   // Its time step and Courant number at each time step
   await expect(page.getByRole("img", { name: "Time step over time, in µs" })).toBeVisible();
@@ -263,7 +265,8 @@ test("a transient run's page follows it in seconds with the transient judge, sto
     + "to settle. Continue it, and it averages once they have.")).toBeVisible();
   // Once it has ended, still the transient judge, in time steps: not GET /judge's, over 200 iterations.
   await expect(page.getByText("The judge on the whole run")).toBeVisible();
-  await expect(page.getByText("converged (statistically stationary, every time step converged)")).toBeVisible();
+  await expect(page.getByText("Converged", { exact: true })).toBeVisible();
+  await expect(page.getByText("statistically stationary, every time step converged", { exact: true })).toBeVisible();
   await expect(page.getByText("The means are from 0.0001 s on, when its forces settled.")).toBeVisible();
   await expect(page.getByRole("img", { name: "Downforce from body over time" }).getByText("averaged")).toBeVisible();
   expect(engine.requests.some((r) => r.url().includes("/judge?case=ahmed-coarse-ddes"))).toBe(false);

@@ -78,7 +78,7 @@ function RunLink({ job }: { job: Job }) {
       ? ["Follow", `Follow ${what}`]
       : ["Open", `Open ${what}`];
   return (
-    <Button variant="ghost" size="sm" className="hidden sm:inline-flex" asChild>
+    <Button variant="link" size="sm" className="hidden sm:inline-flex" asChild>
       <Link to={to(path)} aria-label={label}>{text}</Link>
     </Button>
   );
@@ -481,7 +481,7 @@ export function Jobs() {
                       <RunLink job={j} />
                     ) : (
                       // On phones the whole row opens the details, so the button is left out.
-                      <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={() => setDetailsId(j.id)}>
+                      <Button variant="link" size="sm" className="hidden sm:inline-flex" onClick={() => setDetailsId(j.id)}>
                         Details
                       </Button>
                     )}

@@ -15,6 +15,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { LineChart, type Band } from "@/components/charts/LineChart";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, PageHeader } from "@/components/shared/page";
+import { JudgeBadge } from "@/components/shared/badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,7 +34,6 @@ import {
 } from "./compareView";
 import { ComparePicturesCard } from "./ComparePictures";
 import { FIELD } from "./dialogParts";
-import { VerdictBadge } from "./Results";
 import { resultsPagePath, windowNumber, windowProblem } from "./resultsView";
 import { timeNumber } from "./solveStart";
 
@@ -202,7 +202,7 @@ function Side({ tag, s, link, own }: { tag: "a" | "b"; s: ComparedSide; link: bo
       <p className="mt-1 text-[13px] text-muted-foreground">{sideText(s)}</p>
       {own && <p className="mt-1 text-[13px] text-muted-foreground">Averaged over {sideWindowText(s)}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-        The judge&apos;s verdict <VerdictBadge verdict={s.verdict} />
+        The judge&apos;s verdict <JudgeBadge verdict={s.verdict} why />
       </div>
     </div>
   );

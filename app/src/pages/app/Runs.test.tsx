@@ -391,7 +391,7 @@ describe("a run's page", () => {
     await user.click(screen.getByRole("radio", { name: "Drag" }));
     expect(screen.getByRole("img", { name: "Drag from body per iteration" })).toBeInTheDocument();
     expect(screen.getByText("The live judge, so far")).toBeInTheDocument();
-    expect(screen.getByText("not converged yet")).toBeInTheDocument();
+    expect(screen.getByText("Not converged yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Job details" })).toHaveAttribute("href", `/app/jobs?job=${job("a", "running").id}`);
     expect(screen.queryByText(/solving in a terminal/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Continue/ })).toBeNull();
@@ -440,7 +440,7 @@ describe("a run's page", () => {
     expect(screen.getByText(/^Stopped by request at iteration 150, which it wrote/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/app/results/b");
     expect(await screen.findByText("The judge on the whole run")).toBeInTheDocument();
-    expect(screen.getByText("converged")).toBeInTheDocument();
+    expect(screen.getByText("Converged")).toBeInTheDocument();
     expect(await screen.findByRole("img", { name: "Initial residual of p per iteration, log scale" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
 
@@ -529,7 +529,8 @@ describe("a run's page", () => {
     // The live page's judge is the transient judge, in time steps
     expect(screen.getByText("The live judge, so far")).toBeInTheDocument();
     expect(screen.getByText("Judged over the last 15 time steps, flow along +x, z up")).toBeInTheDocument();
-    expect(screen.getByText("statistically stationary, but check: k bounded in 90% of steps")).toBeInTheDocument();
+    expect(screen.getByText("Statistically stationary, but check")).toBeInTheDocument();
+    expect(screen.getByText("k bounded in 90% of steps")).toBeInTheDocument(); // once: in the flags, not after the badge too
     // Its forces haven't settled yet: nothing shaded, and the judge says so
     expect(screen.getByText("Its forces haven't settled yet: the means are over the last two windows.")).toBeInTheDocument();
     expect(screen.queryByText("averaged")).toBeNull();
@@ -554,7 +555,8 @@ describe("a run's page", () => {
     expect(screen.getByText("Solved 0 → 0.00025 s, on 4 processes.")).toBeInTheDocument();
     expect(screen.getByText("Stopped by request at 0.00025 s, which it wrote: Continue solves on from there.")).toBeInTheDocument();
     expect(await screen.findByText("The judge on the whole run")).toBeInTheDocument();
-    expect(screen.getByText("statistically stationary, but check: k bounded in 90% of steps")).toBeInTheDocument();
+    expect(screen.getByText("Statistically stationary, but check")).toBeInTheDocument();
+    expect(screen.getByText("k bounded in 90% of steps")).toBeInTheDocument(); // once: in the flags, not after the badge too
     // its means from when its forces settled, shaded on the forces chart
     expect(screen.getByText("The means are from 0.0001 s on, when its forces settled.")).toBeInTheDocument();
     expect(screen.getByText(/The shaded part, from when they settled, is what it averages\.$/)).toBeInTheDocument();

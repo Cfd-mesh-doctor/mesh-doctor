@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { formatNumber } from "@/lib/format";
 import { MAX_BYTES, ReportError, checkReport, fileBytes, readReport } from "./read";
-import { geomean, judgeTone, ratioChange, summarize } from "./summary";
+import { geomean, judgeText, judgeTone, ratioChange, summarize } from "./summary";
 import { testReport } from "./testReport";
 
 const bytes = (s: string) => new TextEncoder().encode(s) as Uint8Array<ArrayBuffer>;
@@ -116,7 +116,21 @@ describe("what a report says", () => {
     expect(judgeTone("statistically steady (forces stationary; use window means)")).toBe("info");
     expect(judgeTone("statistically stationary, but check: forces drift")).toBe("warning");
     expect(judgeTone("still converging")).toBe("warning");
-    expect(judgeTone("not converged (plateau/oscillation)")).toBe("danger");
+    // not settled is a warning, not a failure: the solve ran
+    expect(judgeTone("not converged (plateau/oscillation)")).toBe("warning");
+    expect(judgeTone("provisional (60-iteration window; needs 100+): converged")).toBe("success");
+  });
+
+  it("words the judge's verdict as a badge does: its first words capitalised, and why", () => {
+    expect(judgeText("not converged (plateau/oscillation)")).toEqual({ label: "Not converged", why: "plateau/oscillation", tone: "warning" });
+    expect(judgeText("not converged: plateau / oscillation")).toEqual({ label: "Not converged", why: "plateau / oscillation", tone: "warning" });
+    expect(judgeText("converged")).toEqual({ label: "Converged", why: "", tone: "success" });
+    expect(judgeText("statistically stationary, but check: k bounded in 90% of steps"))
+      .toEqual({ label: "Statistically stationary, but check", why: "k bounded in 90% of steps", tone: "warning" });
+    expect(judgeText("collecting: needs 40 iterations in this stage, has 12"))
+      .toMatchObject({ label: "Collecting", why: "needs 40 iterations in this stage, has 12" });
+    expect(judgeText("provisional (60-iteration window; needs 100+): still converging"))
+      .toEqual({ label: "Still converging", why: "provisional: 60-iteration window; needs 100+", tone: "warning" });
   });
 
   it("formats measured values like the engine's pages", () => {

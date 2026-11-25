@@ -11,6 +11,7 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, PageHeader, StatTile } from "@/components/shared/page";
+import { JudgeBadge } from "@/components/shared/badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,7 +26,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { comparePagePath } from "./compareView";
 import { ForceCharts } from "./ForceCharts";
-import { DriftBadge, VerdictBadge } from "./Results";
+import { DriftBadge } from "./Results";
 import {
   chartWindow, driftText, driftWarns, newtons, ordersText, plusMinus, resultsPagePath, spanText, totalGroup,
   verticalWord, windowNumber, windowOf, windowProblem, windowText,
@@ -121,7 +122,7 @@ function WindowCard({ name, doc, w }: { name: string; doc: CaseResults | undefin
         </div>
         {doc && (
           <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-            The judge&apos;s verdict <VerdictBadge verdict={doc.verdict} />
+            The judge&apos;s verdict <JudgeBadge verdict={doc.verdict} why />
           </div>
         )}
       </CardHeader>

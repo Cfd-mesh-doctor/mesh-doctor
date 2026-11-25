@@ -117,7 +117,7 @@ describe("one A/B test", () => {
     expect(screen.getByRole("img", { name: /Initial residual of p per iteration/ })).toBeInTheDocument();
     expect(await screen.findByText("Is the original-mesh run converged?")).toBeInTheDocument();
     expect(await screen.findByText("Is the repaired-mesh run converged?")).toBeInTheDocument();
-    expect(screen.getAllByText("still converging")).toHaveLength(2);
+    expect(screen.getAllByText("Still converging")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "A/B tests" })).toHaveAttribute("href", "/demo/abtests");
     expect(screen.getByRole("link", { name: "Compare forces" })).toHaveAttribute("href", "/demo/compare?abtest=ahmed25-coarse-fix");
     expect(document.title).toBe("A/B test of ahmed25-coarse-fix · Mesh Doctor");

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Coloured labels for a job's state, a repair's verdict, an A/B test's state and a solve's.
+// Coloured labels for a job's state, a repair's verdict, the judge's, an A/B test's state and a solve's.
 import {
   Ban, CircleCheck, CircleDashed, CircleMinus, CircleStop, CircleX, LoaderCircle, TriangleAlert, type LucideIcon,
 } from "lucide-react";
@@ -8,6 +8,7 @@ import { Tip } from "@/components/ui/tooltip";
 import type { JobState, RunShown } from "@/engine/types";
 import { verdictText, type Verdict } from "@/engine/verdict";
 import type { AbState } from "@/report/abtest";
+import { judgeText } from "@/report/summary";
 
 const JOB: Record<JobState, { label: string; tone: BadgeTone; icon: LucideIcon; spin?: boolean }> = {
   queued: { label: "Queued", tone: "neutral", icon: CircleDashed },
@@ -69,6 +70,30 @@ export function RunStateBadge({ state }: { state: RunShown }) {
       <Icon className={s.spin ? "animate-spin" : undefined} aria-hidden />
       {s.label}
     </Badge>
+  );
+}
+
+/**
+ * The judge's verdict on a solve's forces, as a badge like a repair's: a word or two ("Not converged"), with why
+ * ("plateau/oscillation") on hover or focus, or after it with `why`, where there is room for it.
+ */
+export function JudgeBadge({ verdict, why }: { verdict: string | null | undefined; why?: boolean }) {
+  if (!verdict) return <span className="text-xs text-muted-foreground">–</span>;
+  const v = judgeText(verdict);
+  const badge = <Badge tone={v.tone} className="whitespace-normal">{v.label}</Badge>;
+  if (why) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+        {badge}
+        {v.why && <span className="text-[13px] text-muted-foreground">{v.why}</span>}
+      </span>
+    );
+  }
+  if (!v.why) return badge;
+  return (
+    <Tip label={`${v.label}: ${v.why}`}>
+      <span tabIndex={0} className="rounded-md">{badge}</span>
+    </Tip>
   );
 }
 

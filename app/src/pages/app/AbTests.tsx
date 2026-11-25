@@ -153,7 +153,7 @@ export function AbTests() {
                       {r.finished ? formatRelative(r.finished) : "–"}
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
-                      <Button variant="ghost" size="sm" asChild>
+                      <Button variant="link" size="sm" asChild>
                         <Link to={to(path)} aria-label={`${r.state === "running" ? "Follow" : "Open"} the A/B test of ${r.name}`}>
                           {r.state === "running" ? "Follow" : "Open"}
                         </Link>

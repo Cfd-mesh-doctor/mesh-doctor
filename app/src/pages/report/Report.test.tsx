@@ -27,7 +27,7 @@ describe("Report viewer", () => {
 
     expect(within(screen.getByRole("row", { name: /^p / })).getByText("0.50×")).toBeInTheDocument();
     expect(screen.getByText(/so the repair helped the solver\./)).toBeInTheDocument();
-    expect(screen.getByText("converged")).toBeInTheDocument();
+    expect(screen.getByText("Converged")).toBeInTheDocument();
     expect(screen.getByText("lift still drifting slowly")).toBeInTheDocument();
     expect(screen.getByText(/7 folder paths on the worker were replaced/)).toBeInTheDocument();
 
