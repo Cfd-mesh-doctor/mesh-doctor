@@ -85,15 +85,16 @@ describe("browsers", () => {
 
 describe("formats", () => {
   it("formats durations, sizes and shares", () => {
-    expect(formatDuration(12)).toBe("12 s");
-    expect(formatDuration(252)).toBe("4 min 12 s");
-    expect(formatDuration(7500)).toBe("2 h 05 min");
+    // A unit is joined to its number by a no-break space, so a line never breaks between them.
+    expect(formatDuration(12)).toBe("12\u00a0s");
+    expect(formatDuration(252)).toBe("4\u00a0min 12\u00a0s");
+    expect(formatDuration(7500)).toBe("2\u00a0h 05\u00a0min");
     expect(formatDuration(null)).toBe("–");
-    expect(formatCells(478901)).toBe("479 k");
-    expect(formatCells(1565115)).toBe("1.57 M");
-    expect(formatCells(31_100_000)).toBe("31.1 M");
-    expect(formatPercent(0.4)).toBe("40 %");
-    expect(formatPercent(1.7)).toBe("100 %");
+    expect(formatCells(478901)).toBe("479\u00a0k");
+    expect(formatCells(1565115)).toBe("1.57\u00a0M");
+    expect(formatCells(31_100_000)).toBe("31.1\u00a0M");
+    expect(formatPercent(0.4)).toBe("40\u00a0%");
+    expect(formatPercent(1.7)).toBe("100\u00a0%");
   });
 
   it("says a count with its noun, singular for one", () => {

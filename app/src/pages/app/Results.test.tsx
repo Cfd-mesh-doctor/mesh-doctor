@@ -5,12 +5,13 @@
 // asked for in its address, which the engine (or the demo, which can't) answers.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_RESULTS_NOTE } from "@/demo/results";
 import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { CaseResults, ForceHistory, ResultForce, ResultsList } from "@/engine/types";
+import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { CaseResultsPage } from "./CaseResults";
 import { Results } from "./Results";
@@ -195,6 +196,24 @@ describe("Results", () => {
     list(e);
     expect(await screen.findByText("The results didn't load")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("The engine hit an error");
+  });
+});
+
+describe("Results on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows each case as a card: its name, what it is and its verdict, then its forces two by two", async () => {
+    stubPhone();
+    list(engine({ docs: [results("car")] }));
+    const card = within((await screen.findByRole("link", { name: "car" })).closest("li")!);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(card.getByText("Steady · iterations 0 to 2,000 · 479 k cells")).toBeInTheDocument();
+    expect(card.getByText("converged (steady)")).toBeInTheDocument();
+    // each force with its label, the number and how sure it is together
+    expect(card.getByText("Drag (N)").nextElementSibling).toHaveTextContent("16.12 ± 0.0097");
+    expect(card.getByText("Lift (N)").nextElementSibling).toHaveTextContent("16.07 ± 0.1");
+    expect(card.getByText("L/D").nextElementSibling).toHaveTextContent("0.997");
+    expect(card.getByText("Drift").nextElementSibling).toHaveTextContent("0.8 %");
   });
 });
 

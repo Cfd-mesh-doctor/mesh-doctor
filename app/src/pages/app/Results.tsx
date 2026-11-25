@@ -3,11 +3,11 @@
 // drag, its downforce or lift, L/D, the judge's verdict and how far its forces still drift, over the judge's window.
 // A case opens on its own page (CaseResults.tsx), with every force group, its coefficients and residuals, and another
 // window to average over. The cases whose forces can't be averaged yet are listed with why. Asked for every 15 s: a
-// run that solves writes its forces as it goes.
+// run that solves writes its forces as it goes. On a phone each case is a card, its forces two by two.
 import { ArrowLeftRight, ChartLine, Hourglass, Play, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
-import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
+import { EmptyState, Field, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { useResultsList } from "@/engine/hooks";
 import type { CaseResults, ResultsList } from "@/engine/types";
 import { comparePagePath } from "./compareView";
 import { formatCells, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { judgeTone } from "@/report/summary";
 import {
@@ -53,8 +54,44 @@ function about(doc: CaseResults): string {
   return [
     doc.transient ? "Transient" : "Steady",
     spanText(doc),
-    doc.cells != null && `${formatCells(doc.cells)} cells`,
+    doc.cells != null && `${formatCells(doc.cells)}\u00a0cells`,
   ].filter((x): x is string => typeof x === "string").join(" · ");
+}
+
+/**
+ * On a phone, each case a card: its name, what it is and the judge's verdict, then its forces two by two. A table there
+ * had room for three columns, so a name broke mid-word ("ahmed-25-") and L/D and the drift were left out.
+ */
+function ResultCards({ items }: { items: readonly CaseResults[] }) {
+  const to = useAppPath();
+  return (
+    <ul className="divide-y divide-border">
+      {items.map((doc) => {
+        const g = totalGroup(doc);
+        return (
+          <li key={doc.case} className="px-4 py-3.5">
+            <Link to={to(resultsPagePath(doc.case))} className="font-medium wrap-break-word underline-offset-4 hover:underline">
+              {doc.case}
+            </Link>
+            <div className="text-xs text-muted-foreground">{about(doc)}</div>
+            {doc.verdict && <div className="mt-2"><VerdictBadge verdict={doc.verdict} /></div>}
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+              <Field label="Drag (N)">
+                <span className="tabular-nums">{newtons(g?.drag)}</span>{" "}
+                <span className="text-xs text-muted-foreground">{plusMinus(g?.drag)}</span>
+              </Field>
+              <Field label={`${verticalWord(doc)} (N)`}>
+                <span className="tabular-nums">{newtons(g?.vertical)}</span>{" "}
+                <span className="text-xs text-muted-foreground">{plusMinus(g?.vertical)}</span>
+              </Field>
+              <Field label="L/D"><span className="tabular-nums">{formatNumber(g?.LD, 3)}</span></Field>
+              <Field label="Drift"><DriftBadge drift={headlineDrift(doc)} /></Field>
+            </dl>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 function NoResultsYet() {
@@ -109,6 +146,7 @@ function Waiting({ waiting }: { waiting: ResultsList["waiting"] }) {
 export function Results() {
   useTitle("Results");
   const to = useAppPath();
+  const phone = usePhone();
   const q = useResultsList();
   const old = tooOld(q);
   const items = q.data?.items ?? [];
@@ -153,6 +191,8 @@ export function Results() {
         ) : !items.length ? (
           // A list that didn't load isn't empty: the message above says why, and no first step is offered.
           q.isError ? <EmptyState icon={ChartLine} title="The results didn't load" /> : <NoResultsYet />
+        ) : phone ? (
+          <ResultCards items={items} />
         ) : (
           <Table>
             <THead>

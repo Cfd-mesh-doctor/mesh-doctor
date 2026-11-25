@@ -60,7 +60,7 @@ export const verticalWord = (doc: CaseResults) => (doc.axes.vertical === "downfo
 export const newtons = (f: ResultForce | null | undefined) => formatNumber(f?.mean);
 
 /** How sure a mean is, "± 0.0097", or "" where it can't say (fewer than 25 values). */
-export const plusMinus = (f: ResultForce | null | undefined) => (f?.u == null ? "" : `± ${formatNumber(f.u, 2)}`);
+export const plusMinus = (f: ResultForce | null | undefined) => (f?.u == null ? "" : `±\u00a0${formatNumber(f.u, 2)}`);
 
 /** A drift as a share, "0.8 %"; "–" where it can't say. */
 export const driftText = (x: number | null | undefined) => formatPercent(x, 1);

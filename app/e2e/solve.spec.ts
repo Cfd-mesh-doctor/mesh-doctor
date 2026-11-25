@@ -107,7 +107,7 @@ test("a run's page follows its solve, stops it and continues it", async ({ page 
   await expect(page).toHaveURL(/\/app\/solve\/ahmed-coarse$/);
 
   await expect(page.getByText("Solving (foamRun)")).toBeVisible();
-  await expect(page.getByText(/iteration 1,200 of 2,000 · 0\.42 s per iteration · about 5 min 36 s left/)).toBeVisible();
+  await expect(page.getByText(/iteration 1,200 of 2,000 · 0\.42 s per iteration · about 5\smin 36\ss left/)).toBeVisible(); // \s: a unit's no-break space
   await expect(page.getByRole("img", { name: "Initial residual of p per iteration, log scale" })).toBeVisible();
   await page.getByRole("radiogroup", { name: "Field" }).getByRole("radio", { name: "Ux" }).click();
   await expect(page.getByRole("img", { name: "Initial residual of Ux per iteration, log scale" })).toBeVisible();
@@ -242,7 +242,7 @@ test("a transient run's page follows it in seconds with the transient judge, sto
   await expect(page).toHaveURL(/\/app\/solve\/ahmed-coarse-ddes$/);
 
   await expect(page.getByText("Solve · a transient run of ahmed-coarse · to 0.001 s")).toBeVisible();
-  await expect(page.getByText(/0\.0005 s of 0\.001 s · time step 20 µs · 1\.40 s per time step · about 35 s left/)).toBeVisible();
+  await expect(page.getByText(/0\.0005 s of 0\.001 s · time step 20 µs · 1\.40 s per time step · about 35\ss left/)).toBeVisible();
   await expect(page.getByText("Written to 0.00025 s, on 4 processes.")).toBeVisible();
   await expect(page.getByText("A transient run of ahmed-coarse: DDES at a largest Courant number of 1, from "
     + "ahmed-coarse's iteration 300.")).toBeVisible();

@@ -33,17 +33,18 @@ export function formatCount(n: number, one: string, many = `${one}s`): string {
   return `${nf.format(n)} ${n === 1 ? one : many}`;
 }
 
-/** 1 234 567 cells → "1.23 M"; small counts stay whole. */
+/** 1 234 567 cells → "1.23 M"; small counts stay whole. Each unit is joined to its number by a no-break space,
+ *  as in every format here, so a line never breaks between them ("479" at a line's end, "k cells" on the next). */
 export function formatCells(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "–";
-  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)} M`;
-  if (n >= 1e4) return `${(n / 1e3).toFixed(0)} k`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)}\u00a0M`;
+  if (n >= 1e4) return `${(n / 1e3).toFixed(0)}\u00a0k`;
   return nf.format(n);
 }
 
 export function formatPercent(fraction: number | null | undefined, digits = 0): string {
   if (fraction == null || !Number.isFinite(fraction)) return "–";
-  return `${(Math.max(0, Math.min(1, fraction)) * 100).toFixed(digits)} %`;
+  return `${(Math.max(0, Math.min(1, fraction)) * 100).toFixed(digits)}\u00a0%`;
 }
 
 /** Seconds → "2 h 05 min", "4 min 12 s", "12 s". */
@@ -51,9 +52,9 @@ export function formatDuration(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds)) return "–";
   const s = Math.max(0, Math.round(seconds));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
-  if (h) return `${h} h ${String(m).padStart(2, "0")} min`;
-  if (m) return `${m} min ${String(r).padStart(2, "0")} s`;
-  return `${r} s`;
+  if (h) return `${h}\u00a0h ${String(m).padStart(2, "0")}\u00a0min`;
+  if (m) return `${m}\u00a0min ${String(r).padStart(2, "0")}\u00a0s`;
+  return `${r}\u00a0s`;
 }
 
 /** Time between two ISO times (or from one until now). */

@@ -21,6 +21,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { ACTIVE_POLL_MS, useCancelJob, useJobs } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Job, type JobState } from "@/engine/types";
 import { elapsed, formatDateTime, formatDuration, formatPercent, formatRelative } from "@/lib/format";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { settingsOf, stepText } from "@/report/abtest";
 import { caseStep } from "./caseStart";
@@ -296,8 +297,13 @@ export function Jobs() {
   const detailsId = params.get("job");
   const setDetailsId = (id: string | null) => setParam("job", id);
   const [cancelId, setCancelId] = useState<string | null>(null);
-  // Each job's name in the table: the focus goes back to it when the job's details close.
+  // Each job's name in the list: the focus goes back to it when the job's details close.
   const names = useRef(new Map<string, HTMLButtonElement>());
+  const nameRef = (id: string) => (el: HTMLButtonElement | null) => {
+    if (el) names.current.set(id, el);
+    return () => { names.current.delete(id); };
+  };
+  const phone = usePhone();
 
   const items = useMemo(() => jobs.data?.items ?? [], [jobs.data]);
   const counts = useMemo(() => {
@@ -377,6 +383,43 @@ export function Jobs() {
           <EmptyState icon={ListChecks} title={filter === "active" ? "No job is running or waiting" : "No jobs in this view"}>
             Pick another filter to see the rest.
           </EmptyState>
+        ) : phone ? (
+          // On a phone, a job a card: its name and state, and a running job's progress with its Cancel under them. In
+          // the table its Cancel was off the side of the card, past the progress that a running job's name has under
+          // it there. As on a row, the card opens the job's details; the name is their button.
+          <ul className="divide-y divide-border">
+            {shown.map((j) => (
+              <li key={j.id} className="cursor-pointer px-4 py-3.5 transition-colors hover:bg-surface-2/50"
+                onClick={() => setDetailsId(j.id)}>
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      ref={nameRef(j.id)}
+                      className="text-left font-medium wrap-break-word underline-offset-4 hover:underline"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDetailsId(j.id);
+                      }}
+                    >
+                      {j.name}
+                    </button>
+                    <div className="text-xs text-muted-foreground">{JOB_KIND_LABEL[j.kind] ?? j.kind}</div>
+                  </div>
+                  <JobStateBadge state={j.state} />
+                </div>
+                {isActive(j.state) && (
+                  <div className="mt-2.5 flex items-end gap-3">
+                    <div className="min-w-0 flex-1"><ProgressCell job={j} jobs={jobs.data?.items} /></div>
+                    <Button variant="danger-ghost" size="sm" onClick={(e) => {
+                      e.stopPropagation();
+                      setCancelId(j.id);
+                    }}>Cancel</Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
         ) : (
           <Table>
             <THead>
@@ -400,10 +443,7 @@ export function Jobs() {
                   <TD>
                     <button
                       type="button"
-                      ref={(el) => {
-                        if (el) names.current.set(j.id, el);
-                        return () => { names.current.delete(j.id); };
-                      }}
+                      ref={nameRef(j.id)}
                       // From 768 px a name keeps its line: the table shares its spare room by how long each
                       // column's text is, so a long step took it from the names, which broke at a hyphen.
                       className="text-left font-medium underline-offset-4 hover:underline md:whitespace-nowrap"

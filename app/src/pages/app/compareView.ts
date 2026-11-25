@@ -93,7 +93,7 @@ export function compareWindowText(doc: Comparison): string {
 export function sideText(s: ComparedSide): string {
   return [
     s.transient ? "Transient" : "Steady",
-    s.cells != null && `${formatInt(s.cells)} cells`,
+    s.cells != null && `${formatInt(s.cells)}\u00a0cells`,
     s.made && `made from ${s.made.template} (${s.made.size})`,
     formatCount(s.window.n, "value"),
   ].filter((x): x is string => typeof x === "string").join(" · ");

@@ -243,7 +243,7 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
 }) {
   const sub = [
     s.caseName && `mesh ${s.caseName}`,
-    s.cells != null && `${formatInt(s.cells)} cells`,
+    s.cells != null && `${formatInt(s.cells)}\u00a0cells`,
     s.profile && `${s.profile} profile`,
     s.finished && `repaired ${formatDateTime(s.finished)}`,
     `from ${from}`,

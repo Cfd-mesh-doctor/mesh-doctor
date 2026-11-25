@@ -334,7 +334,7 @@ export function CaseResultsPage() {
   const sub = [
     "Results",
     doc && `${doc.transient ? "Transient" : "Steady"}, ${spanText(doc)}`,
-    doc?.cells != null && `${formatCells(doc.cells)} cells`,
+    doc?.cells != null && `${formatCells(doc.cells)}\u00a0cells`,
     doc?.updated && `forces written ${formatRelative(doc.updated)}`,
     mode === "demo" && "recorded demo",
   ].filter((x): x is string => typeof x === "string");

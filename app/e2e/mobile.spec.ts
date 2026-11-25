@@ -425,9 +425,17 @@ test("on a small phone an open report fits the screen", async ({ page }) => {
 test("on a small phone, jobs show progress under the name and every filter shows whole", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/demo/jobs");
-  const running = page.getByRole("row", { name: /ahmed25-medium-fix A\/B test/ });
-  // No Progress column on a phone: the step shows once, under the name.
+  // On a phone a job is a card: a running one's step shows once, under its name, and its Cancel is inside the card
+  // (in a table it was off the card's side, past the progress).
+  const running = page.getByRole("listitem").filter({ hasText: "A/B test" })
+    .filter({ has: page.getByRole("button", { name: "ahmed25-medium-fix", exact: true }) });
   await expect(running.getByText("Solving on the repaired mesh").filter({ visible: true })).toHaveCount(1);
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const cancel = await running.getByRole("button", { name: "Cancel" }).boundingBox();
+    const card = await running.boundingBox();
+    expect(cancel && card && cancel.x + cancel.width <= card.x + card.width, `Cancel inside its card at ${width} px`).toBe(true);
+  }
   // The filter's five choices need 356 px: on a phone the ones that don't fit go on to a second line, so none is cut
   // at the edge (Cancelled was, at "Canc", with the rest scrolled out of sight), down to the smallest phones.
   const filter = page.getByRole("radiogroup", { name: "Show jobs" });
@@ -443,8 +451,8 @@ test("on a small phone, jobs show progress under the name and every filter shows
     expect(await filter.evaluate((el) => el.scrollWidth - el.clientWidth), `the filter scrolls at ${width} px`).toBeLessThanOrEqual(0);
   }
   await page.getByRole("radio", { name: /Cancelled/ }).click();
-  await expect(page.getByRole("row", { name: /ahmed25-fine-strict/ })).toBeVisible();
-  await expect(page.getByRole("row", { name: /pitzdaily-fix/ })).toHaveCount(0);
+  await expect(page.getByRole("listitem").filter({ hasText: "ahmed25-fine-strict" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "pitzdaily-fix" })).toHaveCount(0);
   // With room, the choices keep to one line.
   await page.setViewportSize({ width: 768, height: 800 });
   const tops = await filter.evaluate((el) =>
@@ -514,7 +522,7 @@ test("on a small phone the Overview's repair runs show their whole names and cas
     items.flatMap((li) => [...li.querySelectorAll("div")].filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent)));
   expect(await cut()).toEqual([]);
   const run = runs.filter({ has: page.getByRole("link", { name: "Report of ahmed25-medium-fix" }) });
-  await expect(run).toContainText(/ahmed-25-medium · \d+ k cells/);
+  await expect(run).toContainText(/ahmed-25-medium · \d+\sk\scells/); // \s: a unit's no-break space
   const box = async () => ({
     name: (await run.getByText("ahmed25-medium-fix", { exact: true }).boundingBox())!,
     report: (await run.getByRole("link", { name: "Report of ahmed25-medium-fix" }).boundingBox())!,
@@ -623,7 +631,7 @@ test("on a phone the tour's Results step brings the list up, so its first case s
   await expect(part).toHaveAttribute("data-tour-spot", "");
   await expect(async () => {
     const list = await part.boundingBox();
-    const first = await part.locator("tbody tr").first().boundingBox();
+    const first = await part.locator("li").first().boundingBox(); // on a phone each case is a card
     const tour = await page.getByRole("dialog").boundingBox();
     expect(list && first && tour && list.y >= 56 && first.y + first.height <= tour.y).toBe(true);
   }).toPass({ timeout: 5000 });

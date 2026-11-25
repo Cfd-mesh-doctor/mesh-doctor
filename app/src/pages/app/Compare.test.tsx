@@ -344,7 +344,7 @@ describe("the Compare screen's words and numbers", () => {
       .toBe("Both averaged up to 0.3 s: from the later of their judges' starts, up to the shorter run's end.");
     expect(compareWindowText({ ...DESIGN, window: null })).toMatch(/^Each averaged over its own judge's window/);
     const made = { ...MESH.a, made: { template: "ahmed-body", size: "coarse" } };
-    expect(sideText(made)).toBe("Steady · 478,901 cells · made from ahmed-body (coarse) · 400 values");
+    expect(sideText(made)).toBe("Steady · 478,901\u00a0cells · made from ahmed-body (coarse) · 400 values");
     expect(sideWindowText(MESH.a)).toBe("its judge's window: after iteration 1,600, up to 2,000");
   });
 

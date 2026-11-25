@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_ANSWERS, demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import { savePairing } from "@/engine/pairing";
 import type { JobList } from "@/engine/types";
+import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { Jobs } from "./Jobs";
 
@@ -16,6 +17,32 @@ const open = (at: string) => renderScreen(<Jobs />, { path, at, transport: demoT
 const filter = () => screen.getByRole("radiogroup", { name: "Show jobs" });
 /** The table's rows, without its head. */
 const rows = () => screen.getAllByRole("row").slice(1);
+
+describe("the Jobs screen on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows each job as a card, a running one's progress and Cancel under its name and state, and opens its details", async () => {
+    stubPhone();
+    open(path);
+    await screen.findAllByRole("button", { name: "ahmed25-medium-fix" });
+    expect(screen.queryByRole("table")).toBeNull();
+    const cards = () => screen.getAllByRole("listitem");
+    expect(cards()).toHaveLength(8);
+    const running = within(cards().find((c) => c.textContent?.includes("Running"))!);
+    expect(running.getByText("A/B test")).toBeInTheDocument();
+    expect(running.getByText("Solving on the repaired mesh")).toBeInTheDocument();
+    const ask = running.getByRole("button", { name: "Cancel" });
+    await userEvent.click(ask);
+    const confirm = await screen.findByRole("dialog", { name: "Cancel ahmed25-medium-fix?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Keep running" }));
+    await waitFor(() => expect(ask).toHaveFocus());
+    // A finished job has no button of its own: its card opens its details, as a row does.
+    const done = cards().find((c) => c.textContent?.includes("pitzdaily-fix"))!;
+    expect(within(done).queryByRole("button", { name: "Cancel" })).toBeNull();
+    await userEvent.click(done);
+    expect(await screen.findByRole("dialog", { name: "pitzdaily-fix" })).toBeInTheDocument();
+  });
+});
 
 describe("the Jobs screen", () => {
   it("keeps its filter in the address, so a reload or a link keeps it", async () => {
