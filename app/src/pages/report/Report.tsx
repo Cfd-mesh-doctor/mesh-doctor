@@ -261,8 +261,10 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
         <div className="print:hidden">{action}</div>
       </div>
 
-      {/* grid-cols-1, not the default: a wide table then scrolls inside its card instead of widening the page */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Two by two on a phone, as the Overview's, so the first four share its first screen; one across below 360 px,
+          where "Unchanged" doesn't fit half the width. Columns of minmax(0, 1fr), not the default auto: a long note
+          wraps inside its tile instead of widening the page. */}
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         <StatTile label="checkMesh numbers improved" value={s.improved.length} hint={`${s.unchanged.length} unchanged`}
           icon={TrendingUp} tone={s.improved.length ? "success" : undefined} />
         <StatTile label="Numbers made worse" value={s.regressions.length}

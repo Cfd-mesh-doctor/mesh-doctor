@@ -95,9 +95,10 @@ export function RepairReport() {
     load: (tag, id, signal) => api.cluster(transport, name, id, tag, signal),
     missing: mode === "demo" ? DEMO_CLUSTERS_NOTE : undefined,
   } : null), [transport, name, mode]);
+  // Back to the list a report belongs to, whichever screen led here (the Overview, Cases, a job, an A/B test).
   const back = (
     <Button variant="secondary" asChild>
-      <Link to={to()}><ArrowLeft />Overview</Link>
+      <Link to={to("/repairs")}><ArrowLeft />Repairs</Link>
     </Button>
   );
 

@@ -17,8 +17,10 @@ test("the demo's overview opens a repair's report in the viewer, and nothing is 
   await expect(page.getByText(/from the recorded demo/)).toBeVisible();
   await expect(page.getByRole("img", { name: /^Side view of the model's wall faces .* 26 defects found and repaired/ })).toBeVisible();
 
-  await page.getByRole("main").getByRole("link", { name: "Overview" }).click();
-  await expect(page).toHaveURL(/\/demo$/);
+  // back to the list it belongs to, though the Overview led here
+  await page.getByRole("main").getByRole("link", { name: "Repairs", exact: true }).click();
+  await expect(page).toHaveURL(/\/demo\/repairs$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Repairs" })).toBeVisible();
 
   // A run the demo has no report of (it never finished) says so, and offers the ones it has.
   await page.goto("/demo/repairs/ahmed25-fine-strict/report");

@@ -19,7 +19,8 @@ describe("a repair's report", () => {
     expect(await screen.findByText(/from the recorded demo/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "ahmed25-coarse-fix" })).toBeInTheDocument();
     expect(await screen.findByRole("img", { name: /Initial residual of p per iteration/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/demo");
+    // back to the list a report belongs to, whichever screen led here
+    expect(screen.getByRole("link", { name: "Repairs" })).toHaveAttribute("href", "/demo/repairs");
     expect(screen.getByRole("link", { name: "A/B test" })).toHaveAttribute("href", "/demo/abtests/ahmed25-coarse-fix");
     expect(document.title).toBe("Report of ahmed25-coarse-fix · Mesh Doctor");
   });

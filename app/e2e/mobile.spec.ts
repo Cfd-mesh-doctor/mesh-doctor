@@ -689,3 +689,16 @@ test("on a phone the Overview's tiles lead to their screens, as a newcomer taps 
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
 });
+
+test("on a phone a repair report's numbers go two by two, the first four on the first screen, and it leads back to Repairs", async ({ page }) => {
+  await page.goto("/demo/repairs/ahmed25-coarse-fix/report");
+  for (const label of ["checkMesh numbers improved", "Numbers made worse", "Problem clusters", "Largest point move"]) {
+    await expect(page.getByText(label, { exact: true }).first(), label).toBeInViewport({ ratio: 1 });
+  }
+  const tiles = page.locator("main section");
+  const [a, b] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()];
+  expect(a && b && Math.abs(a.y - b.y) < 1 && b.x > a.x + a.width, "the first two side by side").toBe(true);
+  // back to the list a report belongs to
+  await page.getByRole("main").getByRole("link", { name: "Repairs", exact: true }).tap();
+  await expect(page).toHaveURL(/\/demo\/repairs$/);
+});
