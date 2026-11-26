@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Accessibility basics on every page, with no extra library: the page's language, one top heading, one main
 // landmark, a name on every control and picture the accessibility tree shows (read from Playwright's ARIA snapshot,
-// the browser's own tree), ids used once, and a skip link as the first thing Tab reaches.
+// the browser's own tree), ids used once, and a skip link as the first thing Tab reaches; and every piece of text's
+// contrast against what it sits on, in light mode and in dark (WCAG AA: 4.5:1, or 3:1 for large text).
 import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = [
@@ -47,6 +48,63 @@ async function skipProblems(page: Page): Promise<string[]> {
   await page.keyboard.press("Enter");
   const now = await page.evaluate(() => document.activeElement?.tagName);
   return now === "MAIN" ? [] : ["the skip link doesn't move the focus to the main content"];
+}
+
+/** Every visible piece of text under WCAG AA's contrast (4.5:1, or 3:1 for large text) against the colours it sits on,
+ * as `"text" ratio:1, needs n`. A disabled control's text is left out, as WCAG leaves it out. */
+async function lowContrast(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    // The browser turns any CSS colour (oklch too) into sRGB on a 1-pixel canvas.
+    const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+    const rgba = (c: string): number[] => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "rgba(0,0,0,0)";
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return [d[0]!, d[1]!, d[2]!, d[3]! / 255];
+    };
+    const over = (top: number[], bottom: number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + bottom[i]! * (1 - top[3]!));
+    const lum = (c: number[]) => {
+      const f = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
+    };
+    // What a piece of text sits on: its own and its ancestors' backgrounds, down to the first solid one.
+    const background = (el: Element) => {
+      const layers: number[][] = [];
+      for (let e: Element | null = el; e; e = e.parentElement) {
+        const c = rgba(getComputedStyle(e).backgroundColor);
+        if (c[3]! > 0) layers.push(c);
+        if (c[3]! >= 1) break;
+      }
+      let bg = [255, 255, 255];
+      for (const l of layers.reverse()) bg = over(l, bg);
+      return bg;
+    };
+    const out: string[] = [];
+    const seen = new Set<Element>();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement;
+      if (!el || seen.has(el) || !n.textContent?.trim()) continue;
+      seen.add(el);
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (r.width < 2 || r.height < 2 || cs.visibility === "hidden" || el.closest("svg, script, style, [aria-hidden=true]")) continue;
+      if (el.closest("[disabled], [aria-disabled=true]")) continue;
+      let opacity = 1;
+      for (let e: Element | null = el; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
+      if (opacity < 0.05) continue;
+      const bg = background(el);
+      const fg = rgba(cs.color);
+      const [a, b] = [lum(over([fg[0]!, fg[1]!, fg[2]!, fg[3]! * opacity], bg)), lum(bg)];
+      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const size = parseFloat(cs.fontSize);
+      const need = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700) ? 3 : 4.5;
+      if (ratio < need) out.push(`"${n.textContent.trim().replace(/\s+/g, " ").slice(0, 40)}" ${ratio.toFixed(2)}:1, needs ${need}`);
+    }
+    return out;
+  });
 }
 
 test("every page has a language, one top heading, one main landmark, named controls and pictures, unique ids and a skip link first", async ({ page }) => {
@@ -115,4 +173,41 @@ test("the sweep finds what it looks for", async ({ page }) => {
   expect(found).toContain('id "twice" used more than once');
   for (const role of ["button", "img", "link"]) expect(found.filter((p) => p.startsWith(`no name: - ${role}`)), role).toHaveLength(1);
   expect(found).toHaveLength(6);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`in ${theme} mode every piece of text on every page reads at 4.5:1 or more (3:1 when large), but a disabled control's`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.addInitScript((t) => window.localStorage.setItem("md-theme", t), theme);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const found: string[] = [];
+    for (const path of PAGES) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      await page.locator("h1, main").first().waitFor();
+      await page.waitForTimeout(300); // past the screens' fade-in
+      for (const p of await lowContrast(page)) found.push(`${path}: ${p}`);
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+test("the contrast sweep finds text under 4.5:1, and leaves out large text over 3:1 and a disabled control's", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("md-theme", "light"));
+  await page.goto("/docs");
+  await page.waitForLoadState("networkidle");
+  await page.locator("h1").first().waitFor();
+  await page.evaluate(() => {
+    const main = document.querySelector("main")!;
+    const add = (tag: string, text: string, style: string) => {
+      const el = main.appendChild(document.createElement(tag));
+      el.textContent = text;
+      el.setAttribute("style", `display:block;background:#fff;${style}`);
+      return el;
+    };
+    add("span", "Grey words", "color:#808080;font-size:14px"); // 3.9:1
+    add("span", "Large grey words", "color:#808080;font-size:24px"); // 3.9:1, enough for large text
+    add("button", "Greyed out", "color:#999;font-size:14px").setAttribute("disabled", ""); // 2.8:1, disabled
+  });
+  expect(await lowContrast(page)).toEqual(['"Grey words" 3.95:1, needs 4.5']);
 });

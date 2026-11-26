@@ -313,7 +313,7 @@ export function Overview() {
         description={
           <>
             Mesh Doctor on {mode === "demo" ? "a recorded engine" : "this computer"}
-            {engineLabel && <span className="ml-2 font-mono text-[12px] text-muted-foreground/80">{engineLabel}</span>}
+            {engineLabel && <span className="ml-2 font-mono text-[12px] text-muted-foreground">{engineLabel}</span>}
           </>
         }
       />

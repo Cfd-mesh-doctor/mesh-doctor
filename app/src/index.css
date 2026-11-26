@@ -29,6 +29,14 @@
   --danger-soft: oklch(0.962 0.025 25);
   --info: oklch(0.54 0.13 255);
   --info-soft: oklch(0.955 0.025 255);
+  /* Each status colour's shade for words, a little darker than its fill: words in it read at 4.5:1 or more (WCAG AA)
+     on white, on the page and on its own soft fill, where the fill's shade was down to 3.4:1 (amber) and 3.9:1 (green).
+     text-success and the like take it; dots, bars, borders and buttons keep the fill. */
+  --primary-text: oklch(0.52 0.085 205);
+  --success-text: oklch(0.515 0.125 155);
+  --warning-text: oklch(0.54 0.12 65);
+  --danger-text: oklch(0.55 0.19 25);
+  --info-text: oklch(0.53 0.13 255);
   --chart-1: oklch(0.55 0.1 205);
   --chart-2: oklch(0.62 0.15 45);
   --chart-3: oklch(0.55 0.15 290);
@@ -62,6 +70,12 @@
     --danger-soft: oklch(0.3 0.06 25);
     --info: oklch(0.74 0.12 255);
     --info-soft: oklch(0.29 0.05 255);
+    /* On a dark page the fills are light enough for words as they are. */
+    --primary-text: var(--primary);
+    --success-text: var(--success);
+    --warning-text: var(--warning);
+    --danger-text: var(--danger);
+    --info-text: var(--info);
     --chart-1: oklch(0.76 0.105 195);
     --chart-2: oklch(0.76 0.14 55);
     --chart-3: oklch(0.72 0.13 290);
@@ -94,6 +108,13 @@
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  /* Words in a status colour (text-primary, text-success...) take its text shade: Tailwind's text-* reads
+     --text-color-* before --color-*, which bg-*, border-* and the rest read. */
+  --text-color-primary: var(--primary-text);
+  --text-color-success: var(--success-text);
+  --text-color-warning: var(--warning-text);
+  --text-color-danger: var(--danger-text);
+  --text-color-info: var(--info-text);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
