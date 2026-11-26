@@ -25,13 +25,31 @@ function noneRunning() {
   return answers;
 }
 
+describe("the Overview's tiles", () => {
+  it("lead each to its screen, as a newcomer taps one", async () => {
+    open();
+    const tiles: [RegExp, string][] = [
+      [/^Engine v/, "/demo/settings"], [/^Source cases \d/, "/demo/cases"], [/^Repair runs \d/, "/demo/repairs"],
+      [/^Solved cases \d/, "/demo/results"], [/^Picture sets \d/, "/demo/pictures"], [/^Active jobs \d/, "/demo/jobs?show=active"],
+    ];
+    for (const [name, href] of tiles) {
+      expect(await screen.findByRole("link", { name }), String(name)).toHaveAttribute("href", href);
+    }
+  });
+
+  it("lead to every job while none is active", async () => {
+    open(noneRunning());
+    expect(await screen.findByRole("link", { name: /^Active jobs 0 8 jobs on record$/ })).toHaveAttribute("href", "/demo/jobs");
+  });
+});
+
 describe("the Overview's active-jobs tile", () => {
-  it("links the active job while one runs", async () => {
+  it("leads to the active job while one runs, and says so", async () => {
     open();
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     expect(await screen.findByText("Active jobs")).toBeInTheDocument(); // running or waiting: not "Jobs running"
-    expect(await screen.findByRole("link", { name: "Show the active job" })).toHaveAttribute("href", "/demo/jobs?show=active");
-    expect(screen.queryByText(/jobs on record/)).toBeNull(); // the link has the hint's one line to itself
+    expect(await screen.findByRole("link", { name: "Active jobs 1 Show the active job" })).toHaveAttribute("href", "/demo/jobs?show=active");
+    expect(screen.queryByText(/jobs on record/)).toBeNull(); // what it opens has the note's one line to itself
   });
 
   it("counts the jobs on record while none runs", async () => {
@@ -117,8 +135,8 @@ describe("the Overview before anything has run", () => {
     expect(screen.getByText("Repairs only")).toBeInTheDocument();
     // Too old to list solves, results or pictures: their tiles say so, rather than that there are none.
     expect(screen.getAllByText("Needs a newer engine")).toHaveLength(2);
-    // No cases found: the tile links the screen that says where the engine looks for them.
-    expect(screen.getByRole("link", { name: "Where the engine looks" })).toHaveAttribute("href", "/app/cases");
+    // No cases found: the tile leads to the screen that says where the engine looks for them, and says so.
+    expect(screen.getByRole("link", { name: "Source cases 0 Where the engine looks" })).toHaveAttribute("href", "/app/cases");
     expect(screen.queryByText("Only ever read, never changed")).toBeNull();
     // No runs: the tile says so, rather than "0 improved, none worse".
     expect(screen.getByText("None yet")).toBeInTheDocument();
@@ -222,7 +240,7 @@ describe("the Overview before anything has run", () => {
     expect(await screen.findByRole("heading", { name: "Start a repair" })).toBeInTheDocument();
     expect((await screen.findAllByRole("link", { name: /^Report of / })).length).toBeGreaterThan(0);
     expect(screen.getByText("Only ever read, never changed")).toBeInTheDocument(); // the demo has cases
-    expect(screen.queryByRole("link", { name: "Where the engine looks" })).toBeNull();
+    expect(screen.queryByText("Where the engine looks")).toBeNull();
     expect(screen.getAllByRole("button", { name: COPY_REPAIR })).toHaveLength(1);
     // The app's own way first. The demo has no engine of its own: the card names the dashboard without linking it.
     expect(screen.getByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").startsWith(

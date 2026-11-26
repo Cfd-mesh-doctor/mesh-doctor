@@ -341,12 +341,15 @@ export function Overview() {
       )}
 
       {/* The way through, in its order: the engine and what it can do, the cases, their repairs, the solved cases and
-          their pictures, then what is running. Two by two on a phone, three across from a tablet's width. */}
+          their pictures, then what is running. Two by two on a phone, three across from a tablet's width. Each tile
+          leads to its screen, as a newcomer taps one: the engine's to Settings, which has its address, version and
+          API. */}
       <div data-tour="tiles" className="grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-3 sm:gap-4">
         <StatTile
           label="Engine"
           icon={Cpu}
           tone="primary"
+          to={to("/settings")}
           loading={info.isPending}
           value={info.data ? `v${info.data.version ?? "?"}` : "–"}
           // What it can do, in words, rather than its API version and a count of job kinds (Settings has those).
@@ -355,18 +358,20 @@ export function Overview() {
         <StatTile
           label="Source cases"
           icon={FolderOpen}
+          to={to("/cases")}
           loading={cases.isPending}
           value={cases.data?.items.length ?? "–"}
           hint={cases.data?.items.length === 0 ? (
-            // None found is the first thing to fix: the hint links the Cases screen, which says where the engine looks
-            // and how to point it at another folder.
-            <Link to={to("/cases")} className="font-medium text-primary hover:underline">Where the engine looks</Link>
+            // None found is the first thing to fix: the tile leads to the Cases screen, which says where the engine
+            // looks and how to point it at another folder, and its note says so, in the link's colour.
+            <span className="font-medium text-primary">Where the engine looks</span>
           ) : "Only ever read, never changed"}
         />
         <StatTile
           label="Repair runs"
           icon={Wrench}
           tone="success"
+          to={to("/repairs")}
           loading={repairs.isPending}
           value={repairs.data ? repairItems.length : "–"}
           hint={!repairs.data ? undefined : repairItems.length ? (
@@ -379,6 +384,7 @@ export function Overview() {
         <StatTile
           label="Solved cases"
           icon={ChartLine}
+          to={to("/results")}
           loading={results.isPending}
           value={results.data ? results.data.items.length : "–"}
           // How many the judge says converged, as the repairs' tile says how many improved.
@@ -387,6 +393,7 @@ export function Overview() {
         <StatTile
           label="Picture sets"
           icon={Image}
+          to={to("/pictures")}
           loading={sets.isPending}
           value={sets.data ? sets.data.items.length : "–"}
           hint={sets.data ? picturesHint(sets.data.items) : notListed(sets)}
@@ -395,15 +402,17 @@ export function Overview() {
           label="Active jobs"
           icon={ListChecks}
           tone={active.length ? "primary" : undefined}
+          // While jobs are active (running, or waiting their turn: one big job runs at a time), the tile leads to them,
+          // as the Jobs screen keeps its filter in its address; else to every job.
+          to={to(active.length ? "/jobs?show=active" : "/jobs")}
           loading={jobs.isPending}
           value={jobs.data ? active.length : "–"}
           hint={!jobs.data ? undefined : active.length ? (
-            // While jobs are active (running, or waiting their turn: one big job runs at a time), the hint links to
-            // them, as the Jobs screen keeps its filter in its address. The count of jobs on record gives way: both
-            // don't fit on the hint's one line in a tile a third of the page wide.
-            <Link to={to("/jobs?show=active")} className="font-medium text-primary hover:underline">
+            // Its note says so, in the link's colour. The count of jobs on record gives way: both don't fit on the
+            // note's one line in a tile a third of the page wide.
+            <span className="font-medium text-primary">
               {active.length === 1 ? "Show the active job" : "Show the active jobs"}
-            </Link>
+            </span>
           ) : jobItems.length ? `${formatCount(jobItems.length, "job")} on record` : (
             // Not "0 jobs on record": as the list under it says, none has been started yet.
             "No jobs yet"

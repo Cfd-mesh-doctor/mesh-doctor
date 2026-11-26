@@ -2,6 +2,7 @@
 // Pieces every screen uses: its header, number tiles, the empty state.
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { Link } from "react-router";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
@@ -37,15 +38,23 @@ export function PageHeader({ title, description, more, actions }: {
   );
 }
 
-export function StatTile({ label, value, hint, icon: Icon, loading, tone }: {
+/**
+ * A number with its label, an icon and a note under it. With `to`, the whole tile is a link to the screen it counts
+ * (the Overview's lead to Cases, Repairs and the rest): a chevron after its label says so, and its edge takes the
+ * link's colour under the pointer. A tile that links has no link of its own inside it: its note says what it opens.
+ */
+export function StatTile({ label, value, hint, icon: Icon, loading, tone, to }: {
   label: string; value: ReactNode; hint?: ReactNode; icon?: LucideIcon; loading?: boolean;
-  tone?: "primary" | "success" | "warning" | "danger";
+  tone?: "primary" | "success" | "warning" | "danger"; to?: string;
 }) {
   const ring = tone ? { primary: "text-primary", success: "text-success", warning: "text-warning", danger: "text-danger" }[tone] : "text-muted-foreground";
-  return (
-    <Card className="p-4">
+  const tile = (
+    <Card className={cn("p-4", to && "h-full transition-colors group-hover:border-primary/50")}>
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[13px] font-medium text-muted-foreground">{label}</span>
+        <span className="inline-flex items-center gap-0.5 text-[13px] font-medium text-muted-foreground">
+          {label}
+          {to && <ChevronRight className="size-3.5 shrink-0 transition-colors group-hover:text-primary" aria-hidden />}
+        </span>
         {Icon && <Icon className={cn("size-4", ring)} aria-hidden />}
       </div>
       <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
@@ -60,6 +69,7 @@ export function StatTile({ label, value, hint, icon: Icon, loading, tone }: {
       )}
     </Card>
   );
+  return to ? <Link to={to} className="group block rounded-xl">{tile}</Link> : tile;
 }
 
 export function EmptyState({ icon: Icon, title, children, action, className, heading: Heading = "h3" }: {

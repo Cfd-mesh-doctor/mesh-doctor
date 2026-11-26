@@ -675,3 +675,17 @@ test("on a phone a case's results lead with its numbers: all four on the first s
   await expect(page.getByLabel("From (iteration)")).toBeFocused();
   await expect(page.getByLabel("From (iteration)")).toBeInViewport();
 });
+
+test("on a phone the Overview's tiles lead to their screens, as a newcomer taps one", async ({ page }) => {
+  // each by its number, so the tap waits for its list: Active jobs leads to every job until the demo's running one is
+  // listed
+  for (const [tile, path, heading] of [
+    [/^Solved cases\s*\d/, "/demo/results", "Results"], [/^Picture sets\s*\d/, "/demo/pictures", "Pictures"],
+    [/^Source cases\s*\d/, "/demo/cases", "Cases"], [/^Active jobs\s*1/, "/demo/jobs?show=active", "Jobs"],
+  ] as const) {
+    await page.goto("/demo");
+    await page.getByRole("link", { name: tile }).tap();
+    await expect(page).toHaveURL(new RegExp(`${path.replace("?", "\\?")}$`));
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  }
+});
