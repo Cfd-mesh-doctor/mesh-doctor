@@ -79,7 +79,7 @@ describe("Try it on the Ahmed body", () => {
     const user = userEvent.setup();
     page({ made: true });
     expect(await screen.findByText("2 of 6 done")).toBeInTheDocument();
-    expect(step("Make a coarse Ahmed case")).toHaveTextContent("ahmed-coarse, made from the Ahmed body template: about 478,901 cells");
+    expect(step("Make a coarse Ahmed case")).toHaveTextContent("ahmed-coarse, made from the Ahmed body template: 478,901 cells");
     // its name kept whole on a line, with the comma after it (InlineCode)
     const made = within(step("Make a coarse Ahmed case")).getByText("ahmed-coarse", { selector: "code" });
     expect(made.parentElement).toHaveClass("code-box");

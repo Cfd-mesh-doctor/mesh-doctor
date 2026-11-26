@@ -489,7 +489,7 @@ function CopyForm({ source: asked, onDone }: { source?: string; onDone: () => vo
                 aria-describedby={`${id}-case-hint`}>
                 {yours.map((n) => {
                   const size = s.cases.data?.cells?.[n];
-                  return <option key={n} value={n}>{size ? `${n} (about ${formatInt(size)} cells)` : n}</option>;
+                  return <option key={n} value={n}>{size ? `${n} (${formatInt(size)} cells)` : n}</option>;
                 })}
               </select>
               <p id={`${id}-case-hint`} className="text-xs text-muted-foreground">

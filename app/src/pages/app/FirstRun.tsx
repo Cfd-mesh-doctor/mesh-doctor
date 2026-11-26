@@ -87,7 +87,7 @@ export function FirstRun() {
       state: g.states.case,
       text: g.states.case === "done"
         ? <><InlineCode text={name} trail="," /> made from the Ahmed body template
-            {cells != null ? `: about ${formatInt(cells)} cells` : ""}. It's on the{" "}
+            {cells != null ? `: ${formatInt(cells)} cells` : ""}. It's on the{" "}
             <Link to={to("/cases")} className={LINK}>Cases screen</Link> too.</>
         : g.states.case === "running"
           ? <>The engine copies the template and meshes it, a minute or two. Its progress is on the {jobsScreen}.</>

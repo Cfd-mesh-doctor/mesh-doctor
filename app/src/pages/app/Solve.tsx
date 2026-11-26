@@ -288,7 +288,7 @@ function runLine(row: RunRow, cells: number | null | undefined, templates: reado
   const { run, shown } = row;
   const now = current(run, shown);
   const from = madeFrom(row.made, templates);
-  const made = [from && from.charAt(0).toUpperCase() + from.slice(1), cells != null && `about ${formatInt(cells)} cells`]
+  const made = [from && from.charAt(0).toUpperCase() + from.slice(1), cells != null && `${formatInt(cells)} cells`]
     .filter((x): x is string => typeof x === "string").join(", ");
   const transient = isTransient(run) || row.made?.transientOf != null;
   const at = (n: number) => atText(n, transient);

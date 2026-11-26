@@ -203,7 +203,7 @@ describe("the Solve screen's runs", () => {
     expect(items.map((i) => i.textContent)).toEqual([
       "aSolvingSolving (foamRun) · iteration 120 of 200",
       expect.stringMatching(/^bStoppedStopped at iteration 150, (about )?1 hour ago$/),
-      "cNot solvedMade from the ahmed-body template, about 480,000 cells Solve…",
+      "cNot solvedMade from the ahmed-body template, 480,000 cells Solve…",
     ]);
     expect(list.getByRole("link", { name: "a" })).toHaveAttribute("href", "/app/solve/a");
     expect(list.getByRole("link", { name: "b" })).toHaveAttribute("href", "/app/solve/b");
@@ -269,11 +269,11 @@ describe("solving a copy of a case you made", () => {
   it("picks one of yours, suggests a free name for the copy, and starts the job that makes it and solves it", async () => {
     const user = userEvent.setup();
     const { posted, router } = solvePage({ made: { "mine-run": { copyOf: "mine" } } });
-    expect(await screen.findByText("A copy of mine, about 480,000 cells")).toBeInTheDocument();
+    expect(await screen.findByText("A copy of mine, 480,000 cells")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Solve a case you made…" }));
     expect(dialog().getByRole("heading", { name: "Solve a copy of a case you made" })).toBeInTheDocument();
     const which = dialog().getByRole("combobox", { name: "Case" });
-    expect(within(which).getAllByRole("option").map((o) => o.textContent)).toEqual(["mine (about 480,000 cells)"]);
+    expect(within(which).getAllByRole("option").map((o) => o.textContent)).toEqual(["mine (480,000 cells)"]);
     const name = dialog().getByRole("textbox", { name: "Name of the copy" });
     expect(name).toHaveValue("mine-run-2");                                 // mine-run is taken: the copy before
     await user.clear(name);
