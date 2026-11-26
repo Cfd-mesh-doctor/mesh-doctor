@@ -662,7 +662,7 @@ test("on a phone a case's results lead with its numbers: all four on the first s
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/demo/results/ahmed-25-coarse");
     await expect(page.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)")).toBeInViewport();
-    // the total group's drag, lift, L/D (by its hint: the forces table has an L/D too) and CdA
+    // the total group's drag, lift, L/D (by its hint: each force group's card has an L/D too) and CdA
     for (const text of ["16.12 N", "16.07 N", "Lift over drag", "0.01672 m²"]) {
       await expect(page.getByText(text, { exact: true }), `${text} at ${width} px`).toBeInViewport();
     }
@@ -674,6 +674,47 @@ test("on a phone a case's results lead with its numbers: all four on the first s
   await page.getByRole("button", { name: "Change the window" }).click();
   await expect(page.getByLabel("From (iteration)")).toBeFocused();
   await expect(page.getByLabel("From (iteration)")).toBeInViewport();
+});
+
+test("on a phone a case's forces and coefficients are a card per force group, and its residuals fit: every number in sight", async ({ page }) => {
+  // the device's own width, then the smallest phones'. Their tables there broke a group's patches mid-word
+  // ("ahmedGrou", "p") and scrolled sideways, L/D and Cl out of sight.
+  for (const width of [page.viewportSize()?.width ?? 412, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/demo/results/ahmed-25-coarse");
+    for (const [title, labels] of [
+      ["Forces", ["Drag (N)", "Lift (N)", "Drag drift", "Lift drift", "L/D"]],
+      ["Coefficients", ["CdA (m²)", "ClA (m²)", "Cd", "Cl", "Aref (m²)"]],
+    ] as const) {
+      const card = page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+      const groups = card.getByRole("listitem");
+      await expect(groups, `${title} at ${width} px`).toHaveCount(2);
+      await expect(card.getByRole("table")).toHaveCount(0);
+      const first = groups.first();
+      // its name and its patches each on one line
+      for (const [text, line] of [["forceCoeffs", 24], ["ahmedGroup", 20]] as const) {
+        const box = await first.getByText(text, { exact: true }).boundingBox();
+        expect(box && box.height < line, `${title}: ${text} on one line at ${width} px`).toBe(true);
+      }
+      // its numbers two by two, the drag's on the left: every label in the card, and no number cut short
+      const edge = await card.boundingBox();
+      const boxes = await Promise.all(labels.map((label) => first.getByText(label, { exact: true }).boundingBox()));
+      boxes.forEach((b, i) => {
+        expect(b && edge && b.x >= edge.x && b.x + b.width <= edge.x + edge.width, `${title}: ${labels[i]} in its card at ${width} px`).toBe(true);
+      });
+      const [a, b] = boxes;
+      expect(a && b && Math.abs(a.y - b.y) < 1 && b.x > a.x + a.width, `${title}: ${labels[0]} and ${labels[1]} side by side`).toBe(true);
+      const cut = await card.locator("dd").evaluateAll((dds) => dds.filter((d) => d.scrollWidth > d.clientWidth).map((d) => d.textContent));
+      expect(cut, `${title}'s numbers cut short at ${width} px`).toEqual([]);
+    }
+    // its residuals stay a table, without First on a phone: how far each fell in its card, not past its edge
+    const residuals = page.locator("section").filter({ has: page.getByRole("heading", { name: "Residuals", exact: true }) });
+    await expect(residuals.getByRole("columnheader", { name: "First" })).toBeHidden();
+    const [card, fell] = [await residuals.boundingBox(), await residuals.getByRole("cell", { name: /orders$/ }).first().boundingBox()];
+    expect(card && fell && fell.x + fell.width <= card.x + card.width, `a residual's fall in its card at ${width} px`).toBe(true);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `wider than a ${width} px screen`).toBeLessThanOrEqual(1);
+  }
 });
 
 test("on a phone the Overview's tiles lead to their screens, as a newcomer taps one", async ({ page }) => {

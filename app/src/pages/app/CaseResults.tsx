@@ -8,12 +8,13 @@
 // coefficients, and how far its residuals fell. While another window is being averaged, the last one's numbers stay,
 // dimmed. Compare… opens the Compare screen with this case as a, to pick the case to compare it with; Its run opens
 // the page of its solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads
-// here.
+// here. On a phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are,
+// and its residuals a table without First.
 import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
-import { CamelCaseName, EmptyState, PageHeader, StatTile } from "@/components/shared/page";
+import { CamelCaseName, EmptyState, Field, PageHeader, StatTile } from "@/components/shared/page";
 import { JudgeBadge } from "@/components/shared/badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import { asEngineError } from "@/engine/errors";
 import { useCaseResults, useRuns } from "@/engine/hooks";
 import type { CaseResults, ResultForce, ResultsWindow } from "@/engine/types";
 import { formatCellCount, formatNumber, formatRelative } from "@/lib/format";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { comparePagePath } from "./compareView";
@@ -165,6 +167,12 @@ function WindowCard({ id, name, doc, w }: { id: string; name: string; doc: CaseR
   );
 }
 
+/** A force's drift: a warning when it counts (over 1 %, of a force large enough to judge), else plain. */
+function Drift({ f, doc }: { f: ResultForce | null; doc: CaseResults }) {
+  return driftWarns(f, doc) ? <DriftBadge drift={f?.drift ?? null} />
+    : <span className="text-[13px] tabular-nums text-muted-foreground">{driftText(f?.drift)}</span>;
+}
+
 /** A force's three cells: its mean ± how sure it is, its standard deviation (from md) and its drift. */
 function ForceCells({ f, doc }: { f: ResultForce | null; doc: CaseResults }) {
   return (
@@ -174,17 +182,16 @@ function ForceCells({ f, doc }: { f: ResultForce | null; doc: CaseResults }) {
         <div className="text-xs text-muted-foreground">{plusMinus(f)}</div>
       </TD>
       <TD className="hidden text-right tabular-nums text-muted-foreground md:table-cell">{formatNumber(f?.sd, 3)}</TD>
-      <TD className="text-right">
-        {driftWarns(f, doc) ? <DriftBadge drift={f?.drift ?? null} />
-          : <span className="text-[13px] tabular-nums text-muted-foreground">{driftText(f?.drift)}</span>}
-      </TD>
+      <TD className="text-right"><Drift f={f} doc={doc} /></TD>
     </>
   );
 }
 
 const patchesText = (p: string[] | null) => (p ? p.join(", ") : "its patches aren't named in system/");
 
-function GroupName({ g }: { g: CaseResults["groups"][number] }) {
+type Group = CaseResults["groups"][number];
+
+function GroupName({ g }: { g: Group }) {
   return (
     <TD>
       <span className="font-medium wrap-anywhere"><CamelCaseName name={g.name} /></span>
@@ -194,8 +201,43 @@ function GroupName({ g }: { g: CaseResults["groups"][number] }) {
   );
 }
 
+/**
+ * On a phone, each force group a card: its name and patches across the card's width, then its numbers two by two
+ * (`fields`), as the Results list's cases are. Their tables there gave a group's name about 70 px, so its patches broke
+ * mid-word ("ahmedGrou", "p"), and scrolled sideways by 90 px at 412 px and 182 at 320, with L/D and Cl out of sight.
+ */
+function GroupCards({ doc, fields }: { doc: CaseResults; fields: (g: Group) => ReactNode }) {
+  return (
+    <ul className="divide-y divide-border border-t border-border">
+      {doc.groups.map((g) => (
+        <li key={g.name} className="px-5 py-3.5">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 text-sm font-medium wrap-break-word"><CamelCaseName name={g.name} /></span>
+            {g.total && <Badge tone="primary">Total</Badge>}
+          </div>
+          <div className="text-xs text-muted-foreground wrap-break-word">{patchesText(g.patches)}</div>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">{fields(g)}</dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A force's mean with how sure it is, as the Results list's cards give it: "16.12 ± 0.0097". */
+function Mean({ f }: { f: ResultForce | null }) {
+  return (
+    <>
+      <span className="tabular-nums">{newtons(f)}</span>{" "}
+      <span className="text-xs text-muted-foreground">{plusMinus(f)}</span>
+    </>
+  );
+}
+
+const num = (x: number | null) => <span className="tabular-nums">{formatNumber(x)}</span>;
+
 function ForcesCard({ doc }: { doc: CaseResults }) {
   const word = verticalWord(doc);
+  const phone = usePhone();
   return (
     <Card className="mb-4">
       <CardHeader>
@@ -203,41 +245,56 @@ function ForcesCard({ doc }: { doc: CaseResults }) {
           <CardTitle>Forces</CardTitle>
           <CardDescription>
             Each force group&apos;s mean over the window, in N, ± how sure it is (the 95 % interval of 5 batch means,
-            from 25 values), its standard deviation, and its drift: how far it changed between the window&apos;s two
-            halves.
+            from 25 values), {phone ? "and" : "its standard deviation, and"} its drift: how far it changed between the
+            window&apos;s two halves.
           </CardDescription>
         </div>
       </CardHeader>
-      <Table>
-        <THead>
-          <TR className="hover:bg-transparent">
-            <TH>Force group</TH>
-            <TH className="text-right">Drag (N)</TH>
-            <TH className="hidden text-right md:table-cell">sd</TH>
-            <TH className="text-right">Drift</TH>
-            <TH className="text-right">{word} (N)</TH>
-            <TH className="hidden text-right md:table-cell">sd</TH>
-            <TH className="text-right">Drift</TH>
-            <TH className="text-right">L/D</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {doc.groups.map((g) => (
-            <TR key={g.name}>
-              <GroupName g={g} />
-              <ForceCells f={g.drag} doc={doc} />
-              <ForceCells f={g.vertical} doc={doc} />
-              <TD className="text-right tabular-nums">{formatNumber(g.LD, 3)}</TD>
+      {/* On a phone, the drag's numbers on the left and the downforce's or lift's on the right; the standard deviation
+          shows from md, as in the table. */}
+      {phone ? (
+        <GroupCards doc={doc} fields={(g) => (
+          <>
+            <Field label="Drag (N)"><Mean f={g.drag} /></Field>
+            <Field label={`${word} (N)`}><Mean f={g.vertical} /></Field>
+            <Field label="Drag drift"><Drift f={g.drag} doc={doc} /></Field>
+            <Field label={`${word} drift`}><Drift f={g.vertical} doc={doc} /></Field>
+            <Field label="L/D"><span className="tabular-nums">{formatNumber(g.LD, 3)}</span></Field>
+          </>
+        )} />
+      ) : (
+        <Table>
+          <THead>
+            <TR className="hover:bg-transparent">
+              <TH>Force group</TH>
+              <TH className="text-right">Drag (N)</TH>
+              <TH className="hidden text-right md:table-cell">sd</TH>
+              <TH className="text-right">Drift</TH>
+              <TH className="text-right">{word} (N)</TH>
+              <TH className="hidden text-right md:table-cell">sd</TH>
+              <TH className="text-right">Drift</TH>
+              <TH className="text-right">L/D</TH>
             </TR>
-          ))}
-        </TBody>
-      </Table>
+          </THead>
+          <TBody>
+            {doc.groups.map((g) => (
+              <TR key={g.name}>
+                <GroupName g={g} />
+                <ForceCells f={g.drag} doc={doc} />
+                <ForceCells f={g.vertical} doc={doc} />
+                <TD className="text-right tabular-nums">{formatNumber(g.LD, 3)}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
     </Card>
   );
 }
 
 function CoefficientsCard({ doc }: { doc: CaseResults }) {
   const word = verticalWord(doc);
+  const phone = usePhone();
   const q = doc.q == null
     ? "Without its freestream speed (0/U) and density (rhoInf), CdA and ClA can't be worked out."
     : `CdA and ClA are each force over q, ½ ρ U² = ${formatNumber(doc.q)} Pa (ρ ${formatNumber(doc.rho)} kg/m³, `
@@ -253,30 +310,43 @@ function CoefficientsCard({ doc }: { doc: CaseResults }) {
           </CardDescription>
         </div>
       </CardHeader>
-      <Table>
-        <THead>
-          <TR className="hover:bg-transparent">
-            <TH>Force group</TH>
-            <TH className="text-right">CdA (m²)</TH>
-            <TH className="text-right">ClA (m²)</TH>
-            <TH className="hidden text-right sm:table-cell">Aref (m²)</TH>
-            <TH className="text-right">Cd</TH>
-            <TH className="text-right">Cl</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {doc.groups.map((g) => (
-            <TR key={g.name}>
-              <GroupName g={g} />
-              <TD className="text-right tabular-nums">{formatNumber(g.CdA)}</TD>
-              <TD className="text-right tabular-nums">{formatNumber(g.ClA)}</TD>
-              <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(g.Aref)}</TD>
-              <TD className="text-right tabular-nums">{formatNumber(g.Cd)}</TD>
-              <TD className="text-right tabular-nums">{formatNumber(g.Cl)}</TD>
+      {/* On a phone, the drag's on the left and the downforce's or lift's on the right, then the area they are over */}
+      {phone ? (
+        <GroupCards doc={doc} fields={(g) => (
+          <>
+            <Field label="CdA (m²)">{num(g.CdA)}</Field>
+            <Field label="ClA (m²)">{num(g.ClA)}</Field>
+            <Field label="Cd">{num(g.Cd)}</Field>
+            <Field label="Cl">{num(g.Cl)}</Field>
+            <Field label="Aref (m²)">{num(g.Aref)}</Field>
+          </>
+        )} />
+      ) : (
+        <Table>
+          <THead>
+            <TR className="hover:bg-transparent">
+              <TH>Force group</TH>
+              <TH className="text-right">CdA (m²)</TH>
+              <TH className="text-right">ClA (m²)</TH>
+              <TH className="hidden text-right sm:table-cell">Aref (m²)</TH>
+              <TH className="text-right">Cd</TH>
+              <TH className="text-right">Cl</TH>
             </TR>
-          ))}
-        </TBody>
-      </Table>
+          </THead>
+          <TBody>
+            {doc.groups.map((g) => (
+              <TR key={g.name}>
+                <GroupName g={g} />
+                <TD className="text-right tabular-nums">{formatNumber(g.CdA)}</TD>
+                <TD className="text-right tabular-nums">{formatNumber(g.ClA)}</TD>
+                <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(g.Aref)}</TD>
+                <TD className="text-right tabular-nums">{formatNumber(g.Cd)}</TD>
+                <TD className="text-right tabular-nums">{formatNumber(g.Cl)}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
     </Card>
   );
 }
@@ -298,8 +368,9 @@ function ResidualsCard({ doc }: { doc: CaseResults }) {
       <Table>
         <THead>
           <TR className="hover:bg-transparent">
+            {/* First from sm: on a phone the four columns were 48 px wider than a 320 px screen's card, Fell cut off */}
             <TH>Field</TH>
-            <TH className="text-right">First</TH>
+            <TH className="hidden text-right sm:table-cell">First</TH>
             <TH className="text-right">Final</TH>
             <TH className="text-right">Fell</TH>
           </TR>
@@ -308,7 +379,7 @@ function ResidualsCard({ doc }: { doc: CaseResults }) {
           {fields.map(([field, r]) => (
             <TR key={field}>
               <TD className="font-mono text-[13px]">{field}</TD>
-              <TD className="text-right tabular-nums">{formatNumber(r.first, 3)}</TD>
+              <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(r.first, 3)}</TD>
               <TD className="text-right tabular-nums">{formatNumber(r.final, 3)}</TD>
               <TD className="text-right tabular-nums whitespace-nowrap">{ordersText(r.orders)}</TD>
             </TR>

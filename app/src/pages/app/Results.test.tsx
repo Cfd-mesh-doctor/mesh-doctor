@@ -3,7 +3,7 @@
 // judge's window, the cases not averaged yet, and an engine too old to say; a case's page (GET /results/{case}), its
 // numbers first: what they are over, its headline numbers, its warnings under them, every force group's forces and
 // coefficients and its residuals, and another window asked for in its address, which the engine (or the demo, which
-// can't) answers.
+// can't) answers. On a phone, each case a card, and on a case's page each force group's forces and coefficients.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -216,6 +216,57 @@ describe("Results on a phone", () => {
     expect(card.getByText("Lift (N)").nextElementSibling).toHaveTextContent("16.07 ± 0.1");
     expect(card.getByText("L/D").nextElementSibling).toHaveTextContent("0.997");
     expect(card.getByText("Drift").nextElementSibling).toHaveTextContent("0.8 %");
+  });
+
+  it("shows each force group's forces and coefficients as a card: its name whole, its numbers two by two", async () => {
+    stubPhone();
+    const doc = results("car");
+    doc.groups[0]!.drag = force(16.1191, { drift: 0.02 }); // a drift over 1 % warns on a card too
+    page("car", engine({ docs: [doc] }));
+    const card = async (title: string) => (await screen.findByRole("heading", { name: title })).closest("section")!;
+    const groups = (c: HTMLElement) => within(c).getAllByRole("listitem");
+    const value = (li: HTMLElement, label: string) => within(li).getByText(label, { selector: "dt" }).nextElementSibling as HTMLElement;
+    const warns = (el: HTMLElement) => within(el).queryByTitle(/run it longer/) !== null;
+
+    // its forces: the drag's on the left and the lift's on the right, then L/D; the standard deviation from md, as in
+    // the table, so the words don't say it
+    const forces = await card("Forces");
+    expect(within(forces).queryByRole("table")).toBeNull();
+    expect(within(forces).getByText(/^Each force group's mean/)).toHaveTextContent(
+      "Each force group's mean over the window, in N, ± how sure it is (the 95 % interval of 5 batch means, from 25 values), and its drift: how far it changed between the window's two halves.");
+    const [total, mirrors] = groups(forces);
+    expect(within(total!).getByText("forceCoeffs")).toBeInTheDocument();
+    expect(within(total!).getByText("Total")).toBeInTheDocument();
+    expect(within(total!).getByText("body")).toBeInTheDocument();
+    expect(value(total!, "Drag (N)")).toHaveTextContent("16.12 ± 0.0097");
+    expect(value(total!, "Lift (N)")).toHaveTextContent("16.07 ± 0.1");
+    expect(value(total!, "Drag drift")).toHaveTextContent("2.0 %");
+    expect(warns(value(total!, "Drag drift"))).toBe(true);
+    expect(value(total!, "Lift drift")).toHaveTextContent("0.8 %");
+    expect(warns(value(total!, "Lift drift"))).toBe(false);
+    expect(value(total!, "L/D")).toHaveTextContent("0.997");
+    // the mirrors: no Total, and too small for their 30 % drift to warn of
+    expect(within(mirrors!).getByText("mirrorL, mirrorR")).toBeInTheDocument();
+    expect(within(mirrors!).queryByText("Total")).toBeNull();
+    expect(value(mirrors!, "Drag drift")).toHaveTextContent("30.0 %");
+    expect(warns(value(mirrors!, "Drag drift"))).toBe(false);
+
+    // its coefficients: the drag's on the left and the lift's on the right, then the area they are over
+    const coefficients = await card("Coefficients");
+    expect(within(coefficients).queryByRole("table")).toBeNull();
+    const [totalC, mirrorsC] = groups(coefficients);
+    expect(within(totalC!).getByText("forceCoeffs")).toBeInTheDocument();
+    expect(value(totalC!, "CdA (m²)")).toHaveTextContent("0.01672");
+    expect(value(totalC!, "ClA (m²)")).toHaveTextContent("0.01667");
+    expect(value(totalC!, "Cd")).toHaveTextContent("0.2986");
+    expect(value(totalC!, "Cl")).toHaveTextContent("0.2976");
+    expect(value(totalC!, "Aref (m²)")).toHaveTextContent("0.056");
+    expect(value(mirrorsC!, "Cd")).toHaveTextContent("–"); // no forceCoeffs covers them
+    // its residuals stay a table: on a phone without First (from sm), so Fell fits a 320 px screen
+    const residuals = within(await card("Residuals"));
+    expect(residuals.getByRole("table")).toBeInTheDocument();
+    expect(residuals.getByRole("columnheader", { name: "First" })).toHaveClass("hidden", "sm:table-cell");
+    expect(residuals.getByText("1.9 orders")).toBeInTheDocument();
   });
 });
 
