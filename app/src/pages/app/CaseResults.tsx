@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A solved case's results (GET /results/{case}, API 1.23): its total group's drag, downforce or lift, L/D and CdA over
-// the averaging window, with how sure each mean is and how far it still drifts; the window, the judge's unless the
-// address asks for another (?from=&to=), with the judge's verdict; every force group's forces and coefficients, and
-// how far its residuals fell. Plain warnings come first. Its force charts (ForceCharts.tsx, API 1.24) show a group's
-// forces over the whole run with the window shaded: dragging its edges, or moving them with the arrow keys, asks for
-// another, as From and To do. While another window is being averaged, the last one's numbers stay, dimmed. Compare…
-// opens the Compare screen with this case as a, to pick the case to compare it with; Its run opens the page of its
-// solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads here.
+// A solved case's results (GET /results/{case}, API 1.23), its numbers first: the window they are averaged over (the
+// judge's, unless the address asks for another: ?from=&to=) and the judge's verdict; its total group's drag, downforce
+// or lift, L/D and CdA, with how sure each mean is and how far it still drifts; its plain warnings, under the numbers
+// they concern; every force group's forces. Then its force charts (ForceCharts.tsx, API 1.24), a group's forces over
+// the whole run with the window shaded: dragging its edges, or moving them with the arrow keys, asks for another, as
+// the Averaging window's From and To under them do (Change the window, by the numbers, goes there); then every group's
+// coefficients, and how far its residuals fell. While another window is being averaged, the last one's numbers stay,
+// dimmed. Compare… opens the Compare screen with this case as a, to pick the case to compare it with; Its run opens
+// the page of its solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads
+// here.
 import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -55,16 +57,35 @@ function Warnings({ warnings }: { warnings: string[] }) {
   );
 }
 
-/** The total group's numbers: its drag and vertical force with how sure each is and its drift, L/D and CdA. */
+/** What its numbers are averaged over, before them: the window in words, and the judge's verdict on the run. Change
+ * the window goes to the Averaging window's From, under the charts. */
+function Over({ doc, onChange }: { doc: CaseResults; onChange: () => void }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 text-[13px] text-muted-foreground">
+      <p>
+        {windowText(doc)}{" "}
+        <button type="button" onClick={onChange} className={cn(LINK, "whitespace-nowrap")}>Change the window</button>
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        The judge&apos;s verdict <JudgeBadge verdict={doc.verdict} why />
+      </div>
+    </div>
+  );
+}
+
+/** The total group's numbers: its drag and vertical force with how sure each is and its drift, L/D and CdA; two by
+ * two on a phone, as the Overview's, so all four are on its first screen. */
 function Headline({ doc }: { doc: CaseResults }) {
   const g = totalGroup(doc);
   const word = verticalWord(doc);
+  // each part whole on a line, so a narrow tile breaks between them: "± 0.0097 N ·", "drift 0.1 %"
+  const whole = (s: string) => s.replace(/ /g, "\u00a0");
   const sure = (f: ResultForce | null | undefined) =>
-    [plusMinus(f) && `${plusMinus(f)} N`, f?.drift != null && `drift ${driftText(f.drift)}`]
+    [plusMinus(f) && whole(`${plusMinus(f)} N`), f?.drift != null && whole(`drift ${driftText(f.drift)}`)]
       .filter((x): x is string => typeof x === "string" && x !== "").join(" · ") || undefined;
   const warn = (f: ResultForce | null | undefined) => driftWarns(f, doc);
   return (
-    <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <StatTile label="Drag" value={N(g?.drag)} hint={sure(g?.drag)}
         tone={warn(g?.drag) ? "warning" : undefined} icon={warn(g?.drag) ? TriangleAlert : undefined} />
       <StatTile label={word} value={N(g?.vertical)} hint={sure(g?.vertical)}
@@ -76,10 +97,10 @@ function Headline({ doc }: { doc: CaseResults }) {
   );
 }
 
-/** The window: the one the numbers are over, in words, with the judge's verdict; From and To ask for another (the
- * address keeps it), and The judge's window goes back. */
-function WindowCard({ name, doc, w }: { name: string; doc: CaseResults | undefined; w: ResultsWindow }) {
-  const id = useId();
+/** The window's form: From and To ask for another window (the address keeps it), and The judge's window goes back.
+ * The window the numbers are over, and the judge's verdict, are said by the numbers (Over). `id` starts its fields'
+ * ids: From's is `${id}-from`, for Change the window. */
+function WindowCard({ id, name, doc, w }: { id: string; name: string; doc: CaseResults | undefined; w: ResultsWindow }) {
   const to = useAppPath();
   const navigate = useNavigate();
   const [from, setFrom] = useState(w.from == null ? "" : String(w.from));
@@ -116,16 +137,15 @@ function WindowCard({ name, doc, w }: { name: string; doc: CaseResults | undefin
 
   return (
     <Card className="mb-4">
-      <CardHeader className="flex-wrap">
+      <CardHeader>
         <div>
           <CardTitle>Averaging window</CardTitle>
-          <CardDescription>{doc ? windowText(doc) : "Pick the iterations or times to average its forces over."}</CardDescription>
+          <CardDescription>
+            {doc ? `To average its forces over other ${doc.transient ? "times" : "iterations"}, type From and To, or `
+              + "drag the edges of the shaded part on the charts above."
+              : "Pick the iterations or times to average its forces over."}
+          </CardDescription>
         </div>
-        {doc && (
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-            The judge&apos;s verdict <JudgeBadge verdict={doc.verdict} why />
-          </div>
-        )}
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} noValidate aria-label="Averaging window" className="flex flex-wrap items-end gap-3">
@@ -334,6 +354,15 @@ export function CaseResultsPage() {
   const e = q.isError ? asEngineError(q.error) : null;
   const runs = useRuns(false);
   const solved = runs.data?.items.some((r) => r.name === name) ?? false;
+  const formId = useId();
+
+  // Change the window: the Averaging window's From in sight and focused, to type another start in.
+  function changeWindow() {
+    const from = document.getElementById(`${formId}-from`);
+    if (!from) return;
+    from.focus({ preventScroll: true });
+    from.scrollIntoView({ block: "center" });
+  }
 
   const sub = [
     "Results",
@@ -364,7 +393,7 @@ export function CaseResultsPage() {
     />
   );
   // The form starts again from the address's window when it changes (Back, or The judge's window).
-  const windowCard = <WindowCard key={`${w.from}:${w.to}`} name={name} doc={doc} w={w} />;
+  const windowCard = <WindowCard key={`${w.from}:${w.to}`} id={formId} name={name} doc={doc} w={w} />;
   // The charts' window is the address's as soon as it changes, while the numbers for it are still being averaged.
   const charts = (
     <ForceCharts name={name} window={chartWindow(w, doc)}
@@ -416,12 +445,16 @@ export function CaseResultsPage() {
       {q.isError && (
         <ErrorPanel compact className="mb-4" error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} />
       )}
-      {doc.warnings.length > 0 && <Warnings warnings={doc.warnings} />}
-      {windowCard}
-      <Dim busy={q.isPlaceholderData}><Headline doc={doc} /></Dim>
-      {charts}
+      {/* its numbers first, and what they are over; the warnings under them; the window's form under the charts */}
       <Dim busy={q.isPlaceholderData}>
-        <ForcesCard doc={doc} />
+        <Over doc={doc} onChange={changeWindow} />
+        <Headline doc={doc} />
+      </Dim>
+      {doc.warnings.length > 0 && <Warnings warnings={doc.warnings} />}
+      <Dim busy={q.isPlaceholderData}><ForcesCard doc={doc} /></Dim>
+      {charts}
+      {windowCard}
+      <Dim busy={q.isPlaceholderData}>
         <CoefficientsCard doc={doc} />
         <ResidualsCard doc={doc} />
       </Dim>

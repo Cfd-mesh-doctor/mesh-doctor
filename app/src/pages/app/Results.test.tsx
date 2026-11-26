@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Results screen (GET /results, API 1.23): each case's drag, downforce or lift, L/D, verdict and drift over the
-// judge's window, the cases not averaged yet, and an engine too old to say; a case's page (GET /results/{case}) with
-// its headline numbers, warnings, every force group's forces and coefficients and its residuals, and another window
-// asked for in its address, which the engine (or the demo, which can't) answers.
+// judge's window, the cases not averaged yet, and an engine too old to say; a case's page (GET /results/{case}), its
+// numbers first: what they are over, its headline numbers, its warnings under them, every force group's forces and
+// coefficients and its residuals, and another window asked for in its address, which the engine (or the demo, which
+// can't) answers.
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -250,7 +251,44 @@ describe("a case's results", () => {
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
   });
 
-  it("says its warnings first, and marks a drift over 1 %", async () => {
+  it("leads with its numbers, and what they are over; its warnings under them; the window's form under its charts", async () => {
+    const user = userEvent.setup();
+    const scrolled: Element[] = []; // jsdom has no scrolling: note what would have scrolled into view
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value(this: Element) { scrolled.push(this); },
+    });
+    try {
+      page("car", engine({ docs: [results("car", { warnings: ["Its mesh has a symmetry plane (symmetry): if it is half a model, double its forces."] })] }));
+      const drag = await screen.findByText("16.12 N");
+      const chart = await screen.findByRole("img", { name: "Drag of forceCoeffs over the run, in N" });
+      const order = [
+        screen.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)"),
+        screen.getByText("Converged"),
+        drag,
+        screen.getByRole("note"),
+        screen.getByRole("columnheader", { name: "Drag (N)" }), // every group's forces
+        chart,
+        screen.getByRole("form", { name: "Averaging window" }),
+        screen.getByRole("columnheader", { name: "CdA (m²)" }), // every group's coefficients
+      ];
+      order.slice(1).forEach((el, i) => {
+        expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING, `${i + 1} after ${i}`).toBeTruthy();
+      });
+      // the window's form says how to ask for another, not again which it is
+      expect(screen.getByText("To average its forces over other iterations, type From and To, or drag the edges of the shaded part on the charts above.")).toBeInTheDocument();
+
+      // Change the window, by the numbers: the window's From in sight, and focused to type in
+      await user.click(screen.getByRole("button", { name: "Change the window" }));
+      const from = screen.getByLabelText("From (iteration)");
+      expect(from).toHaveFocus();
+      expect(scrolled).toEqual([from]);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("says its warnings under its numbers, and marks a drift over 1 %", async () => {
     const doc = results("car", { warnings: ["Still drifting over the window (over 1 % between its two halves): forceCoeffs drag 2.0 %. Run longer before comparing these with another run."] });
     doc.groups[0]!.drag = force(16.1, { drift: 0.02 });
     page("car", engine({ docs: [doc] }));

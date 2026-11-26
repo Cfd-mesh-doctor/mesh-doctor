@@ -655,3 +655,23 @@ test("on a phone the tour's Solve step keeps New case in view, above the tour, a
     expect(was && now && tour && was.y === now.y && now.y >= 56 && now.y < tour.y).toBe(true);
   }).toPass({ timeout: 5000 });
 });
+
+test("on a phone a case's results lead with its numbers: all four on the first screen, the window's form further down", async ({ page }) => {
+  // the device's own width, then the smallest phones'
+  for (const width of [page.viewportSize()?.width ?? 412, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/demo/results/ahmed-25-coarse");
+    await expect(page.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)")).toBeInViewport();
+    // the total group's drag, lift, L/D (by its hint: the forces table has an L/D too) and CdA
+    for (const text of ["16.12 N", "16.07 N", "Lift over drag", "0.01672 m²"]) {
+      await expect(page.getByText(text, { exact: true }), `${text} at ${width} px`).toBeInViewport();
+    }
+    await expect(page.getByRole("form", { name: "Averaging window" })).not.toBeInViewport();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `wider than a ${width} px screen`).toBeLessThanOrEqual(1);
+  }
+  // Change the window, by the numbers, brings the window's From into view, to type in
+  await page.getByRole("button", { name: "Change the window" }).click();
+  await expect(page.getByLabel("From (iteration)")).toBeFocused();
+  await expect(page.getByLabel("From (iteration)")).toBeInViewport();
+});
