@@ -90,9 +90,15 @@ describe("Try it on the Ahmed body", () => {
 
   it("reads the judge's verdict on the solve, then repairs a copy of the case", async () => {
     const user = userEvent.setup();
-    page({ made: true, runs: [RUN], judge: "not converged yet" });
+    page({ made: true, runs: [RUN], judge: "not converged (plateau/oscillation)" });
     expect(await screen.findByText("4 of 6 done")).toBeInTheDocument();
-    expect(step("Read the judge's verdict")).toHaveTextContent("The judge says not converged yet.");
+    // the verdict as Results and a case's results give it: a badge, and why after it, not the engine's own words
+    const judged = within(step("Read the judge's verdict"));
+    expect(judged.getByText(/^The judge.s verdict/)).toBeInTheDocument();
+    expect(judged.getByText("Not converged")).toBeInTheDocument();
+    expect(judged.getByText("plateau/oscillation")).toBeInTheDocument();
+    expect(step("Read the judge's verdict")).not.toHaveTextContent("not converged (plateau/oscillation)");
+    expect(step("Read the judge's verdict")).toHaveTextContent(/Its page shows why; if it hasn.t converged yet/);
     expect(within(step("Solve it, to iteration 1,000")).getByRole("link", { name: "its page" }))
       .toHaveAttribute("href", "/app/solve/ahmed-coarse");
     await user.click(screen.getByRole("button", { name: "Repair a copy…" }));

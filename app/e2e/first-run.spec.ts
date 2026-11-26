@@ -44,7 +44,7 @@ test("a solved Ahmed case is judged, then a copy of it repaired", async ({ page 
   await pair(page);
   await page.goto("/app/first-run");
   await expect(page.getByText("4 of 6 done")).toBeVisible();
-  await expect(step(page, "Read the judge's verdict")).toContainText("The judge says converged.");
+  await expect(step(page, "Read the judge's verdict")).toContainText("The judge's verdict Converged");
   await step(page, "Repair a copy of it").getByRole("button", { name: "Repair a copy…" }).click();
   await expect(page.getByRole("dialog").getByLabel("Case")).toHaveValue("ahmed-coarse");
 });

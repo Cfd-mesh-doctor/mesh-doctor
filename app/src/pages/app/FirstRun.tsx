@@ -6,6 +6,7 @@
 import { CircleAlert, FlaskConical, FolderPlus, Play, Wrench } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { JudgeBadge } from "@/components/shared/badges";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { PageHeader } from "@/components/shared/page";
@@ -111,8 +112,13 @@ export function FirstRun() {
       title: "Read the judge's verdict",
       state: g.states.judge,
       text: g.states.judge === "done"
-        ? <>The judge says {typeof verdict === "string" ? <strong>{verdict}</strong> : "it has judged it"}. Its page shows
-            why; if it hasn't converged yet, Continue there solves on from where it ended.</>
+        ? <>{typeof verdict === "string"
+              // as Results, a case's results and Compare give it: a badge, and why after it
+              ? <span className="my-1 flex flex-wrap items-center gap-2">
+                  The judge&apos;s verdict <JudgeBadge verdict={verdict} why />
+                </span>
+              : "The judge has judged it."}{" "}
+            Its page shows why; if it hasn't converged yet, Continue there solves on from where it ended.</>
         : g.states.judge === "next" && judge.isError
           ? <>The judge couldn't say: {asEngineError(judge.error).message}. See {runPage}.</>
           : g.states.judge === "next"
