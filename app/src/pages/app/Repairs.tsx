@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every repair run in the engine's workspace, newest first: its case, size, limits and verdict, its report once it
 // has finished, and the job of a run the engine is making; New repair starts one (StartRepair.tsx). The filter lives
-// in the address (?show=worse), so a reload or a link keeps it.
+// in the address (?show=worse), so a reload or a link keeps it, and counts each choice's runs once the list is in.
 import { FolderOpen, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -10,7 +10,7 @@ import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Segmented } from "@/components/ui/misc";
+import { CountLabel, Segmented } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath } from "@/engine/context";
 import { useJobs, useRepairs } from "@/engine/hooks";
@@ -65,19 +65,14 @@ export function Repairs() {
     }, { replace: true, preventScrollReset: true });
 
   const items = useMemo(() => newestFirst(repairs.data?.items ?? []), [repairs.data]);
+  // Each filter's count once the list is in: none while it loads or when it didn't load, so a 0 always means none.
   const counts = useMemo(() => {
+    if (!repairs.data) return null;
     const c: Record<RunFilter, number> = { all: items.length, improved: 0, unchanged: 0, worse: 0, unfinished: 0 };
     for (const r of items) c[runGroup(r)]++;
     return c;
-  }, [items]);
+  }, [repairs.data, items]);
   const shown = filter === "all" ? items : items.filter((r) => runGroup(r) === filter);
-
-  const label = (text: string, n: number) => (
-    <span className="inline-flex items-center gap-1.5">
-      {text}
-      <span className="text-[11px] text-muted-foreground tabular-nums">{n}</span>
-    </span>
-  );
 
   return (
     <>
@@ -113,11 +108,11 @@ export function Repairs() {
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: label("All", counts.all) },
-              { value: "improved", label: label("Improved", counts.improved) },
-              { value: "unchanged", label: label("Unchanged", counts.unchanged) },
-              { value: "worse", label: label("Worse", counts.worse) },
-              { value: "unfinished", label: label("Not finished", counts.unfinished) },
+              { value: "all", label: <CountLabel text="All" count={counts?.all} /> },
+              { value: "improved", label: <CountLabel text="Improved" count={counts?.improved} /> },
+              { value: "unchanged", label: <CountLabel text="Unchanged" count={counts?.unchanged} /> },
+              { value: "worse", label: <CountLabel text="Worse" count={counts?.worse} /> },
+              { value: "unfinished", label: <CountLabel text="Not finished" count={counts?.unfinished} /> },
             ]}
           />
         </div>

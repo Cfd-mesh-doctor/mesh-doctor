@@ -108,14 +108,17 @@ describe("the Repairs screen", () => {
   });
 });
 
-/** An engine of your own whose /repairs answer is given (null: it doesn't answer). */
-function ownEngine(repairs: RepairSummary[] | null) {
+/** An engine of your own whose /repairs answer is given (null: it doesn't answer; "slow": not yet). */
+function ownEngine(repairs: RepairSummary[] | null | "slow") {
   const transport: Transport = {
     kind: "engine",
     scope: "test",
     request: async <T,>(_method: string, route: string) => {
       const at = route.split("?")[0];
-      if (at === "/repairs" && repairs) return { items: repairs } as T;
+      if (at === "/repairs") {
+        if (repairs === "slow") return new Promise<T>(() => {}); // an answer that doesn't come
+        if (repairs) return { items: repairs } as T;
+      }
       if (at === "/jobs") return { items: [] } as T;
       throw new EngineError("unreachable", "nothing answered");
     },
@@ -134,6 +137,31 @@ describe("the Repairs screen before any run", () => {
     ownEngine(null);
     expect(await screen.findByRole("heading", { name: "The repair runs didn't load" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "No repair runs yet" })).toBeNull();
+  });
+});
+
+/** The filter's choices as they read: each one's name, and its count once there is one. */
+const choices = () => within(filter()).getAllByRole("radio").map((r) => r.textContent);
+const CHOICES = ["All", "Improved", "Unchanged", "Worse", "Not finished"];
+
+describe("the Repairs screen's filter", () => {
+  it("counts no runs while the list loads, rather than 0 of each", async () => {
+    ownEngine("slow");
+    expect(await screen.findByRole("radiogroup", { name: "Show repair runs" })).toBeInTheDocument();
+    expect(document.querySelector("[aria-busy]")).not.toBeNull(); // the list's placeholder: it is still loading
+    expect(choices()).toEqual(CHOICES);
+  });
+
+  it("counts none when the list didn't load", async () => {
+    ownEngine(null);
+    expect(await screen.findByRole("heading", { name: "The repair runs didn't load" })).toBeInTheDocument();
+    expect(choices()).toEqual(CHOICES);
+  });
+
+  it("counts a list once it is in, an empty one's 0s too, so a 0 always means none", async () => {
+    ownEngine([]);
+    expect(await screen.findByRole("heading", { name: "No repair runs yet" })).toBeInTheDocument();
+    expect(choices()).toEqual(CHOICES.map((c) => `${c}0`));
   });
 });
 

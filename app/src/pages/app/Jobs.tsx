@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every job on the engine: live progress while running, details, cancelling (after a confirmation), the report of a
 // finished repair's run, an A/B job's test page, a new case on Cases, a solve's or a transient plan's run page, and a
-// picture job's set of pictures. The filter lives in the address (?show=failed), so a reload or a link keeps it.
+// picture job's set of pictures. The filter lives in the address (?show=failed), so a reload or a link keeps it, and
+// counts each choice's jobs once the list is in.
 import { FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -15,7 +16,7 @@ import { Dot } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Progress, Segmented } from "@/components/ui/misc";
+import { CountLabel, Progress, Segmented } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { ACTIVE_POLL_MS, useCancelJob, useJobs } from "@/engine/hooks";
@@ -306,28 +307,23 @@ export function Jobs() {
   const phone = usePhone();
 
   const items = useMemo(() => jobs.data?.items ?? [], [jobs.data]);
+  // Each filter's count once the list is in: none while it loads or when it didn't load, so a 0 always means none.
   const counts = useMemo(() => {
+    if (!jobs.data) return null;
     const c: Record<Filter, number> = { all: items.length, active: 0, done: 0, failed: 0, cancelled: 0 };
     for (const j of items) {
       if (isActive(j.state)) c.active++;
       else c[j.state as Exclude<Filter, "all" | "active">]++;
     }
     return c;
-  }, [items]);
+  }, [jobs.data, items]);
   const shown = items.filter((j) => matches(filter, j.state));
   // Look the job up again on every refresh, so an open dialog shows live progress.
   const details = items.find((j) => j.id === detailsId) ?? null;
   // Open details have an address of their own, so the tab names the job too: a bookmark or history entry tells it apart.
   useTitle(details ? `${details.name} · Jobs` : "Jobs");
   const cancelling = items.find((j) => j.id === cancelId) ?? null;
-  const live = counts.active > 0;
-
-  const label = (text: string, n: number) => (
-    <span className="inline-flex items-center gap-1.5">
-      {text}
-      <span className="text-[11px] text-muted-foreground tabular-nums">{n}</span>
-    </span>
-  );
+  const live = (counts?.active ?? 0) > 0;
 
   return (
     <>
@@ -365,11 +361,11 @@ export function Jobs() {
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: label("All", counts.all) },
-              { value: "active", label: label("Active", counts.active) },
-              { value: "done", label: label("Done", counts.done) },
-              { value: "failed", label: label("Failed", counts.failed) },
-              { value: "cancelled", label: label("Cancelled", counts.cancelled) },
+              { value: "all", label: <CountLabel text="All" count={counts?.all} /> },
+              { value: "active", label: <CountLabel text="Active" count={counts?.active} /> },
+              { value: "done", label: <CountLabel text="Done" count={counts?.done} /> },
+              { value: "failed", label: <CountLabel text="Failed" count={counts?.failed} /> },
+              { value: "cancelled", label: <CountLabel text="Cancelled" count={counts?.cancelled} /> },
             ]}
           />
         </div>

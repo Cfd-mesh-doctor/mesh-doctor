@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Small pieces: progress bar, loading placeholder, text field, segmented control.
+// Small pieces: progress bar, loading placeholder, text field, segmented control and its choices' counts.
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -77,5 +77,16 @@ export function Segmented<T extends string>({ value, onChange, options, label, w
         </button>
       ))}
     </div>
+  );
+}
+
+/** A segmented control's choice with how many it has, as a filter's: no count until there is one to give (the list
+ * loading, or one that didn't load), so a 0 always means none. */
+export function CountLabel({ text, count }: { text: string; count?: number | null }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {text}
+      {count != null && <span className="text-[11px] text-muted-foreground tabular-nums">{count}</span>}
+    </span>
   );
 }

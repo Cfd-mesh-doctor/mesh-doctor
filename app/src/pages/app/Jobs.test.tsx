@@ -317,19 +317,47 @@ describe("the Jobs screen", () => {
 });
 
 /** Opens the Jobs screen of your own engine, paired, before any job has run on it (or with these jobs); null: its jobs
- * don't load. */
-function ownEngine(jobs: unknown[] | null = []) {
+ * don't load; "slow": they don't come. */
+function ownEngine(jobs: unknown[] | null | "slow" = []) {
   savePairing({ engine: "http://localhost:8765", key: "TestKey_0123456789abcdefghijklmnopqrstuvwxy", paired: "2026-11-22T12:00:00Z" });
   const transport: Transport = {
     kind: "engine",
     scope: "test",
     request: async <T,>(_method: string, route: string) => {
-      if (route.split("?")[0] === "/jobs" && jobs) return { items: jobs } as T;
+      if (route.split("?")[0] === "/jobs") {
+        if (jobs === "slow") return new Promise<T>(() => {}); // an answer that doesn't come
+        if (jobs) return { items: jobs } as T;
+      }
       throw new EngineError("unreachable", "nothing answered");
     },
   };
   return renderScreen(<Jobs />, { path: "/app/jobs", transport });
 }
+
+/** The filter's choices as they read: each one's name, and its count once there is one. */
+const choices = () => within(filter()).getAllByRole("radio").map((r) => r.textContent);
+const CHOICES = ["All", "Active", "Done", "Failed", "Cancelled"];
+
+describe("the Jobs screen's filter", () => {
+  it("counts no jobs while the list loads, rather than 0 of each", async () => {
+    ownEngine("slow");
+    expect(await screen.findByRole("radiogroup", { name: "Show jobs" })).toBeInTheDocument();
+    expect(document.querySelector("[aria-busy]")).not.toBeNull(); // the list's placeholder: it is still loading
+    expect(choices()).toEqual(CHOICES);
+  });
+
+  it("counts none when the list didn't load", async () => {
+    ownEngine(null);
+    expect(await screen.findByRole("heading", { name: "The jobs didn't load" })).toBeInTheDocument();
+    expect(choices()).toEqual(CHOICES);
+  });
+
+  it("counts a list once it is in, an empty one's 0s too, so a 0 always means none", async () => {
+    ownEngine();
+    expect(await screen.findByRole("heading", { name: "No jobs yet" })).toBeInTheDocument();
+    expect(choices()).toEqual(CHOICES.map((c) => `${c}0`));
+  });
+});
 
 describe("the Jobs screen before any job has run", () => {
   it("says where jobs start, and opens the engine's own dashboard in a new tab", async () => {
