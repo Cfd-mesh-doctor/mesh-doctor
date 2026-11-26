@@ -41,12 +41,12 @@ export function Estimator() {
 
   return (
     <>
+      {/* Where the memory and the cores come from is said once: in the Your case card, with their values. */}
       <PageHeader
         title="Size estimator"
         description={
           "Will a case fit in this computer's memory, how long will the solve take, and what would a cloud machine " +
-          "cost? Rough answers (±30\u00a0%) from measured runs. The memory and the cores come from " +
-          `${mode === "demo" ? "the demo's engine" : "your engine"}.`
+          "cost? Rough answers (±30\u00a0%) from measured runs."
         }
       />
       {machine.isPending ? (

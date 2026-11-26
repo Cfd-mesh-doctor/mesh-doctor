@@ -89,6 +89,7 @@ export function EstimateForm({ defaults, about, reset }: { defaults: EstimateInp
   // grid-cols-1, not the default: a wide table then scrolls inside its card instead of widening the page
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)]">
+      <AnswerLine input={input} result={result} />
       <Card>
         <CardHeader>
           <div>
@@ -145,6 +146,39 @@ export function EstimateForm({ defaults, about, reset }: { defaults: EstimateInp
         <Results input={input} result={result} />
       )}
     </div>
+  );
+}
+
+/**
+ * The answer in a line, above the fields where the answers come under them (below lg): on a phone they are two screens
+ * down, so this one follows what you type in sight of it. It says what the tiles say: whether the biggest step fits in
+ * the memory, and the solve's time here and on a cloud machine. Three lines' room, its text in the middle, so the
+ * fields under it stay put as it changes (under 375 px wide, the answer where the solve fits and its meshing doesn't
+ * takes a line more); from lg up, the answers are beside the fields and it isn't shown.
+ */
+function AnswerLine({ input: i, result: e }: { input: EstimateInput | null; result: ReturnType<typeof estimate> | null }) {
+  const box = "flex min-h-[5.375rem] flex-col justify-center px-4 py-3 text-sm text-pretty lg:hidden";
+  if (!i || !e) {
+    return (
+      <Card className={cn(box, "text-muted-foreground")}>
+        <p>Fill in every field with a number in range to see the estimate.</p>
+      </Card>
+    );
+  }
+  const here = duration(e.local.seconds);
+  const cloud = `${duration(e.cloud.seconds)} and ${money(e.cloud.cost)} on a cloud machine`;
+  const verdict = e.peak.fits ? `Fits in ${i.ram} GB.`
+    : e.local.fits ? `The solve fits in ${i.ram} GB, ${e.peak.label} doesn't.` : `Too big for ${i.ram} GB.`;
+  const times = !e.local.fits ? `About ${cloud}.`
+    : `${here.startsWith("under") ? "Under 1 min" : `About ${here}`} on this computer, or ${cloud}.`;
+  const Icon = e.peak.fits ? Check : TriangleAlert;
+  return (
+    <Card className={box}>
+      <div className="flex items-start gap-2.5">
+        <Icon className={cn("mt-0.5 size-4 shrink-0", e.peak.fits ? "text-success" : "text-danger")} aria-hidden />
+        <p><span className="font-semibold">{verdict}</span> {times}</p>
+      </div>
+    </Card>
   );
 }
 

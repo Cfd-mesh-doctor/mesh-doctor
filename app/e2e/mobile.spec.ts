@@ -734,3 +734,22 @@ test("on a phone a picture set leads with its pictures: the first on the first s
     expect(overflow, `wider than a ${width} px screen`).toBeLessThanOrEqual(1);
   }
 });
+
+test("on a phone the size estimator answers near the top, and follows what you type without moving the fields", async ({ page }) => {
+  // the device's own width, then the smallest phones'
+  for (const width of [page.viewportSize()?.width ?? 412, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/demo/estimate");
+    // the demo engine's computer: 25 GB and 8 cores
+    await expect(page.getByText("Fits in 25 GB.", { exact: true }), `at ${width} px`).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("About 1.6 h on this computer, or 3.3 h and $2.74 on a cloud machine.")).toBeInViewport({ ratio: 1 });
+    const cells = page.getByLabel("Mesh size");
+    const before = await cells.boundingBox();
+    await cells.fill("31.1");
+    await expect(page.getByText("Too big for 25 GB.", { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("About 19.0 h and $16 on a cloud machine.")).toBeInViewport({ ratio: 1 });
+    expect((await cells.boundingBox())?.y, "the field where it was").toBe(before?.y);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `wider than a ${width} px screen`).toBeLessThanOrEqual(1);
+  }
+});

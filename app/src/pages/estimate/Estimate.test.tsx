@@ -38,6 +38,34 @@ describe("Size estimator", () => {
     expect(screen.getByLabelText("Mesh size")).toHaveValue("5");
   });
 
+  it("answers in a line above the fields, as on a phone the answers are two screens down, and follows them", async () => {
+    renderScreen(<Estimate />, { path: "/estimate" });
+    const line = () => screen.getByText(/ on a cloud machine\.$|^Fill in every field/, { selector: "p:not([role])" });
+    const cells = screen.getByLabelText("Mesh size");
+    expect(line().compareDocumentPosition(cells) & Node.DOCUMENT_POSITION_FOLLOWING, "above the fields").toBeTruthy();
+    // the example: everything fits, so the time here and on a cloud machine
+    expect(line()).toHaveTextContent(/^Fits in 26 GB\. About 2\.2 h on this computer, or 3\.3 h and \$2\.74 on a cloud machine\.$/);
+
+    // the solve fits, its biggest step (meshing) doesn't
+    await userEvent.clear(cells);
+    await userEvent.type(cells, "12");
+    expect(line()).toHaveTextContent(
+      /^The solve fits in 26 GB, snappyHexMesh doesn't\. About 5\.3 h on this computer, or 7\.5 h and \$6\.28 on a cloud machine\.$/);
+    // the solve doesn't fit: a cloud machine only
+    await userEvent.clear(cells);
+    await userEvent.type(cells, "31.1");
+    expect(line()).toHaveTextContent(/^Too big for 26 GB\. About 19\.0 h and \$16 on a cloud machine\.$/);
+    // a field out of range: no answer, and why
+    await userEvent.clear(cells);
+    expect(line()).toHaveTextContent(/^Fill in every field with a number in range to see the estimate\.$/);
+  });
+
+  it("says a solve under a minute as it is, not about under one", () => {
+    renderScreen(<Estimate />, { path: "/estimate", at: "/estimate?cells=0.01&iters=10" });
+    expect(screen.getByText(/ on a cloud machine\.$/, { selector: "p" }))
+      .toHaveTextContent(/^Fits in 26 GB\. Under 1 min on this computer, or 15 min and \$0\.21 on a cloud machine\.$/);
+  });
+
   it("says what memory to enter, in WSL on Windows and on Linux", () => {
     renderScreen(<Estimate />, { path: "/estimate" });
     // On Linux there is no WSL: OpenFOAM may use the computer's own memory.
