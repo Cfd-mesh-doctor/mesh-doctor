@@ -22,8 +22,9 @@ export function AppTour({ open, onClose, steps }: { open: boolean; onClose: () =
   const last = step === steps.length - 1;
   // Rings the part of the screen the step means once it's there (a screen shows its data after it opens), and brings
   // it into view when it's off the screen or low on it, where the tour stands, or when it reaches under the tour's box
-  // and would fit above it once scrolled up (Getting started, on a laptop's screen; the Results screen's list, on a
-  // phone, where the page has room below its foot for it while the tour is open). It looks again whenever the part
+  // and would fit above it once scrolled up (the Results screen's list, on a phone, where the page has room below its
+  // foot for it while the tour is open), or its step to do now would (Where to start's, with the command to copy, on a
+  // laptop's screen, where the six steps are taller than the room above the box). It looks again whenever the part
   // moves on the page in the next two seconds, as the cards above it fill in and push it down (Solve, on a phone). CSS
   // lifts it above the tour's shade, and its scroll-margin-top keeps it clear of the header.
   useEffect(() => {
@@ -36,8 +37,11 @@ export function AppTour({ open, onClose, steps }: { open: boolean; onClose: () =
       const { top, bottom } = el.getBoundingClientRect();
       const box = document.querySelector("[data-tour-box]")?.getBoundingClientRect().top ?? window.innerHeight;
       const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-      // A part that reaches under the box goes up when it would then show above it, or all but its last few pixels.
-      const under = bottom > box && bottom - top <= box - margin + 24;
+      const room = box - margin + 24;
+      // A part that reaches under the box goes up when it would then show above it, or all but its last few pixels;
+      // one too tall for that, when the step in it to do now would (a list of steps marks it aria-current="step").
+      const now = el.querySelector('[aria-current="step"]')?.getBoundingClientRect().bottom;
+      const under = bottom > box && (bottom - top <= room || (now != null && now > box && now - top <= room));
       // A smooth scroll to it that may still be on its way heads for where the part was before it moved.
       const heading = performance.now() - glided < 1000;
       if (heading || top < 0 || top > window.innerHeight / 2 || (under && top > margin + 1)) {

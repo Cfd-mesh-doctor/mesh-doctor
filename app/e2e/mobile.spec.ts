@@ -50,8 +50,8 @@ test("on a phone your own app before its first case doesn't scroll sideways: the
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   for (const width of [page.viewportSize()?.width ?? 412, 360, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    // Getting started and the empty Cases list each give the First run's set-up lines, longer than a phone is wide.
-    for (const [path, part] of [["/app", "Getting started"], ["/app/cases", "No cases found"]] as const) {
+    // Where to start and the empty Cases list each give the First run's set-up lines, longer than a phone is wide.
+    for (const [path, part] of [["/app", "Where to start"], ["/app/cases", "No cases found"]] as const) {
       await page.goto(path);
       await expect(page.getByRole("main").getByText(part, { exact: true })).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -118,7 +118,7 @@ test("on the smallest phones your own app's screens don't scroll sideways", asyn
   for (const width of [360, 320]) {
     await page.setViewportSize({ width, height: 800 });
     for (const [path, part] of [
-      ["/app", "Getting started"], ["/app/jobs", "wing-fix"], ["/app/cases", "motorBike"], ["/app/solve", "Ready to solve?"], ["/app/first-run", "Make a coarse Ahmed case"],
+      ["/app", "Where to start"], ["/app/jobs", "wing-fix"], ["/app/cases", "motorBike"], ["/app/solve", "Ready to solve?"], ["/app/first-run", "Make a coarse Ahmed case"],
       ["/app/estimate?cells=31.1", "Size estimator"], ["/app/settings", "Appearance"],
     ] as const) {
       await page.goto(path);
@@ -296,13 +296,13 @@ test("on a phone a command or file name in running text stays whole on a line wh
   expect(checked, "code checked").toBeGreaterThan(300);
 });
 
-// Your own app's pages, where a case's name is in running text: Getting started before anything has run (its first
+// Your own app's pages, where a case's name is in running text: Where to start before anything has run (its first
 // case's repair, never the case itself), and the First run's case and the repair of a copy of it. What the command's
 // blanks stand for ("<case>,", "<name>).") is on the demo's Overview, which the check above opens.
 const firstRunRepair = { name: "ahmed-coarse-fix", source: "ahmed-coarse", finished: "2026-11-24 10:00:00",
   nCells: 480_000, profile: "medium", status: {}, verdict: { improved: ["maxNonOrth"], regressions: [], summary: "" } };
 const appPages: [string, string, Parameters<typeof mockEngine>[1], string[]][] = [
-  ["Getting started", "/app", { noJobs: true }, ["wing"]],
+  ["Where to start", "/app", { noJobs: true }, ["wing"]],
   ["the First run", "/app/first-run", { noJobs: true, made: { "ahmed-coarse": { template: "ahmed-body" } },
     repairs: [firstRunRepair], runs: [run("ahmed-coarse", { state: "done", step: "done", iteration: 1000, end: 1000,
       written: 1000, stretches: [{ from: 0, to: 1000 }], finished: "2026-11-24T09:00:00Z" })] },
@@ -337,7 +337,7 @@ test("on a phone a card's description runs across the card, under its title and 
   // Beside the state badge, Settings' Engine card once had six lines of three words or so.
   for (const [path, title, beside, description] of [
     ["/app/settings", "Engine", "Connected", "Mesh Doctor on this computer."],
-    ["/app", "Getting started", "of 3 done", "Three steps to your first repair."],
+    ["/app", "Where to start", "of 6 done", "The whole way through, from a case to its results."],
     ["/app/first-run", "Steps", "of 6 done", "Each starts here, and ticks itself off"],
     ["/app", "Recent jobs", "All jobs", "Jobs of every kind, newest first"],
     ["/app", "Repair runs", "All repairs", "Newest first. The verdict compares"],

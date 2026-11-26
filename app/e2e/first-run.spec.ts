@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Try it on the Ahmed body, against a pretend engine: Getting started leads to it, as the sidebar's foot always
+// Try it on the Ahmed body, against a pretend engine: Where to start leads to it, as the sidebar's foot always
 // does, and each step is started there with the screens' own dialogs, set for the guide.
 import { expect, test, type Page } from "@playwright/test";
 import { mockEngine, pairingLink, run } from "./engine";
@@ -13,7 +13,7 @@ async function pair(page: Page) {
 const step = (page: Page, title: string) =>
   page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, level: 3 }) });
 
-test("Getting started leads to the guided first run, which starts with a coarse Ahmed case", async ({ page }) => {
+test("Where to start leads to the guided first run, which starts with a coarse Ahmed case", async ({ page }) => {
   const engine = await mockEngine(page, { noJobs: true, runs: [] });
   await pair(page);
   await page.getByRole("main").getByRole("link", { name: "try it on the Ahmed body", exact: true }).click();

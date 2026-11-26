@@ -65,7 +65,7 @@ describe("the app tour", () => {
     expect(steps.slice(2, -1)).toEqual(TOUR_STEPS.slice(2, -1));
     expect(steps[0]!.text).toMatch(/your own cases, solves, repair runs, A\/B tests, pictures, results and jobs/);
     expect(steps.at(-1)!.page).toBe("/repairs/a-fix/report");
-    // Before a repair has finished: Getting started on the Overview, and a last step with nothing to ring.
+    // Before a repair has finished: Where to start on the Overview, and a last step with nothing to ring.
     expect(engineTourSteps(null, true).map((s) => s.spot)).toEqual(
       [undefined, "start", "cases", "new-case", "repairs", "abtests", "pictures", "results", "jobs", undefined],
     );
@@ -172,6 +172,37 @@ describe("the app tour", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  /** Opens the tour's Overview step on a part from 180 to 800 px down, taller than the room above the tour's box (at
+   * 450 px), with a step to do now whose foot is `stepFoot` px down; returns its scrollIntoView. */
+  async function tallPart(stepFoot: number) {
+    const user = userEvent.setup();
+    show();
+    const part = document.querySelector<HTMLElement>('[data-tour="tiles"]')!;
+    part.getBoundingClientRect = () => ({ top: 180, bottom: 800 }) as DOMRect;
+    const step = document.createElement("li");
+    step.setAttribute("aria-current", "step");
+    step.getBoundingClientRect = () => ({ top: stepFoot - 140, bottom: stepFoot }) as DOMRect;
+    part.append(step);
+    const scroll = vi.fn();
+    part.scrollIntoView = scroll;
+    await user.click(screen.getByRole("button", { name: "Take the tour" }));
+    document.querySelector<HTMLElement>("[data-tour-box]")!.getBoundingClientRect = () => ({ top: 450 }) as DOMRect;
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(ringed()).toEqual(["tiles"]));
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); }); // once the screen has settled
+    step.remove();
+    return scroll;
+  }
+
+  it("brings a part too tall for the room above its box up, when that brings its step to do now above the box", async () => {
+    // Where to start on a laptop's screen: its step to do now, with its command, reaches under the box (500 px).
+    expect(await tallPart(500)).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+  });
+
+  it("leaves a part too tall for the room above its box where it is, when its step to do now wouldn't fit either", async () => {
+    expect(await tallPart(720)).not.toHaveBeenCalled();
   });
 
   it("can be skipped, or closed with Escape, at any step, and starts again from the beginning", async () => {

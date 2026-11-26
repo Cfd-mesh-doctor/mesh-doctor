@@ -23,7 +23,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
   {
     title: "Overview: the whole picture",
-    text: "The tiles at the top show the engine, your source cases, your repair runs with how many of them improved the mesh, and the jobs running now. Below them are the latest jobs and repair runs.",
+    text: "The tiles at the top follow the whole way through: the engine and what it can do, your source cases, your repair runs with how many of them improved the mesh, your solved cases with how many converged, the pictures of their flow, and the jobs running now. Below them are the latest jobs and repair runs.",
     page: "",
     spot: "tiles",
   },
@@ -78,19 +78,19 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
 ];
 
-/** Your own app's Overview step while the engine lists no repair run: the Overview then opens with Getting started,
- * the steps to a first one, which the step rings. */
+/** Your own app's Overview step while the engine lists no repair run: the Overview then opens with Where to start,
+ * the whole way through from a case to its results, which the step rings. */
 export const FIRST_STEPS_TOUR_STEP: TourStep = {
   title: "Overview: where to start",
-  // Short, so the tour's box stays low enough for Getting started to show above it on a laptop's screen.
-  text: "Until your first repair, the Overview opens with Getting started: the three steps to one, each ticked off once the engine lists it. The step marked Next is the one to do now.",
+  // Short, so the tour's box stays low enough for Where to start to show above it on a laptop's screen.
+  text: "Until your first repair, the Overview opens with Where to start: six steps from a case to its results, each ticked off once the engine lists it. Next marks the one to do now.",
   page: "",
   spot: "start",
 };
 
 /** Your own app's tour: its own welcome, and a report step that opens the report of `report`, your latest finished
  * repair, or stays on Jobs, where a job's report opens, before one has finished. With `noRuns` (the engine lists no repair run
- * yet), its Overview step is about Getting started, which the Overview opens with until then. */
+ * yet), its Overview step is about Where to start, which the Overview opens with until then. */
 export function engineTourSteps(report: string | null, noRuns = false): readonly TourStep[] {
   // The demo's steps from Cases to Jobs are your own app's too, as they are; the welcome, the Overview and the report
   // are its own.

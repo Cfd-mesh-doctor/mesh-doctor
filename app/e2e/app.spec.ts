@@ -173,12 +173,12 @@ test("your own app has the tour too: its own welcome, and it ends on your latest
   await expect(open).toBeFocused();
 });
 
-test("before your first repair, your own app's tour rings Getting started on the Overview", async ({ page }) => {
+test("before your first repair, your own app's tour rings Where to start on the Overview", async ({ page }) => {
   await mockEngine(page, { noJobs: true });
   await page.goto(pairingLink());
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
-  await expect(page.getByRole("region", { name: "Getting started" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Where to start" })).toBeVisible();
   await page.getByRole("complementary").getByRole("button", { name: "Take the tour" }).click();
   await expect(page.getByRole("dialog", { name: "Welcome to Mesh Doctor" })).toBeVisible();
   await page.keyboard.press("Enter");
@@ -189,17 +189,17 @@ test("before your first repair, your own app's tour rings Getting started on the
   await expect(spot).toHaveCount(1);
   await expect(spot).toHaveAttribute("data-tour", "start");
   // (Not its name: with the tour open, the page around the tour is hidden from screen readers.)
-  await expect(spot.getByRole("heading", { name: "Getting started", includeHidden: true })).toHaveCount(1);
-  await expect(spot).toContainText("2 of 3 done");
+  await expect(spot.getByRole("heading", { name: "Where to start", includeHidden: true })).toHaveCount(1);
+  await expect(spot).toContainText("1 of 6 done");
 });
 
-test("on a laptop's screen, the tour's box stands clear of Getting started's command", async ({ page }) => {
+test("on a laptop's screen, the tour's box stands clear of Where to start's command", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await mockEngine(page, { noJobs: true });
   await page.goto(pairingLink());
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
-  await expect(page.getByRole("region", { name: "Getting started" })).toContainText("2 of 3 done");
+  await expect(page.getByRole("region", { name: "Where to start" })).toContainText("1 of 6 done");
   await page.getByRole("complementary").getByRole("button", { name: "Take the tour" }).click();
   await expect(page.getByRole("dialog", { name: "Welcome to Mesh Doctor" })).toBeVisible();
   await page.keyboard.press("Enter");
@@ -273,7 +273,7 @@ test("pairing: the key leaves the address bar, then the app connects", async ({ 
   await expect(page.getByText("Mesh Doctor v0.1.0 answered")).toBeVisible();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   await expect(page.getByText("Source cases")).toBeVisible();
-  await expect(page.getByText("API 1.0 · 1 job kind", { exact: true })).toBeVisible(); // one kind of job: not "1 job kinds"
+  await expect(page.getByText("Repairs only", { exact: true })).toBeVisible(); // what it can do, in words
   await expect(page.getByRole("link", { name: /Connected/ })).toBeVisible();
   const apiCalls = engine.requests.filter((r) => r.method() !== "OPTIONS");
   expect(apiCalls.length).toBeGreaterThan(0);
@@ -290,9 +290,9 @@ test("before anything has run, the Overview and Jobs say how to start: the engin
   await expect(main.getByText("None yet", { exact: true })).toBeVisible(); // the tile: not "0 improved, none worse"
   // and not "0 jobs on record"
   await expect(main.locator("section", { hasText: "Active jobs" }).getByText("No jobs yet", { exact: true })).toBeVisible();
-  // Getting started: the engine answers and has cases, so the step to do next is the first case's repair, filled in.
-  const start = main.getByRole("region", { name: "Getting started" });
-  await expect(start).toContainText("2 of 3 done");
+  // Where to start: the engine has cases, so the step to do next is the first case's repair, filled in.
+  const start = main.getByRole("region", { name: "Where to start" });
+  await expect(start).toContainText("1 of 6 done");
   await expect(main.getByRole("button", { name: /^Copy “meshdoctor full/ })).toHaveCount(1); // the others give way to it
   await expect(start.getByRole("button", { name: "Copy “meshdoctor full wing wing-fix”" })).toBeVisible();
   await expect(main.getByRole("heading", { name: "Start a repair" })).toHaveCount(0);
@@ -306,7 +306,7 @@ test("before anything has run, the Overview and Jobs say how to start: the engin
   await expect(main.getByRole("link", { name: "Open the engine's dashboard" })).toHaveAttribute("href", `${ENGINE}/meshdoctor`);
   // Only the engine's lists were asked for: a link to its dashboard sends nothing until it's opened.
   expect(engine.requests.some((r) => new URL(r.url()).pathname === "/meshdoctor")).toBe(false);
-  // A repair run in a terminal, as Getting started says to, isn't a job: the empty list links the Overview, where it
+  // A repair run in a terminal, as Where to start says to, isn't a job: the empty list links the Overview, where it
   // shows (the description above links it too).
   const noJobs = main.locator("div", { has: page.getByRole("heading", { name: "No jobs yet" }) }).last();
   await expect(noJobs).toContainText("A repair run in a terminal isn't a job: it shows under Repair runs on the Overview");

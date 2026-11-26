@@ -12,7 +12,7 @@ import { useAppPath, useEngineDashboard } from "@/engine/context";
  * from a finished repair (Start an A/B test on the A/B tests screen, or the repair's report), new cases and solves
  * from Solve (and a run's page), transient plans from a solved run (its page, or Cases for a case you made) and
  * pictures from Pictures; buttons go to Cases and Solve. The engine's own dashboard starts repairs and A/B tests too,
- * linked here in a new tab so the app stays where it is. A repair run in a terminal, as Getting started says to,
+ * linked here in a new tab so the app stays where it is. A repair run in a terminal, as Where to start says to,
  * isn't a job: it shows with the repair runs on the Overview (`here`: this list is on the Overview).
  */
 export function NoJobsYet({ here = false }: { here?: boolean }) {

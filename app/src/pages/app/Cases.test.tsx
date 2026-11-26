@@ -89,7 +89,7 @@ describe("the Cases screen of your own engine", () => {
       "Or, to try Mesh Doctor on OpenFOAM's motorBike tutorial, run these in a WSL or Linux terminal: they " +
       "copy it into $FOAM_RUN, where the engine looks, and mesh it, which takes a few minutes. The README's First run " +
       "has the rest.");
-    // ...with its set-up lines to copy, as Getting started gives them: the README's own (commands.test.ts).
+    // ...with its set-up lines to copy, as Where to start gives them: the README's own (commands.test.ts).
     const setup = screen.getByText((_, el) => el?.tagName === "CODE" && el.textContent === FIRST_RUN_SETUP.join("\n"));
     expect(within(setup.closest("div")!).getByRole("button", { name: /^Copy/ })).toBeInTheDocument();
   });

@@ -110,7 +110,7 @@ describe("your own app's tour", () => {
     expect(router.state.location.pathname).toBe("/app/repairs/latest-fix/report");
   });
 
-  it("before the engine lists a repair run, has an Overview step about Getting started, which the Overview opens with then", async () => {
+  it("before the engine lists a repair run, has an Overview step about Where to start, which the Overview opens with then", async () => {
     const user = userEvent.setup();
     const e = engine([]);
     const { router } = showApp(e);
@@ -119,9 +119,9 @@ describe("your own app's tour", () => {
     await user.click(await screen.findByRole("button", { name: "Next" }));
     const step = await screen.findByRole("dialog", { name: "Overview: where to start" });
     expect(step).toHaveTextContent("Step 2 of 10");
-    expect(step).toHaveTextContent("Until your first repair, the Overview opens with Getting started: the three steps to "
-      + "one, each ticked off once the engine lists it. The step marked Next is the one to do now.");
-    expect(FIRST_STEPS_TOUR_STEP.spot).toBe("start"); // what it rings: the Overview's Getting started
+    expect(step).toHaveTextContent("Until your first repair, the Overview opens with Where to start: six steps from a "
+      + "case to its results, each ticked off once the engine lists it. Next marks the one to do now.");
+    expect(FIRST_STEPS_TOUR_STEP.spot).toBe("start"); // what it rings: the Overview's Where to start
     expect(router.state.location.pathname).toBe("/app");
   });
 

@@ -340,7 +340,7 @@ describe("the Jobs screen before any job has run", () => {
       .toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to your cases" })).toHaveAttribute("href", "/app/cases");
     expect(screen.getByRole("link", { name: "Go to Solve" })).toHaveAttribute("href", "/app/solve");
-    // A repair run in a terminal (as Getting started says to) isn't a job: the list says where it shows instead.
+    // A repair run in a terminal (as Where to start says to) isn't a job: the list says where it shows instead.
     const empty = screen.getByRole("heading", { name: "No jobs yet" }).parentElement!;
     expect(empty).toHaveTextContent("A repair run in a terminal isn't a job: it shows under Repair runs on the Overview once its copy is made.");
     expect(within(empty).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/app");

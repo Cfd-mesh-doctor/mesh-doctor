@@ -78,8 +78,26 @@ export function withCaseSizes(answers: Answers): Answers {
   return { ...answers, "/cases": { ...cases, cells } };
 }
 
-/** The demo's answers: the recording, with the cases' sizes added. */
-export const DEMO_ANSWERS: Answers = withCaseSizes((recorded as { answers: Answers }).answers);
+/** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
+ *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
+export const DEMO_API_VERSION = "1.26";
+
+/** The kinds of job an engine of that version runs, as GET / lists them. */
+export const DEMO_JOB_KINDS = ["abextend", "abtest", "case", "pictures", "repair", "solve", "tplan"];
+
+/**
+ * What the demo engine says of itself (GET /): the recording's answer, made at API 1.0 when its engine ran repairs and
+ * A/B tests alone, with the version and the kinds of job of the engine its later answers stand for. So the Overview
+ * says what the engine shown can do: repairs, A/B tests, solves and pictures (the demo still starts none of them).
+ */
+export function withInfo(answers: Answers): Answers {
+  const info = answers["/"] as Record<string, unknown> | undefined;
+  if (!info) return answers;
+  return { ...answers, "/": { ...info, apiVersion: DEMO_API_VERSION, jobKinds: [...DEMO_JOB_KINDS] } };
+}
+
+/** The demo's answers: the recording, with the cases' sizes added and its engine's version brought up to date. */
+export const DEMO_ANSWERS: Answers = withInfo(withCaseSizes((recorded as { answers: Answers }).answers));
 
 const DELAY_MS = 220;
 

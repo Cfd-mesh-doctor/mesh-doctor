@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The engine at a glance: what it is, its cases, its repair runs (each finished one opens its report) and what is
-// running now; on your own engine, until its first repair run, the steps to one (Getting started). Both start a repair
-// here (the repair dialog), and give the command that does the same in a terminal.
-import { ArrowRight, Cpu, FolderOpen, ListChecks, Wrench } from "lucide-react";
+// The engine at a glance, the whole way through: what it is and what it can do, its cases, its repair runs, its solved
+// cases, its pictures and what is running now (the tiles), then its recent jobs and repair runs (each finished one
+// opens its report); on your own engine, until its first repair run, Where to start: from a case to its results, each
+// step ticked off from what the engine lists. Both start a repair here (the repair dialog), and give the command that
+// does the same in a terminal.
+import { ArrowRight, ChartLine, Cpu, FolderOpen, FolderPlus, Image, ListChecks, Wrench } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { StepList, type Step } from "@/components/shared/Steps";
@@ -19,13 +21,17 @@ import { Progress } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { repairCommand } from "@/engine/commands";
 import { useAppPath, useEngine, usePairing } from "@/engine/context";
-import { useCases, useEngineInfo, useJobs, useRepairs } from "@/engine/hooks";
-import { JOB_KIND_LABEL, isActive } from "@/engine/types";
+import { asEngineError } from "@/engine/errors";
+import { useCases, useEngineInfo, useJobs, usePictureSets, useRepairs, useResultsList, useRuns } from "@/engine/hooks";
+import { JOB_KIND_LABEL, isActive, type Job, type JobKind } from "@/engine/types";
 import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated } from "@/engine/verdict";
 import { formatCells, formatCount, formatRelative } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
+import { NewCaseDialog } from "./NewCase";
+import { engineCanDo, picturesHint, solvedHint } from "./overviewText";
+import { makingPictures } from "./pictureSets";
 import { jobOf, runLink, shownJobState } from "./runs";
 import { StartRepairDialog } from "./StartRepair";
 
@@ -44,42 +50,105 @@ const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 /** How many repair runs the Overview lists: the newest. */
 const RUNS_SHOWN = 6;
 
+/** An engine from before a list's routes answers not-found: it has none of them to list, rather than failing to. */
+const tooOld = (q: { isError: boolean; error: unknown }) => q.isError && asEngineError(q.error).code === "not-found";
+
+/** What the engine has made after its cases, for Where to start: its solves (GET /runs), its sets of pictures and its
+ * solved cases (GET /results); none from an engine too old to list them, or before it has answered. */
+interface Made {
+  runs: number;
+  pictures: number;
+  solved: number;
+}
+
 /**
- * A newcomer's three steps to a first repair, each ticked off from what the engine lists: 1. the engine answers (it
- * has, or this wouldn't show), 2. a case in its cases folder (else the README's First run, which sets up OpenFOAM's
- * motorBike tutorial where the engine looks), 3. a repair of a copy (started here, or with the first case's command,
- * the names filled in). The first step not done is the one thing to do next. `cases`: the cases the engine found; `repairing`: a repair
- * job is waiting or running, so a first run is on its way.
+ * A newcomer's way through, from a case to its results, each step ticked off from what the engine lists: 1. a case in
+ * its cases folder (New case makes one from a template; an engine from before New case gets the README's First run,
+ * which sets up OpenFOAM's motorBike tutorial where the engine looks), 2. a repair of a copy of it (started here, or
+ * with the first case's command, the names filled in), 3. an A/B test of the repair, 4. a solve, 5. pictures of its
+ * flow, 6. its results. The first step not done is the one thing to do next. It shows until the first repair run, so
+ * the steps after a repair can only wait; those after it a case solved first ticks off are done. `cases`: the cases
+ * the engine found; `jobs`: its jobs, for a step whose job waits or runs (a new case, a repair); `canMake`: it makes
+ * cases from templates.
  */
-function GettingStarted({ cases, repairing }: { cases: readonly string[]; repairing: boolean }) {
+function WhereToStart({ cases, jobs, made, canMake }: {
+  cases: readonly string[]; jobs: readonly Job[]; made: Made; canMake: boolean;
+}) {
   const to = useAppPath();
   const id = useId();
-  const casesScreen = (label: string) => <Link to={to("/cases")} className={LINK}>{label}</Link>;
+  const screen = (path: string, label: string) => <Link to={to(path)} className={LINK}>{label}</Link>;
+  const busy = (kind: JobKind) => jobs.some((j) => j.kind === kind && isActive(j.state));
   // The first case the engine finds by its name alone, so its command needs no blanks filled in.
   const first = cases.find((c) => repairCommand(c, []) !== null);
-  // The repair dialog, which offers that same case first.
+  // The repair dialog, which offers that same case first, and the New case dialog.
   const [starting, setStarting] = useState(false);
+  const [making, setMaking] = useState(false);
   const start = <Button size="sm" onClick={() => setStarting(true)}><Wrench aria-hidden /> Start a repair</Button>;
+  const aCase: Step = cases.length
+    ? {
+        title: "Make a case",
+        state: "done",
+        text: <>{screen("/cases", formatCount(cases.length, "case"))} in the engine's cases folder.</>,
+      }
+    : busy("case")
+      ? {
+          title: "Make a case",
+          state: "running",
+          text: (
+            <>
+              A new case is being made, and ticks this off once its mesh is made. Its progress is on the{" "}
+              {screen("/jobs?show=active", "Jobs screen")}.
+            </>
+          ),
+        }
+      : canMake
+        ? {
+            title: "Make a case",
+            state: "next",
+            action: <Button size="sm" onClick={() => setMaking(true)}><FolderPlus aria-hidden /> New case</Button>,
+            text: (
+              <>
+                None yet. New case makes one from a template, such as the Ahmed body, and meshes it on the
+                engine&apos;s computer. For cases of your own, the {screen("/cases", "Cases screen")} says how to point
+                the engine at their folder.
+              </>
+            ),
+          }
+        : {
+            title: "Make a case",
+            state: "next",
+            // The README's First run, its set-up here to copy: a newcomer needn't leave the app to find what to type.
+            block: FIRST_RUN_SETUP.join("\n"),
+            text: (
+              <>
+                None found yet. To try Mesh Doctor on OpenFOAM's motorBike tutorial, run these in a WSL or Linux
+                terminal: they copy the tutorial into $FOAM_RUN, where the engine looks, and mesh it, which takes a few
+                minutes. The README's{" "}
+                <a href={DOCS.firstRun} target="_blank" rel="noreferrer" className={LINK}>First run</a> has the rest. For
+                cases of your own, the {screen("/cases", "Cases screen")} says how to point the engine at their folder.
+              </>
+            ),
+          };
   const repair: Step = !cases.length
     ? {
-        title: "Repair a copy",
+        title: "Repair it",
         state: "later",
         text: "Then a repair, started here or with one command, works on a copy of it, never the case itself.",
       }
-    : repairing
+    : busy("repair")
       ? {
-          title: "Repair a copy",
+          title: "Repair it",
           state: "running",
           text: (
             <>
               A repair is under way, and shows on this page once its copy is made. Its progress is on the{" "}
-              <Link to={to("/jobs?show=active")} className={LINK}>Jobs screen</Link>.
+              {screen("/jobs?show=active", "Jobs screen")}.
             </>
           ),
         }
       : first
         ? {
-            title: "Repair a copy",
+            title: "Repair it",
             state: "next",
             action: start,
             command: repairCommand(first, []) ?? undefined,
@@ -88,13 +157,13 @@ function GettingStarted({ cases, repairing }: { cases: readonly string[]; repair
                 Start it here, or run this in a WSL or Linux terminal. It repairs a copy of{" "}
                 <InlineCode text={first} trail="," /> never the case itself. The run shows on this page
                 once the copy is made, and its verdict when it finishes.
-                {cases.length > 1 && <> Each other case has its own command on the {casesScreen("Cases screen")}.</>}
+                {cases.length > 1 && <> Each other case has its own command on the {screen("/cases", "Cases screen")}.</>}
               </>
             ),
           }
         : {
             // No case the engine finds by its name alone: the command with its blanks, said in words.
-            title: "Repair a copy",
+            title: "Repair it",
             state: "next",
             action: start,
             command: REPAIR_COMMAND,
@@ -106,52 +175,89 @@ function GettingStarted({ cases, repairing }: { cases: readonly string[]; repair
             ),
           };
   const steps: Step[] = [
+    aCase,
+    repair,
     {
-      title: "Connect to the engine",
-      state: "done",
-      text: "Mesh Doctor is running on this computer, and this browser is paired with it.",
+      // A test of a repair can't come before one: until then this step waits.
+      title: "Test the repair",
+      state: "later",
+      text: (
+        <>
+          An A/B test solves the case on its original mesh and on the repaired one, and says whether the repair helps
+          the solver: on the {screen("/abtests", "A/B tests screen")}, or from the repair&apos;s report.
+        </>
+      ),
     },
-    cases.length
+    made.runs || made.solved
       ? {
-          title: "Add a case",
+          title: "Solve it",
           state: "done",
-          text: <>{casesScreen(formatCount(cases.length, "case"))} in the engine's cases folder.</>,
+          text: made.runs
+            ? <>{screen("/solve", formatCount(made.runs, "run"))} on the Solve screen.</>
+            : <>{screen("/results", formatCount(made.solved, "solved case"))} on the Results screen.</>,
         }
       : {
-          title: "Add a case",
-          state: "next",
-          // The README's First run, its set-up here to copy: a newcomer needn't leave the app to find what to type.
-          block: FIRST_RUN_SETUP.join("\n"),
+          title: "Solve it",
+          state: "later",
           text: (
             <>
-              None found yet. To try Mesh Doctor on OpenFOAM's motorBike tutorial, run these in a WSL or Linux
-              terminal: they copy the tutorial into $FOAM_RUN, where the engine looks, and mesh it, which takes a few
-              minutes. The README's{" "}
-              <a href={DOCS.firstRun} target="_blank" rel="noreferrer" className={LINK}>First run</a> has the rest. For
-              cases of your own, the {casesScreen("Cases screen")} says how to point the engine at their folder.
+              Solve runs OpenFOAM on the engine&apos;s computer, and a run&apos;s page charts its residuals and forces
+              as it goes: on the {screen("/solve", "Solve screen")}.
             </>
           ),
         },
-    repair,
+    made.pictures
+      ? {
+          title: "Picture it",
+          state: "done",
+          text: <>{screen("/pictures", formatCount(made.pictures, "set"))} of pictures of the flow.</>,
+        }
+      : {
+          title: "Picture it",
+          state: "later",
+          text: (
+            <>
+              ParaView draws the solved flow on the engine&apos;s computer: plane cuts, the vortices and any spots of
+              unphysical pressure, on the {screen("/pictures", "Pictures screen")}.
+            </>
+          ),
+        },
+    made.solved
+      ? {
+          title: "Read its results",
+          state: "done",
+          text: <>The {screen("/results", "Results screen")} has {formatCount(made.solved, "solved case")}.</>,
+        }
+      : {
+          title: "Read its results",
+          state: "later",
+          text: (
+            <>
+              Each solved case&apos;s drag and downforce or lift, and how sure each mean is, on the{" "}
+              {screen("/results", "Results screen")}, where Compare puts two side by side.
+            </>
+          ),
+        },
   ];
   const done = steps.filter((s) => s.state === "done").length;
   return (
     <Card className="mb-6" aria-labelledby={id} data-tour="start">
       <CardHeader className="block">
         <CardTitleRow>
-          <CardTitle id={id}>Getting started</CardTitle>
+          <CardTitle id={id}>Where to start</CardTitle>
           <span className="shrink-0 text-[13px] whitespace-nowrap text-muted-foreground">
             {done} of {steps.length} done
           </span>
         </CardTitleRow>
         <CardDescription>
-          Three steps to your first repair. Each ticks itself off once the engine lists it. Or{" "}
+          The whole way through, from a case to its results. Each step ticks itself off once the engine lists it. Or{" "}
           <Link to={to("/first-run")} className={LINK}>try it on the Ahmed body</Link>: a case made from a template,
           solved, repaired and A/B tested, each step started here.
         </CardDescription>
       </CardHeader>
       <StepList steps={steps} />
       <StartRepairDialog open={starting} onOpenChange={setStarting} />
+      <NewCaseDialog open={making} onOpenChange={setMaking} />
     </Card>
   );
 }
@@ -165,20 +271,25 @@ export function Overview() {
   const cases = useCases();
   const jobs = useJobs();
   const repairs = useRepairs();
-
   const jobItems = jobs.data?.items ?? [];
   const active = jobItems.filter((j) => isActive(j.state));
+  // The way on from a repair: the solves, the solved cases and their pictures.
+  const runs = useRuns(active.some((j) => j.kind === "solve"));
+  const results = useResultsList();
+  const sets = usePictureSets(makingPictures(jobItems));
+
   const repairItems = repairs.data?.items ?? [];
   const improved = repairItems.filter((r) => improvedCleanly(r.verdict)).length;
   const worse = repairItems.filter((r) => madeWorse(r.verdict)).length;
   const engineLabel = mode === "demo" ? "Recorded demo" : pairing?.engine.replace(/^http:\/\//, "");
   // The engine has answered that it has no repair runs yet (not: the list didn't load).
   const noRuns = repairs.isSuccess && repairItems.length === 0;
-  // A newcomer's steps to a first repair, at the top of your own engine's Overview (the demo has runs already) until
-  // its first repair run is listed. Not while its cases are unknown: a list that didn't load isn't empty.
-  const gettingStarted = mode === "engine" && noRuns && cases.isSuccess;
+  // A newcomer's way through, at the top of your own engine's Overview (the demo has runs already) until its first
+  // repair run is listed. Not while its cases are unknown: a list that didn't load isn't empty.
+  const whereToStart = mode === "engine" && noRuns && cases.isSuccess;
   // What didn't load, and why, at the top: the engine's own answer first, else the first list that failed. Try again
-  // asks again for each one that failed.
+  // asks again for each one that failed. (An engine too old for the solves, results or pictures has none of them to
+  // list: their tiles say so.)
   // The Start a repair card's dialog.
   const [starting, setStarting] = useState(false);
   const queries = [info, cases, jobs, repairs];
@@ -191,6 +302,9 @@ export function Overview() {
       each case has its own, with the names filled in.
     </>
   );
+  /** A tile's note for a list the engine is too old to give, or that didn't load. */
+  const notListed = (q: { isError: boolean; error: unknown }) =>
+    tooOld(q) ? "Needs a newer engine" : q.isError ? "Didn't load" : undefined;
 
   return (
     <>
@@ -213,18 +327,30 @@ export function Overview() {
           retrying={queries.some((q) => q.isError && q.isFetching)}
         />
       )}
-      {gettingStarted && (
-        <GettingStarted cases={cases.data?.items ?? []} repairing={active.some((j) => j.kind === "repair")} />
+      {whereToStart && (
+        <WhereToStart
+          cases={cases.data?.items ?? []}
+          jobs={jobItems}
+          canMake={info.data?.jobKinds?.includes("case") ?? false}
+          made={{
+            runs: runs.data?.items.length ?? 0,
+            pictures: sets.data?.items.length ?? 0,
+            solved: results.data?.items.length ?? 0,
+          }}
+        />
       )}
 
-      <div data-tour="tiles" className="grid grid-cols-1 gap-4 rounded-xl sm:grid-cols-2 xl:grid-cols-4">
+      {/* The way through, in its order: the engine and what it can do, the cases, their repairs, the solved cases and
+          their pictures, then what is running. Two by two on a phone, three across from a tablet's width. */}
+      <div data-tour="tiles" className="grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-3 sm:gap-4">
         <StatTile
           label="Engine"
           icon={Cpu}
           tone="primary"
           loading={info.isPending}
           value={info.data ? `v${info.data.version ?? "?"}` : "–"}
-          hint={info.data ? `API ${info.data.apiVersion} · ${formatCount(info.data.jobKinds?.length ?? 0, "job kind")}` : "Not connected"}
+          // What it can do, in words, rather than its API version and a count of job kinds (Settings has those).
+          hint={info.data ? (engineCanDo(info.data.jobKinds) ?? `API ${info.data.apiVersion}`) : "Not connected"}
         />
         <StatTile
           label="Source cases"
@@ -251,6 +377,21 @@ export function Overview() {
           )}
         />
         <StatTile
+          label="Solved cases"
+          icon={ChartLine}
+          loading={results.isPending}
+          value={results.data ? results.data.items.length : "–"}
+          // How many the judge says converged, as the repairs' tile says how many improved.
+          hint={results.data ? solvedHint(results.data.items) : notListed(results)}
+        />
+        <StatTile
+          label="Picture sets"
+          icon={Image}
+          loading={sets.isPending}
+          value={sets.data ? sets.data.items.length : "–"}
+          hint={sets.data ? picturesHint(sets.data.items) : notListed(sets)}
+        />
+        <StatTile
           label="Active jobs"
           icon={ListChecks}
           tone={active.length ? "primary" : undefined}
@@ -259,7 +400,7 @@ export function Overview() {
           hint={!jobs.data ? undefined : active.length ? (
             // While jobs are active (running, or waiting their turn: one big job runs at a time), the hint links to
             // them, as the Jobs screen keeps its filter in its address. The count of jobs on record gives way: both
-            // don't fit on the hint's one line in a tile a quarter of the page wide.
+            // don't fit on the hint's one line in a tile a third of the page wide.
             <Link to={to("/jobs?show=active")} className="font-medium text-primary hover:underline">
               {active.length === 1 ? "Show the active job" : "Show the active jobs"}
             </Link>
@@ -342,13 +483,13 @@ export function Overview() {
             <TableSkeleton rows={4} cols={2} />
           ) : repairs.isError && repairItems.length === 0 ? (
             <EmptyState icon={Wrench} title="The repair runs didn't load" />
-          ) : noRuns && gettingStarted ? (
-            // Getting started, at the top of the page, has the steps to the first run and its command: not again here.
+          ) : noRuns && whereToStart ? (
+            // Where to start, at the top of the page, has the steps to the first run and its command: not again here.
             <EmptyState icon={Wrench} title="No repair runs yet">
               Each repair shows here once its copy is made, and its verdict and report when it finishes.
             </EmptyState>
           ) : noRuns ? (
-            // The first step, where you look for your runs, when Getting started doesn't show (the cases didn't load):
+            // The first step, where you look for your runs, when Where to start doesn't show (the cases didn't load):
             // the command card at the bottom of the page gives way to it.
             <EmptyState icon={Wrench} title="No repair runs yet"
               action={<CopyCommand command={REPAIR_COMMAND} className="max-w-full text-left" />}>
@@ -408,7 +549,7 @@ export function Overview() {
         </Card>
       </div>
 
-      {/* Once the runs are known, or didn't load: an engine with none has the command in Getting started or its empty
+      {/* Once the runs are known, or didn't load: an engine with none has the command in Where to start or its empty
           list instead, so showing the card while they load would show it and then take it away again. */}
       {!repairs.isPending && !noRuns && (
         <Card className="mt-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center">

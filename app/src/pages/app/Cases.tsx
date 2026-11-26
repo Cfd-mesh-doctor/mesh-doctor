@@ -193,7 +193,7 @@ export function Cases() {
               another folder, set it and restart the engine:
             </p>
             <CopyCommand command="MESHDOCTOR_CASES=~/cases meshdoctor serve" className="mx-auto mt-3 max-w-sm text-left" />
-            {/* A newcomer's first case: the README's First run, its set-up below to copy, as Getting started gives it. */}
+            {/* A newcomer's first case: the README's First run, its set-up below to copy, as Where to start gives it. */}
             <p className="mt-4">
               No case yet? <Link to={to("/solve")}
                 className="font-medium text-primary underline-offset-4 hover:underline">New case</Link> on the Solve

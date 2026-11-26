@@ -8,10 +8,12 @@ import { EngineError } from "@/engine/errors";
 import { IDLE_POLL_MS } from "@/engine/hooks";
 import { savePairing } from "@/engine/pairing";
 import type { JobList, RepairList } from "@/engine/types";
+import { DEMO_JOB_KINDS } from "@/demo/transport";
 import { DOCS } from "@/lib/site";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
 import { renderScreen } from "@/test/render";
 import { Overview } from "./Overview";
+import { engineCanDo, picturesHint, solvedHint } from "./overviewText";
 
 /** Opens the Overview on the demo's engine: eight jobs, one of them running, unless told otherwise. */
 const open = (answers = DEMO_ANSWERS) => renderScreen(<Overview />, { path: "/demo", transport: demoTransport(answers, 0) });
@@ -57,9 +59,12 @@ describe("the Overview's recent jobs", () => {
 
 /** Opens the Overview of your own engine, paired, before anything has run on it (or with these repair runs; null: the
  * runs never come; and with these cases and jobs, none by default: it answers with the cases as they are then);
- * `failing` lists the lists it fails to answer. */
+ * `failing` lists the lists it fails to answer. It runs repairs alone, as an engine of API 1.0 does, unless given
+ * `kinds`, and is too old to list solves, results or pictures unless given `made`. */
 function ownEngine(failing: string[] = [], runs: unknown[] | null = [],
-  { cases = [], jobs = [] }: { cases?: string[]; jobs?: unknown[] } = {}) {
+  { cases = [], jobs = [], kinds = ["repair"], made }: {
+    cases?: string[]; jobs?: unknown[]; kinds?: string[]; made?: { runs: unknown[]; results: unknown[]; sets: unknown[] };
+  } = {}) {
   savePairing({ engine: "http://localhost:8765", key: "TestKey_0123456789abcdefghijklmnopqrstuvwxy", paired: "2026-11-22T12:00:00Z" });
   const asked: string[] = [];
   const transport: Transport = {
@@ -69,7 +74,10 @@ function ownEngine(failing: string[] = [], runs: unknown[] | null = [],
       const route = path.split("?")[0]!;
       asked.push(route);
       if (failing.includes(route)) throw new EngineError("unreachable", "nothing answered");
-      if (route === "/") return { apiVersion: "1.0", version: "0.1.0", jobKinds: ["repair"] } as T;
+      if (route === "/") return { apiVersion: "1.0", version: "0.1.0", jobKinds: kinds } as T;
+      if (made && route === "/runs") return { items: made.runs } as T;
+      if (made && route === "/results") return { items: made.results, waiting: [] } as T;
+      if (made && route === "/pictures") return { items: made.sets } as T;
       if (route === "/repairs") return runs ? ({ items: runs } as T) : new Promise<T>(() => {});
       if (route === "/cases") return { items: [...cases] } as T;
       if (route === "/jobs") return { items: jobs } as T;
@@ -86,15 +94,15 @@ const saysBlanks = (el: Element | null): boolean => (el?.textContent ?? "").incl
 const blanksSaid = () => screen.queryAllByText((_, el) => saysBlanks(el) && !Array.from(el!.children).some(saysBlanks));
 
 describe("the Overview before anything has run", () => {
-  it("says how to start: Getting started gives the steps, the jobs card opens the engine's own dashboard", async () => {
+  it("says how to start: Where to start gives the steps, the jobs card opens the engine's own dashboard", async () => {
     ownEngine();
     const dashboard = await screen.findByRole("link", { name: "Open the engine's dashboard" });
     expect(dashboard).toHaveAttribute("href", "http://localhost:8765/meshdoctor");
     expect(dashboard).toHaveAttribute("target", "_blank");
-    expect(await screen.findByRole("region", { name: "Getting started" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Where to start" })).toBeInTheDocument();
     // Or a first run from start to finish, each step started in the app: Try it on the Ahmed body.
     expect(screen.getByRole("link", { name: "try it on the Ahmed body" })).toHaveAttribute("href", "/app/first-run");
-    // The empty list of runs says what will show in it: Getting started, at the top, has the steps to the first.
+    // The empty list of runs says what will show in it: Where to start, at the top, has the steps to the first.
     expect(screen.getByRole("heading", { name: "No repair runs yet" }).parentElement)
       .toHaveTextContent("Each repair shows here once its copy is made, and its verdict and report when it finishes.");
     // The empty list of jobs says a repair run in a terminal isn't a job, and shows on this page: no link to it.
@@ -105,7 +113,10 @@ describe("the Overview before anything has run", () => {
     expect(screen.queryAllByRole("button", { name: /^Copy “meshdoctor full/ })).toHaveLength(0);
     expect(screen.queryByRole("heading", { name: "Start a repair" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull(); // everything loaded
-    expect(screen.getByText("API 1.0 · 1 job kind")).toBeInTheDocument(); // one kind of job: not "1 job kinds"
+    // What the engine can do, in words: not "API 1.0 · 1 job kind".
+    expect(screen.getByText("Repairs only")).toBeInTheDocument();
+    // Too old to list solves, results or pictures: their tiles say so, rather than that there are none.
+    expect(screen.getAllByText("Needs a newer engine")).toHaveLength(2);
     // No cases found: the tile links the screen that says where the engine looks for them.
     expect(screen.getByRole("link", { name: "Where the engine looks" })).toHaveAttribute("href", "/app/cases");
     expect(screen.queryByText("Only ever read, never changed")).toBeNull();
@@ -121,8 +132,8 @@ describe("the Overview before anything has run", () => {
     ownEngine(["/cases"]);
     expect(await screen.findByRole("heading", { name: "No repair runs yet" })).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toBeInTheDocument(); // the cases didn't load
-    // A list that didn't load isn't empty: Getting started can't say whether a case is there, so it doesn't show.
-    expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
+    // A list that didn't load isn't empty: Where to start can't say whether a case is there, so it doesn't show.
+    expect(screen.queryByRole("region", { name: "Where to start" })).toBeNull();
     expect(screen.getByRole("link", { name: "your cases" })).toHaveAttribute("href", "/app/cases");
     // The command is on the page once: in the empty list, where the card at the bottom of the page gives way to it.
     expect(screen.getAllByRole("button", { name: COPY_REPAIR })).toHaveLength(1);
@@ -162,12 +173,12 @@ describe("the Overview before anything has run", () => {
   it("waits for the repair runs before showing the Start a repair card, so an engine with none doesn't flash it", async () => {
     ownEngine([], null);
     expect(await screen.findByRole("heading", { name: "No jobs yet" })).toBeInTheDocument(); // the jobs have loaded
-    expect(await screen.findByText("API 1.0 · 1 job kind")).toBeInTheDocument(); // and the engine's own answer
+    expect(await screen.findByText("Repairs only")).toBeInTheDocument(); // and the engine's own answer
     // While the runs load, neither the card nor the empty list's command shows: one of them will, once they're known.
     expect(screen.queryByRole("heading", { name: "Start a repair" })).toBeNull();
     expect(screen.queryAllByRole("button", { name: COPY_REPAIR })).toHaveLength(0);
-    // Nor Getting started, which shows only once the engine has said it has no runs.
-    expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
+    // Nor Where to start, which shows only once the engine has said it has no runs.
+    expect(screen.queryByRole("region", { name: "Where to start" })).toBeNull();
   });
 
   it("says “No verdict”, in words, for a run with no verdict and no step under way", async () => {
@@ -257,28 +268,26 @@ describe("the Overview once something has run", () => {
   });
 });
 
-describe("the Overview's Getting started", () => {
+describe("the Overview's Where to start", () => {
   afterEach(() => { vi.useRealTimers(); });
 
-  /** The three steps, in order. */
+  /** The six steps, in order: the whole way through, from a case to its results. */
   const steps = async () => {
-    const list = within(await screen.findByRole("region", { name: "Getting started" })).getAllByRole("listitem");
-    expect(list).toHaveLength(3);
-    return list as [HTMLElement, HTMLElement, HTMLElement];
+    const list = within(await screen.findByRole("region", { name: "Where to start" })).getAllByRole("listitem");
+    expect(list.map((li) => within(li).getByRole("heading").textContent))
+      .toEqual(["Make a case", "Repair it", "Test the repair", "Solve it", "Picture it", "Read its results"]);
+    return list as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
   };
-  const progress = () => screen.getByRole("region", { name: "Getting started" });
+  const progress = () => screen.getByRole("region", { name: "Where to start" });
   /** A repair job, waiting its turn. */
   const queued = { schemaVersion: "1.0", id: "20261123-060000-repair-wing-fix-0001", kind: "repair",
     params: { source: "wing", name: "wing-fix" }, name: "wing-fix", state: "queued", runner: "local",
     created: "2026-11-23T06:00:00Z", log: "wing-fix.log" };
 
-  it("with no case yet, ticks off the engine and gives the README's First run set-up to copy as the step to do next", async () => {
+  it("with no case yet, gives the README's First run set-up to copy as the step to do next, on an engine without New case", async () => {
     ownEngine();
-    const [engine, aCase, repair] = await steps();
-    expect(progress()).toHaveTextContent("1 of 3 done");
-    expect(within(engine).getByRole("heading", { name: "Connect to the engine" })).toBeInTheDocument();
-    expect(within(engine).getByText("Done")).toBeInTheDocument();
-    expect(engine).toHaveTextContent("Mesh Doctor is running on this computer, and this browser is paired with it.");
+    const [aCase, repair, test, solve, picture, results] = await steps();
+    expect(progress()).toHaveTextContent("0 of 6 done");
     // The step to do next says so, in words and to screen readers.
     expect(aCase).toHaveAttribute("aria-current", "step");
     expect(within(aCase).getByText("Next")).toBeInTheDocument();
@@ -296,13 +305,62 @@ describe("the Overview's Getting started", () => {
     expect(repair).not.toHaveAttribute("aria-current");
     expect(repair).toHaveTextContent("Then a repair, started here or with one command, works on a copy of it, never the case itself.");
     expect(within(repair).queryByText(/^(Done|Next|Running)$/)).toBeNull();
+    // The way on from a repair waits too, each step saying where it happens.
+    for (const [step, link, href] of [[test, "A/B tests screen", "/app/abtests"], [solve, "Solve screen", "/app/solve"],
+      [picture, "Pictures screen", "/app/pictures"], [results, "Results screen", "/app/results"]] as const) {
+      expect(step).not.toHaveAttribute("aria-current");
+      expect(within(step).queryByText(/^(Done|Next|Running)$/)).toBeNull();
+      expect(within(step).getByRole("link", { name: link })).toHaveAttribute("href", href);
+    }
+    expect(test).toHaveTextContent("An A/B test solves the case on its original mesh and on the repaired one, and says "
+      + "whether the repair helps the solver: on the A/B tests screen, or from the repair's report.");
     expect(within(progress()).getAllByRole("button")).toEqual([copy]); // the set-up's alone
+  });
+
+  it("with no case yet on an engine that makes them, offers New case, and says while one is being made", async () => {
+    const { unmount } = ownEngine([], [], { kinds: ["repair", "abtest", "case", "solve"] });
+    const [aCase] = await steps();
+    expect(aCase).toHaveAttribute("aria-current", "step");
+    expect(aCase).toHaveTextContent("None yet. New case makes one from a template, such as the Ahmed body, and meshes it "
+      + "on the engine's computer. For cases of your own, the Cases screen says how to point the engine at their folder.");
+    expect(screen.queryByRole("button", { name: /^Copy the 5 lines/ })).toBeNull(); // New case, rather than the set-up
+    await userEvent.click(within(aCase).getByRole("button", { name: "New case" }));
+    expect(await screen.findByRole("dialog", { name: "New case" })).toBeInTheDocument();
+    unmount();
+    // While its job waits or runs, the step says so, with no button to make another.
+    const making = { ...queued, id: "20261123-060000-case-ahmed-0001", kind: "case", name: "ahmed",
+      params: { template: "ahmed-body", size: "coarse", name: "ahmed" } };
+    ownEngine([], [], { kinds: ["repair", "case"], jobs: [making] });
+    const [busy] = await steps();
+    expect(within(busy).getByText("Running")).toBeInTheDocument();
+    expect(busy).toHaveTextContent("A new case is being made, and ticks this off once its mesh is made. Its progress is on the Jobs screen.");
+    expect(within(busy).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("ticks off what a case solved before any repair has made: its run, its pictures and its results", async () => {
+    ownEngine([], [], {
+      cases: ["ahmed"],
+      made: { runs: [{ name: "ahmed", state: "done" }], results: [{ case: "ahmed", verdict: "converged" }],
+        sets: [{ case: "ahmed", set: "1000", kinds: ["cuts"], count: 12, made: "2026-11-24T10:00:00Z", job: null }] },
+    });
+    const [aCase, repair, test, solve, picture, results] = await steps();
+    await waitFor(() => expect(progress()).toHaveTextContent("4 of 6 done"));
+    for (const step of [aCase, solve, picture, results]) expect(within(step).getByText("Done")).toBeInTheDocument();
+    // The first step not done is the one to do next; the test of a repair waits for it.
+    expect(repair).toHaveAttribute("aria-current", "step");
+    expect(within(test).queryByText(/^(Done|Next|Running)$/)).toBeNull();
+    expect(within(solve).getByRole("link", { name: "1 run" })).toHaveAttribute("href", "/app/solve");
+    expect(within(picture).getByRole("link", { name: "1 set" })).toHaveAttribute("href", "/app/pictures");
+    expect(results).toHaveTextContent("The Results screen has 1 solved case.");
+    // ...and the tiles count them, with how they stand.
+    expect(within(screen.getByText("Solved cases").closest("section")!).getByText("Converged")).toBeInTheDocument();
+    expect(within(screen.getByText("Picture sets").closest("section")!).getByText("12 pictures of 1 case")).toBeInTheDocument();
   });
 
   it("with a case, ticks that off too and gives its repair command, with the names filled in", async () => {
     ownEngine([], [], { cases: ["motorBike"] });
-    const [, aCase, repair] = await steps();
-    expect(progress()).toHaveTextContent("2 of 3 done");
+    const [aCase, repair] = await steps();
+    expect(progress()).toHaveTextContent("1 of 6 done");
     expect(within(aCase).getByText("Done")).toBeInTheDocument();
     expect(within(aCase).getByRole("link", { name: "1 case" })).toHaveAttribute("href", "/app/cases");
     expect(repair).toHaveAttribute("aria-current", "step");
@@ -325,7 +383,7 @@ describe("the Overview's Getting started", () => {
 
   it("with several cases, gives the first command that needs no blanks, and points to the others' on the Cases screen", async () => {
     ownEngine([], [], { cases: ["my wing", "wing", "body"] });
-    const [, aCase, repair] = await steps();
+    const [aCase, repair] = await steps();
     expect(within(aCase).getByRole("link", { name: "3 cases" })).toHaveAttribute("href", "/app/cases");
     // "my wing" isn't a plain folder name, so it has no command of its own: the next case's is given.
     expect(within(repair).getByRole("button", { name: "Copy “meshdoctor full wing wing-fix”" })).toBeInTheDocument();
@@ -335,7 +393,7 @@ describe("the Overview's Getting started", () => {
 
   it("with no case the engine finds by its name alone, gives the command with its blanks, said in words", async () => {
     ownEngine([], [], { cases: ["my wing"] });
-    const [, , repair] = await steps();
+    const [, repair] = await steps();
     expect(within(repair).getByRole("button", { name: COPY_REPAIR })).toBeInTheDocument();
     expect(blanksSaid()).toHaveLength(1);
     expect(repair).toContainElement(blanksSaid()[0]!);
@@ -343,8 +401,8 @@ describe("the Overview's Getting started", () => {
 
   it("says a repair is under way while one waits or runs, with no command to start another", async () => {
     ownEngine([], [], { cases: ["wing"], jobs: [queued] });
-    const [, , repair] = await steps();
-    expect(progress()).toHaveTextContent("2 of 3 done");
+    const [, repair] = await steps();
+    expect(progress()).toHaveTextContent("1 of 6 done");
     expect(within(repair).getByText("Running")).toBeInTheDocument();
     expect(repair).not.toHaveAttribute("aria-current");
     expect(repair).toHaveTextContent("A repair is under way, and shows on this page once its copy is made. Its progress is on the Jobs screen.");
@@ -357,10 +415,10 @@ describe("the Overview's Getting started", () => {
     const cases: string[] = [];
     ownEngine([], [], { cases });
     await steps();
-    expect(progress()).toHaveTextContent("1 of 3 done");
+    expect(progress()).toHaveTextContent("0 of 6 done");
     cases.push("motorBike"); // the README's First run, say
     await act(async () => { await vi.advanceTimersByTimeAsync(IDLE_POLL_MS); });
-    await waitFor(() => expect(progress()).toHaveTextContent("2 of 3 done"));
+    await waitFor(() => expect(progress()).toHaveTextContent("1 of 6 done"));
     expect(screen.getByRole("button", { name: "Copy “meshdoctor full motorBike motorBike-fix”" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Copy the 5 lines/ })).toBeNull(); // the set-up has gone with its step
   });
@@ -369,7 +427,7 @@ describe("the Overview's Getting started", () => {
     ownEngine([], [{ name: "wing-fix", finished: "2026-11-21 12:05:00", nCells: 1000, profile: "medium", source: "wing", status: {}, verdict: null }],
       { cases: ["wing"] });
     expect(await screen.findByText("wing-fix")).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Where to start" })).toBeNull();
   });
 
   it("isn't in the demo, even with no runs: its engine is a recording, with no steps of yours to tick off", async () => {
@@ -377,7 +435,45 @@ describe("the Overview's Getting started", () => {
     (answers["/repairs"] as RepairList).items = [];
     open(answers);
     expect(await screen.findByRole("heading", { name: "No repair runs yet" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Getting started" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Where to start" })).toBeNull();
+  });
+});
+
+describe("the Overview's tiles", () => {
+  it("follow the way through on the demo: what its engine can do, its solved cases and its pictures", async () => {
+    open();
+    const tile = async (label: string) => (await screen.findByText(label, { selector: "span" })).closest("section")!;
+    expect(await within(await tile("Engine")).findByText("Repairs, A/B tests, solves and pictures")).toBeInTheDocument();
+    // The recording's two solved cases, neither converged, and its one set of pictures.
+    const solved = await tile("Solved cases");
+    await waitFor(() => expect(within(solved).getByText("None converged yet")).toBeInTheDocument());
+    expect(solved).toHaveTextContent(/^Solved cases2None converged yet$/);
+    const sets = await tile("Picture sets");
+    await waitFor(() => expect(within(sets).getByText(/^\d+ pictures of 1 case$/)).toBeInTheDocument());
+    // In the way's order: the engine, its cases, their repairs, the solved cases and their pictures, then the jobs.
+    const grid = screen.getByText("Engine", { selector: "span" }).closest("[data-tour='tiles']")!;
+    expect(Array.from(grid.children).map((c) => c.querySelector("span")!.textContent))
+      .toEqual(["Engine", "Source cases", "Repair runs", "Solved cases", "Picture sets", "Active jobs"]);
+    // Two by two on a phone, three across from a tablet's width: not one screen-high card under another.
+    expect(grid).toHaveClass("grid-cols-2", "sm:grid-cols-3");
+  });
+
+  it("say in words what an engine can do, how the solved cases stand and what the pictures are", () => {
+    expect(engineCanDo(DEMO_JOB_KINDS)).toBe("Repairs, A/B tests, solves and pictures");
+    expect(engineCanDo(["abextend", "abtest", "repair"])).toBe("Repairs and A/B tests");
+    expect(engineCanDo(["repair"])).toBe("Repairs only");
+    expect(engineCanDo([])).toBeNull();
+    expect(engineCanDo(undefined)).toBeNull();
+    expect(solvedHint([])).toBe("None yet");
+    expect(solvedHint([{ verdict: "converged" }])).toBe("Converged");
+    expect(solvedHint([{ verdict: "converged" }, { verdict: "statistically stationary (window 0.4-0.8 s)" }])).toBe("All converged");
+    expect(solvedHint([{ verdict: "not converged (plateau/oscillation)" }])).toBe("Not converged yet");
+    expect(solvedHint([{ verdict: "still converging" }, { verdict: null }])).toBe("None converged yet");
+    expect(solvedHint([{ verdict: "converged" }, { verdict: "too short" }, { verdict: "converged" }])).toBe("2 of 3 converged");
+    const set = (c: string, count: number | null, state?: "running") => ({ case: c, count, job: state ? { state } : null });
+    expect(picturesHint([])).toBe("None yet");
+    expect(picturesHint([set("a", 12), set("a", 3), set("b", 1)])).toBe("16 pictures of 2 cases");
+    expect(picturesHint([set("a", 12), set("b", null, "running")])).toBe("1 set being made");
   });
 });
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A list of steps, each ticked off from what the engine lists: the Overview's Getting started, and Try it on the
+// A list of steps, each ticked off from what the engine lists: the Overview's Where to start, and Try it on the
 // Ahmed body. Each step has a round mark (a tick, else its number), its state in words beside its title (not by
 // colour alone), and on the step to do now, a button that does it here and the command that does the same.
 import { Check } from "lucide-react";
