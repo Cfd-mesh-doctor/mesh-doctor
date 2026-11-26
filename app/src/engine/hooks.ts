@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Data for the screens. Answers are cached per engine; jobs refresh every 3 s while one is active.
+// Data for the screens. Answers are cached per engine; jobs refresh every 3 s while one is active. A hook that may not
+// ask yet says so with `enabled`, never with a skipToken queryFn: the watchers of a query share its options (the last
+// to render sets them) and a retry runs the queryFn in them, so a watcher with skipToken (the layout's repair runs, for
+// the tour) left the Cases screen's retry, with the engine down, without one: "Missing queryFn". skipToken stays only
+// for what is in the query's key (no engine, no name), which every watcher of that key has alike.
 import { QueryClient, keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import { useEngine } from "./context";
@@ -68,7 +72,8 @@ export function useRepairs(enabled = true) {
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "repairs"],
-    queryFn: transport && enabled ? ({ signal }) => api.repairs(transport, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.repairs(transport, signal) : skipToken,
     refetchInterval: IDLE_POLL_MS,
   });
 }
@@ -101,7 +106,8 @@ export function useAbtestLive(name: string, enabled: boolean) {
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "abtest-live", name],
-    queryFn: transport && enabled ? ({ signal }) => api.abtestLive(transport, name, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.abtestLive(transport, name, signal) : skipToken,
     retry: false,
     refetchInterval: (q) => {
       const code = q.state.status === "error" ? asEngineError(q.state.error).code : null;
@@ -116,7 +122,8 @@ export function useAbtestJudge(name: string, side: "base" | "fixed", enabled: bo
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "abtest-judge", name, side, version],
-    queryFn: transport && enabled ? ({ signal }) => api.abtestJudge(transport, name, side, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.abtestJudge(transport, name, side, signal) : skipToken,
     staleTime: 5 * 60_000,
   });
 }
@@ -127,7 +134,8 @@ export function useMachine(enabled = true) {
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "machine"],
-    queryFn: transport && enabled ? ({ signal }) => api.machine(transport, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.machine(transport, signal) : skipToken,
     staleTime: 5 * 60_000,
   });
 }
@@ -200,7 +208,8 @@ export function useTemplates(enabled = true) {
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "templates"],
-    queryFn: transport && enabled ? ({ signal }) => api.templates(transport, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.templates(transport, signal) : skipToken,
     staleTime: Infinity,
   });
 }
@@ -211,7 +220,8 @@ export function useVariants(enabled = true) {
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "variants"],
-    queryFn: transport && enabled ? ({ signal }) => api.variants(transport, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.variants(transport, signal) : skipToken,
     staleTime: 30 * 60_000,
   });
 }
@@ -256,7 +266,8 @@ export function useRunLive(name: string, version: string, every: number | false,
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "run-live", name, version],
-    queryFn: transport && enabled ? ({ signal }) => api.runLive(transport, name, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.runLive(transport, name, signal) : skipToken,
     retry: false,
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (refused(q.state.status, q.state.error, ["unavailable", "not-found"]) ? false : every),
@@ -269,7 +280,8 @@ export function useCaseJudge(name: string, enabled: boolean, version: number | n
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "case-judge", name, version],
-    queryFn: transport && enabled ? ({ signal }) => api.caseJudge(transport, name, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.caseJudge(transport, name, signal) : skipToken,
     staleTime: 5 * 60_000,
   });
 }
@@ -281,7 +293,8 @@ export function useRunValidation(name: string, enabled: boolean, version: number
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "run-validation", name, version],
-    queryFn: transport && enabled ? ({ signal }) => api.runValidation(transport, name, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.runValidation(transport, name, signal) : skipToken,
     retry: false,
     staleTime: 5 * 60_000,
   });
@@ -294,7 +307,8 @@ export function useTransientPlan(name: string, enabled: boolean, version: string
   const { transport } = useEngine();
   return useQuery({
     queryKey: [transport?.scope, "tplan", name, version],
-    queryFn: transport && enabled ? ({ signal }) => api.transientPlan(transport, name, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.transientPlan(transport, name, signal) : skipToken,
     retry: false,
     staleTime: 5 * 60_000,
   });
@@ -391,7 +405,8 @@ export function usePictureSet(name: string, set: string, making: (now: PictureSe
   const { transport } = useEngine();
   return useQuery<PictureSet>({
     queryKey: [transport?.scope, "pictures", "set", name, set],
-    queryFn: transport && enabled ? ({ signal }) => api.pictureSet(transport, name, set, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.pictureSet(transport, name, set, signal) : skipToken,
     retry: false,
     refetchInterval: (q) => making(q.state.data) || refused(q.state.status, q.state.error, ["not-ready"]) ? ACTIVE_POLL_MS
       : refused(q.state.status, q.state.error, ["not-found"]) ? false : IDLE_POLL_MS,
@@ -406,7 +421,8 @@ export function usePicture(name: string, set: string, made: string | null, file:
   const { transport } = useEngine();
   return useQuery<Blob>({
     queryKey: [transport?.scope, "picture", name, set, made, file],
-    queryFn: transport && enabled ? ({ signal }) => api.picture(transport, name, set, file, signal) : skipToken,
+    enabled,
+    queryFn: transport ? ({ signal }) => api.picture(transport, name, set, file, signal) : skipToken,
     placeholderData: keep ? keepPreviousData : undefined,
     staleTime: Infinity,
     gcTime: 10 * 60_000,

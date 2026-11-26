@@ -514,6 +514,29 @@ test("an engine that isn't running gets a plain explanation, and a link to that 
   await expect(page.getByText("The engine isn't answering")).toBeVisible();
 });
 
+test("with the engine stopped after pairing, each screen says it isn't answering: Cases too, not an internal error", async ({ page }) => {
+  // The layout watches the repair runs without asking (for the tour) while Cases asks: its retry once ran without a
+  // fetch, "Unexpected answer: Missing queryFn", 1.6 s in, where the others said the engine isn't answering at 3.7 s.
+  test.setTimeout(60_000);
+  await page.addInitScript(() => window.localStorage.setItem("md-tour-seen", "1")); // the tour closed: the layout doesn't ask
+  await page.setViewportSize({ width: 390, height: 844 }); // where it was seen: a phone's layout
+  // an up-to-date engine, whose layout has more to re-render while Cases waits to try again
+  const engine = await mockEngine(page, { noJobs: true, kinds: ["repair", "abtest", "abextend", "case", "solve", "tplan", "pictures"] });
+  engine.apiVersion = "1.26";
+  await page.goto(pairingLink());
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
+  engine.down = true;
+  for (const path of ["/app", "/app/cases", "/app/repairs"]) {
+    await page.goto(path);
+    // the first thing it says, counted once (not a retrying assertion): the wrong one showed from 1.5 s to 3 s, and
+    // then the right one replaced it
+    await expect(page.getByText(/The engine isn't answering|Unexpected answer/).first(), path).toBeVisible({ timeout: 10_000 });
+    expect(await page.getByText(/Missing queryFn|Unexpected answer/).count(), path).toBe(0);
+    await expect(page.getByRole("alert").getByText("The engine isn't answering"), path).toBeVisible();
+  }
+});
+
 test("a replaced pairing key says to pair again", async ({ page }) => {
   await mockEngine(page, { wrongKey: true });
   await page.goto(pairingLink());
