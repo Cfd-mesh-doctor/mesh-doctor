@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Pictures screen (GET /pictures, API 1.17): the sets, and Make pictures… with its job; a set's page with its
-// notes and its pictures by kind, each fetched with the key as it comes near the screen and shown through a blob: URL,
-// a picture open large with Download, Delete… after a confirmation, and a set being made, made again or not made; and
-// a run's own sets on its page.
+// pictures by kind and its notes after them, each picture fetched with the key as it comes near the screen and shown
+// through a blob: URL, a picture open large with Download, Delete… after a confirmation, and a set being made, made
+// again or not made; and a run's own sets on its page.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -348,19 +348,53 @@ describe("a set of pictures", () => {
     vi.unstubAllGlobals();
   });
 
-  it("shows its notes and its pictures by kind, each fetched with the key and shown through a blob: URL", async () => {
+  it("shows its pictures by kind and its notes, each picture fetched with the key and shown through a blob: URL", async () => {
     const { fetched } = setPage("ahmed", "2000", { sets: [SET] });
     expect(await screen.findByRole("heading", { level: 1, name: "ahmed" })).toBeInTheDocument();
     expect(await screen.findByText(/^Pictures · written time 2000 · made .+ ago$/)).toBeInTheDocument();
-    expect(screen.getByText(SET.notes[0]!)).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Notes" })).getByText(SET.notes[0]!)).toBeInTheDocument();
     const card = (title: string) => within(screen.getByRole("heading", { name: title }).closest("section")!);
     expect(card("Cuts").getAllByRole("button").map((b) => b.textContent)).toEqual(TITLES.slice(0, 2));
     expect(card("Vortices").getAllByRole("button").map((b) => b.textContent)).toEqual(TITLES.slice(2));
-    expect(card("Spots").getByText("None of this kind: the notes above say why.")).toBeInTheDocument();
+    expect(card("Spots").getByRole("button", { name: "The notes say why" }).closest("p"))
+      .toHaveTextContent(/^None of this kind\. The notes say why\.$/);
     await waitFor(() => expect(fetched).toHaveLength(3));
     expect(fetched).toEqual(SET.pictures.map((p) => `/pictures/ahmed/2000/${p.file}`));
     const img = card("Cuts").getByRole("button", { name: TITLES[0] }).querySelector("img")!;
     await waitFor(() => expect(img.getAttribute("src")).toMatch(/^blob:test\//));
+  });
+
+  it("leads with its pictures: its notes come after them, and a kind it has none of leads to them", async () => {
+    const user = userEvent.setup();
+    const scrolled: Element[] = []; // jsdom has no scrolling: note what would have scrolled into view
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value(this: Element) { scrolled.push(this); },
+    });
+    try {
+      setPage("ahmed", "2000", { sets: [SET] });
+      const first = await screen.findByRole("button", { name: TITLES[0] });
+      const notes = screen.getByRole("region", { name: "Notes" });
+      const order = [first, screen.getByRole("heading", { name: "Vortices" }), screen.getByRole("heading", { name: "Spots" }), notes];
+      order.slice(1).forEach((el, i) => {
+        expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING, `${i + 1} after ${i}`).toBeTruthy();
+      });
+      // from the kind with none, to the notes: in sight, and focused to read on from there
+      await user.click(screen.getByRole("button", { name: "The notes say why" }));
+      expect(notes).toHaveFocus();
+      expect(scrolled).toEqual([notes]);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("in a set with no pictures, its notes come first, as they say why", async () => {
+    setPage("ahmed", "2000", { sets: [{ ...SET, pictures: [] }] });
+    const empty = await screen.findByRole("heading", { name: "This set has no pictures" });
+    const notes = screen.getByRole("region", { name: "Notes" });
+    expect(notes.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("The notes above say why.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Cuts" })).not.toBeInTheDocument();
   });
 
   it("opens a picture large, goes on with the arrow keys, saves it as a PNG named after its set, and closes on it", async () => {

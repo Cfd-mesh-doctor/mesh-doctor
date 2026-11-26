@@ -716,3 +716,21 @@ test("on a phone the Cases rows' actions are 24 px tall or more, so a tap finds 
   expect(boxes.length, "the demo's five cases' actions").toBeGreaterThanOrEqual(15);
   for (const b of boxes) expect(b.h >= 24 && b.w >= 24, `${b.name}: ${b.w} x ${b.h}`).toBe(true);
 });
+
+test("on a phone a picture set leads with its pictures: the first on the first screen, its notes after them", async ({ page }) => {
+  // the device's own width, then the smallest phones'
+  for (const width of [page.viewportSize()?.width ?? 412, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/demo/pictures/ahmed-25-medium/2000");
+    const first = page.getByRole("button", {
+      name: "Side cut on the centreline, seen from the side (+y), nose to the left: total pressure coefficient Cp,t", exact: true,
+    });
+    await expect(first, `the first picture at ${width} px`).toBeInViewport({ ratio: 1 });
+    const notes = page.getByRole("region", { name: "Notes" });
+    await expect(notes).not.toBeInViewport();
+    const [a, b] = [await first.boundingBox(), await notes.boundingBox()];
+    expect(a && b && b.y > a.y + a.height, "its notes after its pictures").toBe(true);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `wider than a ${width} px screen`).toBeLessThanOrEqual(1);
+  }
+});

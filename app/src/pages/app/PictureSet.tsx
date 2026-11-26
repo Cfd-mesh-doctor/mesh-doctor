@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One set of pictures (GET /pictures/{case}/{set}, API 1.17): its notes on what was left out, and its pictures by
-// kind, each fetched with the engine's key once it comes near the screen (GET /pictures/{case}/{set}/{kind}/{file})
-// and shown through a blob: URL. A picture opens large, with its title, the ones before and after it, and Download.
+// One set of pictures (GET /pictures/{case}/{set}, API 1.17): its pictures by kind, each fetched with the engine's key
+// once it comes near the screen (GET /pictures/{case}/{set}/{kind}/{file}) and shown through a blob: URL, then its
+// notes on how it was made and what was left out. The pictures are what you came for, so on a phone the first starts
+// on the first screen; the notes come first only in a set with no pictures, as they say why, and a kind the set has
+// none of leads to them. A picture opens large, with its title, the ones before and after it, and Download.
 // A cut over time (API 1.20) shows one written time at a time, with a slider over them and Play; a mean flow's set puts
 // each cut's swing beside its mean speed and the speed at the same written time, from that time's own set. While a
 // job makes the set, or makes it again, its step and how far it is show with a bar, on an engine that says them.
@@ -447,6 +449,30 @@ export function PictureSetPage() {
     : !instantSet ? `Written time ${s.time} has no pictures of its own flow yet: Make pictures… at that time, without `
       + "its mean flow, to see the instant here."
     : `The pictures of written time ${s.time} have no such cut.`;
+  // Its notes: after the pictures, or before them in a set with none, as they say why. A kind it has none of leads to
+  // them, a few screens down on a phone.
+  const notesId = `${base}-notes`;
+  const toNotes = () => {
+    const el = document.getElementById(notesId);
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "start" });
+  };
+  const notes = s.notes.length > 0 && (
+    <Card id={notesId} tabIndex={-1} aria-labelledby={`${notesId}-title`}
+      className={cn("scroll-mt-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        s.pictures.length > 0 ? "mt-4" : "mb-4")}>
+      <CardHeader className="block">
+        <CardTitle id={`${notesId}-title`}>Notes</CardTitle>
+        <CardDescription>How the engine made the set, what it found and what it left out.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-pretty">
+          {s.notes.map((n) => <li key={n}>{n}</li>)}
+        </ul>
+      </CardContent>
+    </Card>
+  );
 
   return (
     <>
@@ -472,25 +498,15 @@ export function PictureSetPage() {
           </p>
         </Card>
       )}
-      {s.notes.length > 0 && (
-        <Card className="mb-4">
-          <CardHeader className="block">
-            <CardTitle>Notes</CardTitle>
-            <CardDescription>How the engine made the set, what it found and what it left out.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-pretty">
-              {s.notes.map((n) => <li key={n}>{n}</li>)}
-            </ul>
-          </CardContent>
-        </Card>
-      )}
       {s.pictures.length === 0 && (
-        <Card className="mb-4">
-          <EmptyState icon={Image} title="This set has no pictures">
-            {s.notes.length > 0 ? "The notes above say why." : "The job made none of the kinds it was asked for."}
-          </EmptyState>
-        </Card>
+        <>
+          {notes}
+          <Card className="mb-4">
+            <EmptyState icon={Image} title="This set has no pictures">
+              {s.notes.length > 0 ? "The notes above say why." : "The job made none of the kinds it was asked for."}
+            </EmptyState>
+          </Card>
+        </>
       )}
       <div className="space-y-4">
         {s.pictures.length > 0 && kinds.map((k) => {
@@ -507,7 +523,12 @@ export function PictureSetPage() {
                 <CardContent>
                   {of.length === 0 ? (
                     <p className="text-sm text-muted-foreground">
-                      None of this kind{s.notes.length > 0 ? ": the notes above say why." : "."}
+                      None of this kind.
+                      {s.notes.length > 0 && (
+                        <>
+                          {" "}<button type="button" onClick={toNotes} className={LINK}>The notes say why</button>.
+                        </>
+                      )}
                     </p>
                   ) : k === "times" ? (
                     <OverTime key={s.made} s={s} frames={of} at={frame} onAt={setFrame} idOf={idOf} onOpen={open} />
@@ -563,6 +584,7 @@ export function PictureSetPage() {
           </Section>
         )}
       </div>
+      {s.pictures.length > 0 && notes}
       <Viewer s={s} index={viewing} onIndex={view} onClose={() => view(null)}
         idOf={(i) => (opener?.i === i ? opener.id : idOf(i))} />
       {instantSet && (
