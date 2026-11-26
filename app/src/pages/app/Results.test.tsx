@@ -200,6 +200,31 @@ describe("Results", () => {
   });
 });
 
+describe("the Results screen's filter by name", () => {
+  it("keeps the cases whose name has what's typed, in the address, those not averaged yet too, and says when none does", async () => {
+    const user = userEvent.setup();
+    const waiting = [{ case: "run2", why: "run2 has too few forces to average yet" }];
+    const { router } = list(engine({ docs: [results("car"), results("wing")], waiting }));
+    expect(await screen.findByRole("link", { name: "car" })).toBeInTheDocument();
+    const box = screen.getByRole("searchbox", { name: "Filter results" });
+    await user.type(box, "WI"); // whatever the case of its letters
+    expect(router.state.location.search).toBe("?q=WI");
+    expect(screen.getByRole("link", { name: "wing" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "car" })).toBeNull();
+    expect(screen.queryByText("Not averaged yet")).toBeNull();
+    // still two cases to compare, whatever is typed
+    expect(screen.getByRole("link", { name: "Compare two cases" })).toBeInTheDocument();
+    await user.clear(box);
+    await user.type(box, "run2");
+    expect(screen.getByRole("heading", { name: "No case with results matches" })).toBeInTheDocument();
+    expect(screen.getByText("Not averaged yet")).toBeInTheDocument();
+    await user.clear(box);
+    expect(router.state.location.search).toBe("");
+    expect(screen.getByRole("link", { name: "car" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "wing" })).toBeInTheDocument();
+  });
+});
+
 describe("Results on a phone", () => {
   afterEach(() => vi.unstubAllGlobals());
 

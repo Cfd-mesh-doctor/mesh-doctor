@@ -10,7 +10,7 @@
 // a link to its page (Run.tsx) and Solve… for one not solved yet (SolveDialog.tsx); a transient run of a solved run
 // (started from that run's page) is listed as one, in seconds. Last, Verify install solves the coarse Ahmed body as
 // the accuracy check did and compares its drag (VerifyInstall.tsx).
-import { ChevronDown, CircleCheck, CircleX, CopyPlus, FolderPlus, Play, RefreshCw, TriangleAlert } from "lucide-react";
+import { ChevronDown, CircleCheck, CircleX, CopyPlus, FolderPlus, Play, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { RunStateBadge } from "@/components/shared/badges";
@@ -29,7 +29,9 @@ import { isActive, type Readiness, type ReadinessCheck, type Template } from "@/
 import { formatCellCount, formatCount, formatDateTime, formatRelative } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
+import { SearchInput } from "@/components/shared/SearchInput";
 import { NewCaseDialog } from "./NewCase";
+import { useNameFilter } from "./nameFilter";
 import { CopyDialog, SolveDialog } from "./SolveDialog";
 import { CHECK_COMMAND, OLD_ENGINE, cellsAtMost, foundLine, sentence } from "./readiness";
 import {
@@ -361,6 +363,9 @@ function Runs() {
   const old = runs.isError && !runs.data && asEngineError(runs.error).code === "not-found";
   const rows = useMemo(() => runRows(cases.data?.made, runs.data?.items, jobs.data?.items), [cases.data, runs.data, jobs.data]);
   const loading = runs.isPending || cases.isPending;
+  // The runs whose name has what's typed in the filter box, kept in the address (?q=) as on Cases.
+  const { query, setQuery, matches } = useNameFilter();
+  const named = rows.filter((r) => matches(r.name));
   return (
     <Card className="mt-6">
       <CardHeader className="block">
@@ -369,6 +374,18 @@ function Runs() {
           Each case Mesh Doctor made, with its solve. A run&apos;s page draws its residuals and forces as it solves,
           says when it has converged, and stops, continues or plans a transient run of it.
         </CardDescription>
+        {rows.length > 0 && (
+          <SearchInput
+            icon={Search}
+            className="mt-3 w-full sm:w-56"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter runs"
+            aria-label="Filter runs"
+            autoComplete="off"
+            spellCheck={false}
+          />
+        )}
       </CardHeader>
       <CardContent>
         {old ? (
@@ -387,9 +404,11 @@ function Runs() {
             <Link to={to("/first-run")} className="font-medium text-primary underline-offset-4 hover:underline">
               Try it on the Ahmed body</Link>, step by step.
           </EmptyState>
+        ) : named.length === 0 ? (
+          <EmptyState icon={Search} title="No run matches" className="py-6">Try another part of its name.</EmptyState>
         ) : (
           <ul className="-my-3 divide-y divide-border" aria-label="Runs">
-            {rows.map((r) => (
+            {named.map((r) => (
               <RunItem key={r.name} row={r} cells={cases.data?.cells?.[r.name]} templates={templates.data?.items}
                 onSolve={() => setSolving(r.name)} />
             ))}

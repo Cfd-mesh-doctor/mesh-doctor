@@ -4,9 +4,10 @@
 // A case opens on its own page (CaseResults.tsx), with every force group, its coefficients and residuals, and another
 // window to average over. The cases whose forces can't be averaged yet are listed with why. Asked for every 15 s: a
 // run that solves writes its forces as it goes. On a phone each case is a card, its forces two by two.
-import { ArrowLeftRight, ChartLine, Hourglass, Play, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, ChartLine, Hourglass, Play, Search, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
+import { SearchInput } from "@/components/shared/SearchInput";
 import { JudgeBadge } from "@/components/shared/badges";
 import { EmptyState, Field, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import { asEngineError } from "@/engine/errors";
 import { useResultsList } from "@/engine/hooks";
 import type { CaseResults, ResultsList } from "@/engine/types";
 import { comparePagePath } from "./compareView";
+import { useNameFilter } from "./nameFilter";
 import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
@@ -61,10 +63,11 @@ function ResultCards({ items }: { items: readonly CaseResults[] }) {
   const to = useAppPath();
   return (
     <ul className="divide-y divide-border">
-      {items.map((doc) => {
+      {items.map((doc, i) => {
         const g = totalGroup(doc);
         return (
-          <li key={doc.case} className="px-4 py-3.5">
+          // the first case is what the tour keeps above its box, as the list under the filter box may not fit there
+          <li key={doc.case} className="px-4 py-3.5" data-tour-keep={i === 0 ? "" : undefined}>
             <Link to={to(resultsPagePath(doc.case))} className="font-medium wrap-break-word underline-offset-4 hover:underline">
               {doc.case}
             </Link>
@@ -145,7 +148,11 @@ export function Results() {
   const q = useResultsList();
   const old = tooOld(q);
   const items = q.data?.items ?? [];
-  const waiting = q.data?.waiting ?? [];
+  // The cases whose name has what's typed in the filter box, kept in the address (?q=) as on Cases.
+  const { query, setQuery, matches } = useNameFilter();
+  const named = items.filter((doc) => matches(doc.case));
+  // and the cases not averaged yet the same way, while there is a box to type in (the list has results)
+  const waiting = (q.data?.waiting ?? []).filter((w) => !items.length || matches(w.case));
 
   return (
     <>
@@ -176,6 +183,20 @@ export function Results() {
         <ErrorPanel className="mb-6" error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} />
       )}
       <Card data-tour="results">
+        {items.length > 0 && (
+          <div className="border-b border-border px-3 py-3 sm:px-4">
+            <SearchInput
+              icon={Search}
+              className="w-full sm:w-56"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter results"
+              aria-label="Filter results"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+        )}
         {q.isPending ? (
           <TableSkeleton rows={4} cols={5} />
         ) : old ? (
@@ -186,8 +207,10 @@ export function Results() {
         ) : !items.length ? (
           // A list that didn't load isn't empty: the message above says why, and no first step is offered.
           q.isError ? <EmptyState icon={ChartLine} title="The results didn't load" /> : <NoResultsYet />
+        ) : !named.length ? (
+          <EmptyState icon={Search} title="No case with results matches">Try another part of its name.</EmptyState>
         ) : phone ? (
-          <ResultCards items={items} />
+          <ResultCards items={named} />
         ) : (
           <Table>
             <THead>
@@ -204,10 +227,10 @@ export function Results() {
               </TR>
             </THead>
             <TBody>
-              {items.map((doc) => {
+              {named.map((doc, i) => {
                 const g = totalGroup(doc);
                 return (
-                  <TR key={doc.case}>
+                  <TR key={doc.case} data-tour-keep={i === 0 ? "" : undefined}>
                     <TD>
                       <Link to={to(resultsPagePath(doc.case))} className="font-medium wrap-anywhere underline-offset-4 hover:underline">
                         {doc.case}

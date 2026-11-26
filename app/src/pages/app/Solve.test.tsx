@@ -248,6 +248,24 @@ describe("the Solve screen's other parts", () => {
     expect(await screen.findByRole("dialog", { name: "New case" })).toBeInTheDocument();
   });
 
+  it("filters its runs by name, keeps what's typed in the address, and says when no run matches", async () => {
+    const user = userEvent.setup();
+    const { router } = renderScreen(<Solve />, { path: "/demo/solve", transport: demoTransport(undefined, 0) });
+    const runs = async () => within(await screen.findByRole("list", { name: "Runs" }));
+    expect((await runs()).getAllByRole("link")).toHaveLength(2);
+    const box = screen.getByRole("searchbox", { name: "Filter runs" });
+    await user.type(box, "MEDIUM"); // whatever the case of its letters
+    expect(router.state.location.search).toBe("?q=MEDIUM");
+    expect((await runs()).getAllByRole("link").map((a) => a.textContent)).toEqual(["ahmed-25-medium"]);
+    await user.clear(box);
+    await user.type(box, "nothing-like-it");
+    expect(screen.getByRole("heading", { name: "No run matches" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Runs" })).toBeNull();
+    await user.clear(box);
+    expect(router.state.location.search).toBe("");
+    expect((await runs()).getAllByRole("link")).toHaveLength(2);
+  });
+
   it("rounds a mesh size down, so it's never more than fits", () => {
     expect(cellsAtMost(14_191_274)).toBe("14.1\u00a0M");
     expect(cellsAtMost(15_768_082)).toBe("15.7\u00a0M");

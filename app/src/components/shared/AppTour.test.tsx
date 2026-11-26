@@ -175,14 +175,16 @@ describe("the app tour", () => {
   });
 
   /** Opens the tour's Overview step on a part from 180 to 800 px down, taller than the room above the tour's box (at
-   * 450 px), with a step to do now whose foot is `stepFoot` px down; returns its scrollIntoView. */
-  async function tallPart(stepFoot: number) {
+   * 450 px), with a step to do now (or, with `keep`, a first item marked to keep in view) whose foot is `stepFoot` px
+   * down; returns its scrollIntoView. */
+  async function tallPart(stepFoot: number, keep = false) {
     const user = userEvent.setup();
     show();
     const part = document.querySelector<HTMLElement>('[data-tour="tiles"]')!;
     part.getBoundingClientRect = () => ({ top: 180, bottom: 800 }) as DOMRect;
     const step = document.createElement("li");
-    step.setAttribute("aria-current", "step");
+    if (keep) step.setAttribute("data-tour-keep", "");
+    else step.setAttribute("aria-current", "step");
     step.getBoundingClientRect = () => ({ top: stepFoot - 140, bottom: stepFoot }) as DOMRect;
     part.append(step);
     const scroll = vi.fn();
@@ -203,6 +205,11 @@ describe("the app tour", () => {
 
   it("leaves a part too tall for the room above its box where it is, when its step to do now wouldn't fit either", async () => {
     expect(await tallPart(720)).not.toHaveBeenCalled();
+  });
+
+  it("brings a part too tall for the room above its box up, when that brings the first item it keeps above the box", async () => {
+    // The Results screen's list on a phone, under its filter box: its first case reaches under the box (500 px).
+    expect(await tallPart(500, true)).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
   });
 
   it("can be skipped, or closed with Escape, at any step, and starts again from the beginning", async () => {
