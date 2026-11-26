@@ -477,3 +477,12 @@ def series(frc, d, group, what):
     else:
         k, s = keys[d["upAxis"]], d["upSign"]
     return [(t, s * v) for t, v in zip(F["Time"], F[k])]
+
+
+def every(rows, k):
+    """Every kth of rows from the first, and the last: once, as the step may have kept it already. A series thinned
+    for a chart (a run's forces and residuals, an A/B test's residual history) then ends where it does."""
+    kept = list(rows[::k])
+    if rows and (len(rows) - 1) % k:
+        kept.append(rows[-1])
+    return kept

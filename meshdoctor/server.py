@@ -249,8 +249,7 @@ def read_dat(path, maxrows=4000):
         if nums:
             rows.append([float(x) for x in nums])
     if len(rows) > maxrows:
-        k = len(rows) // maxrows + 1
-        rows = rows[::k] + [rows[-1]]
+        rows = caseinfo.every(rows, len(rows) // maxrows + 1)
     return header, rows
 
 
@@ -281,8 +280,7 @@ def _log_residuals(log):
     res = {k: [[t, v] for t, v in zip(r["Time"], r[k]) if v and v > 0] for k in r if k != "Time"}
     for k in res:
         if len(res[k]) > 3000:
-            step = len(res[k]) // 3000 + 1
-            res[k] = res[k][::step] + [res[k][-1]]
+            res[k] = caseinfo.every(res[k], len(res[k]) // 3000 + 1)
     return res
 
 
@@ -324,8 +322,7 @@ def residuals(pp_dir, log=None):
                     res.setdefault(name, []).append([tt, fv])
     for k in res:
         if len(res[k]) > 3000:
-            step = len(res[k]) // 3000 + 1
-            res[k] = res[k][::step] + [res[k][-1]]
+            res[k] = caseinfo.every(res[k], len(res[k]) // 3000 + 1)
     return res
 
 
@@ -420,10 +417,10 @@ def _time_files(d, name):
 
 
 def _thin(rows, n=1500):
+    """A force series for a chart: as it is up to n rows, else every kth and the last (caseinfo.every), at most n + 1."""
     if len(rows) <= n:
         return rows
-    k = len(rows) // n + 1
-    return rows[::k] + [rows[-1]]
+    return caseinfo.every(rows, len(rows) // n + 1)
 
 
 def _run_forces(case):

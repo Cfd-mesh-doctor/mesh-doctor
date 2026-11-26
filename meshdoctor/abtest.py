@@ -244,7 +244,7 @@ def summarise(case, window):
          "residuals": {k: stats(v[-window:]) for k, v in res.items() if k != "Time"},
          "forces": {g: {k: stats(v[k][-window:]) for k in ("Fx", "Fy", "Fz")}
                     for g, v in frc.items()},
-         "residualHistory": {k: v[::max(1, len(v) // 400)] for k, v in res.items()}}
+         "residualHistory": {k: caseinfo.every(v, max(1, len(v) // 400)) for k, v in res.items()}}
     return s
 
 

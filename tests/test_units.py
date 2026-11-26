@@ -4284,6 +4284,56 @@ class ReportTest(unittest.TestCase):
             self.assertIn(f'version = "{version.VERSION}"', f.read())
 
 
+class ThinTest(unittest.TestCase):
+    """A long series thinned for a chart keeps every kth row and its last, once (caseinfo.every): one whose last row
+    the step had kept already ended on it twice, as the forces of a 2,001-iteration run did, and an A/B test's
+    residual history never had its last."""
+
+    def setUp(self):
+        import server
+        self.s = server
+
+    def test_every_kth_row_and_the_last_once(self):
+        every = caseinfo.every
+        self.assertEqual(every(list(range(7)), 3), [0, 3, 6])           # the step keeps the last: once
+        self.assertEqual(every(list(range(8)), 3), [0, 3, 6, 7])        # it misses it: added
+        self.assertEqual(every(list(range(5)), 1), [0, 1, 2, 3, 4])
+        self.assertEqual(every([[0, 1.0]], 4), [[0, 1.0]])
+        self.assertEqual(every([], 4), [])
+        self.assertEqual(every((0, 1, 2, 3), 2), [0, 2, 3])               # a tuple too, as a list
+
+    def test_a_runs_forces_end_on_their_last_iteration_once(self):
+        rows = [[float(i), 16.0, 16.1] for i in range(3001)]             # iterations 0 to 3,000
+        self.assertEqual([r[0] for r in self.s._thin(rows)], [3.0 * i for i in range(1001)])
+        self.assertEqual([r[0] for r in self.s._thin(rows[:3000])][-3:], [2994.0, 2997.0, 2999.0])
+        self.assertEqual(self.s._thin(rows[:1500]), rows[:1500])          # short enough: every row
+
+    def test_residuals_and_a_dat_file_end_on_their_last_time_once(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        folder = os.path.join(d, "postProcessing", "residuals", "0")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "residuals.dat"), "w") as f:     # times 1 to 6,001: every 3rd keeps the last
+            f.write("# Residuals\n# Time p Ux\n" + "".join(f"{i} {1 / i} {0.5 / i}\n" for i in range(1, 6002)))
+        with mock.patch.object(self.s, "CASE", d):
+            res = self.s.residuals("postProcessing")
+        self.assertEqual(sorted(res), ["Ux", "p"])
+        for k in res:
+            self.assertEqual([r[0] for r in res[k]], [1.0 + 3 * i for i in range(2001)], k)
+        header, rows = self.s.read_dat(os.path.join(folder, "residuals.dat"), maxrows=2000)
+        self.assertEqual(header, ["Time", "p", "Ux"])
+        self.assertEqual([r[0] for r in rows], [1.0 + 4 * i for i in range(1501)])     # 6,001 rows, every 4th
+
+    def test_an_ab_tests_residual_history_ends_on_its_last_iteration(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        write_steady_run(d, 1002, lambda t: 1e-3 / t, lambda t: 50.0)    # every 2nd of 1,002 misses the last
+        hist = abtest.summarise(d, 50)["residualHistory"]
+        self.assertEqual(hist["Time"][-2:], [1001, 1002])
+        self.assertEqual((len(hist["Time"]), len(hist["p"])), (502, 502))
+        self.assertAlmostEqual(hist["p"][-1], 1e-3 / 1002)
+
+
 class PagesTest(unittest.TestCase):
     """The pages load script only from web/js/; STRICT pages have none inline; markup only via MD.render."""
     WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "meshdoctor", "web")

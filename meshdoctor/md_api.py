@@ -247,9 +247,8 @@ def _residuals(case, maxpts=400):
 
 
 def _thin_rows(cols, rows, maxpts):
-    step = max(1, len(rows) // maxpts)
-    rows = rows[::step] + ([rows[-1]] if rows and (len(rows) - 1) % step else [])
-    return {"cols": cols, "rows": rows}
+    import caseinfo
+    return {"cols": cols, "rows": caseinfo.every(rows, max(1, len(rows) // maxpts))}
 
 
 def ab(name):
