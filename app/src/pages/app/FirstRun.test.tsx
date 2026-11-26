@@ -68,7 +68,7 @@ describe("Try it on the Ahmed body", () => {
     page();
     expect(await screen.findByText("1 of 6 done")).toBeInTheDocument();
     expect(step("Make a coarse Ahmed case")).toHaveAttribute("aria-current", "step");
-    expect(step("Make a coarse Ahmed case")).toHaveTextContent("about 480,000 cells: the quickest to solve");
+    expect(step("Make a coarse Ahmed case")).toHaveTextContent("about 0.48 M cells: the quickest to solve");
     expect(within(step("Solve it, to iteration 1,000")).queryByRole("button")).toBeNull();
     await user.click(screen.getByRole("button", { name: "New case…" }));
     expect(await dialog().findByRole("combobox", { name: "Template" })).toHaveValue("ahmed-body");
@@ -79,7 +79,7 @@ describe("Try it on the Ahmed body", () => {
     const user = userEvent.setup();
     page({ made: true });
     expect(await screen.findByText("2 of 6 done")).toBeInTheDocument();
-    expect(step("Make a coarse Ahmed case")).toHaveTextContent("ahmed-coarse, made from the Ahmed body template: 478,901 cells");
+    expect(step("Make a coarse Ahmed case")).toHaveTextContent("ahmed-coarse, made from the Ahmed body template: 0.48 M cells");
     // its name kept whole on a line, with the comma after it (InlineCode)
     const made = within(step("Make a coarse Ahmed case")).getByText("ahmed-coarse", { selector: "code" });
     expect(made.parentElement).toHaveClass("code-box");

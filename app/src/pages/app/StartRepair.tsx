@@ -14,7 +14,7 @@ import { fullCommand, isPlainName, repairName, type RepairProfile } from "@/engi
 import { useAppPath, useEngine } from "@/engine/context";
 import { useCases, useDiskJob, useJobs, useMachine, useRepairs, useStartJob } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive } from "@/engine/types";
-import { formatInt } from "@/lib/format";
+import { formatCellCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DiskNote, FIELD, GB, JobDialog, Note } from "./dialogParts";
 import { PROFILES, caseCells, nameProblem, repairMemory, takenNames } from "./repairStart";
@@ -108,7 +108,7 @@ function StartRepairForm({ source, onDone }: { source: string | null; onDone: ()
               {names.map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {cells != null ? `${formatInt(cells)} cells` : "Its size isn't known."}
+              {cells != null ? formatCellCount(cells) : "Its size isn't known."}
             </p>
             {!plain && chosen && (
               <Note tone="warn">

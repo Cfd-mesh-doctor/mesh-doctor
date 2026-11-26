@@ -20,7 +20,7 @@ import {
   useCases, useDiskJob, useEngineInfo, useJobs, useMachine, useReadiness, useRuns, useStartJob,
 } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type DiskPictures, type PictureKind, type Run } from "@/engine/types";
-import { formatInt } from "@/lib/format";
+import { formatCellCount } from "@/lib/format";
 import { DiskNote, FIELD, GB, JobDialog, Note } from "./dialogParts";
 import {
   FASTEST, KINDS, MAX_TIMES, drawsFastest, hasMeanFlow, joinsTimes, makesOverTime, overTimes, pictureTimes,
@@ -201,7 +201,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
               )}
             </select>
             <p className="text-xs text-muted-foreground tabular-nums">
-              {cells != null ? `${formatInt(cells)} cells` : "Its size isn't known."}
+              {cells != null ? formatCellCount(cells) : "Its size isn't known."}
             </p>
             {!plain && chosen && (
               <Note tone="warn">

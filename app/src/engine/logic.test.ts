@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from "vitest";
-import { elapsed, formatCells, formatCount, formatDuration, formatPercent, formatRelative, toMillis } from "@/lib/format";
+import { elapsed, formatCellCount, formatCells, formatCount, formatDuration, formatPercent, formatRelative, toMillis } from "@/lib/format";
 import { EngineError, explain } from "./errors";
 import { ACTIVE_POLL_MS, IDLE_POLL_MS, jobsPollInterval } from "./hooks";
 import { browserCantReachLocal } from "./permission";
@@ -90,9 +90,16 @@ describe("formats", () => {
     expect(formatDuration(252)).toBe("4\u00a0min 12\u00a0s");
     expect(formatDuration(7500)).toBe("2\u00a0h 05\u00a0min");
     expect(formatDuration(null)).toBe("–");
-    expect(formatCells(478901)).toBe("479\u00a0k");
+    expect(formatCells(478901)).toBe("0.48\u00a0M");
     expect(formatCells(1565115)).toBe("1.57\u00a0M");
     expect(formatCells(31_100_000)).toBe("31.1\u00a0M");
+    // in millions, as the docs, the accuracy check and the estimator write a mesh's size; small meshes whole
+    expect(formatCells(5_000_000)).toBe("5\u00a0M");
+    expect(formatCells(100_000)).toBe("0.1\u00a0M");
+    expect(formatCells(99_999)).toBe("99,999");
+    expect(formatCellCount(478_901)).toBe("0.48\u00a0M\u00a0cells");
+    expect(formatCellCount(12_225)).toBe("12,225 cells");
+    expect(formatCellCount(1)).toBe("1 cell");
     expect(formatPercent(0.4)).toBe("40\u00a0%");
     expect(formatPercent(1.7)).toBe("100\u00a0%");
   });

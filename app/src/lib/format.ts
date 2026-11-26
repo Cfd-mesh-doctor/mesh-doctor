@@ -33,13 +33,23 @@ export function formatCount(n: number, one: string, many = `${one}s`): string {
   return `${nf.format(n)} ${n === 1 ? one : many}`;
 }
 
-/** 1 234 567 cells → "1.23 M"; small counts stay whole. Each unit is joined to its number by a no-break space,
- *  as in every format here, so a line never breaks between them ("479" at a line's end, "k cells" on the next). */
+const millions2 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const millions1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+
+/** A mesh's size as every screen writes it: in millions, as the docs, the accuracy check and the size estimator do.
+ *  478 901 cells → "0.48 M", 1 565 115 → "1.57 M", 31 100 000 → "31.1 M"; under 100 000 the whole count ("12,225").
+ *  This in a column headed Cells; formatCellCount in a line or a sentence. Each unit is joined to its number by a
+ *  no-break space, as in every format here, so a line never breaks between them ("0.48" at a line's end, "M" on the
+ *  next). */
 export function formatCells(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "–";
-  if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)}\u00a0M`;
-  if (n >= 1e4) return `${(n / 1e3).toFixed(0)}\u00a0k`;
-  return nf.format(n);
+  if (n >= 1e5) return `${(n >= 1e7 ? millions1 : millions2).format(n / 1e6)}\u00a0M`;
+  return nf.format(Math.round(n));
+}
+
+/** A mesh's size with its noun, in a line or a sentence: "0.48 M cells", "12,225 cells", "1 cell". */
+export function formatCellCount(n: number): string {
+  return n >= 1e5 ? `${formatCells(n)}\u00a0cells` : formatCount(Math.round(n), "cell");
 }
 
 export function formatPercent(fraction: number | null | undefined, digits = 0): string {

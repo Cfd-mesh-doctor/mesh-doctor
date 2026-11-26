@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The words and numbers of the Solve screen's Ready to solve? (Solve.tsx), apart from its components.
 import type { Readiness } from "@/engine/types";
-import { formatInt } from "@/lib/format";
+import { formatCells } from "@/lib/format";
 
 /** The command that runs the same checks in a terminal. */
 export const CHECK_COMMAND = "meshdoctor check";
@@ -10,11 +10,10 @@ export const CHECK_COMMAND = "meshdoctor check";
 export const OLD_ENGINE = "Your engine is older than this page and can't check its computer from here. Update Mesh " +
   "Doctor (`git pull` in its folder) and restart the engine, or run the same checks in a WSL or Linux terminal:";
 
-/** A mesh size, rounded down so it's never more than the memory takes: 14,191,274 cells is "14.1 M". */
+/** A mesh size as formatCells writes one, rounded down so it's never more than the memory takes: 14,191,274 cells
+ *  is "14.1 M", 999,999 is "0.99 M". */
 export function cellsAtMost(n: number): string {
-  if (n >= 1e6) return `${(Math.floor(n / 1e5) / 10).toFixed(1)} M`;
-  if (n >= 1e4) return `${Math.floor(n / 1e3)} k`;
-  return formatInt(n);
+  return formatCells(n >= 1e7 ? Math.floor(n / 1e5) * 1e5 : n >= 1e5 ? Math.floor(n / 1e4) * 1e4 : Math.floor(n));
 }
 
 /** The engine's sentence with its first letter a capital: it writes its fixes to follow what it found. */
@@ -33,7 +32,7 @@ export function foundLine(doc: Readiness): string {
   return [
     found("openfoam"),
     paraview && `ParaView ${paraview}`,
-    memory && (solve != null ? `${memory}, enough to solve up to about ${cellsAtMost(solve)} cells` : memory),
+    memory && (solve != null ? `${memory}, enough to solve up to about ${cellsAtMost(solve)}\u00a0cells` : memory),
   ].filter(Boolean).join(" · ");
 }
 

@@ -27,7 +27,7 @@ export function Gallery() {
           title="Gallery"
           description={
             "What the toolkit's scripts make, all from the worked example: the Ahmed body with a 25° slant at " +
-            "40 m/s, 836 k cells, steady k-omega SST. Each section names the script that made its pictures, so you " +
+            "40 m/s, 0.84 M cells, steady k-omega SST. Each section names the script that made its pictures, so you " +
             "can make the same set for your own case."
           }
         />

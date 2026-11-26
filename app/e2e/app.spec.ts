@@ -398,7 +398,7 @@ test("the Solve screen says whether the engine's computer is ready, gives a prob
   await expect(card.getByText("Run ./Allwmake in the repository, with OpenFOAM 14 loaded")).toBeVisible();
   await expect(card.getByRole("button", { name: "Copy “./Allwmake”" })).toBeVisible();
   await expect(card.getByText("7 of 8 found")).toBeVisible();
-  await expect(card.getByText(/repair a mesh of up to about 8\.3 M cells, or to solve one of up to about 9\.3 M/)).toBeVisible();
+  await expect(card.getByText(/repair a mesh of up to about 8\.3\d?\sM cells, or to solve one of up to about 9\.3\d?\sM/)).toBeVisible();
   const asked = () => engine.requests.filter((r) => new URL(r.url()).pathname === "/api/v1/check").length;
   const before = asked();
   await card.getByRole("button", { name: "Check again" }).click();
@@ -432,7 +432,7 @@ test("Solve's New case makes a case from a template: a free name, the memory it 
   await expect(name).toHaveValue("ahmed-medium");
   await dialog.getByRole("radio", { name: "Coarse" }).click();
   await expect(name).toHaveValue("ahmed-coarse");
-  await expect(dialog.getByText("About 480,000 cells: for a quick look.")).toBeVisible();
+  await expect(dialog.getByText("About 0.48 M cells: for a quick look.")).toBeVisible();
   await expect(dialog.getByText(/^Its mesh needs about 1\.0 GB of memory; your engine's computer has 15\.6 GB\.$/)).toBeVisible();
   await expect(dialog).toContainText("Its mesh needs about 68 MB of disk space; the disk the cases are on has 393 GB free.");
   await name.fill("wing");                                                       // a case's name

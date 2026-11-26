@@ -34,7 +34,7 @@ test("a case on the demo's Cases page opens the estimate for its mesh", async ({
   await row.getByRole("link", { name: "Size estimate for ahmed-25-fine" }).click();
   await expect(page).toHaveURL(/\/demo\/estimate\?cells=1\.565115$/);
   await expect(page.getByLabel("Mesh size")).toHaveValue("1.565115");
-  await expect(page.getByText(/^For 1,565,115 cells\./)).toBeVisible();
+  await expect(page.getByText(/^For 1\.57\sM\scells\./)).toBeVisible();
   // the rest is still the engine's computer
   await expect(page.getByLabel("Memory for OpenFOAM")).toHaveValue("25");
   await expect(page.getByLabel("Solver ranks on this computer")).toHaveValue("8");

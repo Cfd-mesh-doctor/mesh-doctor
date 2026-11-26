@@ -227,6 +227,6 @@ describe("Cases", () => {
     };
     renderScreen(<Cases />, { transport: demoTransport(older, 0) });
     expect(estimates(await row("wing"))).toEqual(Array(2).fill("/demo/estimate?cells=0.478901"));
-    expect(screen.getAllByText(/^479 k/)).toHaveLength(2);
+    expect(screen.getAllByText(/^0\.48 M/)).toHaveLength(2);
   });
 });

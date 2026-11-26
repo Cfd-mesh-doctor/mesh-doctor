@@ -24,7 +24,7 @@ import {
 } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Run, type RunDetail, type TransientPlan } from "@/engine/types";
 import { machineFields } from "@/estimate/machine";
-import { formatInt } from "@/lib/format";
+import { formatCellCount, formatInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { FIELD, GB, JobDialog, Note, Space } from "./dialogParts";
 import { stepMemory } from "./repairStart";
@@ -397,7 +397,7 @@ function VerifyForm({ onDone }: { onDone: (name: string) => void }) {
     <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
       <DialogTitle>Verify install</DialogTitle>
       <DialogDescription>
-        The engine makes the coarse Ahmed body from its template (about {formatInt(VERIFY_CELLS)} cells), then solves
+        The engine makes the coarse Ahmed body from its template (about {formatCellCount(VERIFY_CELLS)}), then solves
         it to iteration {formatInt(VERIFY.to)}, as the accuracy check&apos;s run of that mesh was: about 15 minutes on
         6 processes. Its drag is then compared with that run&apos;s and the wind tunnel&apos;s, on this screen.
       </DialogDescription>
@@ -489,7 +489,7 @@ function CopyForm({ source: asked, onDone }: { source?: string; onDone: () => vo
                 aria-describedby={`${id}-case-hint`}>
                 {yours.map((n) => {
                   const size = s.cases.data?.cells?.[n];
-                  return <option key={n} value={n}>{size ? `${n} (${formatInt(size)} cells)` : n}</option>;
+                  return <option key={n} value={n}>{size ? `${n} (${formatCellCount(size)})` : n}</option>;
                 })}
               </select>
               <p id={`${id}-case-hint`} className="text-xs text-muted-foreground">

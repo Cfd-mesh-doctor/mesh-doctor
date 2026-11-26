@@ -508,7 +508,7 @@ test("on a small phone, a case's size and its estimate show under the name", asy
   await page.goto("/demo/cases");
   const row = page.getByRole("row", { name: /pitzDaily/ });
   // No Cells column on a phone: the size shows once, under the name, with the link.
-  await expect(row.getByText("12 k cells").filter({ visible: true })).toHaveCount(1);
+  await expect(row.getByText("12,225 cells").filter({ visible: true })).toHaveCount(1);
   await row.getByRole("link", { name: "Size estimate for pitzDaily" }).click();
   await expect(page).toHaveURL(/\/demo\/estimate\?cells=0\.012225$/);
   await expect(page.getByLabel("Mesh size")).toHaveValue("0.012225");
@@ -524,7 +524,7 @@ test("on a small phone the Overview's repair runs show their whole names and cas
     items.flatMap((li) => [...li.querySelectorAll("div")].filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent)));
   expect(await cut()).toEqual([]);
   const run = runs.filter({ has: page.getByRole("link", { name: "Report of ahmed25-medium-fix" }) });
-  await expect(run).toContainText(/ahmed-25-medium · \d+\sk\scells/); // \s: a unit's no-break space
+  await expect(run).toContainText(/ahmed-25-medium · \d+\.\d+\sM\scells/); // \s: a unit's no-break space
   const box = async () => ({
     name: (await run.getByText("ahmed25-medium-fix", { exact: true }).boundingBox())!,
     report: (await run.getByRole("link", { name: "Report of ahmed25-medium-fix" }).boundingBox())!,

@@ -134,8 +134,8 @@ describe("the Compare screen", () => {
     // the two runs, each a link to its own results, with its cells and the judge's verdict
     const a = screen.getByRole("link", { name: "ahmed-25-coarse" });
     expect(a).toHaveAttribute("href", "/demo/results/ahmed-25-coarse");
-    expect(screen.getByText("Steady · 478,901 cells · 400 values")).toBeVisible();
-    expect(screen.getByText("Steady · 835,565 cells · 400 values")).toBeVisible();
+    expect(screen.getByText("Steady · 0.48 M cells · 400 values")).toBeVisible();
+    expect(screen.getByText("Steady · 0.84 M cells · 400 values")).toBeVisible();
     // the table: the total group's drag 6.2 % lower on the finer mesh, real and more than it swings; its lift inside the
     // noise and less than it swings; the second group says the same
     expect(screen.getByRole("columnheader", { name: "Between the meshes" })).toBeVisible();
@@ -344,7 +344,7 @@ describe("the Compare screen's words and numbers", () => {
       .toBe("Both averaged up to 0.3 s: from the later of their judges' starts, up to the shorter run's end.");
     expect(compareWindowText({ ...DESIGN, window: null })).toMatch(/^Each averaged over its own judge's window/);
     const made = { ...MESH.a, made: { template: "ahmed-body", size: "coarse" } };
-    expect(sideText(made)).toBe("Steady · 478,901\u00a0cells · made from ahmed-body (coarse) · 400 values");
+    expect(sideText(made)).toBe("Steady · 0.48\u00a0M\u00a0cells · made from ahmed-body (coarse) · 400 values");
     expect(sideWindowText(MESH.a)).toBe("its judge's window: after iteration 1,600, up to 2,000");
   });
 

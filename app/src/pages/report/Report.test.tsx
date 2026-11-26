@@ -16,7 +16,7 @@ describe("Report viewer", () => {
     await userEvent.upload(screen.getByLabelText("Choose a report file"), file(testReport()));
 
     expect(await screen.findByRole("heading", { name: "ahmed25-fine-fix" })).toBeInTheDocument();
-    expect(screen.getByText(/mesh ahmed-25-fine · 1,565,115 cells · fix profile/)).toBeInTheDocument();
+    expect(screen.getByText(/mesh ahmed-25-fine · 1\.57 M cells · fix profile/)).toBeInTheDocument();
     expect(screen.getByText(/from ahmed25-fine-fix\.mdreport\.json$/)).toBeInTheDocument();
     expect(document.title).toBe("Report ahmed25-fine-fix · Mesh Doctor");
 

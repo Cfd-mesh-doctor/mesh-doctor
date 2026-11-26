@@ -148,7 +148,7 @@ describe("Results", () => {
 
     const car = within(await waitFor(() => row("car")));
     expect(screen.getByRole("link", { name: "car" })).toHaveAttribute("href", "/app/results/car");
-    expect(car.getByText(/Steady · iterations 0 to 2,000 · 479 k cells/)).toBeInTheDocument();
+    expect(car.getByText(/Steady · iterations 0 to 2,000 · 0\.48 M cells/)).toBeInTheDocument();
     expect(car.getByText("16.12")).toBeInTheDocument();
     expect(car.getByText("± 0.0097")).toBeInTheDocument();
     expect(car.getByText("16.07")).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe("Results on a phone", () => {
     list(engine({ docs: [results("car")] }));
     const card = within((await screen.findByRole("link", { name: "car" })).closest("li")!);
     expect(screen.queryByRole("table")).toBeNull();
-    expect(card.getByText("Steady · iterations 0 to 2,000 · 479 k cells")).toBeInTheDocument();
+    expect(card.getByText("Steady · iterations 0 to 2,000 · 0.48 M cells")).toBeInTheDocument();
     expect(card.getByText("Converged")).toBeInTheDocument();
     expect(card.getByText("steady")).toBeInTheDocument(); // why, after it: a phone has no hover
     // each force with its label, the number and how sure it is together
@@ -224,7 +224,7 @@ describe("a case's results", () => {
     page("car", engine({ docs: [results("car")] }));
     expect(await screen.findByText("16.12 N")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "car" })).toBeInTheDocument();
-    expect(screen.getByText(/Results · Steady, iterations 0 to 2,000 · 479 k cells · forces written 1 hour ago/)).toBeInTheDocument();
+    expect(screen.getByText(/Results · Steady, iterations 0 to 2,000 · 0\.48 M cells · forces written 1 hour ago/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/app/results");
     expect(screen.getByRole("link", { name: "Compare…" })).toHaveAttribute("href", "/app/compare?a=car");
     expect(screen.queryByRole("link", { name: "Its run" })).toBeNull();    // a case you made, with no run listed

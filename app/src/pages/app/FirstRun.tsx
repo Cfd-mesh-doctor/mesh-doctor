@@ -20,7 +20,7 @@ import {
   ACTIVE_POLL_MS, IDLE_POLL_MS, useAbtests, useCaseJudge, useCases, useJobs, useReadiness, useRepairs, useRuns,
   useTemplates,
 } from "@/engine/hooks";
-import { formatCount, formatInt } from "@/lib/format";
+import { formatCellCount, formatCount, formatInt } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { OLD_ENGINE_CASES } from "./caseStart";
 import { Note } from "./dialogParts";
@@ -88,12 +88,12 @@ export function FirstRun() {
       state: g.states.case,
       text: g.states.case === "done"
         ? <><InlineCode text={name} trail="," /> made from the Ahmed body template
-            {cells != null ? `: ${formatInt(cells)} cells` : ""}. It's on the{" "}
+            {cells != null ? `: ${formatCellCount(cells)}` : ""}. It's on the{" "}
             <Link to={to("/cases")} className={LINK}>Cases screen</Link> too.</>
         : g.states.case === "running"
           ? <>The engine copies the template and meshes it, a minute or two. Its progress is on the {jobsScreen}.</>
           : <>New case makes it from the Ahmed body template with the coarse mesh
-              {size ? `, about ${formatInt(size.cells)} cells` : ""}: the quickest to solve.</>,
+              {size ? `, about ${formatCellCount(size.cells)}` : ""}: the quickest to solve.</>,
       action: g.states.case === "next" ? button("case", "New case…", <FolderPlus aria-hidden />) : undefined,
     },
     {

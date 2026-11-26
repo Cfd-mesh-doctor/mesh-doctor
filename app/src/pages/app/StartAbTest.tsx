@@ -21,7 +21,7 @@ import {
 import { JOB_KIND_LABEL, isActive, type Job } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
 import { duration } from "@/estimate/estimate";
-import { formatCount, formatInt } from "@/lib/format";
+import { formatCellCount, formatCount, formatInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   AB_EXTEND_MAX, AB_INITS, AB_ITERS, abRanks, abTestName, extendTarget, itersProblem, runSeconds, targetProblem,
@@ -151,7 +151,7 @@ function StartAbTestForm({ run, onDone }: { run: string | null; onDone: () => vo
                 {runs.map((r) => <option key={r.name} value={r.name}>{r.name}</option>)}
               </select>
               <p className="text-xs text-muted-foreground">
-                {[`case ${source}`, cells != null && `${formatInt(cells)} cells`,
+                {[`case ${source}`, cells != null && formatCellCount(cells),
                   existing.has(chosen.name) && "it has an A/B test already"].filter(Boolean).join(" · ")}
               </p>
             </div>

@@ -249,9 +249,10 @@ describe("the Solve screen's other parts", () => {
   });
 
   it("rounds a mesh size down, so it's never more than fits", () => {
-    expect(cellsAtMost(14_191_274)).toBe("14.1 M");
-    expect(cellsAtMost(15_768_082)).toBe("15.7 M");
-    expect(cellsAtMost(999_999)).toBe("999 k");
+    expect(cellsAtMost(14_191_274)).toBe("14.1\u00a0M");
+    expect(cellsAtMost(15_768_082)).toBe("15.7\u00a0M");
+    expect(cellsAtMost(999_999)).toBe("0.99\u00a0M");
+    expect(cellsAtMost(2_418_765)).toBe("2.41\u00a0M");
     expect(cellsAtMost(5_000)).toBe("5,000");
     expect(cellsAtMost(0)).toBe("0");
   });

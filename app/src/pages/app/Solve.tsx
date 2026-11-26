@@ -26,7 +26,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useJobs, useReadiness, useRuns, useTemplates } from "@/engine/hooks";
 import { isActive, type Readiness, type ReadinessCheck, type Template } from "@/engine/types";
-import { formatCount, formatDateTime, formatInt, formatRelative } from "@/lib/format";
+import { formatCellCount, formatCount, formatDateTime, formatRelative } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { NewCaseDialog } from "./NewCase";
@@ -288,7 +288,7 @@ function runLine(row: RunRow, cells: number | null | undefined, templates: reado
   const { run, shown } = row;
   const now = current(run, shown);
   const from = madeFrom(row.made, templates);
-  const made = [from && from.charAt(0).toUpperCase() + from.slice(1), cells != null && `${formatInt(cells)} cells`]
+  const made = [from && from.charAt(0).toUpperCase() + from.slice(1), cells != null && formatCellCount(cells)]
     .filter((x): x is string => typeof x === "string").join(", ");
   const transient = isTransient(run) || row.made?.transientOf != null;
   const at = (n: number) => atText(n, transient);

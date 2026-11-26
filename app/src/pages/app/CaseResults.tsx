@@ -24,7 +24,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCaseResults, useRuns } from "@/engine/hooks";
 import type { CaseResults, ResultForce, ResultsWindow } from "@/engine/types";
-import { formatCells, formatNumber, formatRelative } from "@/lib/format";
+import { formatCellCount, formatNumber, formatRelative } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { comparePagePath } from "./compareView";
@@ -367,7 +367,7 @@ export function CaseResultsPage() {
   const sub = [
     "Results",
     doc && `${doc.transient ? "Transient" : "Steady"}, ${spanText(doc)}`,
-    doc?.cells != null && `${formatCells(doc.cells)}\u00a0cells`,
+    doc?.cells != null && formatCellCount(doc.cells),
     doc?.updated && `forces written ${formatRelative(doc.updated)}`,
     mode === "demo" && "recorded demo",
   ].filter((x): x is string => typeof x === "string");

@@ -6,7 +6,7 @@ import type { BadgeTone } from "@/components/ui/badge";
 import type {
   CompareAsk, Compared, Comparison, ComparedSide, Picture, PictureSet, PictureSetBrief,
 } from "@/engine/types";
-import { formatCount, formatInt, formatNumber } from "@/lib/format";
+import { formatCellCount, formatCount, formatInt, formatNumber } from "@/lib/format";
 import { windowNumber } from "./resultsView";
 
 /** The Compare screen: /compare?a=&b= (with mesh=true for a mesh study) or ?abtest=, with a window's from and to
@@ -89,11 +89,11 @@ export function compareWindowText(doc: Comparison): string {
     + `${w.how === "given" ? "" : ", up to the shorter run's end"}.`;
 }
 
-/** A side in brief: "Steady · 478,901 cells · made from ahmed-body (coarse) · 400 values". */
+/** A side in brief: "Steady · 0.48 M cells · made from ahmed-body (coarse) · 400 values". */
 export function sideText(s: ComparedSide): string {
   return [
     s.transient ? "Transient" : "Steady",
-    s.cells != null && `${formatInt(s.cells)}\u00a0cells`,
+    s.cells != null && formatCellCount(s.cells),
     s.made && `made from ${s.made.template} (${s.made.size})`,
     formatCount(s.window.n, "value"),
   ].filter((x): x is string => typeof x === "string").join(" · ");

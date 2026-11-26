@@ -25,7 +25,7 @@ import { asEngineError } from "@/engine/errors";
 import { useCases, useEngineInfo, useJobs, usePictureSets, useRepairs, useResultsList, useRuns } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Job, type JobKind } from "@/engine/types";
 import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated } from "@/engine/verdict";
-import { formatCells, formatCount, formatRelative } from "@/lib/format";
+import { formatCellCount, formatCount, formatRelative } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
@@ -524,7 +524,7 @@ export function Overview() {
                       {r.source ? caseName(r.source) : (runStep(r) ?? "Starting")}
                       {/* The size or the time stays on one line with its dot. */}
                       {r.source
-                        ? r.nCells != null && <>{" "}<span className="whitespace-nowrap">· {formatCells(r.nCells)} cells</span></>
+                        ? r.nCells != null && <>{" "}<span className="whitespace-nowrap">· {formatCellCount(r.nCells)}</span></>
                         : runUpdated(r) && <>{" "}<span className="whitespace-nowrap">· {formatRelative(runUpdated(r))}</span></>}
                     </div>
                   </div>

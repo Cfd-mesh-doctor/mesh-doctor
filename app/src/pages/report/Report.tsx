@@ -20,7 +20,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Segmented } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { InlineCode } from "@/components/shared/InlineCode";
-import { formatDateTime, formatInt, formatNumber } from "@/lib/format";
+import { formatCellCount, formatDateTime, formatInt, formatNumber } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
 import { cn } from "@/lib/utils";
@@ -243,7 +243,7 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
 }) {
   const sub = [
     s.caseName && `mesh ${s.caseName}`,
-    s.cells != null && `${formatInt(s.cells)}\u00a0cells`,
+    s.cells != null && formatCellCount(s.cells),
     s.profile && `${s.profile} profile`,
     s.finished && `repaired ${formatDateTime(s.finished)}`,
     `from ${from}`,

@@ -24,7 +24,7 @@ import type { RepairSummary } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
 import { cellsField } from "@/estimate/estimate";
 import { ADDRESS_FIELD } from "@/lib/addressField";
-import { formatCells, formatCount, formatDateTime, formatRelative } from "@/lib/format";
+import { formatCellCount, formatCells, formatCount, formatDateTime, formatRelative } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { useCopy } from "@/lib/useCopy";
 import { useTitle } from "@/lib/useTitle";
@@ -250,7 +250,7 @@ export function Cases() {
                         {/* The Cells column shows from md: below that, the size and its estimate go here. */}
                         {r.cells != null && (
                           <div className="text-xs text-muted-foreground md:hidden">
-                            {formatCells(r.cells)} cells
+                            {formatCellCount(r.cells)}
                             {cellsField(r.cells) && <> · <EstimateLink name={r.name} cells={r.cells} /></>}
                           </div>
                         )}

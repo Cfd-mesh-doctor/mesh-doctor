@@ -108,7 +108,7 @@ describe("New case on the Solve screen", () => {
     expect(dialog().getByText(/^The standard test shape for car aerodynamics/)).toBeInTheDocument();
     expect(dialog().getByRole("radio", { name: "Medium" })).toBeChecked();
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "About 836,000 cells: the accuracy check's mesh, with drag within 2 % of the wind tunnel's.");
+      "About 0.84 M cells: the accuracy check's mesh, with drag within 2 % of the wind tunnel's.");
     expect(nameBox()).toHaveValue("ahmed-medium-2");                     // ahmed-medium is a case already
     expect(screen.getByRole("dialog")).toHaveTextContent("Its mesh needs about 1.8 GB of memory; your engine's computer has 15.6 GB.");
 
@@ -116,7 +116,7 @@ describe("New case on the Solve screen", () => {
     expect(dialog().getByRole("radio", { name: "Coarse" })).toBeChecked();
     expect(dialog().getByRole("radio", { name: "Medium" })).not.toBeChecked();
     expect(nameBox()).toHaveValue("ahmed-coarse");
-    expect(screen.getByRole("dialog")).toHaveTextContent("About 480,000 cells: for a quick look");
+    expect(screen.getByRole("dialog")).toHaveTextContent("About 0.48 M cells: for a quick look");
     await user.click(dialog().getByRole("button", { name: "Make case" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/app/jobs"));
     expect(posted).toEqual([{ kind: "case", params: { template: "ahmed-body", size: "coarse", name: "ahmed-coarse", replace: false } }]);
@@ -129,7 +129,7 @@ describe("New case on the Solve screen", () => {
     await openDialog(user);
     await user.selectOptions(dialog().getByRole("combobox", { name: "Template" }), "wheel-wing");
     expect(dialog().queryByRole("radiogroup", { name: "Mesh" })).toBeNull();
-    expect(screen.getByRole("dialog")).toHaveTextContent("About 920,000 cells: the template's tested mesh.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("About 0.92 M cells: the template's tested mesh.");
     expect(nameBox()).toHaveValue("wheel-wing");
   });
 

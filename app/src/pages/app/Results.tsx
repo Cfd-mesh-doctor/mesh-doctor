@@ -18,7 +18,7 @@ import { asEngineError } from "@/engine/errors";
 import { useResultsList } from "@/engine/hooks";
 import type { CaseResults, ResultsList } from "@/engine/types";
 import { comparePagePath } from "./compareView";
-import { formatCells, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
+import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { judgeText } from "@/report/summary";
@@ -49,7 +49,7 @@ function about(doc: CaseResults): string {
   return [
     doc.transient ? "Transient" : "Steady",
     spanText(doc),
-    doc.cells != null && `${formatCells(doc.cells)}\u00a0cells`,
+    doc.cells != null && formatCellCount(doc.cells),
   ].filter((x): x is string => typeof x === "string").join(" · ");
 }
 

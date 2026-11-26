@@ -13,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { ADDRESS_FIELD } from "@/lib/addressField";
-import { formatInt } from "@/lib/format";
+import { formatCellCount, formatInt } from "@/lib/format";
 import { useCopy } from "@/lib/useCopy";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
@@ -215,7 +215,7 @@ function Results({ input: i, result: e }: { input: EstimateInput; result: Return
           <div>
             <CardTitle>Memory, step by step</CardTitle>
             <CardDescription>
-              For {formatInt(i.cells * 1e6)} cells. A step fits when it needs less than {HEADROOM * 100}&nbsp;% of
+              For {formatCellCount(i.cells * 1e6)}. A step fits when it needs less than {HEADROOM * 100}&nbsp;% of
               the {i.ram} GB, leaving room for Windows and the rest.
             </CardDescription>
           </div>

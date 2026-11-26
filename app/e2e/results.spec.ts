@@ -19,7 +19,7 @@ test("the demo's results: the sidebar opens them, its case's page has its number
   await expect(page).toHaveURL(/\/demo\/results$/);
   await expect(page.getByRole("heading", { level: 1, name: "Results" })).toBeVisible();
   const row = page.getByRole("row", { name: /ahmed-25-coarse/ });
-  await expect(row).toContainText("Steady · iterations 0 to 2,000 · 479 k cells");
+  await expect(row).toContainText("Steady · iterations 0 to 2,000 · 0.48 M cells");
   await expect(row).toContainText("16.12");
   await expect(row).toContainText("Not converged");
 

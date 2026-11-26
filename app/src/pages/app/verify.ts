@@ -5,7 +5,7 @@
 import { isPlainName } from "@/engine/commands";
 import type { Job, Run, RunValidation } from "@/engine/types";
 import { cases as accuracyCases, type Case } from "@/pages/accuracy/results";
-import { formatInt } from "@/lib/format";
+import { formatCells, formatInt } from "@/lib/format";
 import type { RunRow } from "./solveStart";
 
 /** What Verify install solves: the accuracy check's coarse run (docs/validation.md: Allvalidate 6 2000). */
@@ -136,7 +136,7 @@ export function verifyCases(v: RunValidation, time: string, o: { label?: string;
     difference: signedPercent((v.published.cd - v.tunnel.cd) / v.tunnel.cd * 100), time: "", miss: false,
   };
   return [theirs, {
-    name: `${label}, ${mesh}`, cells: v.cells != null ? `${(v.cells / 1e6).toFixed(2)} M` : "",
+    name: `${label}, ${mesh}`, cells: v.cells != null ? formatCells(v.cells) : "",
     cd: v.cd, tunnel: v.tunnel.cd, difference: signedPercent(v.tunnel.difference), drift: signedPercent(v.drift, 2),
     cl: v.cl, time: time && (meshed ? `${time} with its mesh` : time), miss: false, window: v.window,
   }];

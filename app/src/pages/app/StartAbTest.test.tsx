@@ -138,7 +138,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
     await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
     expect(within(dialog()).getByRole("heading", { name: "Start an A/B test" })).toBeInTheDocument();
     expect(pick("Repair run")).toHaveValue("wing-fix-2"); // wing-fix has a test already
-    expect(dialog()).toHaveTextContent("case wing · 2,000,000 cells");
+    expect(dialog()).toHaveTextContent("case wing · 2 M cells");
     expect(pick("Second run")).toHaveValue("");
     // 9.5 × 2 M cells × 200 iterations on 4 ranks: 950 s a run, 32 min for both.
     expect(dialog()).toHaveTextContent(

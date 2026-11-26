@@ -16,7 +16,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useDiskJob, useJobs, useMachine, useStartJob, useTemplates } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type TemplateSize } from "@/engine/types";
-import { formatInt } from "@/lib/format";
+import { formatCellCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DiskNote, FIELD, GB, JobDialog, Note } from "./dialogParts";
 import { OLD_ENGINE_CASES, checkCaseName, newCaseCommand, suggestName, takenCaseNames } from "./caseStart";
@@ -118,7 +118,7 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
                 options={template.sizes.map((s) => ({ value: s.name, label: s.label }))} />
             )}
             <p className="text-xs text-muted-foreground">
-              <span className="tabular-nums">About {formatInt(size.cells)} cells</span>: {size.about}.
+              <span className="tabular-nums">About {formatCellCount(size.cells)}</span>: {size.about}.
             </p>
           </div>
 
