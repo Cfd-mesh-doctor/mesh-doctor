@@ -95,6 +95,10 @@ describe("the runs list", () => {
 describe("a copy of a case you made", () => {
   it("says what a case was made from", () => {
     expect(madeFrom(tpl("ahmed-body"))).toBe("made from the ahmed-body template");
+    // by its label, where the engine's list of templates has it
+    const templates = [{ name: "ahmed-body", label: "Ahmed body" }, { name: "wheel-wing", label: "Wheel and front wing" }];
+    expect(madeFrom(tpl("ahmed-body"), templates)).toBe("made from the Ahmed body template");
+    expect(madeFrom(tpl("wing-2"), templates)).toBe("made from the wing-2 template");
     expect(madeFrom({ copyOf: "wing" })).toBe("a copy of wing");
     expect(madeFrom({})).toBeNull();
     expect(madeFrom(null)).toBeNull();

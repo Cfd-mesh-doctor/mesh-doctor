@@ -24,8 +24,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, 
 import { Progress, Skeleton } from "@/components/ui/misc";
 import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
-import { useCases, useJobs, useReadiness, useRuns } from "@/engine/hooks";
-import { isActive, type Readiness, type ReadinessCheck } from "@/engine/types";
+import { useCases, useJobs, useReadiness, useRuns, useTemplates } from "@/engine/hooks";
+import { isActive, type Readiness, type ReadinessCheck, type Template } from "@/engine/types";
 import { formatCount, formatDateTime, formatInt, formatRelative } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -284,10 +284,10 @@ function SolveCopyButton() {
 
 /** What a run's line says under its name: where it is, or where it ended; a transient run's, in seconds, and what it
  * is a transient run of. */
-function runLine(row: RunRow, cells: number | null | undefined): string {
+function runLine(row: RunRow, cells: number | null | undefined, templates: readonly Template[] | undefined): string {
   const { run, shown } = row;
   const now = current(run, shown);
-  const from = madeFrom(row.made);
+  const from = madeFrom(row.made, templates);
   const made = [from && from.charAt(0).toUpperCase() + from.slice(1), cells != null && `about ${formatInt(cells)} cells`]
     .filter((x): x is string => typeof x === "string").join(", ");
   const transient = isTransient(run) || row.made?.transientOf != null;
@@ -311,7 +311,13 @@ function runLine(row: RunRow, cells: number | null | undefined): string {
 }
 
 /** One case Mesh Doctor made, with its solve: a link to the run's page once it has one, else Solve…. */
-function RunItem({ row, cells, onSolve }: { row: RunRow; cells: number | null | undefined; onSolve: () => void }) {
+function RunItem({ row, cells, templates, onSolve }: {
+  row: RunRow;
+  cells: number | null | undefined;
+  /** The engine's templates (GET /templates), to name the one a case was made from. */
+  templates: readonly Template[] | undefined;
+  onSolve: () => void;
+}) {
   const to = useAppPath();
   const page = row.run != null || row.job != null;
   const now = current(row.run, row.shown);
@@ -328,7 +334,7 @@ function RunItem({ row, cells, onSolve }: { row: RunRow; cells: number | null | 
           )}
           <RunStateBadge state={row.shown} />
         </div>
-        <p className="mt-1 text-[13px] text-muted-foreground">{runLine(row, cells)}</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">{runLine(row, cells, templates)}</p>
         {row.shown === "running" && (
           <Progress className="mt-2 max-w-xs" value={fraction} label={`Progress of the solve of ${row.name}`} />
         )}
@@ -347,6 +353,7 @@ function RunItem({ row, cells, onSolve }: { row: RunRow; cells: number | null | 
 function Runs() {
   const jobs = useJobs();
   const cases = useCases();
+  const templates = useTemplates();
   const active = jobs.data?.items.some((j) => j.kind === "solve" && isActive(j.state)) ?? false;
   const runs = useRuns(active);
   const [solving, setSolving] = useState<string | null>(null);
@@ -383,7 +390,8 @@ function Runs() {
         ) : (
           <ul className="-my-3 divide-y divide-border" aria-label="Runs">
             {rows.map((r) => (
-              <RunItem key={r.name} row={r} cells={cases.data?.cells?.[r.name]} onSolve={() => setSolving(r.name)} />
+              <RunItem key={r.name} row={r} cells={cases.data?.cells?.[r.name]} templates={templates.data?.items}
+                onSolve={() => setSolving(r.name)} />
             ))}
           </ul>
         )}

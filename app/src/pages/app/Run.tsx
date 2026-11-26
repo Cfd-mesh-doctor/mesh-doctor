@@ -27,7 +27,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress, Segmented } from "@/components/ui/misc";
 import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
-import { ACTIVE_POLL_MS, IDLE_POLL_MS, useCaseJudge, useCases, useJobs, useRun, useRunLive, useStopRun } from "@/engine/hooks";
+import {
+  ACTIVE_POLL_MS, IDLE_POLL_MS, useCaseJudge, useCases, useJobs, useRun, useRunLive, useStopRun, useTemplates,
+} from "@/engine/hooks";
 import { isActive, type Job, type RunDetail, type RunLive, type RunShown } from "@/engine/types";
 import { formatDateTime, formatDuration, formatInt, formatPercent, formatRelative } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
@@ -329,12 +331,13 @@ export function RunPage() {
   const transient = isTransient(run);
   const judge = useCaseJudge(name, ended && !transient, run?.written ?? null);
   const cases = useCases();
+  const templates = useTemplates();
   const stop = useStopRun();
   const [stoppedAt, setStoppedAt] = useState<string | null>(null);
   const [goingOn, setGoingOn] = useState(false);
 
   const made = cases.data?.made?.[name] ?? madeOfJob(job);
-  const from = madeFrom(made);
+  const from = madeFrom(made, templates.data?.items);
   // A run of the Ahmed body template compares with the accuracy check once it has ended, as Verify install's does.
   const ahmed = made?.template === VERIFY.template || isVerifyName(name);
   const stopping = shown === "running" && run != null && stoppedAt === (run.started ?? "");

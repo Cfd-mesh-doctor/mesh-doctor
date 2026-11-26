@@ -39,11 +39,17 @@ export const DEMO_AB_FORCES_NOTE = `The demo recorded the forces of its finished
 const notRecorded = (name: string) =>
   `The demo recorded the results of ${RECORDED.join(" and ")} only: connect your own engine to see ${name}'s.`;
 
+/** When a recorded case's forces were last written (UTC, to the second): a few hours before `now`. Its run ended
+ *  then (runs.ts). */
+export function forcesWritten(name: (typeof RECORDED)[number], now = Date.now()): string {
+  return new Date(now - RECORDINGS[name].hours * 3600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
 /** A recorded case's results, with its forces written a few hours before `now`. */
 export async function demoResults(name: string = RECORDED_RESULTS, now = Date.now()): Promise<CaseResults> {
-  const rec = RECORDINGS[recorded(name) ? name : RECORDED_RESULTS];
-  const doc = structuredClone((await rec.results()).default) as CaseResults;
-  doc.updated = new Date(now - rec.hours * 3600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const which = recorded(name) ? name : RECORDED_RESULTS;
+  const doc = structuredClone((await RECORDINGS[which].results()).default) as CaseResults;
+  doc.updated = forcesWritten(which, now);
   return doc;
 }
 

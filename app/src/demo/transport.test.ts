@@ -14,7 +14,11 @@ import {
 } from "./results";
 import results from "./results.json";
 import resultsMedium from "./results-medium.json";
-import { demoTransport, shiftTimes, withCaseSizes } from "./transport";
+import runCoarse from "./run-coarse.json";
+import runMedium from "./run-medium.json";
+import { DEMO_CASE_JUDGE_NOTE } from "./runs";
+import runs from "./runs.json";
+import { demoTransport, shiftTimes, withCaseSizes, withMadeCases } from "./transport";
 
 const job = (id: string, state: Job["state"], at: string): Job => ({
   schemaVersion: "1.0", id, kind: "repair", params: {}, name: id, state, runner: "local", created: at, started: at, log: "x.log",
@@ -199,6 +203,81 @@ describe("demo transport", () => {
     ]);
   });
 
+  it("has the solves of its recorded cases, ended when their forces were last written, and their pages", async () => {
+    const t = demoTransport(undefined, 0);
+    const list = await api.runs(t);
+    expect(list.items.map((r) => [r.name, r.state, r.step, r.written, r.nProcs, r.stretches, r.transient, r.times])).toEqual([
+      ["ahmed-25-coarse", "done", "done", 2000, 6, [{ from: 0, to: 2000 }], null, [1500, 2000]],
+      ["ahmed-25-medium", "done", "done", 2000, 6, [{ from: 0, to: 2000 }], null, [2000]],
+    ]);
+    // Each ended when its forces were last written, 4 and 5 h ago, after as long as it took: 14 and 33 minutes.
+    const [coarse, medium] = list.items;
+    const ago = (t: string | null | undefined) => (Date.now() - Date.parse(t!)) / 3_600_000;
+    expect(ago(coarse!.finished)).toBeCloseTo(4, 2);
+    expect(ago(medium!.finished)).toBeCloseTo(5, 2);
+    expect((Date.parse(coarse!.finished!) - Date.parse(coarse!.started!)) / 1000).toBe(14 * 60 + 9);
+    expect((Date.parse(medium!.finished!) - Date.parse(medium!.started!)) / 1000).toBe(33 * 60 + 12);
+    expect(coarse!.updated).toBe(coarse!.finished);
+    // Its cases are the ones Mesh Doctor made, from the Ahmed body template.
+    expect((await api.cases(t)).made).toEqual({ "ahmed-25-coarse": { template: "ahmed-body" }, "ahmed-25-medium": { template: "ahmed-body" } });
+
+    // One run, with its links as the engine gives them
+    expect(await api.run(t, "ahmed-25-medium")).toMatchObject({
+      name: "ahmed-25-medium", state: "done",
+      links: { self: "/api/v1/runs/ahmed-25-medium", stop: "/api/v1/runs/ahmed-25-medium/stop", judge: "/api/v1/judge?case=ahmed-25-medium" },
+    });
+    // Its page: its stretch, the solver's end, its residuals and forces every 4th iteration, and the live judge
+    const live = await api.runLive(t, "ahmed-25-coarse");
+    expect(live.run).toMatchObject({ name: "ahmed-25-coarse", state: "done", written: 2000 });
+    expect(live.stages).toEqual([{ name: "First solve", from: 0, to: 2000 }]);
+    expect(live.solver).toMatchObject({ state: "done", log: "log.foamRun", iteration: 2000, end: 2000 });
+    expect(live.residuals.cols).toEqual(["Time", "p", "Ux", "Uy", "Uz", "k", "omega"]);
+    expect(live.residuals.rows!.map((r) => r[0])).toEqual(Array.from({ length: 501 }, (_, i) => 4 * i));
+    const forces = live.forces as Record<string, number[][]>;
+    expect(Object.entries(forces).map(([g, s]) => [g, s.length, s[1]![0], s.at(-1)![0]])).toEqual([
+      ["forceCoeffs", 501, 4, 2000], ["forcesTotal", 501, 4, 2000],
+    ]);
+    expect(live.forceInfo).toMatchObject({ total: "forceCoeffs", vertical: "lift", flow: "-x", up: "z" });
+    expect(live.judge).toMatchObject({ verdict: "not converged: plateau / oscillation", level: "err" });
+    expect(Math.abs(live.now * 1000 - Date.now())).toBeLessThan(5_000);
+    expect((await api.runLive(t, "ahmed-25-medium")).forceInfo).toMatchObject({ total: "forcesTotal" });
+
+    // The engine's judge on the whole run, how it compares with the accuracy check's run of the same mesh (which it
+    // is), and the coarse run's transient plan, from its 6 processes' result
+    const judge = await api.caseJudge(t, "ahmed-25-coarse");
+    expect(judge).toMatchObject({ transient: false, window: 200, group: "forceCoeffs" });
+    expect(await api.runValidation(t, "ahmed-25-coarse")).toMatchObject({
+      size: "coarse", cells: 478_901, iterations: 2000, window: 500, cd: 0.2986, published: { cd: 0.299 }, matches: true,
+    });
+    expect(await api.runValidation(t, "ahmed-25-medium")).toMatchObject({ size: "medium", cells: 835_565, cd: 0.2802, matches: true });
+    expect(await api.transientPlan(t, "ahmed-25-coarse")).toMatchObject({
+      case: "ahmed-25-coarse", time: "2000", processors: 6, decomposed: true, cells: 478_901, cellSet: { cells: 100, whole: true },
+    });
+
+    // Refusals as the engine words them; another case's judge, or another window, need your own engine
+    const refused = (p: Promise<unknown>, code: string, message: string) => expect(p).rejects.toMatchObject({ code, message });
+    await refused(api.transientPlan(t, "ahmed-25-medium"), "not-found", "no transient plan of ahmed-25-medium: a tplan job makes one");
+    await refused(api.run(t, "nope"), "not-found", "no run nope");
+    await refused(api.runLive(t, "nope"), "not-found", "no run nope");
+    await refused(api.runValidation(t, "nope"), "not-found", "no run nope");
+    await refused(api.stopRun(t, "ahmed-25-coarse"), "not-ready", "ahmed-25-coarse isn't solving now");
+    await refused(api.stopRun(t, "nope"), "not-found", "no run nope");
+    await refused(api.caseJudge(t, "pitzDaily"), "unavailable", DEMO_CASE_JUDGE_NOTE);
+    await refused(api.caseJudge(t, "nope"), "not-found", "no case nope in the cases folder");
+    await refused(t.request("GET", "/judge?case=ahmed-25-coarse&window=300"), "unavailable", DEMO_CASE_JUDGE_NOTE);
+    await refused(t.request("GET", "/judge"), "bad-request", "missing query parameter case");
+    await expect(t.request("GET", "/runs/ahmed-25-coarse/more")).rejects.toMatchObject({ code: "not-found" });
+  });
+
+  it("lists the cases it has runs of as made from the Ahmed body template, and leaves an answer that says alone", () => {
+    expect(withMadeCases({ "/cases": { items: ["ahmed-25-coarse", "wing"] } })["/cases"])
+      .toEqual({ items: ["ahmed-25-coarse", "wing"], made: { "ahmed-25-coarse": { template: "ahmed-body" } } });
+    const told = { "/cases": { items: ["ahmed-25-coarse"], made: {} } };
+    expect(withMadeCases(told)).toBe(told);
+    const none = { "/jobs": { items: [] } };
+    expect(withMadeCases(none)).toBe(none);
+  });
+
   it("compares the coarse and medium meshes, as a mesh study or two designs, and its finished A/B test's two runs", async () => {
     const t = demoTransport({ ...answers(), "/cases": { items: [...RECORDED, "ahmed-25-fine"] } }, 0);
     const ask = (q: Partial<CompareAsk>) =>
@@ -265,7 +344,7 @@ describe("demo transport", () => {
     expect(JSON.stringify(clusters)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(results)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(forces)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
-    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb]) {
+    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium]) {
       expect(JSON.stringify(doc)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     }
     const text = JSON.stringify(recorded);

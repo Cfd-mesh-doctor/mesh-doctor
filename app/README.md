@@ -53,7 +53,9 @@ CI runs all of these (`.github/workflows/ci.yml`, job `app`).
 
 - `src/engine/`: the API client, pairing, errors in plain words, and the data hooks.
 - `src/demo/`: the recorded answers behind `/demo` (`fixtures.json`, from the public Ahmed-body and pitzDaily
-  cases only, times shifted and folders renamed).
+  cases only, times shifted and folders renamed), and those its engine predates, each in its own module: the coarse
+  and medium Ahmed bodies' results and comparisons (`results.ts`), their solve runs with their pages, judges and a
+  transient plan (`runs.ts`), and a set of pictures (`pictures.ts`), recorded from the accuracy check's solves.
 - `src/report/`: reading report files in the browser and working out what they say (`map.ts`: the repair map's
   picture and marks, drawn by `pages/report/RepairMap.tsx`); `testReport.ts` is a small made-up report for the tests.
 - `src/pages/`, `src/components/`: the screens and the design system.

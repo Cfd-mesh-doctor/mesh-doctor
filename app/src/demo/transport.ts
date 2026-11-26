@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The demo: answers recorded from a real engine (the public Ahmed-body example, see fixtures.json's
-// "_about"; one case's results, see results.ts), served without any engine. It can cancel its own jobs and delete its set of pictures, in this tab only;
-// it cannot start anything.
+// "_about"; two cases' results, see results.ts, and their runs, see runs.ts), served without any engine. It can cancel
+// its own jobs and delete its set of pictures, in this tab only; it cannot start anything.
 import type { Method, Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type {
@@ -14,7 +14,10 @@ import { DEMO_JUDGE_NOTE, DEMO_LIVE_NOTE, RECORDED_ABTESTS, briefOf, demoAbtest,
 import { DEMO_CLUSTERS_NOTE, recordedCluster } from "./clusters";
 import recorded from "./fixtures.json";
 import { briefOfSet, demoPictureSet, demoPictureSrc } from "./pictures";
-import { demoAbtestForces, demoCompare, demoResultsAnswer } from "./results";
+import { RECORDED as RECORDED_CASES, demoAbtestForces, demoCompare, demoResultsAnswer } from "./results";
+import {
+  DEMO_RUNS_TEMPLATE, demoCaseJudge, demoRun, demoRunLive, demoRuns, demoRunValidation, demoStopRun, demoTransientPlan,
+} from "./runs";
 import templates from "./templates.json";
 
 type Answers = Record<string, unknown>;
@@ -22,9 +25,6 @@ type Answers = Record<string, unknown>;
 /** The demo engine's computer, written by hand (the recording's engine predates GET /machine): a laptop that
  *  gives WSL 25 GB and 8 cores. */
 export const DEMO_MACHINE: MachineInfo = { cpus: 8, cores: 8, memoryMb: 25_600, ramLimitMb: null };
-
-/** What the demo says of a run's page: the recording has no solve to show. */
-export const DEMO_RUNS_NOTE = "The demo has no solves: they are of the cases New case makes, which the demo can't.";
 
 const found = (group: Readiness["checks"][number]["group"], id: string, label: string, what: string) =>
   ({ id, label, group, state: "ok" as const, found: what, fix: null, command: null });
@@ -78,6 +78,19 @@ export function withCaseSizes(answers: Answers): Answers {
   return { ...answers, "/cases": { ...cases, cells } };
 }
 
+/**
+ * The cases Mesh Doctor made, which the recording's engine predates (API 1.6 added `made` to GET /cases): the two the
+ * demo has runs of (runs.ts), made from the Ahmed body template, as the accuracy check's were. Answers that already
+ * say stay as they are.
+ */
+export function withMadeCases(answers: Answers): Answers {
+  const cases = answers["/cases"] as CaseList | undefined;
+  if (!cases || cases.made) return answers;
+  const made = Object.fromEntries(RECORDED_CASES.filter((n) => cases.items.includes(n))
+    .map((n) => [n, { template: DEMO_RUNS_TEMPLATE }]));
+  return { ...answers, "/cases": { ...cases, made } };
+}
+
 /** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
  *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
 export const DEMO_API_VERSION = "1.26";
@@ -96,8 +109,9 @@ export function withInfo(answers: Answers): Answers {
   return { ...answers, "/": { ...info, apiVersion: DEMO_API_VERSION, jobKinds: [...DEMO_JOB_KINDS] } };
 }
 
-/** The demo's answers: the recording, with the cases' sizes added and its engine's version brought up to date. */
-export const DEMO_ANSWERS: Answers = withInfo(withCaseSizes((recorded as { answers: Answers }).answers));
+/** The demo's answers: the recording, with the cases' sizes and the ones Mesh Doctor made added, and its engine's
+ *  version brought up to date. */
+export const DEMO_ANSWERS: Answers = withInfo(withMadeCases(withCaseSizes((recorded as { answers: Answers }).answers)));
 
 const DELAY_MS = 220;
 
@@ -266,6 +280,8 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
       await wait(delayMs, signal);
       const route = path.split("?")[0] || "/";
       if (method === "POST") {
+        const stop = /^\/runs\/([^/]+)\/stop$/.exec(route);
+        if (stop) demoStopRun(decodeURIComponent(stop[1] ?? ""));
         if (/^\/pictures\/[^/]+\/[^/]+\/delete$/.test(route)) {
           const set = setOf(route);
           sets.splice(sets.indexOf(set), 1);
@@ -295,9 +311,20 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
       }
       if (route === "/check") return { ...structuredClone(DEMO_READINESS), checked: new Date().toISOString() } as T;
       if (route === "/templates") return structuredClone(DEMO_TEMPLATES) as T;
-      // The recording has no case Mesh Doctor made, so no solve of one: the demo engine has no runs.
-      if (route === "/runs") return { items: [] } as T;
-      if (route.startsWith("/runs/")) throw new EngineError("not-found", DEMO_RUNS_NOTE, 404);
+      if (route === "/runs") return (await demoRuns()) as T;
+      const run = /^\/runs\/([^/]+)(\/live|\/validation)?$/.exec(route);
+      if (run) {
+        const name = decodeURIComponent(run[1] ?? "");
+        if (run[2] === "/live") return (await demoRunLive(name)) as T;
+        if (run[2] === "/validation") return (await demoRunValidation(name)) as T;
+        return (await demoRun(name)) as T;
+      }
+      const tplan = /^\/tplans\/([^/]+)$/.exec(route);
+      if (tplan) return (await demoTransientPlan(decodeURIComponent(tplan[1] ?? ""))) as T;
+      if (route === "/judge") {
+        const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
+        return (await demoCaseJudge(new URLSearchParams(path.split("?")[1] ?? ""), cases)) as T;
+      }
       if (route === "/abtests") {
         const tests = await abtests();
         const items = [...tests.keys()].sort();

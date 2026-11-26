@@ -19,7 +19,8 @@ test.describe("in a browser that hasn't seen the tour", () => {
 });
 
 test("on a phone nothing scrolls sideways, and the menu works", async ({ page }) => {
-  test.slow(); // every page at three widths: more than the default 30 s
+  // every page at three widths, 25 of them: more than test.slow()'s 90 s while the other tests run alongside
+  test.setTimeout(180_000);
   // The device's own width (412 px), then a small phone: the Jobs filter once fit the first and not the second.
   // Then the smallest phones (320 px), where the home and pairing pages were once 18-20 px too wide.
   for (const width of [page.viewportSize()?.width ?? 412, 360, 320]) {
@@ -27,7 +28,7 @@ test("on a phone nothing scrolls sideways, and the menu works", async ({ page })
     for (const path of [
       "/", "/connect", "/install", "/report", "/estimate?cells=31.1", "/how-it-works", "/accuracy", "/gallery", "/docs",
       "/troubleshooting", "/limits", "/safety", "/your-own-case", "/claude-code", "/dashboard-tour", "/architecture", "/demo", "/demo/jobs", "/demo/cases", "/demo/repairs", "/demo/settings", "/demo/estimate?cells=31.1",
-      "/demo/repairs/ahmed25-medium-fix/report", "/demo/repairs/ahmed35-medium-fix/report",
+      "/demo/repairs/ahmed25-medium-fix/report", "/demo/repairs/ahmed35-medium-fix/report", "/demo/solve/ahmed-25-coarse",
     ]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
@@ -111,6 +112,7 @@ test("on a phone your own app's top bar fits down to 320 px, whatever the engine
 });
 
 test("on the smallest phones your own app's screens don't scroll sideways", async ({ page }) => {
+  test.slow(); // 7 screens at two widths, each asking the pretend engine: more than the default 30 s alongside others
   await mockEngine(page);
   await page.goto(pairingLink());
   await page.getByRole("button", { name: "Connect", exact: true }).click();

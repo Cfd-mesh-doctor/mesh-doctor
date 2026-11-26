@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { Job, MachineInfo, Made, PictureSetBrief, Run, RunValidation } from "@/engine/types";
+import { demoTransport } from "@/demo/transport";
 import { renderScreen } from "@/test/render";
 import { RunPage } from "./Run";
 import { Solve } from "./Solve";
@@ -698,6 +699,31 @@ describe("a run's page", () => {
       validations: { "verify-install": new EngineError("internal", "the engine failed to read the forces", 500) } });
     expect(await screen.findByRole("heading", { name: COMPARED })).toBeInTheDocument();
     expect(await compared().findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("in the demo, shows a recorded solve: its charts, the judge, the accuracy check, its plan and Continue's command", async () => {
+    const user = userEvent.setup();
+    renderScreen(<RunPage />, { path: "/demo/solve/:name", at: "/demo/solve/ahmed-25-coarse", transport: demoTransport(undefined, 0) });
+    // The template by its label, as the engine's templates name it
+    expect(await screen.findByText("Solve · made from the Ahmed body template · to iteration 2,000 · recorded demo"))
+      .toBeInTheDocument();
+    expect(await screen.findByText("Solved to iteration 2,000")).toBeInTheDocument();
+    expect(screen.getByText("Solved 0 → 2,000, on 6 processes.")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Initial residual of p per iteration, log scale" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /^Lift from forceCoeffs per iteration/ })).toBeInTheDocument();
+    // The engine's judge on the whole run, and the accuracy check's run of the same mesh, which it is
+    expect(await screen.findByText("The judge on the whole run")).toBeInTheDocument();
+    expect(await compared().findByText("Same answer")).toBeInTheDocument();
+    expect(compared().getByText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations/)).toBeInTheDocument();
+    // Its transient plan, from its 6 processes' result; the demo plans nothing again
+    expect(await screen.findByText("At a largest Courant number of 1, which DES and LES need, the time step is 18 µs: "
+      + "11,371 steps for 0.21 s of flow (8 body lengths), about 3.8 h on 6 processes.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Plan again/ })).toBeDisabled();
+    // Continue… gives the command, as the demo can't start jobs
+    await user.click(screen.getByRole("button", { name: "Continue…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Continue ahmed-25-coarse" }));
+    expect(dialog.getByText(/^The demo can't start jobs\. With your own engine paired, Continue runs this/)).toBeInTheDocument();
+    expect(dialog.getByText("meshdoctor solve ahmed-25-coarse --to 3000")).toBeInTheDocument();
   });
 
   it("says when the engine's server has no live monitor, and still says how the run stands", async () => {

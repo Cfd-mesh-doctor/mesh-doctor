@@ -24,7 +24,8 @@ test("the Solve screen lists the cases Mesh Doctor made with their solves, and s
   // The one solved comes first, a link to its page; the other has Solve….
   await expect(runs.getByRole("listitem").first()).toContainText("Solved to iteration 2,000");
   await expect(runs.getByRole("link", { name: "ahmed-coarse" })).toHaveAttribute("href", "/app/solve/ahmed-coarse");
-  await expect(runs.getByRole("listitem").last()).toContainText("Made from the wheel-wing template");
+  // the template it was made from, by the label the engine gives it (GET /templates)
+  await expect(runs.getByRole("listitem").last()).toContainText("Made from the Wheel and front wing template");
 
   await runs.getByRole("button", { name: "Solve wheel-wing" }).click();
   const dialog = page.getByRole("dialog", { name: "Solve wheel-wing" });
@@ -364,9 +365,21 @@ test("a case you made is solved through a copy: the case, the copy's name, then 
   await expect(page.getByText("Starting", { exact: true })).toBeVisible();
 });
 
-test("the demo has no solves, and says so", async ({ page }) => {
+test("the demo's runs: listed on the Solve screen, each page with its charts, judge, accuracy check and plan", async ({ page }) => {
   await page.goto("/demo/solve");
-  await expect(page.getByRole("heading", { name: "No runs yet" })).toBeVisible();
+  const runs = page.getByRole("list", { name: "Runs" });
+  await expect(runs.getByRole("listitem")).toHaveCount(2);
+  await runs.getByRole("link", { name: "ahmed-25-coarse" }).click();
+  await expect(page).toHaveURL(/\/demo\/solve\/ahmed-25-coarse$/);
+  await expect(page.getByText("Solve · made from the Ahmed body template · to iteration 2,000 · recorded demo")).toBeVisible();
+  await expect(page.getByText("Solved 0 → 2,000, on 6 processes.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Initial residual of p per iteration, log scale" })).toBeVisible();
+  await expect(page.getByText("The judge on the whole run")).toBeVisible();
+  await expect(page.getByText("Same answer")).toBeVisible();
+  await expect(page.getByText(/^At a largest Courant number of 1, which DES and LES need, the time step is 18 µs/)).toBeVisible();
+  // The medium mesh's run lists its set of pictures; neither has a page for a run the demo doesn't have.
+  await page.goto("/demo/solve/ahmed-25-medium");
+  await expect(page.getByText("cuts and vortices · 5 pictures · made 3 hours ago")).toBeVisible();
   await page.goto("/demo/solve/ahmed25-medium");
   await expect(page.getByText("The engine has no solve of this case.")).toBeVisible();
 });

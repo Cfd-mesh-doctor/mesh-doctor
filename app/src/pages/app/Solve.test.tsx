@@ -226,10 +226,15 @@ describe("the Solve screen's other parts", () => {
     });
     expect(screen.getByRole("button", { name: "New case" })).toHaveAttribute("data-tour", "new-case"); // the tour's ring
     expect(screen.queryByRole("heading", { name: "Coming next on this screen" })).toBeNull();
-    // With nothing made yet, Runs says where to start: the two buttons, and the guided first run.
-    const runs = within(screen.getByRole("heading", { name: "Runs" }).closest("section")!);
-    expect(await runs.findByRole("heading", { name: "No runs yet" })).toBeInTheDocument();
-    expect(runs.getByRole("link", { name: "Try it on the Ahmed body" })).toHaveAttribute("href", "/demo/first-run");
+    // The demo's runs: the recorded solves of the two cases it made from the Ahmed body template, the newest first,
+    // each a link to its page.
+    const list = within(await screen.findByRole("list", { name: "Runs" }));
+    expect(list.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["ahmed-25-coarse", "/demo/solve/ahmed-25-coarse"], ["ahmed-25-medium", "/demo/solve/ahmed-25-medium"],
+    ]);
+    expect(list.getByText("Solved to iteration 2,000, 4 hours ago")).toBeInTheDocument();
+    expect(list.getByText("Solved to iteration 2,000, 5 hours ago")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
   });
 
   it("makes a case from a template with New case, at the top, and gives the commands for a terminal under Runs", async () => {

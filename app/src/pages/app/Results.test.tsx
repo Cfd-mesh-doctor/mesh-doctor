@@ -226,6 +226,7 @@ describe("a case's results", () => {
     expect(screen.getByText(/Results · Steady, iterations 0 to 2,000 · 479 k cells · forces written 1 hour ago/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/app/results");
     expect(screen.getByRole("link", { name: "Compare…" })).toHaveAttribute("href", "/app/compare?a=car");
+    expect(screen.queryByRole("link", { name: "Its run" })).toBeNull();    // a case you made, with no run listed
     expect(screen.getByText("± 0.0097 N · drift 0.2 %")).toBeInTheDocument();
     expect(screen.getByText("Lift")).toBeInTheDocument();
     expect(screen.getByText("16.07 N")).toBeInTheDocument();
@@ -374,6 +375,8 @@ describe("a case's results", () => {
     expect(await screen.findByText("16.12 N")).toBeInTheDocument();
     expect(screen.getByText(/recorded demo/)).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent(/symmetry plane/);
+    // its recorded solve's page
+    expect(await screen.findByRole("link", { name: "Its run" })).toHaveAttribute("href", "/demo/solve/ahmed-25-coarse");
     // its recorded forces, every 4th iteration's
     expect(await screen.findByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Lift of forceCoeffs over the run, in N" })).toBeInTheDocument();

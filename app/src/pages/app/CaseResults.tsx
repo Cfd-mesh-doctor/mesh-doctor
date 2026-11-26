@@ -5,8 +5,9 @@
 // how far its residuals fell. Plain warnings come first. Its force charts (ForceCharts.tsx, API 1.24) show a group's
 // forces over the whole run with the window shaded: dragging its edges, or moving them with the arrow keys, asks for
 // another, as From and To do. While another window is being averaged, the last one's numbers stay, dimmed. Compare…
-// opens the Compare screen with this case as a, to pick the case to compare it with.
-import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, RotateCcw, TriangleAlert } from "lucide-react";
+// opens the Compare screen with this case as a, to pick the case to compare it with; Its run opens the page of its
+// solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads here.
+import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
@@ -19,7 +20,7 @@ import { Input } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
-import { useCaseResults } from "@/engine/hooks";
+import { useCaseResults, useRuns } from "@/engine/hooks";
 import type { CaseResults, ResultForce, ResultsWindow } from "@/engine/types";
 import { formatCells, formatNumber, formatRelative } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
@@ -331,6 +332,8 @@ export function CaseResultsPage() {
   const q = useCaseResults(name, w);
   const doc = q.data;
   const e = q.isError ? asEngineError(q.error) : null;
+  const runs = useRuns(false);
+  const solved = runs.data?.items.some((r) => r.name === name) ?? false;
 
   const sub = [
     "Results",
@@ -351,6 +354,11 @@ export function CaseResultsPage() {
           <Button variant="secondary" asChild>
             <Link to={to(comparePagePath({ a: name }))}><ArrowLeftRight />Compare…</Link>
           </Button>
+          {solved && (
+            <Button variant="ghost" asChild>
+              <Link to={to(`/solve/${encodeURIComponent(name)}`)}><Play />Its run</Link>
+            </Button>
+          )}
         </div>
       )}
     />

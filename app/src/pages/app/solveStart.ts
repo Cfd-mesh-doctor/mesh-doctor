@@ -4,7 +4,7 @@
 // A transient run (`transient`, the steady run it started from) counts time in s where a steady run counts iterations.
 import { isPlainName } from "@/engine/commands";
 import {
-  isActive, type CaseList, type DiskInfo, type Job, type Made, type Run, type RunLive, type RunShown,
+  isActive, type CaseList, type DiskInfo, type Job, type Made, type Run, type RunLive, type RunShown, type Template,
 } from "@/engine/types";
 import { formatInt } from "@/lib/format";
 import { caseStep } from "./caseStart";
@@ -189,12 +189,15 @@ export function stretchesText(stretches: Run["stretches"], transient = false): s
   return stretches.map((s) => `${n(s.from)} → ${n(s.to)}`).join(", then ") + (transient ? " s" : "");
 }
 
-/** What a case was made from, in a few words: "made from the ahmed-body template", "a copy of wing", or "a transient
- * run of ahmed". */
-export function madeFrom(made: Made | null | undefined): string | null {
+/** What a case was made from, in a few words: "made from the Ahmed body template" (its label among the engine's
+ * `templates`, GET /templates, else its name), "a copy of wing", or "a transient run of ahmed". */
+export function madeFrom(made: Made | null | undefined,
+                         templates?: readonly Pick<Template, "name" | "label">[]): string | null {
   if (made?.transientOf) return `a transient run of ${made.transientOf}`;
   if (made?.copyOf) return `a copy of ${made.copyOf}`;
-  if (made?.template) return `made from the ${made.template} template`;
+  if (made?.template) {
+    return `made from the ${templates?.find((t) => t.name === made.template)?.label ?? made.template} template`;
+  }
   return null;
 }
 
