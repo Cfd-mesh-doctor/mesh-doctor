@@ -47,12 +47,16 @@ interface Row {
 }
 
 const LINK = "font-medium text-primary hover:underline";
+/** A row's actions, links and link-style buttons alike, at least 24 px tall, so a tap on a phone finds them
+ * (WCAG 2.5.8), though they look as before: stacked a few px apart, they were 15 to 19 px tall. */
+const ACTION = "inline-flex min-h-6 items-center";
+const ROW_BUTTON = `${ACTION} gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline`;
 
 /** The report of a case's latest finished run, named like the Overview's link. */
 function ReportLink({ run, className }: { run: string; className?: string }) {
   const to = useAppPath();
   return (
-    <Link to={to(`/repairs/${encodeURIComponent(run)}/report`)} aria-label={`Report of ${run}`} className={cn(LINK, className)}>
+    <Link to={to(`/repairs/${encodeURIComponent(run)}/report`)} aria-label={`Report of ${run}`} className={cn(LINK, ACTION, className)}>
       Report
     </Link>
   );
@@ -64,7 +68,7 @@ function EstimateLink({ name, cells, className }: { name: string; cells: number 
   const field = cellsField(cells);
   if (!field) return null;
   return (
-    <Link to={to(`/estimate?cells=${field}`)} aria-label={`Size estimate for ${name}`} className={cn(LINK, className)}>
+    <Link to={to(`/estimate?cells=${field}`)} aria-label={`Size estimate for ${name}`} className={cn(LINK, ACTION, className)}>
       Estimate
     </Link>
   );
@@ -80,7 +84,7 @@ function CopyRepairCommand({ command }: { command: string }) {
         type="button"
         onClick={() => void copy(command)}
         aria-label={copied ? "Copied" : `Copy repair command: ${command}`}
-        className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+        className={ROW_BUTTON}
       >
         {copied ? <Check className="size-3.5 shrink-0 text-success" aria-hidden /> : <Copy className="size-3.5 shrink-0" aria-hidden />}
         {/* Both words take the same room, so the table doesn't shift while it says "Copied". */}
@@ -258,7 +262,7 @@ export function Cases() {
                                   type="button"
                                   onClick={() => setRepairing(r.name)}
                                   aria-label={`Repair ${r.name}`}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                                  className={ROW_BUTTON}
                                 >
                                   <Wrench className="size-3.5 shrink-0" aria-hidden />
                                   Repair
@@ -271,7 +275,7 @@ export function Cases() {
                                 type="button"
                                 onClick={() => setPlanning({ name: r.name, result: r.result! })}
                                 aria-label={`Plan a transient run of ${r.name}`}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                                className={ROW_BUTTON}
                               >
                                 <Hourglass className="size-3.5 shrink-0" aria-hidden />
                                 Plan a transient run

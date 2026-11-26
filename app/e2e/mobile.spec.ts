@@ -702,3 +702,17 @@ test("on a phone a repair report's numbers go two by two, the first four on the 
   await page.getByRole("main").getByRole("link", { name: "Repairs", exact: true }).tap();
   await expect(page).toHaveURL(/\/demo\/repairs$/);
 });
+
+test("on a phone the Cases rows' actions are 24 px tall or more, so a tap finds them", async ({ page }) => {
+  await page.goto("/demo/cases");
+  const main = page.getByRole("main");
+  const actions = main.getByRole("button", { name: /^(Repair |Copy repair command: |Plan a transient run of )/ })
+    .or(main.getByRole("link", { name: /^(Size estimate for|Report of) / }));
+  await expect(actions.first()).toBeVisible();
+  const boxes = await actions.evaluateAll((els) => els.filter((e) => e.getClientRects().length).map((e) => {
+    const r = e.getBoundingClientRect();
+    return { name: e.getAttribute("aria-label") ?? e.textContent, w: r.width, h: r.height };
+  }));
+  expect(boxes.length, "the demo's five cases' actions").toBeGreaterThanOrEqual(15);
+  for (const b of boxes) expect(b.h >= 24 && b.w >= 24, `${b.name}: ${b.w} x ${b.h}`).toBe(true);
+});

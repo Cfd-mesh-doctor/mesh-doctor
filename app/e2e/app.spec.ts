@@ -92,10 +92,12 @@ test("the demo's tour walks through the app's screens in ten steps from the keyb
     await expect(spot).toHaveCount(1);
     await expect(spot).toHaveCSS("z-index", "51");
     if (i === 2) {
-      const tiles = await page.getByText("Source cases", { exact: true })
-        .locator("xpath=ancestor::div[contains(@class, 'grid')][1]").boundingBox();
-      const box = await page.getByRole("dialog").boundingBox();
-      expect(tiles && box && (box.y >= tiles.y + tiles.height || box.x >= tiles.x + tiles.width)).toBe(true);
+      // where it comes to rest, as the tiles fill in under it: a check straight away once caught it moving
+      const grid = page.getByText("Source cases", { exact: true }).locator("xpath=ancestor::div[contains(@class, 'grid')][1]");
+      await expect(async () => {
+        const [tiles, box] = [await grid.boundingBox(), await page.getByRole("dialog").boundingBox()];
+        expect(tiles && box && (box.y >= tiles.y + tiles.height || box.x >= tiles.x + tiles.width)).toBe(true);
+      }).toPass({ timeout: 5000 });
     }
   }
   await expect(page.getByRole("dialog", { name: "Reports: did the repair help?" })).toBeVisible();
