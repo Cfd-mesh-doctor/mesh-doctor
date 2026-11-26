@@ -2,11 +2,12 @@
 // Every job on the engine: live progress while running, details, cancelling (after a confirmation), the report of a
 // finished repair's run, an A/B job's test page, a new case on Cases, a solve's or a transient plan's run page, and a
 // picture job's set of pictures. The filter lives in the address (?show=failed), so a reload or a link keeps it, and
-// counts each choice's jobs once the list is in.
-import { FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play } from "lucide-react";
+// counts each choice's jobs once the list is in; so does the filter by name beside it (?q=), which the counts follow.
+import { FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play, Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { DashboardLink } from "@/components/shared/DashboardLink";
+import { SearchInput } from "@/components/shared/SearchInput";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { JobStateBadge } from "@/components/shared/badges";
 import { NoJobsYet } from "@/components/shared/NoJobsYet";
@@ -26,6 +27,7 @@ import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { settingsOf, stepText } from "@/report/abtest";
 import { caseStep } from "./caseStart";
+import { useNameFilter } from "./nameFilter";
 import { pictureStep, setOfJob, setPath } from "./pictureSets";
 
 const FILTERS = ["all", "active", "done", "failed", "cancelled"] as const;
@@ -306,24 +308,27 @@ export function Jobs() {
   };
   const phone = usePhone();
 
+  const { query, setQuery, matches: named } = useNameFilter();
+
   const items = useMemo(() => jobs.data?.items ?? [], [jobs.data]);
+  // The jobs whose name has what's typed in the filter box.
+  const listed = items.filter((j) => named(j.name));
   // Each filter's count once the list is in: none while it loads or when it didn't load, so a 0 always means none.
-  const counts = useMemo(() => {
-    if (!jobs.data) return null;
-    const c: Record<Filter, number> = { all: items.length, active: 0, done: 0, failed: 0, cancelled: 0 };
-    for (const j of items) {
-      if (isActive(j.state)) c.active++;
-      else c[j.state as Exclude<Filter, "all" | "active">]++;
+  let counts: Record<Filter, number> | null = null;
+  if (jobs.data) {
+    counts = { all: listed.length, active: 0, done: 0, failed: 0, cancelled: 0 };
+    for (const j of listed) {
+      if (isActive(j.state)) counts.active++;
+      else counts[j.state as Exclude<Filter, "all" | "active">]++;
     }
-    return c;
-  }, [jobs.data, items]);
-  const shown = items.filter((j) => matches(filter, j.state));
+  }
+  const shown = listed.filter((j) => matches(filter, j.state));
   // Look the job up again on every refresh, so an open dialog shows live progress.
   const details = items.find((j) => j.id === detailsId) ?? null;
   // Open details have an address of their own, so the tab names the job too: a bookmark or history entry tells it apart.
   useTitle(details ? `${details.name} · Jobs` : "Jobs");
   const cancelling = items.find((j) => j.id === cancelId) ?? null;
-  const live = (counts?.active ?? 0) > 0;
+  const live = items.some((j) => isActive(j.state));
 
   return (
     <>
@@ -352,9 +357,10 @@ export function Jobs() {
       />
       {jobs.isError && <ErrorPanel className="mb-6" error={jobs.error} onRetry={() => jobs.refetch()} retrying={jobs.isFetching} />}
       <Card data-tour="jobs">
-        <div className="flex items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
           {/* Its five choices and their counts need 356 px, more than a phone up to 414 px wide has: the ones that
-              don't fit go on to a second line, rather than Cancelled being cut at the edge. */}
+              don't fit go on to a second line, rather than Cancelled being cut at the edge; the filter by name goes on
+              to its own. */}
           <Segmented
             label="Show jobs"
             wrap
@@ -368,12 +374,24 @@ export function Jobs() {
               { value: "cancelled", label: <CountLabel text="Cancelled" count={counts?.cancelled} /> },
             ]}
           />
+          <SearchInput
+            icon={Search}
+            className="w-full sm:ml-auto sm:w-56"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter jobs"
+            aria-label="Filter jobs"
+            autoComplete="off"
+            spellCheck={false}
+          />
         </div>
         {jobs.isPending ? (
           <TableSkeleton rows={5} cols={4} />
         ) : !items.length ? (
           // A list that didn't load isn't empty: the message above says why, and no first steps are offered.
           jobs.isError ? <EmptyState icon={ListChecks} title="The jobs didn't load" /> : <NoJobsYet />
+        ) : listed.length === 0 ? (
+          <EmptyState icon={Search} title="No job matches">Try another part of its name.</EmptyState>
         ) : shown.length === 0 ? (
           // The Overview links the active jobs: once they are over, this says so plainly.
           <EmptyState icon={ListChecks} title={filter === "active" ? "No job is running or waiting" : "No jobs in this view"}>

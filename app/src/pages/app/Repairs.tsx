@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every repair run in the engine's workspace, newest first: its case, size, limits and verdict, its report once it
 // has finished, and the job of a run the engine is making; New repair starts one (StartRepair.tsx). The filter lives
-// in the address (?show=worse), so a reload or a link keeps it, and counts each choice's runs once the list is in.
-import { FolderOpen, Wrench } from "lucide-react";
+// in the address (?show=worse), so a reload or a link keeps it, and counts each choice's runs once the list is in;
+// so does the filter by name beside it (?q=), which the counts follow.
+import { FolderOpen, Search, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
+import { SearchInput } from "@/components/shared/SearchInput";
 import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
@@ -17,6 +19,7 @@ import { useJobs, useRepairs } from "@/engine/hooks";
 import { caseName, newestFirst, runStep, runUpdated } from "@/engine/verdict";
 import { formatCells, formatDateTime, formatRelative } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
+import { useNameFilter } from "./nameFilter";
 import { RUN_FILTERS, jobOf, runGroup, runLink, shownJobState, type RunFilter } from "./runs";
 import { StartRepairDialog } from "./StartRepair";
 
@@ -64,15 +67,18 @@ export function Repairs() {
       return next;
     }, { replace: true, preventScrollReset: true });
 
+  const { query, setQuery, matches } = useNameFilter();
+
   const items = useMemo(() => newestFirst(repairs.data?.items ?? []), [repairs.data]);
+  // The runs whose name, or their case's, has what's typed in the filter box.
+  const named = items.filter((r) => matches(r.name, caseName(r.source)));
   // Each filter's count once the list is in: none while it loads or when it didn't load, so a 0 always means none.
-  const counts = useMemo(() => {
-    if (!repairs.data) return null;
-    const c: Record<RunFilter, number> = { all: items.length, improved: 0, unchanged: 0, worse: 0, unfinished: 0 };
-    for (const r of items) c[runGroup(r)]++;
-    return c;
-  }, [repairs.data, items]);
-  const shown = filter === "all" ? items : items.filter((r) => runGroup(r) === filter);
+  let counts: Record<RunFilter, number> | null = null;
+  if (repairs.data) {
+    counts = { all: named.length, improved: 0, unchanged: 0, worse: 0, unfinished: 0 };
+    for (const r of named) counts[runGroup(r)]++;
+  }
+  const shown = filter === "all" ? named : named.filter((r) => runGroup(r) === filter);
 
   return (
     <>
@@ -100,8 +106,9 @@ export function Repairs() {
         <ErrorPanel className="mb-6" error={repairs.error} onRetry={() => repairs.refetch()} retrying={repairs.isFetching} />
       )}
       <Card data-tour="repairs">
-        <div className="flex items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
-          {/* Like the Jobs screen's: the choices that don't fit a phone's width go on to a second line. */}
+        <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
+          {/* Like the Jobs screen's: the choices that don't fit a phone's width go on to a second line, and the filter by
+              name on to its own. */}
           <Segmented
             label="Show repair runs"
             wrap
@@ -115,12 +122,24 @@ export function Repairs() {
               { value: "unfinished", label: <CountLabel text="Not finished" count={counts?.unfinished} /> },
             ]}
           />
+          <SearchInput
+            icon={Search}
+            className="w-full sm:ml-auto sm:w-56"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter repair runs"
+            aria-label="Filter repair runs"
+            autoComplete="off"
+            spellCheck={false}
+          />
         </div>
         {repairs.isPending ? (
           <TableSkeleton rows={5} cols={4} />
         ) : !items.length ? (
           // A list that didn't load isn't empty: the message above says why, and no first step is offered.
           repairs.isError ? <EmptyState icon={Wrench} title="The repair runs didn't load" /> : <NoRunsYet onStart={() => setStarting(true)} />
+        ) : named.length === 0 ? (
+          <EmptyState icon={Search} title="No repair run matches">Try another part of its name, or of its case&apos;s.</EmptyState>
         ) : shown.length === 0 ? (
           <EmptyState icon={Wrench} title="No repair runs in this view">Pick another filter to see the rest.</EmptyState>
         ) : (
