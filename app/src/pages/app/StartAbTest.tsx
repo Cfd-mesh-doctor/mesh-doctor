@@ -44,7 +44,7 @@ function BusyNote({ job }: { job: Job }) {
 function DemoNote({ command, start }: { command: string | null; start: string }) {
   return (
     <div className="space-y-2 rounded-lg border border-border bg-surface-2/50 p-3">
-      <p className="text-[13px]">
+      <p className="text-[0.8125rem]">
         The demo can&apos;t start jobs. With your own engine paired, {start} runs this on your computer
         {command ? "; in a WSL or Linux terminal, this command does the same:" : "."}
       </p>
@@ -212,7 +212,7 @@ function StartAbTestForm({ run, onDone }: { run: string | null; onDone: () => vo
               <Note tone="warn">
                 The engine has an A/B test called {name} already. Starting this one replaces it: its results are deleted.
               </Note>
-              <label className="flex items-center gap-2 pl-6 text-[13px] font-medium">
+              <label className="flex items-center gap-2 pl-6 text-[0.8125rem] font-medium">
                 <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)}
                   className="size-4 accent-primary" />
                 Replace {name}

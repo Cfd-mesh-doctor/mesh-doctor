@@ -27,7 +27,7 @@ export function PageHeader({ title, description, more, actions }: {
       {/* Below the row of the title and the buttons, so opening it doesn't move the buttons. */}
       {more && (
         <details className="group mt-2 max-w-2xl">
-          <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-md text-[13px] font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-md text-[0.8125rem] font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
             <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
             How this screen works
           </summary>
@@ -51,7 +51,7 @@ export function StatTile({ label, value, hint, icon: Icon, loading, tone, to }: 
   const tile = (
     <Card className={cn("p-4", to && "h-full transition-colors group-hover:border-primary/50")}>
       <div className="flex items-center justify-between gap-3">
-        <span className="inline-flex items-center gap-0.5 text-[13px] font-medium text-muted-foreground">
+        <span className="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium text-muted-foreground">
           {label}
           {to && <ChevronRight className="size-3.5 shrink-0 transition-colors group-hover:text-primary" aria-hidden />}
         </span>
@@ -115,7 +115,7 @@ export function Field({ label, children, mono }: { label: string; children: Reac
   return (
     <div className="min-w-0">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-0.5 text-sm", mono ? "font-mono text-[13px] wrap-anywhere" : "truncate")}>
+      <dd className={cn("mt-0.5 text-sm", mono ? "font-mono text-[0.8125rem] wrap-anywhere" : "truncate")}>
         {mono && typeof children === "string" ? breakAfterSlashes(children) : children}
       </dd>
     </div>

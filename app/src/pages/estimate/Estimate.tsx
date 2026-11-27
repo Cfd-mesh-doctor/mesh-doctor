@@ -103,7 +103,7 @@ export function EstimateForm({ defaults, about, reset }: { defaults: EstimateInp
             const integer = LIMITS[f.key].integer;
             return (
               <div key={f.key}>
-                <label htmlFor={`est-${f.key}`} className="text-[13px] font-medium">{f.label}</label>
+                <label htmlFor={`est-${f.key}`} className="text-[0.8125rem] font-medium">{f.label}</label>
                 <div className="mt-1.5 flex items-center gap-2">
                   <Input
                     id={`est-${f.key}`}
@@ -238,7 +238,7 @@ function Results({ input: i, result: e }: { input: EstimateInput; result: Return
                 <TD className="text-right whitespace-nowrap tabular-nums">{gigabytes(s.gb)}</TD>
                 <TD className="whitespace-nowrap">
                   <MemoryBar share={s.gb / i.ram} fits={s.fits} />
-                  <span className={cn("text-[13px] font-medium", s.fits ? "text-success" : "text-danger")}>
+                  <span className={cn("text-[0.8125rem] font-medium", s.fits ? "text-success" : "text-danger")}>
                     {s.fits ? "fits" : "too big"}
                   </span>
                 </TD>

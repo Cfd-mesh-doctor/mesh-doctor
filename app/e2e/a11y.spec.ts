@@ -2,8 +2,9 @@
 // Accessibility basics on every page, with no extra library: the page's language, one top heading, one main
 // landmark, a name on every control and picture the accessibility tree shows (read from Playwright's ARIA snapshot,
 // the browser's own tree), ids used once, and a skip link as the first thing Tab reaches; every piece of text's
-// contrast against what it sits on, in light mode and in dark (WCAG AA: 4.5:1, or 3:1 for large text); and on a phone,
-// every control's size for a finger (WCAG 2.5.8: 24 by 24 px).
+// contrast against what it sits on, in light mode and in dark (WCAG AA: 4.5:1, or 3:1 for large text); on a phone,
+// every control's size for a finger (WCAG 2.5.8: 24 by 24 px); and with the browser's own text size made larger (WCAG
+// 1.4.4: 200 %), every word growing with it and nothing reaching past the window's edge or cut off.
 import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = [
@@ -13,6 +14,16 @@ const PAGES = [
   "/demo/pictures", "/demo/pictures/ahmed-25-medium/2000", "/demo/results", "/demo/results/ahmed-25-coarse",
   "/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true", "/demo/nowhere",
 ];
+/** The pages of the first sweeps, and the demo's screens they leave out. */
+const SCREENS = [...PAGES, "/demo/solve", "/demo/solve/ahmed-25-coarse", "/demo/abtests", "/demo/abtests/ahmed25-coarse-fix", "/demo/first-run"];
+
+/** Goes to a page and waits for it to settle: its data, its heading, and past the screens' fade-in. */
+async function open(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+  await page.locator("h1, main").first().waitFor();
+  await page.waitForTimeout(300);
+}
 
 /** A line of the ARIA snapshot for a control or picture with no name: `- button`, `- img`, `- link [disabled]:`. */
 const UNNAMED = /^\s*- (button|link|textbox|searchbox|combobox|checkbox|radio|switch|slider|spinbutton|listbox|option|tab|menuitem|img)(?: \[[^\]]*\])*:?$/;
@@ -261,13 +272,8 @@ test("on a phone every control a finger taps is 24 by 24 px or more, but one in 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const found: string[] = [];
-  // The pages of the other sweeps, and the demo's screens they leave out.
-  const pages = [...PAGES, "/demo/solve", "/demo/solve/ahmed-25-coarse", "/demo/abtests", "/demo/abtests/ahmed25-coarse-fix", "/demo/first-run"];
-  for (const path of pages) {
-    await page.goto(path);
-    await page.waitForLoadState("networkidle");
-    await page.locator("h1, main").first().waitFor();
-    await page.waitForTimeout(300); // past the screens' fade-in
+  for (const path of SCREENS) {
+    await open(page, path);
     for (const p of await smallTargets(page)) found.push(`${path}: ${p}`);
   }
   expect(found).toEqual([]);
@@ -305,4 +311,122 @@ test("the size sweep finds a control under 24 px, and leaves out one in a senten
   const found = await smallTargets(page, "#sizes");
   expect(found).toHaveLength(1);
   expect(found[0]).toMatch(/^button "Small" \d+x20$/);
+});
+
+/** Each piece of text in `root` whose size doesn't follow the browser's own text size: with the root element's text
+ *  made twice its size, as that setting does, each should be twice its size too, but one sized in px stays as it was
+ *  (and so does one in em inside it). */
+async function fixedText(page: Page, root = "body"): Promise<string[]> {
+  return page.evaluate((root) => {
+    const texts: [Element, number][] = [];
+    for (const el of document.querySelectorAll(`${root} *`)) {
+      if (![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1) continue; // not shown, or only for a screen reader
+      texts.push([el, parseFloat(getComputedStyle(el).fontSize)]);
+    }
+    document.documentElement.style.fontSize = "200%";
+    const found = new Set<string>();
+    for (const [el, size] of texts) {
+      if (parseFloat(getComputedStyle(el).fontSize) < size * 1.9) {
+        found.add(`${el.tagName.toLowerCase()} "${el.textContent!.trim().slice(0, 30)}" ${size}px`);
+      }
+    }
+    document.documentElement.style.removeProperty("font-size");
+    return [...found];
+  }, root);
+}
+
+/** What in `root` reaches past the window's right edge (the outermost box, not one in a box that scrolls sideways),
+ *  and any text cut off by the box it's in; for the whole page, also whether it scrolls sideways. */
+async function spills(page: Page, root = "body"): Promise<string[]> {
+  return page.evaluate((root) => {
+    const found: string[] = [];
+    const sideways = document.documentElement.scrollWidth - innerWidth;
+    if (root === "body" && sideways > 0) found.push(`the page scrolls ${sideways} px sideways`);
+    const what = (el: Element) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"`;
+    for (const el of document.querySelectorAll<HTMLElement>(`${root} *`)) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1) continue;
+      const past = (box: Element | null) => !!box && box.getBoundingClientRect().right > innerWidth + 1;
+      if (past(el) && !past(el.parentElement)) {
+        let scrolls = false;
+        for (let up = el.parentElement; up && !scrolls; up = up.parentElement) {
+          scrolls = ["auto", "scroll"].includes(getComputedStyle(up).overflowX);
+        }
+        if (!scrolls) found.push(`${what(el)} ${Math.round(r.right - innerWidth)} px past the edge`);
+      }
+      if (["hidden", "clip"].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1 && el.textContent!.trim()) {
+        found.push(`${what(el)} cut off`);
+      }
+    }
+    return found;
+  }, root);
+}
+
+test("with the browser's own text size made larger, every word on every page grows with it", async ({ page }) => {
+  test.setTimeout(120_000);
+  const found: string[] = [];
+  for (const path of SCREENS) {
+    await open(page, path);
+    for (const p of await fixedText(page)) found.push(`${path}: ${p}`);
+  }
+  expect(found).toEqual([]);
+});
+
+test("the text size sweep finds text that keeps its size in px, and leaves out text in rem or em", async ({ page }) => {
+  await open(page, "/docs");
+  await page.evaluate(() => {
+    const box = document.querySelector("main")!.appendChild(document.createElement("div"));
+    box.id = "texts";
+    const add = (parent: HTMLElement, text: string, style: string) => {
+      const el = parent.appendChild(document.createElement("p"));
+      el.append(text);
+      el.setAttribute("style", style);
+      return el;
+    };
+    add(box, "In px", "font-size:13px");
+    add(box, "In rem", "font-size:0.8125rem");
+    add(box, "In em", "font-size:0.9em");
+  });
+  expect(await fixedText(page, "#texts")).toEqual(['p "In px" 13px']);
+});
+
+// The browser's own text size as its settings set it (which moves the rem breakpoints too, as a root style doesn't):
+// 200 % on a laptop, and Chrome's "Very large" (24 px) on a smaller one.
+for (const [width, size] of [[1280, 32], [1024, 24]] as const) {
+  test(`with the browser's text at ${size} px in a ${width} px window, nothing reaches past the edge or is cut off`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "the text size setting is set through Chrome's own protocol");
+    test.setTimeout(120_000);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: size, fixed: Math.round((size * 13) / 16) } });
+    await page.setViewportSize({ width, height: 800 });
+    const found: string[] = [];
+    for (const path of SCREENS) {
+      await open(page, path);
+      for (const p of await spills(page)) found.push(`${path}: ${p}`);
+    }
+    expect(found).toEqual([]);
+  });
+}
+
+test("the spill sweep finds a box past the edge and words cut off, and leaves out a box that scrolls sideways", async ({ page }) => {
+  await open(page, "/docs");
+  await page.evaluate(() => {
+    const box = document.querySelector("main")!.appendChild(document.createElement("div"));
+    box.id = "spills";
+    const add = (parent: HTMLElement, tag: string, text: string, style: string) => {
+      const el = parent.appendChild(document.createElement(tag));
+      if (text) el.append(text);
+      el.setAttribute("style", style);
+      return el;
+    };
+    add(box, "div", "Too wide", "width:3000px");
+    add(add(box, "div", "", "overflow-x:auto;width:200px"), "div", "Scrolls", "width:3000px");
+    add(box, "p", "Cut off words", "overflow:hidden;width:40px;white-space:nowrap");
+  });
+  const found = await spills(page, "#spills");
+  expect(found).toHaveLength(2);
+  expect(found[0]).toMatch(/^div "Too wide" \d+ px past the edge$/);
+  expect(found[1]).toBe('p "Cut off words" cut off');
 });

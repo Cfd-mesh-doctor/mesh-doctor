@@ -124,7 +124,7 @@ export function Repairs() {
         actions={
           <>
             {repairs.data && (
-              <span className="text-[13px] text-muted-foreground">
+              <span className="text-[0.8125rem] text-muted-foreground">
                 Updated {formatRelative(new Date(repairs.dataUpdatedAt).toISOString())}
               </span>
             )}
@@ -209,9 +209,9 @@ export function Repairs() {
                   <TR key={r.name}>
                     <TD>{p.name}{p.about}</TD>
                     <TD>{p.badge}</TD>
-                    <TD className="hidden text-right text-[13px] tabular-nums md:table-cell">{formatCells(r.nCells)}</TD>
-                    <TD className="hidden text-[13px] xl:table-cell">{r.profile ? (LIMITS[r.profile] ?? r.profile) : "–"}</TD>
-                    <TD className="hidden text-[13px] whitespace-nowrap text-muted-foreground sm:table-cell"
+                    <TD className="hidden text-right text-[0.8125rem] tabular-nums md:table-cell">{formatCells(r.nCells)}</TD>
+                    <TD className="hidden text-[0.8125rem] xl:table-cell">{r.profile ? (LIMITS[r.profile] ?? r.profile) : "–"}</TD>
+                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell"
                       title={r.finished ? formatDateTime(r.finished) : undefined}>
                       {r.finished ? formatRelative(r.finished) : "–"}
                     </TD>

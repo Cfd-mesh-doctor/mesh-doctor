@@ -58,7 +58,7 @@ export function CdChart({ cases }: { cases: Case[] }) {
         {width != null && (
           <>
             <svg width={w} height={height} role="img" aria-label={label} className="block">
-              <g className="text-[11px] tabular-nums">
+              <g className="text-[0.6875rem] tabular-nums">
                 {ticks.map((t) => (
                   <g key={t}>
                     <line x1={X(t)} x2={X(t)} y1={M.top} y2={height - M.bottom} className="stroke-border" />
@@ -85,10 +85,10 @@ export function CdChart({ cases }: { cases: Case[] }) {
               })}
             </svg>
             {cases.map((c, i) => (
-              <div key={c.name} aria-hidden className="pointer-events-none absolute flex items-center justify-between gap-2 text-[12.5px]"
+              <div key={c.name} aria-hidden className="pointer-events-none absolute flex items-center justify-between gap-2 text-[0.78125rem]"
                 style={{ top: M.top + i * ROW + 2, left: M.left, right: M.right }}>
                 <span className="min-w-0 truncate font-medium">
-                  {c.name}<span className="font-normal text-muted-foreground max-[400px]:hidden"> · {c.cells}</span>
+                  {c.name}<span className="font-normal text-muted-foreground max-[25rem]:hidden"> · {c.cells}</span>
                 </span>
                 <span className={cn("inline-flex shrink-0 items-center gap-1 tabular-nums", c.miss && "font-medium")}>
                   {c.miss && <TriangleAlert className="size-3.5 text-warning" />}
@@ -99,7 +99,7 @@ export function CdChart({ cases }: { cases: Case[] }) {
           </>
         )}
       </div>
-      <p aria-hidden className="mt-2 min-h-10 text-[13px] text-muted-foreground">
+      <p aria-hidden className="mt-2 min-h-10 text-[0.8125rem] text-muted-foreground">
         {a ? (
           <>
             <span className="font-medium text-foreground">{a.name}</span> ({a.cells} cells): Cd {a.cd.toFixed(3)} against{" "}

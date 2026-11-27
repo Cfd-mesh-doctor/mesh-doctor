@@ -81,11 +81,11 @@ function PlanView({ plan, what, since }: { plan: TransientPlan; what: "run" | "c
         {saved && <p className="mt-2 text-muted-foreground"><TextWithCode text={saved} /></p>}
       </div>
       {plan.notes && plan.notes.length > 0 && (
-        <ul className="list-disc space-y-0.5 pl-5 text-[13px] text-muted-foreground" aria-label="What the plan assumes">
+        <ul className="list-disc space-y-0.5 pl-5 text-[0.8125rem] text-muted-foreground" aria-label="What the plan assumes">
           {plan.notes.map((n) => <li key={n}>{n}</li>)}
         </ul>
       )}
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-[0.8125rem] text-muted-foreground">
         {planMade(plan, what)}
         {since && <> {since}</>}
       </p>
@@ -182,7 +182,7 @@ export function TransientPlanCard({ run }: { run: RunDetail }) {
               {made.map((n, i) => (
                 <span key={n}>
                   {i > 0 && ", "}
-                  <Link to={to(`/solve/${encodeURIComponent(n)}`)} className={`font-mono text-[13px] ${LINK}`}>{n}</Link>
+                  <Link to={to(`/solve/${encodeURIComponent(n)}`)} className={`font-mono text-[0.8125rem] ${LINK}`}>{n}</Link>
                 </span>
               ))}
             </p>
@@ -240,7 +240,7 @@ export function CasePlanDialog({ name, result, open, onOpenChange }: {
           <PlanView plan={shown} what="case"
             since={later ? `The case has a later result since, at time ${result}: Plan again plans from there.` : null} />
         )}
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-[0.8125rem] text-muted-foreground">
           A transient run starts from a solved run of a case Mesh Doctor made:{" "}
           <Link to={to(`/solve?copy=${encodeURIComponent(name)}`)} className={LINK}>Solve a case you made…</Link>, on
           the Solve screen with this case picked, solves a copy of it, and that run&apos;s page starts one.

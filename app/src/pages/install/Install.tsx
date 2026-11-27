@@ -32,7 +32,7 @@ function Platform({ icon: Icon, title, text, children }: { icon: LucideIcon; tit
     <Card className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:gap-6">
       <div className="lg:w-64 lg:shrink-0">
         <h3 className="flex items-center gap-2 font-semibold"><Icon className="size-4 text-primary" aria-hidden />{title}</h3>
-        <p className="mt-1 text-[13px] text-muted-foreground">{text}</p>
+        <p className="mt-1 text-[0.8125rem] text-muted-foreground">{text}</p>
       </div>
       <div className="min-w-0 flex-1">{children}</div>
     </Card>
@@ -44,7 +44,7 @@ function Next({ icon: Icon, title, text, children }: { icon: LucideIcon; title: 
     <Card className="flex flex-col p-5">
       <span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><Icon className="size-4" aria-hidden /></span>
       <h3 className="mt-3 font-semibold">{title}</h3>
-      <p className="mt-1 flex-1 text-[13px] text-muted-foreground">{text}</p>
+      <p className="mt-1 flex-1 text-[0.8125rem] text-muted-foreground">{text}</p>
       {/* Its link a line of its own, as tall as a finger needs (24 px). */}
       <p className="mt-3 text-sm [&>a]:inline-flex [&>a]:min-h-6 [&>a]:items-center">{children}</p>
     </Card>
@@ -135,7 +135,7 @@ export function Install() {
                     own localhost only, not to the network.
                   </li>
                 </ol>
-                <p className="mt-4 text-[13px] text-muted-foreground">
+                <p className="mt-4 text-[0.8125rem] text-muted-foreground">
                   Keep cases inside the WSL file system <InlineCode lead="(" text="~/..." trail=")," /> not under <InlineCode text="/mnt/c" trail=":" /> OpenFOAM is
                   many times slower on Windows drives.
                 </p>
@@ -146,7 +146,7 @@ export function Install() {
                 <div className="mt-3 space-y-4">
                   {LINUX.map((group) => (
                     <div key={group.title}>
-                      <p className="text-[13px] font-medium text-muted-foreground">{group.title}</p>
+                      <p className="text-[0.8125rem] font-medium text-muted-foreground">{group.title}</p>
                       <ul className="mt-2 space-y-2">
                         {group.commands.map(({ command, note }) => (
                           <li key={command}>
@@ -158,7 +158,7 @@ export function Install() {
                     </div>
                   ))}
                 </div>
-                <p className="mt-4 text-[13px] text-muted-foreground">
+                <p className="mt-4 text-[0.8125rem] text-muted-foreground">
                   To type just <InlineCode text="meshdoctor" trail="," /> add the clone&apos;s <InlineCode text="bin/" /> folder to your PATH, or
                   link <InlineCode text="bin/meshdoctor" /> into <InlineCode text="~/.local/bin" /> as the setup script does. With
                   pip instead: <InlineCode text={"pip install \".[map]\""} /> in a virtual
@@ -172,14 +172,14 @@ export function Install() {
                 <ul className="mt-3 space-y-2">
                   {DOCKER.map((command) => <li key={command}><CopyCommand command={command} /></li>)}
                 </ul>
-                <p className="mt-4 text-[13px] text-muted-foreground">
+                <p className="mt-4 text-[0.8125rem] text-muted-foreground">
                   Then open <InlineCode text="http://localhost:8765" trail="." /> Cases are mounted read-only; results go to the{" "}
                   <InlineCode text="meshdoctor-work" /> volume. Always publish the port as <InlineCode text="127.0.0.1:8765:8765" trail=":" />{" "}
                   plain <InlineCode text="8765:8765" /> would put the dashboard on your network.
                 </p>
               </Card>
 
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-[0.8125rem] text-muted-foreground">
                 On a university cluster (Apptainer and Slurm), see the{" "}
                 <a href={DOCS.cluster} target="_blank" rel="noreferrer" className={link}>cluster steps</a> in the README.
               </p>

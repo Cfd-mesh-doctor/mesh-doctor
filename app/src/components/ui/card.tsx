@@ -22,7 +22,7 @@ export function CardTitle({ className, ...props }: ComponentProps<"h2">) {
 }
 
 export function CardDescription({ className, ...props }: ComponentProps<"p">) {
-  return <p className={cn("mt-0.5 text-[13px] text-muted-foreground", className)} {...props} />;
+  return <p className={cn("mt-0.5 text-[0.8125rem] text-muted-foreground", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: ComponentProps<"div">) {
@@ -31,6 +31,6 @@ export function CardContent({ className, ...props }: ComponentProps<"div">) {
 
 export function CardFooter({ className, ...props }: ComponentProps<"div">) {
   return (
-    <div className={cn("flex items-center gap-3 border-t border-border px-5 py-3 text-[13px]", className)} {...props} />
+    <div className={cn("flex items-center gap-3 border-t border-border px-5 py-3 text-[0.8125rem]", className)} {...props} />
   );
 }

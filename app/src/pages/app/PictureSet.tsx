@@ -166,7 +166,7 @@ function OverTime({ s, frames, at, onAt, idOf, onOpen }: {
           disabled={shown === last}>
           <ChevronRight aria-hidden />
         </Button>
-        <span className="text-[13px] text-muted-foreground tabular-nums">
+        <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
           Written time {time} · {shown + 1} of {frames.length}
         </span>
       </div>

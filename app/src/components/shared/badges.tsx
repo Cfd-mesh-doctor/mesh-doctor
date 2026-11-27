@@ -85,7 +85,7 @@ export function JudgeBadge({ verdict, why }: { verdict: string | null | undefine
     return (
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
         {badge}
-        {v.why && <span className="text-[13px] text-muted-foreground">{v.why}</span>}
+        {v.why && <span className="text-[0.8125rem] text-muted-foreground">{v.why}</span>}
       </span>
     );
   }

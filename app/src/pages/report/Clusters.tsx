@@ -92,7 +92,7 @@ export function ClustersCard({ clusters, source }: {
                     <span className="tabular-nums">#{formatInt(c.id + 1)}</span>
                     {c.kinds.map((k) => <Badge key={k}>{kindLabel(k)}</Badge>)}
                   </p>
-                  <p className="mt-1 text-[13px] break-words text-muted-foreground">{details(c)}</p>
+                  <p className="mt-1 text-[0.8125rem] break-words text-muted-foreground">{details(c)}</p>
                 </div>
                 {source && (
                   <Button variant="secondary" size="sm" aria-label={`View cluster ${c.id + 1} in 3D`} onClick={() => setOpen(i)}>
@@ -113,7 +113,7 @@ export function ClustersCard({ clusters, source }: {
           </Button>
         )}
         {!source && (
-          <p className="mt-4 text-[13px] text-muted-foreground">
+          <p className="mt-4 text-[0.8125rem] text-muted-foreground">
             A report file holds this list but not the clusters' shapes, so there is no 3D view here. Open the run on
             the app's Repairs screen, connected to its engine, to see each cluster in 3D.
           </p>
@@ -156,7 +156,7 @@ function ClusterDialog({ rows, index, tag, source, onIndex, onClose }: {
         <DialogDescription>{[c.kinds.map(kindLabel).join(", "), details(c)].filter(Boolean).join(". ")}</DialogDescription>
         <ClusterBody key={`${tag}-${c.id}`} row={c} tag={tag} source={source} />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[13px] text-muted-foreground">{formatInt(index + 1)} of {formatInt(rows.length)}</p>
+          <p className="text-[0.8125rem] text-muted-foreground">{formatInt(index + 1)} of {formatInt(rows.length)}</p>
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" disabled={index === 0} onClick={() => onIndex(index - 1)}>
               <ChevronLeft />Previous
@@ -218,9 +218,9 @@ function ClusterBody({ row, tag, source }: { row: ClusterRow; tag: ClusterTag; s
             label={`3D view of cluster #${row.id + 1}: ${what}. Arrow keys turn it, + and - zoom, 0 puts it back.`} />
         </Suspense>
       </div>
-      <p className="mt-2 text-[13px] text-muted-foreground">Shows {what}.</p>
+      <p className="mt-2 text-[0.8125rem] text-muted-foreground">Shows {what}.</p>
       <p aria-live="polite" className="mt-2 min-h-5 text-sm break-words">{pickedText(picked)}</p>
-      <ul aria-label="Colours" className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-muted-foreground">
+      <ul aria-label="Colours" className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[0.8125rem] text-muted-foreground">
         {FACE_CLASSES.map((cls) => (
           <li key={cls} className="flex items-center gap-1.5">
             <span aria-hidden className="size-3 shrink-0 rounded-sm border border-border"
@@ -229,7 +229,7 @@ function ClusterBody({ row, tag, source }: { row: ClusterRow; tag: ClusterTag; s
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-[13px] text-muted-foreground">
+      <p className="mt-3 text-[0.8125rem] text-muted-foreground">
         Drag to turn it, scroll or pinch to zoom, and right-drag or drag with two fingers to move it. With the view
         selected, the arrow keys turn it, + and - zoom, and 0 puts it back.
       </p>

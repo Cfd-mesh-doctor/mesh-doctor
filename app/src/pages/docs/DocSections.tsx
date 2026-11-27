@@ -49,7 +49,7 @@ function DocPicture({ src, alt, width, height }: { src: string; alt: string; wid
       <a href={src} target="_blank" rel="noreferrer" className="block w-fit max-w-full overflow-hidden rounded-xl border border-border bg-surface shadow-card">
         <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" className="block h-auto max-w-full" />
       </a>
-      <figcaption aria-hidden className="mt-2 text-[13px] text-muted-foreground">{alt}</figcaption>
+      <figcaption aria-hidden className="mt-2 text-[0.8125rem] text-muted-foreground">{alt}</figcaption>
     </figure>
   );
 }
@@ -117,7 +117,7 @@ export function DocSectionsView({ sections, pictures = {}, source }: {
               <h2 id={`${s.id}-title`} className="text-lg font-semibold tracking-tight"><DocText text={s.title} /></h2>
               <HeadingLink id={s.id} title={s.title} />
             </div>
-            <div className="mt-3 space-y-3 text-[15px] leading-relaxed">
+            <div className="mt-3 space-y-3 text-[0.9375rem] leading-relaxed">
               <DocBlocks blocks={s.blocks} pictures={pictures} />
             </div>
           </section>

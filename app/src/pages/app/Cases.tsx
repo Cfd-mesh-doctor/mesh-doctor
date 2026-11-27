@@ -79,7 +79,7 @@ function EstimateLink({ name, cells, className }: { name: string; cells: number 
 function CopyRepairCommand({ command }: { command: string }) {
   const { copied, copy } = useCopy();
   return (
-    <Tip label={<InlineCode text={command} className="text-[12px]" />} side="right">
+    <Tip label={<InlineCode text={command} className="text-[0.75rem]" />} side="right">
       <button
         type="button"
         onClick={() => void copy(command)}
@@ -174,7 +174,7 @@ export function Cases() {
             autoComplete="off"
             spellCheck={false}
           />
-          <span className="text-[13px] text-muted-foreground tabular-nums">
+          <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
             <span>{cases.data ? `${shown.length} of ${formatCount(rows.length, "case")}` : ""}</span>
             {/* What the message at the top is about: the cases are here, but not what was done to them. */}
             {cases.data && runsFailed && <span> · repair runs didn't load</span>}
@@ -297,16 +297,16 @@ export function Cases() {
                         dash. */}
                     <div className="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
                       <VerdictBadge verdict={r.latest?.verdict} empty={r.latest && "No verdict"} />
-                      {r.latest?.verdict && <ReportLink run={r.latest.name} className="text-[13px]" />}
+                      {r.latest?.verdict && <ReportLink run={r.latest.name} className="text-[0.8125rem]" />}
                     </div>
                   </TD>
                   <TD className="hidden md:table-cell">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="tabular-nums">{formatCells(r.cells)}</span>
-                      <EstimateLink name={r.name} cells={r.cells} className="text-[13px]" />
+                      <EstimateLink name={r.name} cells={r.cells} className="text-[0.8125rem]" />
                     </div>
                   </TD>
-                  <TD className="hidden text-right text-[13px] whitespace-nowrap text-muted-foreground sm:table-cell" title={formatDateTime(r.latest?.finished)}>
+                  <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell" title={formatDateTime(r.latest?.finished)}>
                     {r.latest?.finished ? formatRelative(r.latest.finished) : "–"}
                   </TD>
                 </TR>

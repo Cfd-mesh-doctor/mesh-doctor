@@ -29,12 +29,12 @@ function Step({ n, title, children }: { n: number; title: string; children?: Rea
   return (
     <li className="relative flex gap-4 pb-6 last:pb-0">
       <span className="absolute top-8 bottom-0 left-[13px] w-px bg-border last:hidden" aria-hidden />
-      <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[13px] font-semibold text-primary ring-4 ring-surface">
+      <span className="relative grid size-7 shrink-0 place-items-center rounded-full bg-primary-soft text-[0.8125rem] font-semibold text-primary ring-4 ring-surface">
         {n}
       </span>
       <div className="min-w-0 flex-1 pt-0.5">
         <p className="text-sm font-medium">{title}</p>
-        {children && <div className="mt-2 text-[13px] text-muted-foreground">{children}</div>}
+        {children && <div className="mt-2 text-[0.8125rem] text-muted-foreground">{children}</div>}
       </div>
     </li>
   );
@@ -67,11 +67,11 @@ function PasteLink({ onUse, compact }: { onUse: (p: { engine: string; key: strin
           aria-label="Pairing link"
           autoComplete="off"
           spellCheck={false}
-          className="font-mono text-[13px]"
+          className="font-mono text-[0.8125rem]"
         />
         <Button type="submit" variant="secondary">Use link</Button>
       </div>
-      {error && <p className="mt-2 text-[13px] text-danger" role="alert">{error}</p>}
+      {error && <p className="mt-2 text-[0.8125rem] text-danger" role="alert">{error}</p>}
     </form>
   );
 }
@@ -79,7 +79,7 @@ function PasteLink({ onUse, compact }: { onUse: (p: { engine: string; key: strin
 function BrowserNotes() {
   if (browserCantReachLocal()) {
     return (
-      <div className="flex gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3 text-[13px]">
+      <div className="flex gap-2.5 rounded-lg border border-warning/30 bg-warning-soft p-3 text-[0.8125rem]">
         <TriangleExclamationPoint className="mt-0.5 size-4 shrink-0 text-warning" />
         <span>Safari doesn't let websites reach apps on your computer. Use {BROWSERS} for Mesh Doctor.</span>
       </div>
@@ -87,7 +87,7 @@ function BrowserNotes() {
   }
   if (pageIsLocal()) return null;
   return (
-    <div className="flex gap-2.5 rounded-lg border border-border bg-surface-2 p-3 text-[13px] text-muted-foreground">
+    <div className="flex gap-2.5 rounded-lg border border-border bg-surface-2 p-3 text-[0.8125rem] text-muted-foreground">
       <Laptop className="mt-0.5 size-4 shrink-0" />
       <span>
         Your browser will ask whether this site may reach <b className="font-medium text-foreground">apps on your device</b>.
@@ -182,7 +182,7 @@ export function Connect() {
             <Laptop className="size-4 text-muted-foreground" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-mono text-[13px]">{pairing.engine}</div>
+            <div className="truncate font-mono text-[0.8125rem]">{pairing.engine}</div>
             <div className="text-xs text-muted-foreground">
               Key {maskKey(pairing.key)}{pairing.paired && ` · paired ${formatRelative(pairing.paired)}`}
             </div>
@@ -222,7 +222,7 @@ export function Connect() {
           Mesh Doctor runs on your PC. Pairing lets this page talk to it, once per browser.
         </p>
         {incoming && !incoming.ok && (
-          <div className="mt-4 flex gap-2.5 rounded-lg border border-danger/25 bg-danger-soft p-3 text-[13px]" role="alert">
+          <div className="mt-4 flex gap-2.5 rounded-lg border border-danger/25 bg-danger-soft p-3 text-[0.8125rem]" role="alert">
             <TriangleExclamationPoint className="mt-0.5 size-4 shrink-0 text-danger" />
             <span>{incoming.error}</span>
           </div>
@@ -242,7 +242,7 @@ export function Connect() {
           </Step>
         </ol>
         <div className="mt-6"><BrowserNotes /></div>
-        <p className="mt-6 text-[13px] text-muted-foreground">
+        <p className="mt-6 text-[0.8125rem] text-muted-foreground">
           No Mesh Doctor yet?{" "}
           <Link to="/install" className="font-medium text-primary hover:underline">Install it (Windows or Linux)</Link>
           {" · "}
@@ -259,7 +259,7 @@ export function Connect() {
         <ThemeMenu />
       </header>
       <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:pt-12">
-        <div className="grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid w-full max-w-5xl grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_21.25rem]">
           <Card className="p-6 sm:p-8">{body}</Card>
           <aside className="space-y-5 lg:pt-2">
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">How pairing keeps you safe</p>
@@ -268,11 +268,11 @@ export function Connect() {
                 <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div>
                   <p className="text-sm font-medium">{title}</p>
-                  <p className="mt-0.5 text-[13px] text-muted-foreground">{text}</p>
+                  <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{text}</p>
                 </div>
               </div>
             ))}
-            <a href="/safety" target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+            <a href="/safety" target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 text-[0.8125rem] font-medium text-primary hover:underline">
               The full safety model <ArrowRight className="size-3.5" />
             </a>
           </aside>

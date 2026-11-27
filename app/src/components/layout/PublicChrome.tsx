@@ -79,7 +79,7 @@ export function PublicHeader() {
           </Button>
           <Button size="sm" asChild>
             {/* "Open app" on the smallest phones (under 360 px), where the whole header just fits that way. */}
-            <Link to={pairing ? "/app" : "/connect"}>Open <span className="max-[360px]:hidden">the </span>app</Link>
+            <Link to={pairing ? "/app" : "/connect"}>Open <span className="max-[22.5rem]:hidden">the </span>app</Link>
           </Button>
         </div>
       </div>
@@ -99,7 +99,7 @@ export function PublicFooter() {
   const ext = { target: "_blank", rel: "noreferrer", className: footLink };
   return (
     <footer className="border-t border-border print:hidden">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-[13px] text-muted-foreground sm:px-6 md:flex-row md:items-start md:justify-between">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-[0.8125rem] text-muted-foreground sm:px-6 md:flex-row md:items-start md:justify-between">
         <div className="max-w-md space-y-3">
           <Logo />
           <p>

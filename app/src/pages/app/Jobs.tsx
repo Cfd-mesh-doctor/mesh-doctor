@@ -247,7 +247,7 @@ function DetailsDialog({ job, jobs, onClose, onCancel, nameOf }: {
                 <p className="text-xs font-medium text-muted-foreground">Parameters</p>
                 <div className="mt-1.5 overflow-hidden rounded-lg border border-border">
                   {params.map(([k, v]) => (
-                    <div key={k} className="flex justify-between gap-4 border-b border-border px-3 py-1.5 text-[13px] last:border-b-0">
+                    <div key={k} className="flex justify-between gap-4 border-b border-border px-3 py-1.5 text-[0.8125rem] last:border-b-0">
                       <span className="text-muted-foreground">{k}</span>
                       <span className="truncate font-mono">{JSON.stringify(v)}</span>
                     </div>
@@ -348,7 +348,7 @@ export function Jobs() {
         }
         actions={
           jobs.data && (
-            <span className="inline-flex items-center gap-2 text-[13px] text-muted-foreground">
+            <span className="inline-flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
               <Dot tone={live ? "primary" : "neutral"} pulse={live} />
               {live ? `Live · every ${ACTIVE_POLL_MS / 1000} s` : `Updated ${formatRelative(new Date(jobs.dataUpdatedAt).toISOString())}`}
             </span>
@@ -474,11 +474,11 @@ export function Jobs() {
                   </TD>
                   <TD><JobStateBadge state={j.state} /></TD>
                   <TD className="hidden sm:table-cell"><ProgressCell job={j} jobs={jobs.data?.items} /></TD>
-                  <TD className="hidden text-[13px] whitespace-nowrap text-muted-foreground xl:table-cell" title={j.started ? formatDateTime(j.started) : undefined}>
+                  <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground xl:table-cell" title={j.started ? formatDateTime(j.started) : undefined}>
                     {/* A queued job hasn't started: its creation time isn't its start. */}
                     {j.started ? formatRelative(j.started) : "–"}
                   </TD>
-                  <TD className="hidden text-[13px] whitespace-nowrap tabular-nums md:table-cell">{duration(j)}</TD>
+                  <TD className="hidden text-[0.8125rem] whitespace-nowrap tabular-nums md:table-cell">{duration(j)}</TD>
                   <TD className="text-right" onClick={(e) => e.stopPropagation()}>
                     {isActive(j.state) ? (
                       // A running A/B test or solve can be followed on its own page too. Its two buttons sit one

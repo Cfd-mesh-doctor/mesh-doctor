@@ -247,7 +247,7 @@ function WhereToStart({ cases, jobs, made, canMake }: {
       <CardHeader className="block">
         <CardTitleRow>
           <CardTitle id={id}>Where to start</CardTitle>
-          <span className="shrink-0 text-[13px] whitespace-nowrap text-muted-foreground">
+          <span className="shrink-0 text-[0.8125rem] whitespace-nowrap text-muted-foreground">
             {done} of {steps.length} done
           </span>
         </CardTitleRow>
@@ -316,7 +316,7 @@ export function Overview() {
         description={
           <>
             Mesh Doctor on {mode === "demo" ? "a recorded engine" : "this computer"}
-            {engineLabel && <span className="ml-2 font-mono text-[12px] text-muted-foreground">{engineLabel}</span>}
+            {engineLabel && <span className="ml-2 font-mono text-[0.75rem] text-muted-foreground">{engineLabel}</span>}
           </>
         }
       />
@@ -430,7 +430,7 @@ export function Overview() {
               <CardTitle>Recent jobs</CardTitle>
               <Link
                 to={to("/jobs")}
-                className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary hover:underline"
+                className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[0.8125rem] font-medium whitespace-nowrap text-primary hover:underline"
               >
                 All jobs <ArrowRight className="size-3.5" />
               </Link>
@@ -488,7 +488,7 @@ export function Overview() {
                         <Progress className="mt-2" value={j.progress?.fraction} label={`${j.name} progress`} />
                       )}
                     </TD>
-                    <TD className="hidden text-right text-[13px] whitespace-nowrap text-muted-foreground sm:table-cell">
+                    <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
                       {j.started ? formatRelative(j.started) : "–"}
                     </TD>
                   </TR>
@@ -505,7 +505,7 @@ export function Overview() {
               <CardTitle>Repair runs</CardTitle>
               <Link
                 to={to("/repairs")}
-                className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary hover:underline"
+                className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[0.8125rem] font-medium whitespace-nowrap text-primary hover:underline"
               >
                 All repairs <ArrowRight className="size-3.5" />
               </Link>
@@ -563,7 +563,7 @@ export function Overview() {
                   {/* Its report, or else its job's progress or details. */}
                   {link && (
                     <Link to={to(link.path)} aria-label={`${link.label} of ${r.name}`}
-                      className={`shrink-0 text-[13px] font-medium text-primary hover:underline ${CARD_LINK}`}>
+                      className={`shrink-0 text-[0.8125rem] font-medium text-primary hover:underline ${CARD_LINK}`}>
                       {link.label}
                     </Link>
                   )}
@@ -574,7 +574,7 @@ export function Overview() {
           )}
           {/* The list keeps to the newest: it says there are more, where they all are, and where each case's latest is. */}
           {repairItems.length > RUNS_SHOWN && (
-            <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
+            <p className="border-t border-border px-5 py-3 text-[0.8125rem] text-muted-foreground">
               The {RUNS_SHOWN} newest of {formatCount(repairItems.length, "run")}. All of them are on the{" "}
               <Link to={to("/repairs")} className={LINK}>Repairs screen</Link>, and each case&apos;s latest on the{" "}
               <Link to={to("/cases")} className={LINK}>Cases screen</Link>.

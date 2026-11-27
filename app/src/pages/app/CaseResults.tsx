@@ -63,7 +63,7 @@ function Warnings({ warnings }: { warnings: string[] }) {
  * the window goes to the Averaging window's From, under the charts. */
 function Over({ doc, onChange }: { doc: CaseResults; onChange: () => void }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 text-[13px] text-muted-foreground">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 text-[0.8125rem] text-muted-foreground">
       <p>
         {windowText(doc)}{" "}
         <button type="button" onClick={onChange} className={cn(LINK, "whitespace-nowrap")}>Change the window</button>
@@ -170,7 +170,7 @@ function WindowCard({ id, name, doc, w }: { id: string; name: string; doc: CaseR
 /** A force's drift: a warning when it counts (over 1 %, of a force large enough to judge), else plain. */
 function Drift({ f, doc }: { f: ResultForce | null; doc: CaseResults }) {
   return driftWarns(f, doc) ? <DriftBadge drift={f?.drift ?? null} />
-    : <span className="text-[13px] tabular-nums text-muted-foreground">{driftText(f?.drift)}</span>;
+    : <span className="text-[0.8125rem] tabular-nums text-muted-foreground">{driftText(f?.drift)}</span>;
 }
 
 /** A force's three cells: its mean ± how sure it is, its standard deviation (from md) and its drift. */
@@ -378,7 +378,7 @@ function ResidualsCard({ doc }: { doc: CaseResults }) {
         <TBody>
           {fields.map(([field, r]) => (
             <TR key={field}>
-              <TD className="font-mono text-[13px]">{field}</TD>
+              <TD className="font-mono text-[0.8125rem]">{field}</TD>
               <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(r.first, 3)}</TD>
               <TD className="text-right tabular-nums">{formatNumber(r.final, 3)}</TD>
               <TD className="text-right tabular-nums whitespace-nowrap">{ordersText(r.orders)}</TD>

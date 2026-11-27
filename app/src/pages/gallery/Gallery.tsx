@@ -46,7 +46,7 @@ export function Gallery() {
                       <img src={p.src} alt={p.alt} width={p.width} height={p.height} loading="lazy" decoding="async"
                         className="block h-auto w-full" />
                     </a>
-                    <figcaption aria-hidden className="mt-2 text-[13px] text-muted-foreground">{p.alt}</figcaption>
+                    <figcaption aria-hidden className="mt-2 text-[0.8125rem] text-muted-foreground">{p.alt}</figcaption>
                   </figure>
                 ))}
               </div>
@@ -60,7 +60,7 @@ export function Gallery() {
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button size="sm" asChild><Link to="/accuracy"><Target />Accuracy check</Link></Button>
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-[0.8125rem] text-muted-foreground">
                 This page follows <a href={DOCS.gallery} target="_blank" rel="noreferrer" className={link}>docs/gallery.md</a> in
                 the source.
               </p>

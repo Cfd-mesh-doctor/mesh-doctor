@@ -212,7 +212,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
           </div>
 
           {plain && run && hasMeanFlow(run) && (
-            <label className="flex items-start gap-2 text-[13px]">
+            <label className="flex items-start gap-2 text-[0.8125rem]">
               <input type="checkbox" checked={mean} onChange={(e) => setMean(e.target.checked)}
                 className="mt-0.5 size-4 shrink-0 accent-primary" />
               <span>
@@ -255,7 +255,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
               ) : (
                 <>
                   <span className="block text-sm font-medium">Written time</span>
-                  <p className="text-[13px] text-muted-foreground">
+                  <p className="text-[0.8125rem] text-muted-foreground">
                     {joins
                       ? "The latest with U and p, on its whole mesh or split onto its processes: a split one is read as "
                         + "it is, as a case you made is only read. The engine says if it has none."
@@ -270,7 +270,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
             <fieldset className="space-y-2">
               <legend className="mb-1.5 text-sm font-medium">What to make</legend>
               {KINDS.map((k) => (
-                <label key={k.value} className="flex items-start gap-2 text-[13px]">
+                <label key={k.value} className="flex items-start gap-2 text-[0.8125rem]">
                   <input type="checkbox" checked={kinds.includes(k.value)} onChange={(e) => toggle(k.value, e.target.checked)}
                     className="mt-0.5 size-4 shrink-0 accent-primary" />
                   <span>
@@ -280,7 +280,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
                 </label>
               ))}
               {canOverTime && (
-                <label className="flex items-start gap-2 text-[13px]">
+                <label className="flex items-start gap-2 text-[0.8125rem]">
                   <input type="checkbox" checked={kinds.includes("times")} onChange={(e) => toggle("times", e.target.checked)}
                     className="mt-0.5 size-4 shrink-0 accent-primary" />
                   <span>
@@ -290,7 +290,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
                 </label>
               )}
               {canFastest && (
-                <label className="flex items-start gap-2 text-[13px]">
+                <label className="flex items-start gap-2 text-[0.8125rem]">
                   <input type="checkbox" checked={kinds.includes("fastest")} onChange={(e) => toggle("fastest", e.target.checked)}
                     className="mt-0.5 size-4 shrink-0 accent-primary" />
                   <span>
@@ -350,7 +350,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
 
           {demo && plain && command && asked.length > 0 && (
             <div className="space-y-2 rounded-lg border border-border bg-surface-2/50 p-3">
-              <p className="text-[13px]">
+              <p className="text-[0.8125rem]">
                 The demo can&apos;t start jobs. With your own engine paired, Make pictures runs this on your computer; in a
                 WSL or Linux terminal, this command does the same:
               </p>

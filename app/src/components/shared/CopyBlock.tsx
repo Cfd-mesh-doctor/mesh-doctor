@@ -10,7 +10,7 @@ export function CopyBlock({ code, className }: { code: string; className?: strin
   const { copied, copy } = useCopy();
   return (
     <div className={cn("relative", className)}>
-      <pre className="overflow-x-auto rounded-lg border border-border bg-surface-2 py-2.5 pr-11 pl-3 font-mono text-[13px] leading-relaxed">
+      <pre className="overflow-x-auto rounded-lg border border-border bg-surface-2 py-2.5 pr-11 pl-3 font-mono text-[0.8125rem] leading-relaxed">
         <code>{code}</code>
       </pre>
       <button

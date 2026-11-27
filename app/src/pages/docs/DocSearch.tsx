@@ -86,7 +86,7 @@ export function DocSearch() {
           autoComplete="off"
           spellCheck={false}
         />
-        <p aria-live="polite" className="mt-2 text-[13px] text-muted-foreground">{status}</p>
+        <p aria-live="polite" className="mt-2 text-[0.8125rem] text-muted-foreground">{status}</p>
       </div>
       {ready && hits.length > 0 && (
         <section aria-label="Search results" className="mt-4 max-w-3xl">
@@ -102,7 +102,7 @@ export function DocSearch() {
             </ol>
           </Card>
           {hits.length > SHOWN && (
-            <p className="mt-2 text-[13px] text-muted-foreground">
+            <p className="mt-2 text-[0.8125rem] text-muted-foreground">
               The first {SHOWN} of {hits.length}. Add a word to find fewer.
             </p>
           )}

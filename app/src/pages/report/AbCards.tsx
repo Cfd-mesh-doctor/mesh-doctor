@@ -70,7 +70,7 @@ export function AbCard({ ab }: { ab: AbSummary }) {
           <TBody>
             {ab.rows.map((row) => (
               <TR key={row.field}>
-                <TD className={cn(CELL, "font-mono text-[13px]")}>{row.field}</TD>
+                <TD className={cn(CELL, "font-mono text-[0.8125rem]")}>{row.field}</TD>
                 <TD className={cn(CELL, "text-right whitespace-nowrap tabular-nums")}>{formatNumber(row.original, 3)}</TD>
                 <TD className={cn(CELL, "text-right whitespace-nowrap tabular-nums")}>{formatNumber(row.repaired, 3)}</TD>
                 <TD className={cn(CELL, "text-right whitespace-nowrap tabular-nums", changeText(row.change))}>
@@ -189,7 +189,7 @@ export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?"
           <TBody>
             {judge.averages.map((a) => (
               <TR key={a.name}>
-                <TD className="font-mono text-[13px]">{a.name}</TD>
+                <TD className="font-mono text-[0.8125rem]">{a.name}</TD>
                 <TD className="text-right tabular-nums">{formatNumber(a.mean)}</TD>
                 <TD className="text-right tabular-nums">{a.u == null ? "–" : `± ${formatNumber(a.u, 2)}`}</TD>
               </TR>
@@ -198,7 +198,7 @@ export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?"
         </Table>
       )}
       {judge.flags.length > 0 && (
-        <ul className="list-disc space-y-1 border-t border-border py-3 pr-5 pl-9 text-[13px] text-muted-foreground">
+        <ul className="list-disc space-y-1 border-t border-border py-3 pr-5 pl-9 text-[0.8125rem] text-muted-foreground">
           {judge.flags.map((f, i) => <li key={i}>{f}</li>)}
         </ul>
       )}

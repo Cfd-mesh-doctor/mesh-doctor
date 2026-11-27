@@ -44,7 +44,7 @@ export function DriftBadge({ drift }: { drift: number | null }) {
       </Badge>
     );
   }
-  return <span className="text-[13px] tabular-nums text-muted-foreground">{driftText(drift)}</span>;
+  return <span className="text-[0.8125rem] tabular-nums text-muted-foreground">{driftText(drift)}</span>;
 }
 
 /** A case's second line: steady or transient, the span its forces cover and its cells. */
@@ -169,7 +169,7 @@ export function Results() {
         }
         actions={q.data && (
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-[0.8125rem] text-muted-foreground">
               Updated {formatRelative(new Date(q.dataUpdatedAt).toISOString())}
             </span>
             {items.length > 1 && (
@@ -254,7 +254,7 @@ export function Results() {
                     <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(g?.LD, 3)}</TD>
                     <TD className="hidden md:table-cell"><JudgeBadge verdict={doc.verdict} /></TD>
                     <TD className="hidden md:table-cell"><DriftBadge drift={headlineDrift(doc)} /></TD>
-                    <TD className="hidden text-[13px] whitespace-nowrap text-muted-foreground lg:table-cell"
+                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground lg:table-cell"
                       title={doc.updated ? formatDateTime(doc.updated) : undefined}>
                       {formatRelative(doc.updated)}
                     </TD>

@@ -131,7 +131,7 @@ function StatusCard({ shown, run, job, live, stopping, outside }: {
         {shown === "running" && (
           <div>
             <Progress value={fraction} label={`Progress of the solve of ${run.name}`} />
-            <p className="mt-2 text-[13px] text-muted-foreground">
+            <p className="mt-2 text-[0.8125rem] text-muted-foreground">
               {[fraction != null && formatPercent(fraction), pace].filter(Boolean).join(" · ") || "Under way"}
             </p>
           </div>

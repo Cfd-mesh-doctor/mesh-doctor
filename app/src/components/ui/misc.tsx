@@ -68,7 +68,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, w
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "shrink-0 rounded-md px-2.5 py-1 text-[13px] font-medium whitespace-nowrap text-muted-foreground",
+            "shrink-0 rounded-md px-2.5 py-1 text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground",
             "transition-colors hover:text-foreground sm:px-3",
             value === o.value && "bg-surface text-foreground shadow-card",
           )}
@@ -86,7 +86,7 @@ export function CountLabel({ text, count }: { text: string; count?: number | nul
   return (
     <span className="inline-flex items-center gap-1.5">
       {text}
-      {count != null && <span className="text-[11px] text-muted-foreground tabular-nums">{count}</span>}
+      {count != null && <span className="text-[0.6875rem] text-muted-foreground tabular-nums">{count}</span>}
     </span>
   );
 }

@@ -100,7 +100,7 @@ function Programs({ checks }: { checks: ReadinessCheck[] }) {
       {ok.length > 0 && (
         <Row state="ok" label="Programs">
           <p>{ok.length === checks.length ? `All ${checks.length} found` : `${ok.length} of ${checks.length} found`}</p>
-          <p className="mt-1 font-mono text-[12px] wrap-anywhere">{ok.map((c) => c.label).join(" · ")}</p>
+          <p className="mt-1 font-mono text-[0.75rem] wrap-anywhere">{ok.map((c) => c.label).join(" · ")}</p>
         </Row>
       )}
     </>
@@ -152,14 +152,14 @@ function Checks({ doc }: { doc: Readiness }) {
         const foamMissing = s.title === "OpenFOAM" && programs.length === 0;
         return (
           <section key={s.title} aria-label={s.title}>
-            <h3 className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{s.title}</h3>
+            <h3 className="text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">{s.title}</h3>
             <ul className="divide-y divide-border">
               {checks.filter((c) => c.group !== "programs" && c.group !== "memory").map((c) => <CheckRow key={c.id} check={c} />)}
               {programs.length > 0 && <Programs checks={programs} />}
               {s.title === "Memory" && memory && <MemoryRow check={memory} memory={doc.memory} />}
             </ul>
             {foamMissing && (
-              <p className="mt-1 text-[13px] text-muted-foreground">
+              <p className="mt-1 text-[0.8125rem] text-muted-foreground">
                 The programs a repair, an A/B test and a solve run are checked once OpenFOAM is found.
               </p>
             )}
@@ -195,7 +195,7 @@ function ReadinessCard() {
       {doc ? (
         open && (
           <CardContent id={list}>
-            <p className="mb-4 text-[13px] text-muted-foreground">
+            <p className="mb-4 text-[0.8125rem] text-muted-foreground">
               What {whose} has: Python, its folders, OpenFOAM 14 and the programs a repair, an A/B test and a solve
               run, ParaView for pictures of the flow, and the memory that&apos;s free. A warning doesn&apos;t stop a
               job; a problem does, until it&apos;s fixed.
@@ -331,13 +331,13 @@ function RunItem({ row, cells, templates, onSolve }: {
         <div className="flex flex-wrap items-center gap-2">
           {page ? (
             <Link to={to(`/solve/${encodeURIComponent(row.name)}`)}
-              className={cn("font-mono text-[13px] font-medium text-primary underline-offset-4 hover:underline", CARD_LINK)}>{row.name}</Link>
+              className={cn("font-mono text-[0.8125rem] font-medium text-primary underline-offset-4 hover:underline", CARD_LINK)}>{row.name}</Link>
           ) : (
-            <span className="font-mono text-[13px] font-medium">{row.name}</span>
+            <span className="font-mono text-[0.8125rem] font-medium">{row.name}</span>
           )}
           <RunStateBadge state={row.shown} />
         </div>
-        <p className="mt-1 text-[13px] text-muted-foreground">{runLine(row, cells, templates)}</p>
+        <p className="mt-1 text-[0.8125rem] text-muted-foreground">{runLine(row, cells, templates)}</p>
         {row.shown === "running" && (
           <Progress className="mt-2 max-w-xs" value={fraction} label={`Progress of the solve of ${row.name}`} />
         )}

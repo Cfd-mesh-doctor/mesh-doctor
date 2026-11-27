@@ -183,7 +183,7 @@ export function Report() {
             <Card className="mt-4 flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <h2 className="text-sm font-semibold">No report at hand? Try a sample</h2>
-                <p className="mt-0.5 text-[13.5px] text-muted-foreground">
+                <p className="mt-0.5 text-[0.84375rem] text-muted-foreground">
                   Real reports from the public Ahmed-body example: one with a solver A/B test, one with a repair map.
                 </p>
               </div>
@@ -199,7 +199,7 @@ export function Report() {
               <Card className="p-5">
                 <ShieldCheck className="size-5 text-primary" aria-hidden />
                 <h3 className="mt-3 text-sm font-semibold">Stays in this browser</h3>
-                <p className="mt-1 text-[13.5px] text-muted-foreground">
+                <p className="mt-1 text-[0.84375rem] text-muted-foreground">
                   The file is read right here and never uploaded. This site's security policy only lets the page talk to
                   itself and to an engine on your own computer.
                 </p>
@@ -207,7 +207,7 @@ export function Report() {
               <Card className="p-5">
                 <FileJson className="size-5 text-primary" aria-hidden />
                 <h3 className="mt-3 text-sm font-semibold">Make one</h3>
-                <p className="mt-1 text-[13.5px] text-muted-foreground">On the PC that ran the repair:</p>
+                <p className="mt-1 text-[0.84375rem] text-muted-foreground">On the PC that ran the repair:</p>
                 <CopyCommand command="meshdoctor report <name>" className="mt-2" />
                 <p className="mt-2 text-xs text-muted-foreground">
                   Add <InlineCode text="--gzip" /> for a smaller file, or <InlineCode text="--html" /> for one page to email.
@@ -216,7 +216,7 @@ export function Report() {
               <Card className="p-5">
                 <TriangleAlert className="size-5 text-warning" aria-hidden />
                 <h3 className="mt-3 text-sm font-semibold">Share it like the case</h3>
-                <p className="mt-1 text-[13.5px] text-muted-foreground">
+                <p className="mt-1 text-[0.84375rem] text-muted-foreground">
                   Folder paths are replaced when the report is made, but it still holds the case's coordinates, patch
                   and force-group names and its numbers.
                 </p>
@@ -254,7 +254,7 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-[13px] font-medium text-primary">Mesh Doctor report</p>
+          <p className="text-[0.8125rem] font-medium text-primary">Mesh Doctor report</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight break-words">{s.name}</h1>
           <p className="mt-1 text-sm break-words text-muted-foreground">{sub.join(" · ")}</p>
         </div>
@@ -264,7 +264,7 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
       {/* Two by two on a phone, as the Overview's, so the first four share its first screen; one across below 360 px,
           where "Unchanged" doesn't fit half the width. Columns of minmax(0, 1fr), not the default auto: a long note
           wraps inside its tile instead of widening the page. */}
-      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 min-[22.5rem]:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         <StatTile label="checkMesh numbers improved" value={s.improved.length} hint={`${s.unchanged.length} unchanged`}
           icon={TrendingUp} tone={s.improved.length ? "success" : undefined} />
         <StatTile label="Numbers made worse" value={s.regressions.length}
@@ -289,7 +289,7 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
         <Card className="mt-4" data-tour="verdict">
           <CardHeader><CardTitle>Verdict</CardTitle></CardHeader>
           <CardContent>
-            <p className="text-[15px] leading-relaxed">{s.sentence}</p>
+            <p className="text-[0.9375rem] leading-relaxed">{s.sentence}</p>
             {s.improved.length + s.regressions.length + s.unchanged.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="checkMesh numbers">
                 {s.improved.map((k) => (
@@ -495,7 +495,7 @@ function AboutCard({ about }: { about: ReportSummary["about"] }) {
         </Table>
       )}
       {problems.map((d) => (
-        <p key={d.key} className="flex gap-2 border-t border-border px-5 py-3 text-[13px] text-warning">
+        <p key={d.key} className="flex gap-2 border-t border-border px-5 py-3 text-[0.8125rem] text-warning">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>The {d.label.toLowerCase()} doesn't match its schema: {d.problem}</span>
         </p>

@@ -55,7 +55,7 @@ export function StepList({ steps }: { steps: readonly Step[] }) {
               <h3 className={cn("text-sm font-medium", s.state === "later" && "text-muted-foreground")}>{s.title}</h3>
               <StepLabel state={s.state} />
             </div>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">{s.text}</p>
+            <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{s.text}</p>
             {/* The way here, then the command for a terminal, as the text names them: side by side where both fit,
                 so the step is no taller for its button (on a laptop's screen, the tour's box stays clear of the
                 command); on a phone the command goes under it. */}

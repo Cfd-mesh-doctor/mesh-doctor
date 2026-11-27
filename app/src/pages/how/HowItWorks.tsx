@@ -44,7 +44,7 @@ function Step({ s, n, children }: { s: Section; n: number; children: ReactNode }
     <section id={s.id} aria-labelledby={`${s.id}-title`} className="scroll-mt-20 border-t border-border pt-10">
       <div className="group flex items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
-          <s.icon className="size-[18px]" aria-hidden />
+          <s.icon className="size-[1.125rem]" aria-hidden />
         </span>
         <h2 id={`${s.id}-title`} className="text-xl font-semibold tracking-tight">
           <span className="mr-2 font-mono text-sm font-normal text-muted-foreground" aria-hidden>0{n}</span>
@@ -79,7 +79,7 @@ function BadnessScale() {
         <div className="rounded-md bg-warning-soft px-3 py-2 text-warning">over 1: misses a target</div>
         <div className="rounded-md bg-danger-soft px-3 py-2 text-danger">100 or more: an inverted pyramid</div>
       </div>
-      <figcaption className="mt-3 text-[13px] text-muted-foreground">
+      <figcaption className="mt-3 text-[0.8125rem] text-muted-foreground">
         A face's <strong className="font-semibold text-foreground">badness</strong> is its worst metric divided by
         its target, for example <InlineCode text="nonOrtho / 65" /> or <InlineCode text="0.05 / weight" trail="." />
       </figcaption>
@@ -91,7 +91,7 @@ function BadnessScale() {
 function Pipeline() {
   const steps = ["copy", "checkMesh", "fix", "checkMesh", "result.json"];
   return (
-    <ol className="flex flex-wrap items-center gap-2 text-[13px]" aria-label="What full runs, in order">
+    <ol className="flex flex-wrap items-center gap-2 text-[0.8125rem]" aria-label="What full runs, in order">
       {steps.map((s, i) => (
         <li key={i} className="flex items-center gap-2">
           {i > 0 && <ArrowRight className="size-3.5 text-muted-foreground" aria-hidden />}
@@ -122,7 +122,7 @@ export function HowItWorks() {
             <PageContents sections={SECTIONS} numbered />
           </aside>
 
-          <article className="max-w-3xl min-w-0 space-y-10 text-[15px] leading-7 break-words">
+          <article className="max-w-3xl min-w-0 space-y-10 text-[0.9375rem] leading-7 break-words">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Card className="p-5">
                 <Wrench className="size-5 text-primary" aria-hidden />
@@ -551,7 +551,7 @@ export function HowItWorks() {
                 <Button size="sm" variant="secondary" asChild><Link to="/demo"><CirclePlay />Demo</Link></Button>
                 <Button size="sm" variant="secondary" asChild><Link to="/estimate"><Calculator />Size estimator</Link></Button>
               </div>
-              <p className="mt-4 text-[13px] text-muted-foreground">
+              <p className="mt-4 text-[0.8125rem] text-muted-foreground">
                 How close are the answers? The <Link to="/accuracy" className={link}>accuracy check</Link> compares
                 the whole chain with a wind tunnel. This page follows{" "}
                 <Doc href={DOCS.howItWorks}>docs/how-it-works.md</Doc> in the source.

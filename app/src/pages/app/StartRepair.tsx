@@ -131,7 +131,7 @@ function StartRepairForm({ source, onDone }: { source: string | null; onDone: ()
                 aria-describedby={`${id}-name-hint`}
                 autoComplete="off"
                 spellCheck={false}
-                className={cn("font-mono text-[13px]", problem && "border-danger")}
+                className={cn("font-mono text-[0.8125rem]", problem && "border-danger")}
               />
               <p id={`${id}-name-hint`} className={cn("text-xs", problem ? "text-danger" : "text-muted-foreground")}>
                 {problem ?? (repairs.isError
@@ -187,7 +187,7 @@ function StartRepairForm({ source, onDone }: { source: string | null; onDone: ()
 
           {demo && plain && !problem && name && (
             <div className="space-y-2 rounded-lg border border-border bg-surface-2/50 p-3">
-              <p className="text-[13px]">
+              <p className="text-[0.8125rem]">
                 The demo can&apos;t start jobs. With your own engine paired, Start repair runs this on your computer; in a
                 WSL or Linux terminal, this command does the same:
               </p>

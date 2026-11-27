@@ -204,7 +204,7 @@ export function LineChart({
         <div className="grid h-full place-items-center text-sm text-muted-foreground">{empty}</div>
       ) : (
         <svg width={w} height={height} role="img" aria-label={label} className="block">
-          <g className="text-[11px] tabular-nums">
+          <g className="text-[0.6875rem] tabular-nums">
             {geo.yTicks.map((t) => (
               <g key={t.v}>
                 <line x1={M.left} x2={w - M.right} y1={geo.Y(t.v)} y2={geo.Y(t.v)} className="stroke-border" />
@@ -232,7 +232,7 @@ export function LineChart({
                 <rect x={x} y={top} width={Math.max(0, x2 - x)} height={height - M.bottom - top}
                   className="fill-primary/10" />
                 <text x={Math.min(x + 4, w - M.right - band.label.length * 6.6)} y={top - 4}
-                  className="fill-muted-foreground text-[11px]">{band.label}</text>
+                  className="fill-muted-foreground text-[0.6875rem]">{band.label}</text>
               </g>
             );
           })()}

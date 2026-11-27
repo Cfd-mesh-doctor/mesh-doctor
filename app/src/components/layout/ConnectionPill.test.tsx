@@ -38,8 +38,8 @@ describe("the engine's state in the top bar", () => {
   ])("for an engine %s says it in a short word on a phone under 400 px", async (_, info, label, short) => {
     showOwn(info);
     await waitFor(() => expect(pill()).toHaveTextContent(label));
-    expect(within(pill()).getByText(short)).toHaveClass("min-[400px]:hidden");
-    expect(within(pill()).getByText(label)).toHaveClass("hidden", "min-[400px]:inline");
+    expect(within(pill()).getByText(short)).toHaveClass("min-[25rem]:hidden");
+    expect(within(pill()).getByText(label)).toHaveClass("hidden", "min-[25rem]:inline");
   });
 
   it("says Connected in full, as that fits", async () => {
@@ -49,7 +49,7 @@ describe("the engine's state in the top bar", () => {
 
   it("in the demo says Demo data, or Demo on a phone", () => {
     renderScreen(<ConnectionPill />, { path: "/demo/*", at: "/demo", transport: demoTransport(undefined, 0) });
-    expect(within(pill()).getByText("Demo")).toHaveClass("min-[400px]:hidden");
-    expect(within(pill()).getByText("Demo data")).toHaveClass("hidden", "min-[400px]:inline");
+    expect(within(pill()).getByText("Demo")).toHaveClass("min-[25rem]:hidden");
+    expect(within(pill()).getByText("Demo data")).toHaveClass("hidden", "min-[25rem]:inline");
   });
 });

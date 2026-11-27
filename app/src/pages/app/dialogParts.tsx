@@ -28,7 +28,7 @@ export function Space({ mb }: { mb: number }) {
 export function Note({ tone, children }: { tone: "ok" | "warn" | "info"; children: ReactNode }) {
   const Icon = tone === "ok" ? CircleCheck : tone === "warn" ? CircleAlert : Info;
   return (
-    <p className={cn("flex gap-2 text-[13px]", tone === "warn" ? "text-foreground" : "text-muted-foreground")}>
+    <p className={cn("flex gap-2 text-[0.8125rem]", tone === "warn" ? "text-foreground" : "text-muted-foreground")}>
       <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0",
         tone === "ok" ? "text-success" : tone === "warn" ? "text-warning" : "text-muted-foreground")} />
       <span>{children}</span>

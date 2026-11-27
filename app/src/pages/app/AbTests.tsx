@@ -107,7 +107,7 @@ export function AbTests() {
         actions={(
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
             {list.data && (
-              <span className="text-[13px] text-muted-foreground">
+              <span className="text-[0.8125rem] text-muted-foreground">
                 Updated {formatRelative(new Date(list.dataUpdatedAt).toISOString())}
               </span>
             )}
@@ -170,13 +170,13 @@ export function AbTests() {
                   <TR key={r.name}>
                     <TD>{p.name}{p.about}</TD>
                     <TD>{p.badge}</TD>
-                    <TD className="hidden text-right text-[13px] whitespace-nowrap tabular-nums sm:table-cell">
+                    <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap tabular-nums sm:table-cell">
                       {r.outcome ? (
                         <><span className={changeText(r.outcome.change)}>{r.outcome.ratio.toFixed(2)}×</span>
                           <span className="text-muted-foreground"> {outcomeText(r.outcome)}</span></>
                       ) : "–"}
                     </TD>
-                    <TD className="hidden text-[13px] whitespace-nowrap text-muted-foreground md:table-cell"
+                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground md:table-cell"
                       title={r.finished ? formatDateTime(r.finished) : undefined}>
                       {r.finished ? formatRelative(r.finished) : "–"}
                     </TD>

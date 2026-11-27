@@ -37,7 +37,7 @@ export const OLD_ENGINE_VERIFY = "Your engine is older than this page and can't 
 
 function RunLink({ name }: { name: string }) {
   const to = useAppPath();
-  return <Link to={to(`/solve/${encodeURIComponent(name)}`)} className={`font-mono text-[13px] ${LINK}`}>{name}</Link>;
+  return <Link to={to(`/solve/${encodeURIComponent(name)}`)} className={`font-mono text-[0.8125rem] ${LINK}`}>{name}</Link>;
 }
 
 /** Making the case, or solving it: the step in plain words, the iteration it is at, and how far it has come. */
@@ -55,7 +55,7 @@ function Working({ row }: { row: RunRow }) {
       </p>
       <Progress className="max-w-sm" value={meshing ? undefined : stretchFraction(now)}
         label={`Progress of ${row.name}`} />
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-[0.8125rem] text-muted-foreground">
         It makes the mesh first, in about a minute, then solves. Its page draws the residuals and forces as it goes,
         and the comparison once it has solved.
       </p>
@@ -85,7 +85,7 @@ function Comparison({ v, time, label, meshed }: { v: RunValidation; time: string
         <span>{verdict.said}</span>
       </p>
       <CdChart cases={all} />
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-[0.8125rem] text-muted-foreground">
         Cd {v.cd.toFixed(4)} and Cl {v.cl.toFixed(4)} over the last {formatInt(v.window)} of its{" "}
         {formatInt(v.iterations)} iterations, {signedPercent(v.published.difference, 2)} from the accuracy
         check&apos;s run; drift {signedPercent(v.drift, 2)} between that window&apos;s halves (under 1&nbsp;% means

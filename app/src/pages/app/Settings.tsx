@@ -163,7 +163,7 @@ function AboutCard() {
             </div>
           </div>
         )}
-        <p className="mt-5 text-[13px] text-muted-foreground">
+        <p className="mt-5 text-[0.8125rem] text-muted-foreground">
           This site keeps four things in your browser: the pairing, your theme, whether you've seen the tour and
           whether the sidebar's Coming next list is open. It has no accounts, no analytics and no server of its own.
         </p>

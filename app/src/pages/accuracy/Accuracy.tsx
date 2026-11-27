@@ -28,7 +28,7 @@ function Finding({ icon: Icon, tone, title, children }: {
       <Icon className={cn("mt-0.5 size-5 shrink-0", tone === "success" ? "text-success" : "text-warning")} aria-hidden />
       <div>
         <h3 className="text-sm font-semibold">{title}</h3>
-        <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground">{children}</p>
+        <p className="mt-1 text-[0.84375rem] leading-relaxed text-muted-foreground">{children}</p>
       </div>
     </div>
   );
@@ -119,7 +119,7 @@ export function Accuracy() {
           <div className="border-t border-border">
             <DocTableView table={RESULTS} caption="Results of the accuracy check" format={readable} />
           </div>
-          <p className="border-t border-border px-5 py-3 text-[13px] text-muted-foreground">
+          <p className="border-t border-border px-5 py-3 text-[0.8125rem] text-muted-foreground">
             Wind tunnel: Ahmed, Ramm &amp; Faltin, SAE 840300 (1984), 60&nbsp;m/s; the 35° value (about 0.26) as
             quoted from it in later papers. Simulation: 40&nbsp;m/s, half model with a symmetry plane, moving ground,
             no stilts. Every refinement level follows the background cell size, so each mesh step roughly doubles the
@@ -146,7 +146,7 @@ export function Accuracy() {
             </p>
             <div className="min-w-0 space-y-3">
               {VERIFY.map((line) => <CopyCommand key={line} command={line} />)}
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-[0.8125rem] text-muted-foreground">
                 Or from the web app:{" "}
                 <Link to="/app/solve" className={link}>Verify install</Link>, on the Solve screen, starts the same and
                 shows the answer beside this page&apos;s chart, as the page of any run of the Ahmed body template does
@@ -186,7 +186,7 @@ export function Accuracy() {
         <div className="mt-8 flex flex-wrap items-center gap-2">
           <Button size="sm" asChild><Link to="/estimate"><Calculator />Size your own case</Link></Button>
           <Button size="sm" variant="secondary" asChild><Link to="/how-it-works"><Workflow />How it works</Link></Button>
-          <p className="text-[13px] text-muted-foreground sm:ml-2">
+          <p className="text-[0.8125rem] text-muted-foreground sm:ml-2">
             This page follows{" "}
             <a href={DOCS.validation} target="_blank" rel="noreferrer" className={link}>docs/validation.md</a> in
             the source.

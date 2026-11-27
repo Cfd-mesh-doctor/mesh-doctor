@@ -57,7 +57,7 @@ export function Docs() {
           <h2 id="on-github" className="text-lg font-semibold tracking-tight">On GitHub</h2>
           {ON_GITHUB.length === 0 && (
             <p className="mt-1 text-sm text-muted-foreground">
-              Each page above follows a doc in the repository's <InlineCode text="docs" className="font-mono text-[13px]" />{" "}
+              Each page above follows a doc in the repository's <InlineCode text="docs" className="font-mono text-[0.8125rem]" />{" "}
               folder. The <a href={DOCS.readme} target="_blank" rel="noreferrer" className={link}>README</a> opens on
               GitHub.
             </p>
@@ -65,7 +65,7 @@ export function Docs() {
           {ON_GITHUB.length > 0 && (
           <>
           <p className="mt-1 text-sm text-muted-foreground">
-            These open on GitHub, in the repository's <InlineCode text="docs" className="font-mono text-[13px]" /> folder, as
+            These open on GitHub, in the repository's <InlineCode text="docs" className="font-mono text-[0.8125rem]" /> folder, as
             does the <a href={DOCS.readme} target="_blank" rel="noreferrer" className={link}>README</a>.
           </p>
           <Card className="mt-4 divide-y divide-border">

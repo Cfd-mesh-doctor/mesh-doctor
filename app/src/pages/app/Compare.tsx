@@ -111,7 +111,7 @@ function PickCard({ ask }: { ask: CompareAsk }) {
             {select("b", b, setB)}
             <Button type="submit" size="sm" className="mb-px">Compare</Button>
           </div>
-          <label className="flex items-start gap-2 text-[13px]">
+          <label className="flex items-start gap-2 text-[0.8125rem]">
             <input type="checkbox" checked={mesh} onChange={(e) => setMesh(e.target.checked)}
               className="mt-0.5 size-4 shrink-0 accent-primary" />
             <span>
@@ -199,9 +199,9 @@ function Side({ tag, s, link, own }: { tag: "a" | "b"; s: ComparedSide; link: bo
         {link ? <Link to={to(resultsPagePath(s.case))} className={cn(LINK, "wrap-anywhere")}>{s.case}</Link>
           : <span className="font-medium wrap-anywhere">{s.case}</span>}
       </div>
-      <p className="mt-1 text-[13px] text-muted-foreground">{sideText(s)}</p>
-      {own && <p className="mt-1 text-[13px] text-muted-foreground">Averaged over {sideWindowText(s)}</p>}
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+      <p className="mt-1 text-[0.8125rem] text-muted-foreground">{sideText(s)}</p>
+      {own && <p className="mt-1 text-[0.8125rem] text-muted-foreground">Averaged over {sideWindowText(s)}</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
         The judge&apos;s verdict <JudgeBadge verdict={s.verdict} why />
       </div>
     </div>
@@ -359,7 +359,7 @@ function CompareCharts({ doc, onWindow, ha, hb }: ChartsProps & {
               </select>
             </div>
           )}
-          <ul aria-label="Lines" className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+          <ul aria-label="Lines" className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem]">
             <li className="flex min-w-0 items-center gap-2"><LineSwatch /><span className="wrap-anywhere">a: {doc.a.case}</span></li>
             <li className="flex min-w-0 items-center gap-2"><LineSwatch dashed /><span className="wrap-anywhere">b: {doc.b.case}</span></li>
           </ul>

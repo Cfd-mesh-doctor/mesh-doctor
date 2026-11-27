@@ -69,7 +69,7 @@ export function Troubleshooting() {
             autoComplete="off"
             spellCheck={false}
           />
-          <p aria-live="polite" className="mt-2 text-[13px] text-muted-foreground">
+          <p aria-live="polite" className="mt-2 text-[0.8125rem] text-muted-foreground">
             {!query.trim()
               ? `${TOTAL} problems, in ${GROUPS.length} groups.`
               : found === 1

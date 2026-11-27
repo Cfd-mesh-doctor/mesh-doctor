@@ -79,7 +79,7 @@ function NavItem({ item, onNavigate, active }: { item: Item; onNavigate?: () => 
       <div className={cn(base, "cursor-default text-muted-foreground/70")} title={item.soon} aria-disabled>
         <Icon className="size-4 shrink-0" />
         <span className="flex-1 truncate">{item.label}</span>
-        <span className="rounded border border-border px-1.5 text-[10px] font-semibold tracking-wide uppercase">Soon</span>
+        <span className="rounded border border-border px-1.5 text-[0.625rem] font-semibold tracking-wide uppercase">Soon</span>
       </div>
     );
   }
@@ -99,7 +99,7 @@ function NavItem({ item, onNavigate, active }: { item: Item; onNavigate?: () => 
       <span className="flex-1 truncate">{item.label}</span>
       {active ? (
         <>
-          <span aria-hidden className="rounded-full bg-primary-soft px-1.5 text-[11px] font-semibold text-primary tabular-nums">
+          <span aria-hidden className="rounded-full bg-primary-soft px-1.5 text-[0.6875rem] font-semibold text-primary tabular-nums">
             {active}
           </span>
           {/* Said as "Jobs (1 active)", not as a bare "Jobs 1": running or waiting their turn, as the Jobs
@@ -140,10 +140,10 @@ export function Sidebar({ onNavigate, onTour }: { onNavigate?: () => void; onTou
             aria-expanded={nextOpen}
             aria-controls={nextId}
             onClick={() => setNextOpen(!nextOpen)}
-            className="flex h-7 w-full items-center gap-2 rounded-md px-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
+            className="flex h-7 w-full items-center gap-2 rounded-md px-3 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
           >
             Coming next{" "}
-            <span className="rounded-full border border-border px-1.5 text-[10px] tabular-nums">{NEXT.length}</span>{" "}
+            <span className="rounded-full border border-border px-1.5 text-[0.625rem] tabular-nums">{NEXT.length}</span>{" "}
             <span className="sr-only">{NEXT.length === 1 ? "screen" : "screens"}</span>
             <ChevronDown className={cn("ml-auto size-3.5 shrink-0 transition-transform", nextOpen && "rotate-180")} aria-hidden />
           </button>

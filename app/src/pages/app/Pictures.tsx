@@ -107,7 +107,7 @@ export function Pictures() {
         actions={
           <>
             {sets.data && (
-              <span className="text-[13px] text-muted-foreground">
+              <span className="text-[0.8125rem] text-muted-foreground">
                 Updated {formatRelative(new Date(sets.dataUpdatedAt).toISOString())}
               </span>
             )}
@@ -167,10 +167,10 @@ export function Pictures() {
                   <TR key={`${s.case}/${s.set}`}>
                     <TD>{p.name}{p.about}</TD>
                     <TD>{p.badge}</TD>
-                    <TD className="hidden text-right text-[13px] tabular-nums md:table-cell">
+                    <TD className="hidden text-right text-[0.8125rem] tabular-nums md:table-cell">
                       {s.count == null ? "–" : s.count}
                     </TD>
-                    <TD className="hidden text-[13px] whitespace-nowrap text-muted-foreground sm:table-cell"
+                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell"
                       title={s.made ? formatDateTime(s.made) : undefined}>
                       {s.made ? formatRelative(s.made) : "Being made"}
                     </TD>

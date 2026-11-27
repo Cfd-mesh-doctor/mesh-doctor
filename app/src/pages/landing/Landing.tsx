@@ -53,7 +53,7 @@ function Section({ id, eyebrow, title, lead, children }: { id?: string; eyebrow:
   return (
     <section id={id} className="scroll-mt-20 py-20 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <p className="text-[13px] font-semibold tracking-wide text-primary uppercase">{eyebrow}</p>
+        <p className="text-[0.8125rem] font-semibold tracking-wide text-primary uppercase">{eyebrow}</p>
         <h2 className="mt-2 max-w-2xl text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
         {lead && <p className="mt-4 max-w-2xl text-base text-muted-foreground">{lead}</p>}
         <div className="mt-12">{children}</div>
@@ -67,14 +67,14 @@ function FlowBox({ icon: Icon, title, sub, accent }: { icon: LucideIcon; title: 
     <div className={accent ? "rounded-xl border border-primary/30 bg-primary-soft p-5" : "rounded-xl border border-border bg-surface p-5 shadow-card"}>
       <Icon className={accent ? "size-5 text-primary" : "size-5 text-muted-foreground"} />
       <p className="mt-3 text-sm font-semibold">{title}</p>
-      <p className="mt-1 text-[13px] text-muted-foreground">{sub}</p>
+      <p className="mt-1 text-[0.8125rem] text-muted-foreground">{sub}</p>
     </div>
   );
 }
 
 function Arrow({ label }: { label: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium text-muted-foreground lg:px-1">
+    <div className="flex flex-col items-center justify-center gap-1 py-2 text-[0.6875rem] font-medium text-muted-foreground lg:px-1">
       <span className="hidden lg:block">{label}</span>
       <ArrowRight className="size-4 rotate-90 lg:rotate-0" />
       <span className="lg:hidden">{label}</span>
@@ -99,7 +99,7 @@ export function Landing() {
           />
           <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1.05fr_1fr]">
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-[13px] font-medium text-muted-foreground shadow-card">
+              <span className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-[0.8125rem] font-medium text-muted-foreground shadow-card">
                 <span className="size-1.5 rounded-full bg-primary" /> Open source · runs on your own PC
               </span>
               <h1 className="mt-6 text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem] lg:leading-[1.05]">
@@ -117,7 +117,7 @@ export function Landing() {
                   <Link to="/demo">Explore the demo</Link>
                 </Button>
               </div>
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-muted-foreground">
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-muted-foreground">
                 {["OpenFOAM 14", "Windows (WSL) or Linux", "Free, GPL-3.0"].map((t) => (
                   <li key={t} className="inline-flex items-center gap-1.5">
                     <CircleCheck className="size-4 text-success" /> {t}
@@ -140,12 +140,12 @@ export function Landing() {
               <div key={s.title} className="rounded-xl border border-border bg-surface p-5 shadow-card">
                 <div className="flex items-center justify-between">
                   <span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary">
-                    <s.icon className="size-[18px]" />
+                    <s.icon className="size-[1.125rem]" />
                   </span>
                   <span className="font-mono text-xs text-muted-foreground">0{i + 1}</span>
                 </div>
                 <h3 className="mt-4 font-semibold">{s.title}</h3>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">{s.text}</p>
+                <p className="mt-1.5 text-[0.84375rem] leading-relaxed text-muted-foreground">{s.text}</p>
               </div>
             ))}
           </div>
@@ -155,7 +155,7 @@ export function Landing() {
                 <t.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <div>
                   <p className="text-sm font-medium">{t.title}</p>
-                  <p className="mt-0.5 text-[13px] text-muted-foreground">{t.text}</p>
+                  <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{t.text}</p>
                 </div>
               </div>
             ))}
@@ -198,7 +198,7 @@ export function Landing() {
                   <div key={title as string}>
                     <I className="size-5 text-primary" />
                     <p className="mt-3 text-sm font-semibold">{title as string}</p>
-                    <p className="mt-1 text-[13.5px] text-muted-foreground">{text as string}</p>
+                    <p className="mt-1 text-[0.84375rem] text-muted-foreground">{text as string}</p>
                   </div>
                 );
               })}
@@ -229,8 +229,8 @@ export function Landing() {
                 text: (
                   <>
                     Repair a copy of your case, then test it with an A/B solver run, putting a case's name in place of{" "}
-                    <InlineCode text={"<case>"} className="font-mono text-[12px]" /> and a name for the repaired copy in place
-                    of <InlineCode text={"<name>"} trail="," className="font-mono text-[12px]" /> the same in both. The results show up
+                    <InlineCode text={"<case>"} className="font-mono text-[0.75rem]" /> and a name for the repaired copy in place
+                    of <InlineCode text={"<name>"} trail="," className="font-mono text-[0.75rem]" /> the same in both. The results show up
                     in the app.
                   </>
                 ) },
@@ -238,8 +238,8 @@ export function Landing() {
               <li key={title} className="flex flex-col rounded-xl border border-border bg-surface p-5 shadow-card">
                 <span className="font-mono text-xs text-muted-foreground">Step {i + 1} · {when}</span>
                 <p className="mt-2 font-semibold">{title}</p>
-                <p className="mt-1.5 flex-1 text-[13.5px] text-muted-foreground">{text}</p>
-                <Link to={link.to} className="mt-3 flex min-h-6 items-center text-[13px] font-medium text-primary hover:underline">{link.label}</Link>
+                <p className="mt-1.5 flex-1 text-[0.84375rem] text-muted-foreground">{text}</p>
+                <Link to={link.to} className="mt-3 flex min-h-6 items-center text-[0.8125rem] font-medium text-primary hover:underline">{link.label}</Link>
                 {[cmd].flat().map((c, j) => {
                   const { command, prompt, label }: StepCommand = typeof c === "string" ? { command: c } : c;
                   return (
@@ -252,7 +252,7 @@ export function Landing() {
               </li>
             ))}
           </ol>
-          <p className="mt-6 text-[13px] text-muted-foreground">
+          <p className="mt-6 text-[0.8125rem] text-muted-foreground">
             Full instructions, Docker and cluster set-ups are on the{" "}
             <Link to="/install" className="font-medium text-primary hover:underline">install page</Link>.
             Got a report file from someone? Open it in the{" "}
@@ -265,7 +265,7 @@ export function Landing() {
           <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 rounded-2xl bg-foreground px-8 py-10 text-background sm:flex-row sm:items-center sm:px-12">
             <div className="flex-1">
               <h2 className="text-2xl font-semibold tracking-tight">See it with real data first</h2>
-              <p className="mt-2 max-w-xl text-[15px] opacity-75">
+              <p className="mt-2 max-w-xl text-[0.9375rem] opacity-75">
                 The demo is a recorded run of the public Ahmed-body example: real repairs, real A/B tests, nothing to install.
               </p>
             </div>

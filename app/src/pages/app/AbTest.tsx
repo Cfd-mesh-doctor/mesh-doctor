@@ -130,12 +130,12 @@ function StatusCard({ state, detail, job, live, liveError, settings }: {
         {running && (
           <div>
             <Progress value={fraction} label={`Progress of the A/B test of ${detail.result?.label ?? "this run"}`} />
-            <p className="mt-2 text-[13px] text-muted-foreground">
+            <p className="mt-2 text-[0.8125rem] text-muted-foreground">
               {[fraction != null && formatPercent(fraction), solver].filter(Boolean).join(" · ") || "Under way"}
             </p>
           </div>
         )}
-        {(state === "done" || state === "changed") && <p className="text-[15px] leading-relaxed">{withVariant(outcomeSentence(o, fields, settings), settings)}</p>}
+        {(state === "done" || state === "changed") && <p className="text-[0.9375rem] leading-relaxed">{withVariant(outcomeSentence(o, fields, settings), settings)}</p>}
         {state === "changed" && (
           <p className="text-warning">
             The source case changed while the test ran, so the two runs may not have solved the same case. Run the test
@@ -156,7 +156,7 @@ function StatusCard({ state, detail, job, live, liveError, settings }: {
           </p>
         )}
         {running && liveError != null && stepSide(step) === "fixed" && (
-          <p className="text-[13px] text-muted-foreground">{asEngineError(liveError).message}</p>
+          <p className="text-[0.8125rem] text-muted-foreground">{asEngineError(liveError).message}</p>
         )}
       </CardContent>
     </Card>
@@ -190,7 +190,7 @@ function ModesCard({ modes, secondRun }: { modes: AbtestDetail["modes"]; secondR
               <TR key={i}>
                 <TD className="tabular-nums whitespace-nowrap">{String(m.from ?? "?")} → {String(m.to ?? "?")}</TD>
                 <TD className="text-right tabular-nums">{m.nearDefects == null ? "–" : formatPercent(m.nearDefects)}</TD>
-                <TD className="text-[13px]">
+                <TD className="text-[0.8125rem]">
                   {top ? [
                     `${formatPercent(top.share)} of the change`,
                     formatCount(top.nCells, "cell"),

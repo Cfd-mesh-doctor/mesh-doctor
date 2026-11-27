@@ -186,7 +186,7 @@ export function FirstRun() {
           <CardHeader className="block">
             <CardTitleRow>
               <CardTitle id={id}>Steps</CardTitle>
-              <span className="shrink-0 text-[13px] whitespace-nowrap text-muted-foreground">
+              <span className="shrink-0 text-[0.8125rem] whitespace-nowrap text-muted-foreground">
                 {done} of {steps.length} done
               </span>
             </CardTitleRow>
