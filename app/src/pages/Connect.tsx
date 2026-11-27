@@ -4,7 +4,7 @@
 // the user presses Connect (that press is when Chrome and Edge ask about access to apps on this device).
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CircleCheck, KeyRound, Laptop, Link2, LoaderCircle, Lock, PlugZap, ShieldCheck, TriangleExclamationPoint } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { Logo } from "@/components/brand/Logo";
@@ -22,6 +22,7 @@ import type { EngineInfo } from "@/engine/types";
 import { formatRelative } from "@/lib/format";
 import { BROWSERS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
 
 type Phase = { kind: "idle" } | { kind: "testing" } | { kind: "ok"; info: EngineInfo } | { kind: "error"; error: unknown };
 
@@ -41,6 +42,7 @@ function Step({ n, title, children }: { n: number; title: string; children?: Rea
 }
 
 function PasteLink({ onUse, compact }: { onUse: (p: { engine: string; key: string }) => void; compact?: boolean }) {
+  const id = useId();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const submit = () => {
@@ -65,13 +67,16 @@ function PasteLink({ onUse, compact }: { onUse: (p: { engine: string; key: strin
           onChange={(e) => setText(e.target.value)}
           placeholder="https://…/connect#key=…"
           aria-label="Pairing link"
+          // While what's wrong with the link shows, the field is marked wrong and points to it, as every form's are.
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           autoComplete="off"
           spellCheck={false}
-          className="font-mono text-[0.8125rem]"
+          className={cn("font-mono text-[0.8125rem]", error && "border-danger")}
         />
         <Button type="submit" variant="secondary">Use link</Button>
       </div>
-      {error && <p className="mt-2 text-[0.8125rem] text-danger" role="alert">{error}</p>}
+      {error && <p id={`${id}-error`} className="mt-2 text-[0.8125rem] text-danger" role="alert">{error}</p>}
     </form>
   );
 }

@@ -105,6 +105,24 @@ describe("Connect", () => {
     expect(await screen.findByText(/isn't on this computer/)).toBeInTheDocument();
     expect(loadPairing()).toBeNull();
   });
+
+  it("marks a pasted link that won't do as wrong, and points its field to what's wrong", async () => {
+    renderScreen(<Connect />, { path: "/connect" });
+    const field = await screen.findByRole("textbox", { name: "Pairing link" });
+    expect(field).not.toHaveAttribute("aria-invalid");
+    expect(field).not.toHaveAttribute("aria-describedby");
+    await userEvent.click(screen.getByRole("button", { name: "Use link" }));
+    expect(await screen.findByText("Paste the whole link first.")).toHaveAttribute("role", "alert");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("Paste the whole link first.");
+    expect(field).toHaveClass("border-danger");
+    // What it says follows what's wrong next.
+    await userEvent.type(field, "not a link{Enter}");
+    const wrong = "That isn't a link. Paste the whole line that starts with https://";
+    expect(await screen.findByText(wrong)).toHaveAttribute("role", "alert");
+    expect(field).toHaveAccessibleDescription(wrong);
+    expect(loadPairing()).toBeNull();
+  });
 });
 
 const job = (id: string, name: string, state: Job["state"], extra: Partial<Job> = {}): Job => ({
