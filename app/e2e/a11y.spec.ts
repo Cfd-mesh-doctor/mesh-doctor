@@ -12,15 +12,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockEngine, pairingLink } from "./engine";
 import { whollyInSight } from "./sight";
 
-const PAGES = [
+/** Every page and screen, the demo's for the app's. */
+const SCREENS = [
   "/", "/connect", "/install", "/report", "/report?sample=ahmed35-medium-fix", "/estimate", "/how-it-works",
   "/accuracy", "/gallery", "/docs", "/troubleshooting", "/limits", "/safety", "/your-own-case", "/claude-code", "/dashboard-tour", "/architecture", "/nowhere",
   "/demo", "/demo/cases", "/demo/repairs", "/demo/jobs", "/demo/settings", "/demo/estimate", "/demo/repairs/ahmed35-medium-fix/report",
   "/demo/pictures", "/demo/pictures/ahmed-25-medium/2000", "/demo/results", "/demo/results/ahmed-25-coarse",
   "/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true", "/demo/nowhere",
+  "/demo/solve", "/demo/solve/ahmed-25-coarse", "/demo/abtests", "/demo/abtests/ahmed25-coarse-fix", "/demo/first-run",
 ];
-/** The pages of the first sweeps, and the demo's screens they leave out. */
-const SCREENS = [...PAGES, "/demo/solve", "/demo/solve/ahmed-25-coarse", "/demo/abtests", "/demo/abtests/ahmed25-coarse-fix", "/demo/first-run"];
 
 /** Goes to a page and waits for it to settle: its data, its heading, and past the screens' fade-in. */
 async function open(page: Page, path: string) {
@@ -190,10 +190,10 @@ async function smallTargets(page: Page, root = "body"): Promise<string[]> {
 }
 
 test("every page has a language, one top heading, one main landmark, named controls and pictures, unique ids and a skip link first", async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const found: string[] = [];
-  for (const path of PAGES) {
+  for (const path of SCREENS) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     await page.locator("h1, main").first().waitFor();
@@ -302,21 +302,22 @@ test("the sweep finds what it looks for", async ({ page }) => {
   expect(found).toHaveLength(6);
 });
 
-for (const theme of ["light", "dark"] as const) {
-  test(`in ${theme} mode every piece of text on every page reads at 4.5:1 or more (3:1 when large), but a disabled control's`, async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.addInitScript((t) => window.localStorage.setItem("md-theme", t), theme);
-    await page.setViewportSize({ width: 1280, height: 900 });
-    const found: string[] = [];
-    for (const path of PAGES) {
-      await page.goto(path);
-      await page.waitForLoadState("networkidle");
-      await page.locator("h1, main").first().waitFor();
-      await page.waitForTimeout(300); // past the screens' fade-in
-      for (const p of await lowContrast(page)) found.push(`${path}: ${p}`);
-    }
-    expect(found).toEqual([]);
-  });
+// On a laptop, and on a phone, where a list's rows are cards and the app's menu and the site's show in place of the
+// sidebar and the site's links (with a menu open, the page behind it is hidden from the sweep, as from a screen reader).
+for (const width of [1280, 390] as const) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`in ${theme} mode in a ${width} px window, every piece of text on every screen${width < 768 ? " and in its menus" : ""} reads at 4.5:1 or more (3:1 when large), but a disabled control's`, async ({ page }) => {
+      test.setTimeout(180_000);
+      await page.addInitScript((t) => window.localStorage.setItem("md-theme", t), theme);
+      await page.setViewportSize({ width, height: 900 });
+      const found: string[] = [];
+      const menus = await everyScreen(page, async (where) => {
+        for (const p of await lowContrast(page)) found.push(`${where}: ${p}`);
+      });
+      expect(found).toEqual([]);
+      expect(menus, "the app's menu and the site's, on the phone").toBe(width < 768 ? 2 : 0);
+    });
+  }
 }
 
 test("the contrast sweep finds text under 4.5:1, and leaves out large text over 3:1 and a disabled control's", async ({ page }) => {
