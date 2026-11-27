@@ -35,7 +35,8 @@ function DemoNotice({ onTour }: { onTour: () => void }) {
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-info/20 bg-info-soft px-4 py-2 text-[0.8125rem] text-info">
       <span className="inline-flex items-center gap-2">
-        <Info className="size-4" />
+        {/* Its size kept as the words wrap beside it, on a phone. */}
+        <Info className="size-4 shrink-0" />
         Demo: recorded from a real run of the public Ahmed-body example. Nothing here runs.
       </span>
       {/* A minute's walk through the app in plain words: the first thing a newcomer to the demo can do. */}
@@ -129,14 +130,14 @@ export function AppLayout() {
         {mode === "demo" && <DemoNotice onTour={onTour} />}
         {/* On a phone the menu button, the logo and the engine's state share the bar (the state in short under
             400 px), down to 320 px wide: so the gaps are 8 px until there's room, and under 360 px the colour theme
-            gives way, as it's in Settings too. Those widths are in rem, so with the browser's text made larger they
-            give way sooner, as the words take more room. */}
+            gives way, as it's in Settings too; under 320 px the logo's name gives way to its mark. Those widths are in
+            rem, so with the browser's text made larger they give way sooner, as the words take more room. */}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-background/85 px-4 backdrop-blur sm:gap-3 sm:px-6 print:hidden">
           <Button variant="ghost" size="icon-sm" className="lg:hidden" aria-label="Open navigation" onClick={() => setOpen(true)}>
             <MenuIcon />
           </Button>
           <Link to={to()} className="lg:hidden">
-            <Logo />
+            <Logo inBar />
           </Link>
           {title && <span className="hidden text-sm font-medium text-muted-foreground lg:inline">{title}</span>}
           <div className="ml-auto flex items-center gap-1.5">

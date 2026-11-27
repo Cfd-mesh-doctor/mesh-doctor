@@ -430,3 +430,29 @@ test("the spill sweep finds a box past the edge and words cut off, and leaves ou
   expect(found[0]).toMatch(/^div "Too wide" \d+ px past the edge$/);
   expect(found[1]).toBe('p "Cut off words" cut off');
 });
+
+// A phone with the browser's text at 150 % is as narrow, in rem, as a 260 px window: there, and under 320 px (a folded
+// phone's cover screen is 280 px), the bars keep within the window as the logo's name gives way to its mark.
+test("on a phone with the browser's text at 150 %, or one under 320 px, each bar fits as the logo shows only its mark", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "the text size setting is set through Chrome's own protocol");
+  test.setTimeout(60_000);
+  const cdp = await page.context().newCDPSession(page);
+  const found: string[] = [];
+  for (const [width, size, named] of [[390, 16, true], [390, 24, false], [320, 16, true], [280, 16, false]] as const) {
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: size, fixed: Math.round((size * 13) / 16) } });
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of ["/", "/demo"]) { // the public bar, and the app's
+      await open(page, path);
+      const at = `${width} px at ${size} px, ${path}`;
+      for (const p of await spills(page, "header")) found.push(`${at}: ${p}`);
+      const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (sideways > 0) found.push(`${at}: the page scrolls ${sideways} px sideways`);
+      // Out of sight or not, the name is still the link's, for a screen reader.
+      const bar = page.getByRole("banner");
+      await expect(bar.getByRole("link", { name: "Mesh Doctor", exact: true })).toBeVisible();
+      const position = await bar.getByText("Mesh Doctor", { exact: true }).evaluate((el) => getComputedStyle(el).position);
+      expect(position === "static", `${at}: the name is ${named ? "" : "not "}shown`).toBe(named);
+    }
+  }
+  expect(found).toEqual([]);
+});

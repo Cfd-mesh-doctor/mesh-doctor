@@ -54,7 +54,7 @@ export function PublicHeader() {
           <Button variant="ghost" size="icon-sm" className="-ml-1.5 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
             <MenuIcon />
           </Button>
-          <Link to="/" className="rounded-md"><Logo className="whitespace-nowrap" /></Link>
+          <Link to="/" className="rounded-md"><Logo className="whitespace-nowrap" inBar /></Link>
         </div>
         <nav className="hidden items-center gap-5 text-sm text-muted-foreground md:flex" aria-label="Site">
           <NavLink to="/how-it-works" className={({ isActive }) => cn(navLink, isActive && "font-medium text-foreground")}>
@@ -78,7 +78,8 @@ export function PublicHeader() {
             <Link to="/demo">Demo</Link>
           </Button>
           <Button size="sm" asChild>
-            {/* "Open app" on the smallest phones (under 360 px), where the whole header just fits that way. */}
+            {/* "Open app" on the smallest phones (under 360 px), where the whole header just fits that way; under 320 px
+                the logo's name gives way to its mark too (wider, with the browser's text made larger). */}
             <Link to={pairing ? "/app" : "/connect"}>Open <span className="max-[22.5rem]:hidden">the </span>app</Link>
           </Button>
         </div>
