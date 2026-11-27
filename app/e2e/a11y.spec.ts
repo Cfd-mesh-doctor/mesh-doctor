@@ -6,6 +6,7 @@
 // every control's size for a finger (WCAG 2.5.8: 24 by 24 px); and with the browser's own text size made larger (WCAG
 // 1.4.4: 200 %), every word growing with it, nothing reaching past the window's edge or cut off, and no icon squeezed.
 import { expect, test, type Page } from "@playwright/test";
+import { whollyInSight } from "./sight";
 
 const PAGES = [
   "/", "/connect", "/install", "/report", "/report?sample=ahmed35-medium-fix", "/estimate", "/how-it-works",
@@ -326,6 +327,36 @@ test("in Windows' high contrast, a switch's chosen option, the sidebar's current
     }, path)));
   }
   expect(found).toEqual([]);
+});
+
+test("on a short screen the sidebar scrolls as one, its foot after its list, and the Tab brings each item into sight, clear of its top", async ({ page }) => {
+  // A laptop's window made short: the sidebar's foot (Settings, the docs, the tour, a first run) once kept its place,
+  // and its nine screens scrolled in what was left.
+  await page.addInitScript(() => window.localStorage.setItem("md-tour-seen", "1"));
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await open(page, "/demo/jobs");
+  const aside = page.locator("aside");
+  const nav = aside.getByRole("navigation", { name: "Main" });
+  expect(await nav.evaluate((n) => n.scrollHeight - n.clientHeight), "the list scrolls on its own").toBeLessThanOrEqual(1);
+  const buttons = new Set(["Coming next", "Take the tour"]);
+  const item = (name: string) => aside.getByRole(buttons.has(name) ? "button" : "link", { name: new RegExp(`^${name}`) });
+  const on = ["Overview", "Cases", "Solve", "Repairs", "A/B tests", "Pictures", "Results", "Jobs", "Size estimator",
+    "Coming next", "Settings", "Documentation", "Take the tour", "Try it on the Ahmed body"];
+  // A line under the logo's row once the rest has scrolled under it, as under the top bar; none before.
+  const line = () => aside.getByRole("link").first().evaluate((a) => getComputedStyle(a.parentElement!).borderBottomColor);
+  expect(await line(), "a line under the logo's row before anything has scrolled").toBe("rgba(0, 0, 0, 0)");
+  await aside.getByRole("link").first().focus(); // the logo
+  for (const name of on) {
+    await page.keyboard.press("Tab");
+    await expect(item(name)).toBeFocused();
+    expect(await whollyInSight(item(name)), `${name}, as the Tab reaches it`).toBe(true);
+  }
+  await expect.poll(line, "no line under the logo's row once the rest has scrolled under it").not.toBe("rgba(0, 0, 0, 0)");
+  for (const name of on.slice(0, -1).reverse()) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(item(name)).toBeFocused();
+    expect(await whollyInSight(item(name)), `${name}, as the Tab goes back to it`).toBe(true);
+  }
 });
 
 test("on a phone every control a finger taps is 24 by 24 px or more, but one in a sentence", async ({ page }) => {

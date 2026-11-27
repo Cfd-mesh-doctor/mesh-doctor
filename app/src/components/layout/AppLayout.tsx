@@ -54,6 +54,19 @@ function DemoNotice({ onTour }: { onTour: () => void }) {
   );
 }
 
+/**
+ * The phone's menu opens on the screen you're on (or on its first, where it lists none), brought into sight, so a
+ * screen reader says where you are and the Tab goes on from there; not on its first button, Coming next, below the
+ * list and, on a phone on its side, out of sight.
+ */
+function openOnYourScreen(e: Event) {
+  const menu = e.target as HTMLElement;
+  const item = menu.querySelector<HTMLElement>('[aria-current="page"], [aria-current="true"]') ?? menu.querySelector<HTMLElement>("nav a");
+  if (!item) return;
+  e.preventDefault();
+  item.focus();
+}
+
 /** Your own app's offer of its tour, on its front page until it's taken or turned down. */
 function TourOffer({ onTour, onDecline }: { onTour: () => void; onDecline: () => void }) {
   return (
@@ -120,7 +133,7 @@ export function AppLayout() {
         <Sidebar onTour={onTour} />
       </aside>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent>
+        <SheetContent onOpenAutoFocus={openOnYourScreen}>
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <Sidebar onNavigate={() => setOpen(false)} onTour={onTour} />
         </SheetContent>

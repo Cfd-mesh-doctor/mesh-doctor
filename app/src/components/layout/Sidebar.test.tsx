@@ -100,3 +100,21 @@ describe("the sidebar's foot", () => {
     expect(sidebar().getByRole("link", { name: "Try it on the Ahmed body" })).toHaveAttribute("aria-current", "page");
   });
 });
+
+describe("the phone's menu", () => {
+  it("opens on the screen you're on, in its list or its foot, or on its first where it lists none", async () => {
+    const user = userEvent.setup();
+    for (const [at, name] of [
+      ["/demo/jobs", /^Jobs/],
+      ["/demo/compare?a=ahmed-25-coarse", /^Results/], // a screen its item leads to
+      ["/demo/settings", /^Settings/],
+      ["/demo/nowhere", /^Overview/],
+    ] as const) {
+      renderScreen(<AppLayout />, { path: "/demo/*", at, transport: demoTransport(undefined, 0) });
+      await user.click(screen.getByRole("button", { name: "Open navigation" }));
+      const menu = within(await screen.findByRole("dialog", { name: "Navigation" }));
+      await waitFor(() => expect(menu.getByRole("link", { name }), at).toHaveFocus());
+      cleanup();
+    }
+  });
+});

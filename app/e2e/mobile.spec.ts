@@ -2,6 +2,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { testReport } from "../src/report/testReport";
 import { ENGINE, MATCHING, mockEngine, pairingLink, PLAN, run, transientRun } from "./engine";
+import { whollyInSight } from "./sight";
 import { lineBreaks } from "./text";
 
 test.describe("in a browser that hasn't seen the tour", () => {
@@ -818,4 +819,45 @@ test("on a phone a list's row opens wherever it's tapped, not just on its name",
     await page.mouse.click(box.x + box.width - 6, box.y + box.height - 6);
     await expect(page, `${path}: its first card's corner opens ${href}`).toHaveURL((url) => url.pathname + url.search === href);
   }
+});
+
+test("on a phone held sideways the menu scrolls as one: it opens on your screen with most of the others in sight, and the Tab brings each of the rest into sight", async ({ page }) => {
+  // A phone on its side, 390 px tall: the menu's foot (Settings, the docs, the tour, a first run) once kept its place
+  // there, and its nine screens scrolled in the 119 px left, two or three at a time; and it opened with the focus on
+  // Coming next, out of sight below them.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/demo/cases");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const menu = page.getByRole("dialog", { name: "Navigation" });
+  await expect.poll(async () => (await menu.boundingBox())?.x).toBe(0); // slid in
+  const buttons = new Set(["Coming next", "Take the tour", "Close navigation"]);
+  const item = (name: string) => menu.getByRole(buttons.has(name) ? "button" : "link", { name: new RegExp(`^${name}`) });
+  const screens = ["Overview", "Cases", "Solve", "Repairs", "A/B tests", "Pictures", "Results", "Jobs", "Size estimator"];
+  await expect(item("Cases")).toBeFocused();
+  const shown: string[] = [];
+  for (const name of screens) if (await whollyInSight(item(name))) shown.push(name);
+  expect(shown, "the screens in sight as the menu opens").toEqual(screens.slice(0, Math.max(7, shown.length)));
+  // On through the menu with the Tab, then back up: it scrolls to each, none left under its top, where its logo and
+  // its close button stay.
+  const on = [...screens.slice(2), "Coming next", "Settings", "Documentation", "Take the tour", "Try it on the Ahmed body",
+    "Close navigation"];
+  for (const name of on) {
+    await page.keyboard.press("Tab");
+    await expect(item(name)).toBeFocused();
+    expect(await whollyInSight(item(name)), `${name}, as the Tab reaches it`).toBe(true);
+  }
+  for (const name of [...on.slice(0, -1).reverse(), "Cases", "Overview"]) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(item(name)).toBeFocused();
+    expect(await whollyInSight(item(name)), `${name}, as the Tab goes back to it`).toBe(true);
+  }
+  // Upright, it all fits: nothing scrolls, and the foot keeps its place at the screen's foot.
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect.poll(async () => (await menu.boundingBox())?.x).toBe(0);
+  for (const name of [...screens, "Settings", "Try it on the Ahmed body"]) expect(await whollyInSight(item(name)), name).toBe(true);
+  const version = (await menu.getByText(/^v\d/).boundingBox())!;
+  expect(839 - (version.y + version.height), "the foot's last line, from the screen's foot").toBeLessThan(40);
 });

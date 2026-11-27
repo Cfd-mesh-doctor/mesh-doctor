@@ -3,6 +3,8 @@
 // whole app is visible from day one: under Coming next, folded away until it's opened, so the screens that work
 // come first. At its foot: Settings, the docs, the tour and a first run, step by step. The screen open is lit, as is
 // the item of a screen it leads to (Results, on the Compare screen): the item says aria-current, "page" or "true".
+// On a short screen (a phone on its side, a laptop's window made short) it all scrolls as one, the foot after the
+// list, under its logo, which stays: the foot once kept its place, and left the list a strip to scroll in.
 import {
   BookOpen, Calculator, ChartLine, ChevronDown, Compass, FlaskConical, FolderOpen, Footprints, Image, LayoutDashboard,
   ListChecks, Play, Settings, Toolbox, Wrench,
@@ -123,14 +125,26 @@ export function Sidebar({ onNavigate, onTour }: { onNavigate?: () => void; onTou
   const conn = useConnection();
   const [nextOpen, setNextOpen] = useComingNext();
   const nextId = useId();
+  // Once it's scrolled, a line under the logo's row, as the top bar has, so what's under it reads as scrolled away.
+  const [scrolled, setScrolled] = useState(false);
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center px-4">
+    // What the Tab reaches is scrolled clear of the logo's row, and its focus ring clear of the edges.
+    <div
+      className="flex h-full scroll-pt-16 scroll-pb-3 flex-col overflow-y-auto"
+      onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
+    >
+      <div
+        className={cn(
+          "sticky top-0 z-10 flex h-14 shrink-0 items-center border-b bg-sidebar px-4",
+          scrolled ? "border-border" : "border-transparent",
+        )}
+      >
         <Link to={to()} onClick={onNavigate} className="rounded-md">
           <Logo tag={mode === "demo" ? "Demo" : undefined} />
         </Link>
       </div>
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-3" aria-label="Main">
+      {/* As tall as its items, or the room left where there's more, so the foot goes to the screen's foot. */}
+      <nav className="flex-1 space-y-6 px-3 py-3" aria-label="Main">
         <div className="space-y-0.5">
           {MAIN.map((i) => (
             <NavItem key={i.label} item={i} onNavigate={onNavigate} active={i.path === "/jobs" ? active : undefined} />

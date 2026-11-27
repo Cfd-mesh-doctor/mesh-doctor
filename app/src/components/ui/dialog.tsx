@@ -68,7 +68,8 @@ export function SheetContent({ className, children, ...props }: ComponentProps<t
         {...props}
       >
         {children}
-        <D.Close className="absolute top-4 right-3 rounded-md p-1 text-muted-foreground hover:bg-surface-2 hover:text-foreground">
+        {/* Over the panel's top row, which stays put as the rest scrolls under it (the app's sidebar). */}
+        <D.Close className="absolute top-4 right-3 z-20 rounded-md p-1 text-muted-foreground hover:bg-surface-2 hover:text-foreground">
           <X className="size-4" />
           <span className="sr-only">Close navigation</span>
         </D.Close>
