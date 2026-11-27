@@ -6,6 +6,8 @@
 // every control's size for a finger (WCAG 2.5.8: 24 by 24 px); with the browser's own text size made larger (WCAG
 // 1.4.4: 200 %), every word growing with it, nothing reaching past the window's edge or cut off, and no icon squeezed;
 // and with a reader's own wider spacing of lines, letters and words (WCAG 1.4.12), nothing past the edge or cut off.
+// Where the app's menu and the site's show in place of the sidebar and the site's links, the last three look at them
+// open too.
 import { expect, test, type Page } from "@playwright/test";
 import { mockEngine, pairingLink } from "./engine";
 import { whollyInSight } from "./sight";
@@ -26,6 +28,27 @@ async function open(page: Page, path: string) {
   await page.waitForLoadState("networkidle");
   await page.locator("h1, main").first().waitFor();
   await page.waitForTimeout(300);
+}
+
+/** Hands `look` each screen, and then the app's menu and the site's, open, where their buttons show: under the
+ *  sidebar's breakpoint (64rem) and the site's links' (48rem), which in rem move with the browser's own text size.
+ *  Says how many menus it opened. */
+async function everyScreen(page: Page, look: (where: string) => Promise<void>): Promise<number> {
+  for (const path of SCREENS) {
+    await open(page, path);
+    await look(path);
+  }
+  let menus = 0;
+  for (const [path, button, under] of [["/demo/jobs", "Open navigation", "64rem"], ["/", "Open menu", "48rem"]] as const) {
+    await open(page, path);
+    if (!(await page.evaluate((under) => matchMedia(`(width < ${under})`).matches, under))) continue;
+    await page.getByRole("button", { name: button }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.waitForTimeout(300); // slid in
+    await look(`${path} with its menu open`);
+    menus++;
+  }
+  return menus;
 }
 
 /** A line of the ARIA snapshot for a control or picture with no name: `- button`, `- img`, `- link [disabled]:`. */
@@ -380,15 +403,15 @@ test("on a short screen the sidebar scrolls as one, its foot after its list, and
   }
 });
 
-test("on a phone every control a finger taps is 24 by 24 px or more, but one in a sentence", async ({ page }) => {
+test("on a phone every control a finger taps is 24 by 24 px or more, but one in a sentence, in its menus too", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const found: string[] = [];
-  for (const path of SCREENS) {
-    await open(page, path);
-    for (const p of await smallTargets(page)) found.push(`${path}: ${p}`);
-  }
+  const menus = await everyScreen(page, async (where) => {
+    for (const p of await smallTargets(page)) found.push(`${where}: ${p}`);
+  });
   expect(found).toEqual([]);
+  expect(menus, "the app's menu and the site's").toBe(2);
 });
 
 test("the size sweep finds a control under 24 px, and leaves out one in a sentence, a card's link and a labelled box", async ({ page }) => {
@@ -476,6 +499,23 @@ async function spills(page: Page, root = "body"): Promise<string[]> {
   }, root);
 }
 
+/** What in `root` is cut off below by a box that hides what overflows it: words in a box whose height is set, made
+ *  taller than it. A description cut to a few lines on purpose (a line clamp, the whole of it a tap away, as a failed
+ *  job's error in its details) is left out. */
+async function cutBelow(page: Page, root = "body"): Promise<string[]> {
+  return page.evaluate((root) => {
+    const found: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(`${root} *`)) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1 || !el.textContent!.trim()) continue;
+      const style = getComputedStyle(el);
+      if (!["hidden", "clip"].includes(style.overflowY) || style.getPropertyValue("-webkit-line-clamp") !== "none") continue;
+      if (el.scrollHeight > el.clientHeight + 1) found.push(`${el.tagName.toLowerCase()} "${el.textContent!.trim().slice(0, 30)}" cut off below`);
+    }
+    return found;
+  }, root);
+}
+
 /** The pictures in `root` drawn narrower or flatter than they were made (their viewBox, or else their width and
  *  height): an icon in a row gives up some of its width to words that wrap beside it, unless it keeps its size. A
  *  picture made to stretch (preserveAspectRatio none) is left out. */
@@ -527,20 +567,21 @@ test("the text size sweep finds text that keeps its size in px, and leaves out t
 
 // The browser's own text size as its settings set it (which moves the rem breakpoints too, as a root style doesn't):
 // 200 % on a laptop, Chrome's "Very large" (24 px) on a smaller one, and 150 % on a phone; and a phone, and a folded
-// phone's 280 px cover screen, at the default size (a report's tiles sit two to a row only on the phone).
+// phone's 280 px cover screen, at the default size (a report's tiles sit two to a row only on the phone). At each, the
+// app's menu and the site's show in place of the sidebar and the site's links, so they're looked at open too.
 for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [390, 16], [280, 16]] as const) {
-  test(`with the browser's text at ${size} px in a ${width} px window, nothing reaches past the edge or is cut off, and no icon is squeezed`, async ({ page, browserName }) => {
+  test(`with the browser's text at ${size} px in a ${width} px window, nothing on a screen or in its menu reaches past the edge or is cut off, sideways or below, and no icon is squeezed`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "the text size setting is set through Chrome's own protocol");
     test.setTimeout(120_000);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Page.setFontSizes", { fontSizes: { standard: size, fixed: Math.round((size * 13) / 16) } });
     await page.setViewportSize({ width, height: 800 });
     const found: string[] = [];
-    for (const path of SCREENS) {
-      await open(page, path);
-      for (const p of [...(await spills(page)), ...(await squeezed(page))]) found.push(`${path}: ${p}`);
-    }
+    const menus = await everyScreen(page, async (where) => {
+      for (const p of [...(await spills(page)), ...(await cutBelow(page)), ...(await squeezed(page))]) found.push(`${where}: ${p}`);
+    });
     expect(found).toEqual([]);
+    expect(menus, "the app's menu and the site's").toBe(2);
   });
 }
 
@@ -549,23 +590,6 @@ for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [390, 16], [280,
 const TEXT_SPACING = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } " +
   "p { margin-bottom: 2em !important; }";
 
-/** What in `root` is cut off below by a box that hides what overflows it: words in a box whose height is set, made
- *  taller than it. A description cut to a few lines on purpose (a line clamp, the whole of it a tap away, as a failed
- *  job's error in its details) is left out. */
-async function cutBelow(page: Page, root = "body"): Promise<string[]> {
-  return page.evaluate((root) => {
-    const found: string[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>(`${root} *`)) {
-      const r = el.getBoundingClientRect();
-      if (r.width <= 1 || r.height <= 1 || !el.textContent!.trim()) continue;
-      const style = getComputedStyle(el);
-      if (!["hidden", "clip"].includes(style.overflowY) || style.getPropertyValue("-webkit-line-clamp") !== "none") continue;
-      if (el.scrollHeight > el.clientHeight + 1) found.push(`${el.tagName.toLowerCase()} "${el.textContent!.trim().slice(0, 30)}" cut off below`);
-    }
-    return found;
-  }, root);
-}
-
 // A reader's own text spacing on a laptop and on a phone, and there the app's menu and the site's open too: a name
 // that doesn't fit goes on to another line, rather than being cut off (as the sidebar's "Try it on the Ahmed body" was).
 for (const width of [1280, 390] as const) {
@@ -573,25 +597,13 @@ for (const width of [1280, 390] as const) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 800 });
     const found: string[] = [];
-    const look = async (where: string) => {
+    const menus = await everyScreen(page, async (where) => {
       await page.addStyleTag({ content: TEXT_SPACING });
       await page.waitForTimeout(100);
       for (const p of [...(await spills(page)), ...(await cutBelow(page))]) found.push(`${where}: ${p}`);
-    };
-    for (const path of SCREENS) {
-      await open(page, path);
-      await look(path);
-    }
-    if (width < 768) {
-      for (const [path, button] of [["/demo/jobs", "Open navigation"], ["/", "Open menu"]] as const) {
-        await open(page, path);
-        await page.getByRole("button", { name: button }).click();
-        await expect(page.getByRole("dialog")).toBeVisible();
-        await page.waitForTimeout(300); // slid in
-        await look(`${path} with its menu open`);
-      }
-    }
+    });
     expect(found).toEqual([]);
+    expect(menus, "the app's menu and the site's, on the phone").toBe(width < 768 ? 2 : 0);
   });
 }
 
