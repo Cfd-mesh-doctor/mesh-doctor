@@ -139,8 +139,9 @@
     -moz-osx-font-smoothing: grayscale;
   }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-  /* The skip link's target: no ring around the whole page; the next Tab shows where you are. */
-  main[tabindex="-1"]:focus-visible { outline: none; }
+  /* The skip link's target, and a new screen's heading (useFocusOnNewScreen): no ring around the whole page or its
+     title, which can't be pressed; the next Tab shows where you are. */
+  main[tabindex="-1"]:focus-visible, main h1[tabindex="-1"]:focus-visible { outline: none; }
   ::selection { background: var(--primary-soft); }
   /* An icon keeps its size beside words. In a row (a notice, a list's line, a menu's item), the words that wrap on a
      phone or with larger text would otherwise take some of its width, and draw it narrower than it is tall. A test

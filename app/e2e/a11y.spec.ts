@@ -194,6 +194,32 @@ test("the skip link shows only while it has the focus, and the next Tab goes int
   }
 });
 
+test("when a link opens another screen, the focus goes to its heading: from the sidebar, the header or a phone's menu, though a filter keeps it", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("md-tour-seen", "1"));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "/demo");
+  await page.locator("aside").getByRole("link", { name: "Cases", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Cases" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => !!document.activeElement?.closest("main")), "the next Tab starts in the screen").toBe(true);
+  // A filter changes only the address's query: the screen is the same, so the focus stays on the filter.
+  await open(page, "/demo/jobs");
+  const done = page.getByRole("radio", { name: /^Done/ });
+  await done.click();
+  await expect(page).toHaveURL(/show=done/);
+  await page.waitForTimeout(300);
+  await expect(done).toBeFocused();
+  await open(page, "/");
+  await page.locator("header").getByRole("link", { name: "Docs", exact: true }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Docs" })).toBeFocused();
+  // A phone's menu hands the focus back to its button as it closes; the new screen's heading takes it from there.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "/demo");
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Repairs", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Repairs" })).toBeFocused();
+});
+
 test("the sweep notices a skip link that is missing or doesn't move the focus", async ({ page }) => {
   await page.goto("/docs");
   await page.locator("h1").first().waitFor();
