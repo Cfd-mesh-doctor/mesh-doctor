@@ -7,6 +7,7 @@
 // 1.4.4: 200 %), every word growing with it, nothing reaching past the window's edge or cut off, and no icon squeezed;
 // and with a reader's own wider spacing of lines, letters and words (WCAG 1.4.12), nothing past the edge or cut off.
 import { expect, test, type Page } from "@playwright/test";
+import { mockEngine, pairingLink } from "./engine";
 import { whollyInSight } from "./sight";
 
 const PAGES = [
@@ -220,6 +221,25 @@ test("when a link opens another screen, the focus goes to its heading: from the 
   await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("dialog").getByRole("link", { name: "Repairs", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Repairs" })).toBeFocused();
+});
+
+test("each tab's title says what's in it, and the demo's that they're the demo's, so with your own app open too the tabs differ", async ({ page }) => {
+  for (const [path, title] of [
+    ["/demo/jobs", "Demo: Jobs · Mesh Doctor"],
+    ["/demo/solve/ahmed-25-coarse", "Demo: Solve run of ahmed-25-coarse · Mesh Doctor"],
+    ["/demo/repairs/ahmed35-medium-fix/report", "Demo: Report of ahmed35-medium-fix · Mesh Doctor"],
+    ["/report?sample=ahmed35-medium-fix", "Report of ahmed35-medium-fix · Mesh Doctor"], // as the app's report says
+  ] as const) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(title);
+  }
+  await mockEngine(page);
+  await page.goto(pairingLink());
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
+  await expect(page).toHaveTitle("Overview · Mesh Doctor");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: /^Jobs/ }).click();
+  await expect(page).toHaveTitle("Jobs · Mesh Doctor");
 });
 
 test("the sweep notices a skip link that is missing or doesn't move the focus", async ({ page }) => {

@@ -18,7 +18,7 @@ describe("Report viewer", () => {
     expect(await screen.findByRole("heading", { name: "ahmed25-fine-fix" })).toBeInTheDocument();
     expect(screen.getByText(/mesh ahmed-25-fine · 1\.57 M cells · fix profile/)).toBeInTheDocument();
     expect(screen.getByText(/from ahmed25-fine-fix\.mdreport\.json$/)).toBeInTheDocument();
-    expect(document.title).toBe("Report ahmed25-fine-fix · Mesh Doctor");
+    expect(document.title).toBe("Report of ahmed25-fine-fix · Mesh Doctor");
 
     const cm = screen.getByRole("row", { name: /Max non-orthogonality/ });
     expect(within(cm).getByText("71.34")).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe("Report viewer", () => {
     expect(await screen.findByRole("heading", { name: "ahmed25-medium-fix" })).toBeInTheDocument();
     expect(router.state.location.search).toBe("?sample=ahmed25-medium-fix");
     expect(screen.getByText(/from the public Ahmed-body example \(a sample\)$/)).toBeInTheDocument();
-    expect(document.title).toBe("Report ahmed25-medium-fix · Mesh Doctor");
+    expect(document.title).toBe("Report of ahmed25-medium-fix · Mesh Doctor");
     expect(await screen.findByRole("img", { name: /Initial residual of p per iteration/ })).toBeInTheDocument();
 
     // "Open another report" leaves the sample, and so does Back.

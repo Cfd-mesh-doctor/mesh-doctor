@@ -73,7 +73,7 @@ export function Report() {
         : "The sample couldn't be loaded. Check the connection and try again.",
     }
     : { kind: "reading", file: `the sample ${sampleName}` };
-  useTitle(view.kind === "open" ? `Report ${view.summary.name}` : "Report viewer", aboutPage("/report"));
+  useTitle(view.kind === "open" ? `Report of ${view.summary.name}` : "Report viewer", aboutPage("/report"));
 
   const open = useCallback(async (file: File) => {
     const n = ++latest.current; // a second file picked while the first is read wins

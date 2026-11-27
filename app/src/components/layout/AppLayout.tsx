@@ -14,6 +14,7 @@ import { latestFinished } from "@/engine/verdict";
 import { focusOnce } from "@/lib/focusOnce";
 import { REPO_URL } from "@/lib/site";
 import { canStore, readItem, writeItem } from "@/lib/storage";
+import { TitleMark } from "@/lib/useTitle";
 import { ConnectionPill } from "./ConnectionPill";
 import { Sidebar } from "./Sidebar";
 import { ThemeMenu } from "./ThemeMenu";
@@ -164,7 +165,10 @@ export function AppLayout() {
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="mx-auto w-full max-w-6xl">
             {offer && home && <TourOffer onTour={onTour} onDecline={decline} />}
-            <Outlet />
+            {/* The demo's screens say in their tab's title that they're the demo's, "Demo: Jobs · Mesh Doctor". */}
+            <TitleMark.Provider value={mode === "demo" ? "Demo" : undefined}>
+              <Outlet />
+            </TitleMark.Provider>
           </div>
         </main>
       </div>

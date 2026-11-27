@@ -13,7 +13,7 @@ test("the demo's overview opens a repair's report in the viewer, and nothing is 
   await page.getByRole("link", { name: "Report of ahmed35-medium-fix" }).click();
   await expect(page).toHaveURL(/\/demo\/repairs\/ahmed35-medium-fix\/report$/);
   await expect(page.getByRole("heading", { level: 1, name: "ahmed35-medium-fix" })).toBeVisible();
-  await expect(page).toHaveTitle("Report of ahmed35-medium-fix · Mesh Doctor");
+  await expect(page).toHaveTitle("Demo: Report of ahmed35-medium-fix · Mesh Doctor");
   await expect(page.getByText(/from the recorded demo/)).toBeVisible();
   await expect(page.getByRole("img", { name: /^Side view of the model's wall faces .* 26 defects found and repaired/ })).toBeVisible();
 

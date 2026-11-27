@@ -313,7 +313,7 @@ function StepsCard({ steps, maxCo }: { steps: NonNullable<RunLive["steps"]>; max
 
 export function RunPage() {
   const { name = "" } = useParams();
-  useTitle(`Solve of ${name}`);
+  useTitle(`Solve run of ${name}`);
   const { mode } = useEngine();
   const to = useAppPath();
   const jobs = useJobs();

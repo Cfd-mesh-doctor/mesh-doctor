@@ -11,7 +11,7 @@ test("the app's size estimator fills in the engine's computer, and nothing is se
   await page.goto("/demo");
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Size estimator" }).click();
   await expect(page).toHaveURL(/\/demo\/estimate$/);
-  await expect(page).toHaveTitle("Size estimator · Mesh Doctor");
+  await expect(page).toHaveTitle("Demo: Size estimator · Mesh Doctor");
   await expect(page.getByText(/From the demo engine's computer: 25 GB of memory and 8 cores/)).toBeVisible();
   await expect(page.getByLabel("Memory for OpenFOAM")).toHaveValue("25");
   await expect(page.getByLabel("Solver ranks on this computer")).toHaveValue("8");
