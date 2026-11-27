@@ -393,8 +393,9 @@ test("the text size sweep finds text that keeps its size in px, and leaves out t
 });
 
 // The browser's own text size as its settings set it (which moves the rem breakpoints too, as a root style doesn't):
-// 200 % on a laptop, and Chrome's "Very large" (24 px) on a smaller one.
-for (const [width, size] of [[1280, 32], [1024, 24]] as const) {
+// 200 % on a laptop, Chrome's "Very large" (24 px) on a smaller one, and 150 % on a phone; and a folded phone's 280 px
+// cover screen at the default size.
+for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [280, 16]] as const) {
   test(`with the browser's text at ${size} px in a ${width} px window, nothing reaches past the edge or is cut off`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "the text size setting is set through Chrome's own protocol");
     test.setTimeout(120_000);

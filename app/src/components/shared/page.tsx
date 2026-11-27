@@ -107,15 +107,16 @@ export function TableSkeleton({ rows = 4, cols = 4 }: { rows?: number; cols?: nu
 }
 
 /**
- * A label above a value, for detail lists. A mono value (a path, an address, a key) wraps rather than being cut
- * off, as its end is often the part that tells it apart. It breaks at its hyphens or slashes first, and inside a
- * word only where a part doesn't fit on a line.
+ * A label above a value, for detail lists. A value wraps rather than being cut off: on a narrow phone, or with the
+ * browser's text made larger, a number with its uncertainty ("16.12 ± 0.0097") or a licence's name can be wider than
+ * its column. A mono value (a path, an address, a key) does too, as its end is often the part that tells it apart; it
+ * breaks at its hyphens or slashes first, and inside a word only where a part doesn't fit on a line.
  */
 export function Field({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-0.5 text-sm", mono ? "font-mono text-[0.8125rem] wrap-anywhere" : "truncate")}>
+      <dd className={cn("mt-0.5 text-sm", mono ? "font-mono text-[0.8125rem] wrap-anywhere" : "wrap-break-word")}>
         {mono && typeof children === "string" ? breakAfterSlashes(children) : children}
       </dd>
     </div>

@@ -86,8 +86,9 @@ export function ClustersCard({ clusters, source }: {
             className="mt-4 divide-y divide-border overflow-hidden rounded-lg border border-border">
             {rows.slice(0, shown).map((c, i) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 sm:px-4">
-                {/* At least 14rem wide, so on a phone the button goes under the words rather than squeezing them. */}
-                <div className="min-w-56 flex-1">
+                {/* At least 14rem wide, so on a phone the button goes under the words rather than squeezing them; but
+                    never wider than the row, which a folded phone's 280 px screen, or larger text, can make narrower. */}
+                <div className="min-w-[min(14rem,100%)] flex-1">
                   <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                     <span className="tabular-nums">#{formatInt(c.id + 1)}</span>
                     {c.kinds.map((k) => <Badge key={k}>{kindLabel(k)}</Badge>)}
