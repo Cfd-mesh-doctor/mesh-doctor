@@ -142,6 +142,10 @@
   /* The skip link's target: no ring around the whole page; the next Tab shows where you are. */
   main[tabindex="-1"]:focus-visible { outline: none; }
   ::selection { background: var(--primary-soft); }
+  /* An icon keeps its size beside words. In a row (a notice, a list's line, a menu's item), the words that wrap on a
+     phone or with larger text would otherwise take some of its width, and draw it narrower than it is tall. A test
+     (e2e/a11y.spec.ts) sweeps every screen for a squeezed picture. */
+  svg.lucide { flex-shrink: 0; }
   code, kbd, samp, pre { font-family: var(--font-mono); font-size: 0.92em; }
   /* Code in running text (InlineCode: a command, a flag, a file name) stays whole on a line whenever the line can hold
      it: as an inline box at most as wide as the line, it goes to the next line whole rather than split at a space or a

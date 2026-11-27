@@ -97,7 +97,7 @@ export function AbCard({ ab }: { ab: AbSummary }) {
 export function LegendLine({ dashed, className, children }: { dashed?: boolean; className: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <svg width="18" height="4" aria-hidden>
+      <svg width="18" height="4" aria-hidden className="shrink-0">
         <line x1="0" y1="2" x2="18" y2="2" strokeWidth="2" className={className} strokeDasharray={dashed ? "4 3" : undefined} />
       </svg>
       {children}

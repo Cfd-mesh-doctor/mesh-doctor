@@ -4,7 +4,7 @@
 // the browser's own tree), ids used once, and a skip link as the first thing Tab reaches; every piece of text's
 // contrast against what it sits on, in light mode and in dark (WCAG AA: 4.5:1, or 3:1 for large text); on a phone,
 // every control's size for a finger (WCAG 2.5.8: 24 by 24 px); and with the browser's own text size made larger (WCAG
-// 1.4.4: 200 %), every word growing with it and nothing reaching past the window's edge or cut off.
+// 1.4.4: 200 %), every word growing with it, nothing reaching past the window's edge or cut off, and no icon squeezed.
 import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = [
@@ -364,6 +364,27 @@ async function spills(page: Page, root = "body"): Promise<string[]> {
   }, root);
 }
 
+/** The pictures in `root` drawn narrower or flatter than they were made (their viewBox, or else their width and
+ *  height): an icon in a row gives up some of its width to words that wrap beside it, unless it keeps its size. A
+ *  picture made to stretch (preserveAspectRatio none) is left out. */
+async function squeezed(page: Page, root = "body"): Promise<string[]> {
+  return page.evaluate((root) => {
+    const found = new Set<string>();
+    for (const svg of document.querySelectorAll<SVGSVGElement>(`${root} svg`)) {
+      const r = svg.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1 || svg.getAttribute("preserveAspectRatio") === "none") continue;
+      const box = svg.viewBox?.baseVal;
+      const [w, h] = box && box.width > 0 && box.height > 0 ? [box.width, box.height]
+        : [parseFloat(svg.getAttribute("width") ?? ""), parseFloat(svg.getAttribute("height") ?? "")];
+      if (!(w > 0 && h > 0) || Math.abs(r.width - (r.height * w) / h) <= 0.5) continue;
+      const name = svg.getAttribute("class")?.match(/\blucide-[\w-]+/)?.[0] ?? "svg";
+      const near = (svg.parentElement?.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+      found.add(`${name} by "${near}" ${r.width.toFixed(1)}x${r.height.toFixed(1)}, made ${w}x${h}`);
+    }
+    return [...found];
+  }, root);
+}
+
 test("with the browser's own text size made larger, every word on every page grows with it", async ({ page }) => {
   test.setTimeout(120_000);
   const found: string[] = [];
@@ -393,10 +414,10 @@ test("the text size sweep finds text that keeps its size in px, and leaves out t
 });
 
 // The browser's own text size as its settings set it (which moves the rem breakpoints too, as a root style doesn't):
-// 200 % on a laptop, Chrome's "Very large" (24 px) on a smaller one, and 150 % on a phone; and a folded phone's 280 px
-// cover screen at the default size.
-for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [280, 16]] as const) {
-  test(`with the browser's text at ${size} px in a ${width} px window, nothing reaches past the edge or is cut off`, async ({ page, browserName }) => {
+// 200 % on a laptop, Chrome's "Very large" (24 px) on a smaller one, and 150 % on a phone; and a phone, and a folded
+// phone's 280 px cover screen, at the default size (a report's tiles sit two to a row only on the phone).
+for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [390, 16], [280, 16]] as const) {
+  test(`with the browser's text at ${size} px in a ${width} px window, nothing reaches past the edge or is cut off, and no icon is squeezed`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "the text size setting is set through Chrome's own protocol");
     test.setTimeout(120_000);
     const cdp = await page.context().newCDPSession(page);
@@ -405,7 +426,7 @@ for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [280, 16]] as co
     const found: string[] = [];
     for (const path of SCREENS) {
       await open(page, path);
-      for (const p of await spills(page)) found.push(`${path}: ${p}`);
+      for (const p of [...(await spills(page)), ...(await squeezed(page))]) found.push(`${path}: ${p}`);
     }
     expect(found).toEqual([]);
   });
@@ -430,6 +451,32 @@ test("the spill sweep finds a box past the edge and words cut off, and leaves ou
   expect(found).toHaveLength(2);
   expect(found[0]).toMatch(/^div "Too wide" \d+ px past the edge$/);
   expect(found[1]).toBe('p "Cut off words" cut off');
+});
+
+test("the squeeze sweep finds an icon drawn narrower than it is tall, and leaves out the app's icons, a line made wide and a picture made to stretch", async ({ page }) => {
+  await open(page, "/docs");
+  await page.evaluate(() => {
+    const box = document.querySelector("main")!.appendChild(document.createElement("div"));
+    box.id = "icons";
+    // Each as lucide draws an icon (24 by 24, sized by a class), in a row 120 px wide beside words that wrap.
+    const row = (words: string, size: [number, number], attrs: Record<string, string>) => {
+      const p = box.appendChild(document.createElement("p"));
+      p.setAttribute("style", "display:flex;gap:6px;width:120px");
+      const svg = p.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+      for (const [k, v] of Object.entries({ width: String(size[0]), height: String(size[1]), viewBox: `0 0 ${size[0]} ${size[1]}`, ...attrs })) {
+        svg.setAttribute(k, v);
+      }
+      p.append(words);
+    };
+    // One allowed to give way, as an icon would without the app's own rule; one that keeps its size by that rule.
+    row("Words that wrap beside it", [24, 24], { class: "lucide lucide-info", style: "width:16px;height:16px;flex-shrink:1" });
+    row("Words that wrap beside this one too", [24, 24], { class: "lucide lucide-check", style: "width:16px;height:16px" });
+    row("Words that wrap beside a line", [24, 6], { style: "flex-shrink:0" });
+    row("Words that wrap beside a picture", [24, 24], { style: "width:16px;height:16px", preserveAspectRatio: "none" });
+  });
+  const found = await squeezed(page, "#icons");
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatch(/^lucide-info by "Words that wrap beside it" [\d.]+x16\.0, made 24x24$/);
 });
 
 // A phone with the browser's text at 150 % is as narrow, in rem, as a 260 px window: there, and under 320 px (a folded
