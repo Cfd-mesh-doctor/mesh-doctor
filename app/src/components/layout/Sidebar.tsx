@@ -83,9 +83,13 @@ function NavItem({ item, onNavigate, active }: { item: Item; onNavigate?: () => 
   const base = `group ${ROW}`;
   if (item.path === undefined) {
     return (
-      <div className={cn(base, "cursor-default text-muted-foreground/70")} title={item.soon} aria-disabled>
+      <div className={cn(base, "cursor-default text-muted-foreground/70")} aria-disabled>
         <Icon className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 break-words">{item.label}</span>
+        <span className="min-w-0 flex-1 break-words">
+          {item.label}
+          {/* What it will hold, under its name: a hover title is out of reach of a touch screen and the keyboard. */}
+          {item.soon && <span className="block text-xs font-normal text-muted-foreground">{item.soon}</span>}
+        </span>
         <span className="shrink-0 rounded border border-border px-1.5 text-[0.625rem] font-semibold tracking-wide uppercase">Soon</span>
       </div>
     );

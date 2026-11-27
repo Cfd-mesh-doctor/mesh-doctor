@@ -7,6 +7,7 @@
 import { CircleCheck, Image, ImagePlus, Play } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { When } from "@/components/shared/When";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { JobStateBadge } from "@/components/shared/badges";
 import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
@@ -19,7 +20,7 @@ import { useAppPath } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useJobs, usePictureSets } from "@/engine/hooks";
 import type { PictureSetBrief } from "@/engine/types";
-import { formatCount, formatDateTime, formatRelative } from "@/lib/format";
+import { formatCount, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { MakePicturesDialog } from "./MakePictures";
@@ -170,9 +171,8 @@ export function Pictures() {
                     <TD className="hidden text-right text-[0.8125rem] tabular-nums md:table-cell">
                       {s.count == null ? "–" : s.count}
                     </TD>
-                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell"
-                      title={s.made ? formatDateTime(s.made) : undefined}>
-                      {s.made ? formatRelative(s.made) : "Being made"}
+                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
+                      {s.made ? <When iso={s.made} /> : "Being made"}
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
                       <Button variant="link" size="sm" asChild>
@@ -239,7 +239,7 @@ export function RunPicturesCard({ name }: { name: string }) {
                   <div className="text-xs text-muted-foreground">
                     {about(s)}
                     {s.count != null && ` · ${formatCount(s.count, "picture")}`}
-                    {s.made && <> · <span title={formatDateTime(s.made)}>made {formatRelative(s.made)}</span></>}
+                    {s.made && <> · made <When iso={s.made} /></>}
                   </div>
                 </div>
                 <SetState s={s} />

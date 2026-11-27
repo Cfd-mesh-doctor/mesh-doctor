@@ -24,10 +24,11 @@ import type { RepairSummary } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
 import { cellsField } from "@/estimate/estimate";
 import { ADDRESS_FIELD } from "@/lib/addressField";
-import { formatCellCount, formatCells, formatCount, formatDateTime, formatRelative } from "@/lib/format";
+import { formatCellCount, formatCells, formatCount, formatRelative } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { useCopy } from "@/lib/useCopy";
 import { useTitle } from "@/lib/useTitle";
+import { When } from "@/components/shared/When";
 import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
 import { StartRepairDialog } from "./StartRepair";
@@ -306,8 +307,8 @@ export function Cases() {
                       <EstimateLink name={r.name} cells={r.cells} className="text-[0.8125rem]" />
                     </div>
                   </TD>
-                  <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell" title={formatDateTime(r.latest?.finished)}>
-                    {r.latest?.finished ? formatRelative(r.latest.finished) : "–"}
+                  <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
+                    {r.latest?.finished ? <When iso={r.latest.finished} /> : "–"}
                   </TD>
                 </TR>
               ))}

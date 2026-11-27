@@ -6,6 +6,7 @@
 import { FolderOpen, Search, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { When } from "@/components/shared/When";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
@@ -18,7 +19,7 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath } from "@/engine/context";
 import { useJobs, useRepairs } from "@/engine/hooks";
 import { caseName, newestFirst, runStep, runUpdated } from "@/engine/verdict";
-import { formatCells, formatDateTime, formatRelative } from "@/lib/format";
+import { formatCells, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { useNameFilter } from "./nameFilter";
@@ -211,9 +212,8 @@ export function Repairs() {
                     <TD>{p.badge}</TD>
                     <TD className="hidden text-right text-[0.8125rem] tabular-nums md:table-cell">{formatCells(r.nCells)}</TD>
                     <TD className="hidden text-[0.8125rem] xl:table-cell">{r.profile ? (LIMITS[r.profile] ?? r.profile) : "–"}</TD>
-                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell"
-                      title={r.finished ? formatDateTime(r.finished) : undefined}>
-                      {r.finished ? formatRelative(r.finished) : "–"}
+                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
+                      {r.finished ? <When iso={r.finished} /> : "–"}
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
                       {p.link && (

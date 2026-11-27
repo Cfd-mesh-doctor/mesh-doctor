@@ -118,3 +118,14 @@ describe("the phone's menu", () => {
     }
   });
 });
+
+describe("the Coming next list's item", () => {
+  it("says what it will hold under its name, not only in a hover title out of reach of touch and the keyboard", async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(fold());
+    const note = sidebar().getByText("Zone repair, full-car pipeline, workbooks");
+    expect(note).toBeVisible();
+    expect(note.closest("[title]")).toBeNull();
+  });
+});

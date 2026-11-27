@@ -8,6 +8,7 @@
 import { FlaskConical, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
+import { When } from "@/components/shared/When";
 import { AbStateBadge } from "@/components/shared/badges";
 import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
@@ -20,7 +21,7 @@ import { useAppPath } from "@/engine/context";
 import { ACTIVE_POLL_MS, IDLE_POLL_MS, useAbtests, useJobs, useRepairs, useVariants } from "@/engine/hooks";
 import { isActive } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
-import { formatDateTime, formatRelative } from "@/lib/format";
+import { formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { abRows, outcomeText, stepText } from "@/report/abtest";
@@ -176,9 +177,8 @@ export function AbTests() {
                           <span className="text-muted-foreground"> {outcomeText(r.outcome)}</span></>
                       ) : "–"}
                     </TD>
-                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground md:table-cell"
-                      title={r.finished ? formatDateTime(r.finished) : undefined}>
-                      {r.finished ? formatRelative(r.finished) : "–"}
+                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground md:table-cell">
+                      {r.finished ? <When iso={r.finished} /> : "–"}
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
                       <Button variant="link" size="sm" asChild>

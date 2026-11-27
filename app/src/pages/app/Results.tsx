@@ -6,6 +6,7 @@
 // run that solves writes its forces as it goes. On a phone each case is a card, its forces two by two.
 import { ArrowLeftRight, ChartLine, Hourglass, Play, Search, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
+import { When } from "@/components/shared/When";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
@@ -21,7 +22,7 @@ import { useResultsList } from "@/engine/hooks";
 import type { CaseResults, ResultsList } from "@/engine/types";
 import { comparePagePath } from "./compareView";
 import { useNameFilter } from "./nameFilter";
-import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
+import { formatCellCount, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { judgeText } from "@/report/summary";
@@ -254,9 +255,8 @@ export function Results() {
                     <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(g?.LD, 3)}</TD>
                     <TD className="hidden md:table-cell"><JudgeBadge verdict={doc.verdict} /></TD>
                     <TD className="hidden md:table-cell"><DriftBadge drift={headlineDrift(doc)} /></TD>
-                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground lg:table-cell"
-                      title={doc.updated ? formatDateTime(doc.updated) : undefined}>
-                      {formatRelative(doc.updated)}
+                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground lg:table-cell">
+                      <When iso={doc.updated} />
                     </TD>
                   </TR>
                 );

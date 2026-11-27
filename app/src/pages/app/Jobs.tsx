@@ -6,6 +6,7 @@
 import { FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play, Search } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { When } from "@/components/shared/When";
 import { DashboardLink } from "@/components/shared/DashboardLink";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
@@ -474,9 +475,9 @@ export function Jobs() {
                   </TD>
                   <TD><JobStateBadge state={j.state} /></TD>
                   <TD className="hidden sm:table-cell"><ProgressCell job={j} jobs={jobs.data?.items} /></TD>
-                  <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground xl:table-cell" title={j.started ? formatDateTime(j.started) : undefined}>
+                  <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground xl:table-cell">
                     {/* A queued job hasn't started: its creation time isn't its start. */}
-                    {j.started ? formatRelative(j.started) : "–"}
+                    {j.started ? <When iso={j.started} /> : "–"}
                   </TD>
                   <TD className="hidden text-[0.8125rem] whitespace-nowrap tabular-nums md:table-cell">{duration(j)}</TD>
                   <TD className="text-right" onClick={(e) => e.stopPropagation()}>
