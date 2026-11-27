@@ -3,8 +3,9 @@
 // landmark, a name on every control and picture the accessibility tree shows (read from Playwright's ARIA snapshot,
 // the browser's own tree), ids used once, and a skip link as the first thing Tab reaches; every piece of text's
 // contrast against what it sits on, in light mode and in dark (WCAG AA: 4.5:1, or 3:1 for large text); on a phone,
-// every control's size for a finger (WCAG 2.5.8: 24 by 24 px); and with the browser's own text size made larger (WCAG
-// 1.4.4: 200 %), every word growing with it, nothing reaching past the window's edge or cut off, and no icon squeezed.
+// every control's size for a finger (WCAG 2.5.8: 24 by 24 px); with the browser's own text size made larger (WCAG
+// 1.4.4: 200 %), every word growing with it, nothing reaching past the window's edge or cut off, and no icon squeezed;
+// and with a reader's own wider spacing of lines, letters and words (WCAG 1.4.12), nothing past the edge or cut off.
 import { expect, test, type Page } from "@playwright/test";
 import { whollyInSight } from "./sight";
 
@@ -523,6 +524,57 @@ for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [390, 16], [280,
   });
 }
 
+/** WCAG 1.4.12's text spacing, as a reader's own style sheet sets it: lines 1.5 times the text's size apart, letters
+ *  0.12 times it and words 0.16 times it, and twice it after a paragraph. */
+const TEXT_SPACING = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } " +
+  "p { margin-bottom: 2em !important; }";
+
+/** What in `root` is cut off below by a box that hides what overflows it: words in a box whose height is set, made
+ *  taller than it. A description cut to a few lines on purpose (a line clamp, the whole of it a tap away, as a failed
+ *  job's error in its details) is left out. */
+async function cutBelow(page: Page, root = "body"): Promise<string[]> {
+  return page.evaluate((root) => {
+    const found: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(`${root} *`)) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1 || !el.textContent!.trim()) continue;
+      const style = getComputedStyle(el);
+      if (!["hidden", "clip"].includes(style.overflowY) || style.getPropertyValue("-webkit-line-clamp") !== "none") continue;
+      if (el.scrollHeight > el.clientHeight + 1) found.push(`${el.tagName.toLowerCase()} "${el.textContent!.trim().slice(0, 30)}" cut off below`);
+    }
+    return found;
+  }, root);
+}
+
+// A reader's own text spacing on a laptop and on a phone, and there the app's menu and the site's open too: a name
+// that doesn't fit goes on to another line, rather than being cut off (as the sidebar's "Try it on the Ahmed body" was).
+for (const width of [1280, 390] as const) {
+  test(`with a reader's own text spacing (WCAG 1.4.12) in a ${width} px window, nothing reaches past the edge or is cut off`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height: 800 });
+    const found: string[] = [];
+    const look = async (where: string) => {
+      await page.addStyleTag({ content: TEXT_SPACING });
+      await page.waitForTimeout(100);
+      for (const p of [...(await spills(page)), ...(await cutBelow(page))]) found.push(`${where}: ${p}`);
+    };
+    for (const path of SCREENS) {
+      await open(page, path);
+      await look(path);
+    }
+    if (width < 768) {
+      for (const [path, button] of [["/demo/jobs", "Open navigation"], ["/", "Open menu"]] as const) {
+        await open(page, path);
+        await page.getByRole("button", { name: button }).click();
+        await expect(page.getByRole("dialog")).toBeVisible();
+        await page.waitForTimeout(300); // slid in
+        await look(`${path} with its menu open`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+}
+
 test("the spill sweep finds a box past the edge and words cut off, and leaves out a box that scrolls sideways", async ({ page }) => {
   await open(page, "/docs");
   await page.evaluate(() => {
@@ -542,6 +594,23 @@ test("the spill sweep finds a box past the edge and words cut off, and leaves ou
   expect(found).toHaveLength(2);
   expect(found[0]).toMatch(/^div "Too wide" \d+ px past the edge$/);
   expect(found[1]).toBe('p "Cut off words" cut off');
+});
+
+test("the cut-off-below sweep finds words in a box too short for them, and leaves out one that grows and a description cut to two lines on purpose", async ({ page }) => {
+  await open(page, "/docs");
+  await page.evaluate(() => {
+    const box = document.querySelector("main")!.appendChild(document.createElement("div"));
+    box.id = "below";
+    const add = (text: string, style: string) => {
+      const el = box.appendChild(document.createElement("p"));
+      el.append(text);
+      el.setAttribute("style", style);
+    };
+    add("Words in a box too short", "overflow:hidden;height:12px;width:80px");
+    add("Words in a box that grows with them", "overflow:hidden;width:80px");
+    add("Words cut to two lines on purpose, as a long description is", "overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;width:80px");
+  });
+  expect(await cutBelow(page, "#below")).toEqual(['p "Words in a box too short" cut off below']);
 });
 
 test("the squeeze sweep finds an icon drawn narrower than it is tall, and leaves out the app's icons, a line made wide and a picture made to stretch", async ({ page }) => {

@@ -72,17 +72,21 @@ function useComingNext(): [boolean, (open: boolean) => void] {
   return [open, set];
 }
 
+/** A row of the sidebar: 36 px tall, or taller where its name goes on to a second line, rather than being cut off, as
+ *  it doesn't fit (with a reader's own wider letter and word spacing, WCAG 1.4.12, or a longer name). */
+const ROW = "flex min-h-9 items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-medium transition-colors";
+
 function NavItem({ item, onNavigate, active }: { item: Item; onNavigate?: () => void; active?: number }) {
   const to = useAppPath();
   const { pathname } = useLocation();
   const Icon = item.icon;
-  const base = "group flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors";
+  const base = `group ${ROW}`;
   if (item.path === undefined) {
     return (
       <div className={cn(base, "cursor-default text-muted-foreground/70")} title={item.soon} aria-disabled>
         <Icon className="size-4 shrink-0" />
-        <span className="flex-1 truncate">{item.label}</span>
-        <span className="rounded border border-border px-1.5 text-[0.625rem] font-semibold tracking-wide uppercase">Soon</span>
+        <span className="min-w-0 flex-1 break-words">{item.label}</span>
+        <span className="shrink-0 rounded border border-border px-1.5 text-[0.625rem] font-semibold tracking-wide uppercase">Soon</span>
       </div>
     );
   }
@@ -101,10 +105,10 @@ function NavItem({ item, onNavigate, active }: { item: Item; onNavigate?: () => 
         : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}
     >
       <Icon className={cn("size-4 shrink-0", on && "text-primary")} />
-      <span className="flex-1 truncate">{item.label}</span>
+      <span className="min-w-0 flex-1 break-words">{item.label}</span>
       {active ? (
         <>
-          <span aria-hidden className="rounded-full bg-primary-soft px-1.5 text-[0.6875rem] font-semibold text-primary tabular-nums">
+          <span aria-hidden className="shrink-0 rounded-full bg-primary-soft px-1.5 text-[0.6875rem] font-semibold text-primary tabular-nums">
             {active}
           </span>
           {/* Said as "Jobs (1 active)", not as a bare "Jobs 1": running or waiting their turn, as the Jobs
@@ -157,10 +161,10 @@ export function Sidebar({ onNavigate, onTour }: { onNavigate?: () => void; onTou
             aria-expanded={nextOpen}
             aria-controls={nextId}
             onClick={() => setNextOpen(!nextOpen)}
-            className="flex h-7 w-full items-center gap-2 rounded-md px-3 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
+            className="flex min-h-7 w-full items-center gap-2 rounded-md px-3 text-left text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase transition-colors hover:text-foreground"
           >
             Coming next{" "}
-            <span className="rounded-full border border-border px-1.5 text-[0.625rem] tabular-nums">{NEXT.length}</span>{" "}
+            <span className="shrink-0 rounded-full border border-border px-1.5 text-[0.625rem] tabular-nums">{NEXT.length}</span>{" "}
             <span className="sr-only">{NEXT.length === 1 ? "screen" : "screens"}</span>
             <ChevronDown className={cn("ml-auto size-3.5 shrink-0 transition-transform", nextOpen && "rotate-180")} aria-hidden />
           </button>
@@ -176,7 +180,7 @@ export function Sidebar({ onNavigate, onTour }: { onNavigate?: () => void; onTou
           href="/docs"
           target="_blank"
           rel="noreferrer"
-          className="flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+          className={cn(ROW, "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}
         >
           <BookOpen className="size-4 shrink-0" />
           Documentation
@@ -190,7 +194,7 @@ export function Sidebar({ onNavigate, onTour }: { onNavigate?: () => void; onTou
               onNavigate?.();
               onTour();
             }}
-            className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+            className={cn(ROW, "w-full text-muted-foreground hover:bg-surface-2 hover:text-foreground")}
           >
             <Compass className="size-4 shrink-0" />
             Take the tour
@@ -201,8 +205,8 @@ export function Sidebar({ onNavigate, onTour }: { onNavigate?: () => void; onTou
         <NavItem item={{ label: "Try it on the Ahmed body", icon: Footprints, path: "/first-run" }} onNavigate={onNavigate} />
         <div className="mt-2 flex items-center gap-2 rounded-lg px-3 py-2 text-xs text-muted-foreground">
           <Dot tone={conn.tone} />
-          <span className="truncate" title={conn.detail}>{conn.label}</span>
-          <span className="ml-auto tabular-nums">v{APP_VERSION}</span>
+          <span className="min-w-0 break-words" title={conn.detail}>{conn.label}</span>
+          <span className="ml-auto shrink-0 tabular-nums">v{APP_VERSION}</span>
         </div>
       </div>
     </div>
