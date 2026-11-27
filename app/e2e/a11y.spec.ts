@@ -294,6 +294,40 @@ test("the contrast sweep finds text under 4.5:1, and leaves out large text over 
   expect(await lowContrast(page)).toEqual(['"Grey words" 3.95:1, needs 4.5']);
 });
 
+// Windows' high contrast (forced colours) paints the page's own colours over and drops its shadows and rings, so what
+// shows a choice by them alone looks like the rest: a switch's chosen option, the sidebar's current screen, a bar.
+test("in Windows' high contrast, a switch's chosen option, the sidebar's current screen and a progress bar still show", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "forced colours are emulated in Chromium");
+  test.setTimeout(60_000);
+  await page.addInitScript(() => window.localStorage.setItem("md-tour-seen", "1"));
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const found: string[] = [];
+  for (const path of ["/demo/jobs", "/demo/settings", "/demo/solve/ahmed-25-coarse", "/demo/repairs/ahmed35-medium-fix/report"]) {
+    await open(page, path);
+    found.push(...(await page.evaluate((path) => {
+      const bg = (el: Element) => getComputedStyle(el).backgroundColor;
+      const res: string[] = [];
+      const groups = document.querySelectorAll("[role=radiogroup]");
+      if (!groups.length) res.push(`${path}: no switch to look at`);
+      for (const group of groups) {
+        const chosen = group.querySelector("[aria-checked=true]"), other = group.querySelector("[aria-checked=false]");
+        if (chosen && other && bg(chosen) === bg(other)) res.push(`${path}: ${group.getAttribute("aria-label")}'s chosen option looks like the rest`);
+      }
+      const current = document.querySelector("aside [aria-current=page]"), link = document.querySelector("aside a:not([aria-current])");
+      if (!current || !link) res.push(`${path}: no sidebar to look at`);
+      else if (bg(current) === bg(link)) res.push(`${path}: the sidebar's current screen looks like the rest`);
+      const bars = document.querySelectorAll("[role=progressbar]");
+      if (path === "/demo/jobs" && !bars.length) res.push(`${path}: no running job's bar to look at`);
+      for (const bar of bars) {
+        if (bg(bar.firstElementChild!) === bg(bar) || getComputedStyle(bar).borderTopWidth === "0px") res.push(`${path}: a progress bar vanishes`);
+      }
+      return res;
+    }, path)));
+  }
+  expect(found).toEqual([]);
+});
+
 test("on a phone every control a finger taps is 24 by 24 px or more, but one in a sentence", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });

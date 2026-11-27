@@ -3,6 +3,19 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * How a chosen thing shows in Windows' high contrast (forced colours), which paints the page's own colours over and
+ * drops its shadows and rings, so a choice shown by them alone looks like the rest: in the system's own colours for a
+ * selection, which it keeps, with the words, icons and counts in it in the selection's text colour, straight on it (a
+ * count's own pill would keep its light colour under the white words). A switch's chosen option (Segmented) and the
+ * sidebar's current screen use it.
+ */
+export const CHOSEN_IN_HIGH_CONTRAST =
+  "forced-colors:bg-[color:Highlight] forced-colors:text-[color:HighlightText] forced-colors:forced-color-adjust-none " +
+  "forced-colors:[&_*]:bg-transparent forced-colors:[&_*]:text-[color:HighlightText]";
+
+/** A bar of how far something has got. In high contrast its track keeps an edge and its fill the selection's colour,
+ *  as both would otherwise take the page's colour and the bar vanish. */
 export function Progress({ value, tone = "primary", label, className }: {
   value: number | null | undefined; tone?: "primary" | "success" | "danger" | "neutral"; label?: string; className?: string;
 }) {
@@ -15,12 +28,20 @@ export function Progress({ value, tone = "primary", label, className }: {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={v == null ? undefined : Math.round(v * 100)}
-      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-2 ring-1 ring-inset ring-border", className)}
+      className={cn(
+        "h-1.5 w-full overflow-hidden rounded-full bg-surface-2 ring-1 ring-inset ring-border",
+        "forced-colors:border forced-colors:border-[color:CanvasText]",
+        className,
+      )}
     >
       {/* With no value yet, a faint bar across the whole track: a third of it would read as 33 %, the more so when
           it stands still for those who ask for less motion. */}
       <div
-        className={cn("h-full rounded-full transition-[width] duration-500", colour, v == null && "w-full animate-pulse opacity-30")}
+        className={cn(
+          "h-full rounded-full transition-[width] duration-500 forced-colors:bg-[color:Highlight] forced-colors:forced-color-adjust-none",
+          colour,
+          v == null && "w-full animate-pulse opacity-30",
+        )}
         style={v == null ? undefined : { width: `${v * 100}%` }}
       />
     </div>
@@ -70,7 +91,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, w
           className={cn(
             "shrink-0 rounded-md px-2.5 py-1 text-[0.8125rem] font-medium whitespace-nowrap text-muted-foreground",
             "transition-colors hover:text-foreground sm:px-3",
-            value === o.value && "bg-surface text-foreground shadow-card",
+            value === o.value && cn("bg-surface text-foreground shadow-card", CHOSEN_IN_HIGH_CONTRAST),
           )}
         >
           {o.label}

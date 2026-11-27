@@ -12,6 +12,7 @@ import { useEffect, useId, useState } from "react";
 import { Link, matchPath, useLocation } from "react-router";
 import { Logo } from "@/components/brand/Logo";
 import { Dot } from "@/components/ui/badge";
+import { CHOSEN_IN_HIGH_CONTRAST } from "@/components/ui/misc";
 import { useAppPath, useEngine } from "@/engine/context";
 import { useJobs } from "@/engine/hooks";
 import { isActive } from "@/engine/types";
@@ -93,7 +94,9 @@ function NavItem({ item, onNavigate, active }: { item: Item; onNavigate?: () => 
       to={to(item.path)}
       onClick={onNavigate}
       aria-current={here ? "page" : near ? "true" : undefined}
-      className={cn(base, on ? "bg-surface text-foreground shadow-card ring-1 ring-border" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}
+      className={cn(base, on
+        ? cn("bg-surface text-foreground shadow-card ring-1 ring-border", CHOSEN_IN_HIGH_CONTRAST)
+        : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")}
     >
       <Icon className={cn("size-4 shrink-0", on && "text-primary")} />
       <span className="flex-1 truncate">{item.label}</span>
