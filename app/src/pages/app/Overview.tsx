@@ -14,6 +14,7 @@ import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
 import { NoJobsYet } from "@/components/shared/NoJobsYet";
 import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
+import { CARD_LINK, OPENS_ON_PHONE, PHONE_CARD } from "@/components/shared/listCard";
 import { EmptyState, PageHeader, StatTile, TableSkeleton } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardTitleRow, CardDescription } from "@/components/ui/card";
@@ -27,6 +28,7 @@ import { JOB_KIND_LABEL, isActive, type Job, type JobKind } from "@/engine/types
 import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated } from "@/engine/verdict";
 import { formatCellCount, formatCount, formatRelative } from "@/lib/format";
 import { DOCS } from "@/lib/site";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
 import { NewCaseDialog } from "./NewCase";
@@ -272,6 +274,7 @@ export function Overview() {
   const jobs = useJobs();
   const repairs = useRepairs();
   const jobItems = jobs.data?.items ?? [];
+  const phone = usePhone();
   const active = jobItems.filter((j) => isActive(j.state));
   // The way on from a repair: the solves, the solved cases and their pictures.
   const runs = useRuns(active.some((j) => j.kind === "solve"));
@@ -427,7 +430,7 @@ export function Overview() {
               <CardTitle>Recent jobs</CardTitle>
               <Link
                 to={to("/jobs")}
-                className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary hover:underline"
+                className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary hover:underline"
               >
                 All jobs <ArrowRight className="size-3.5" />
               </Link>
@@ -439,6 +442,27 @@ export function Overview() {
           ) : jobItems.length === 0 ? (
             // A list that didn't load isn't empty: the message at the top says why, and no first steps are offered.
             jobs.isError ? <EmptyState icon={ListChecks} title="The jobs didn't load" /> : <NoJobsYet here />
+          ) : phone ? (
+            // On a phone, a job is a card that opens as a whole, its details on the Jobs screen, as that screen's
+            // cards do: its name and kind, its state beside them, a running job's progress under them. Its name
+            // alone was its link, 17 px tall.
+            <ul className="divide-y divide-border border-t border-border" aria-label="Recent jobs">
+              {jobItems.slice(0, 6).map((j) => (
+                <li key={j.id} className={PHONE_CARD}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link to={to(`/jobs?job=${encodeURIComponent(j.id)}`)}
+                        className={`font-medium wrap-anywhere underline-offset-4 hover:underline ${CARD_LINK}`}>
+                        {j.name}
+                      </Link>
+                      <div className="text-xs text-muted-foreground">{JOB_KIND_LABEL[j.kind] ?? j.kind}</div>
+                    </div>
+                    <JobStateBadge state={j.state} />
+                  </div>
+                  {isActive(j.state) && <Progress className="mt-2.5" value={j.progress?.fraction} label={`${j.name} progress`} />}
+                </li>
+              ))}
+            </ul>
           ) : (
             <Table>
               <THead>
@@ -481,7 +505,7 @@ export function Overview() {
               <CardTitle>Repair runs</CardTitle>
               <Link
                 to={to("/repairs")}
-                className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary hover:underline"
+                className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[13px] font-medium whitespace-nowrap text-primary hover:underline"
               >
                 All repairs <ArrowRight className="size-3.5" />
               </Link>
@@ -509,15 +533,16 @@ export function Overview() {
               {ownCommands}
             </EmptyState>
           ) : (
-            <ul className="divide-y divide-border border-t border-border">
+            <ul className="divide-y divide-border border-t border-border" aria-label="Repair runs">
               {newestFirst(repairItems).slice(0, RUNS_SHOWN).map((r) => {
                 const job = jobOf(jobItems, r.name);
                 const link = runLink(r, job);
                 const state = shownJobState(r, job);
                 return (
-                <li key={r.name} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3">
+                <li key={r.name} className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 ${link ? OPENS_ON_PHONE : ""}`}>
                   {/* The whole name and case, wrapping rather than cut off (a long name breaks at its hyphens first).
-                      On phones the verdict and Report go under them, so the name has the card's width. */}
+                      On phones the verdict and Report go under them, so the name has the card's width, and the
+                      whole run opens its Report. */}
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                     <div className="text-sm font-medium wrap-anywhere">{r.name}</div>
                     <div className="text-xs text-muted-foreground wrap-anywhere">
@@ -538,7 +563,7 @@ export function Overview() {
                   {/* Its report, or else its job's progress or details. */}
                   {link && (
                     <Link to={to(link.path)} aria-label={`${link.label} of ${r.name}`}
-                      className="shrink-0 text-[13px] font-medium text-primary hover:underline">
+                      className={`shrink-0 text-[13px] font-medium text-primary hover:underline ${CARD_LINK}`}>
                       {link.label}
                     </Link>
                   )}

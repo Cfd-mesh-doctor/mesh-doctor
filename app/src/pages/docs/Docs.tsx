@@ -5,6 +5,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router";
 import { PublicFooter, PublicHeader } from "@/components/layout/PublicChrome";
+import { CARD_LINK, OPENS_ON_PHONE } from "@/components/shared/listCard";
 import { PageHeader } from "@/components/shared/page";
 import { Card } from "@/components/ui/card";
 import { InlineCode } from "@/components/shared/InlineCode";
@@ -44,8 +45,8 @@ export function Docs() {
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {ON_SITE.map((d) => (
               <li key={d.title}>
-                <Card className="h-full p-4">
-                  <Link to={d.page ?? "/"} className={link}>{d.title}</Link>
+                <Card className={`h-full p-4 ${OPENS_ON_PHONE}`}>
+                  <Link to={d.page ?? "/"} className={`${link} ${CARD_LINK}`}>{d.title}</Link>
                   <p className="mt-1 text-sm text-muted-foreground">{d.about}</p>
                 </Card>
               </li>

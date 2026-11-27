@@ -8,6 +8,7 @@ import { ArrowLeftRight, ChartLine, Hourglass, Play, Search, TriangleAlert } fro
 import { Link } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { SearchInput } from "@/components/shared/SearchInput";
+import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
 import { JudgeBadge } from "@/components/shared/badges";
 import { EmptyState, Field, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
@@ -67,8 +68,8 @@ function ResultCards({ items }: { items: readonly CaseResults[] }) {
         const g = totalGroup(doc);
         return (
           // the first case is what the tour keeps above its box, as the list under the filter box may not fit there
-          <li key={doc.case} className="px-4 py-3.5" data-tour-keep={i === 0 ? "" : undefined}>
-            <Link to={to(resultsPagePath(doc.case))} className="font-medium wrap-break-word underline-offset-4 hover:underline">
+          <li key={doc.case} className={PHONE_CARD} data-tour-keep={i === 0 ? "" : undefined}>
+            <Link to={to(resultsPagePath(doc.case))} className={`font-medium wrap-break-word underline-offset-4 hover:underline ${CARD_LINK}`}>
               {doc.case}
             </Link>
             <div className="text-xs text-muted-foreground">{about(doc)}</div>

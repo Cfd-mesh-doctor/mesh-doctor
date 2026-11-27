@@ -9,6 +9,7 @@ import { FlaskConical, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { AbStateBadge } from "@/components/shared/badges";
+import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { withVariant } from "@/components/shared/withVariant";
@@ -20,6 +21,7 @@ import { ACTIVE_POLL_MS, IDLE_POLL_MS, useAbtests, useJobs, useRepairs, useVaria
 import { isActive } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
 import { formatDateTime, formatRelative } from "@/lib/format";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { abRows, outcomeText, stepText } from "@/report/abtest";
 import { changeText } from "@/pages/report/tone";
@@ -68,6 +70,26 @@ export function AbTests() {
     [list.data, jobs.data, cases, variants.data],
   );
   const old = list.data != null && list.data.tests == null;
+  const phone = usePhone();
+  /** A test's name, its link; its case and what it is doing, with its result on a phone; and its state: a table's row
+   *  or a phone's card. */
+  const parts = (r: (typeof rows)[number]) => {
+    const path = `/abtests/${encodeURIComponent(r.name)}`;
+    const doing = r.state === "running" || r.state === "unfinished" ? stepText(r.step ?? r.job?.progress?.step, r.settings) : null;
+    return {
+      path,
+      name: <Link to={to(path)} className={`font-medium wrap-anywhere underline-offset-4 hover:underline ${CARD_LINK}`}>{r.name}</Link>,
+      about: (
+        <div className="text-xs text-muted-foreground wrap-anywhere">
+          {withVariant([r.caseName, doing ?? (r.settings && `${r.settings} settings`)].filter(Boolean).join(" · ") || "–", r.settings)}
+          {r.outcome && (
+            <span className="sm:hidden"> · <span className={changeText(r.outcome.change)}>{r.outcome.ratio.toFixed(2)}×</span></span>
+          )}
+        </div>
+      ),
+      badge: <AbStateBadge state={r.state} queued={r.job?.state === "queued"} />,
+    };
+  };
 
   return (
     <>
@@ -111,12 +133,27 @@ export function AbTests() {
         ) : !rows.length ? (
           list.isError ? <EmptyState icon={FlaskConical} title="The A/B tests didn't load" />
             : <NoTestsYet canStart={canStart} onStart={() => setStarting(true)} />
+        ) : phone ? (
+          // On a phone, a test is a card that opens as a whole, as the Jobs screen's: its name, its case and result
+          // under it, its state beside them. Its name alone was its link, 17 px tall.
+          <ul className="divide-y divide-border" aria-label="A/B tests">
+            {rows.map((r) => {
+              const p = parts(r);
+              return (
+                <li key={r.name} className={PHONE_CARD}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">{p.name}{p.about}</div>
+                    {p.badge}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
-                {/* As on the Repairs screen: the result and the link from sm, Finished from md. On phones the
-                    test's name is its link and its result goes under it. */}
+                {/* As on the Repairs screen: the result and the link from sm, Finished from md. */}
                 <TH>Test</TH>
                 <TH>State</TH>
                 <TH className="hidden text-right sm:table-cell">
@@ -128,20 +165,11 @@ export function AbTests() {
             </THead>
             <TBody>
               {rows.map((r) => {
-                const path = `/abtests/${encodeURIComponent(r.name)}`;
-                const doing = r.state === "running" || r.state === "unfinished" ? stepText(r.step ?? r.job?.progress?.step, r.settings) : null;
+                const p = parts(r);
                 return (
                   <TR key={r.name}>
-                    <TD>
-                      <Link to={to(path)} className="font-medium wrap-anywhere underline-offset-4 hover:underline">{r.name}</Link>
-                      <div className="text-xs text-muted-foreground wrap-anywhere">
-                        {withVariant([r.caseName, doing ?? (r.settings && `${r.settings} settings`)].filter(Boolean).join(" · ") || "–", r.settings)}
-                        {r.outcome && (
-                          <span className="sm:hidden"> · <span className={changeText(r.outcome.change)}>{r.outcome.ratio.toFixed(2)}×</span></span>
-                        )}
-                      </div>
-                    </TD>
-                    <TD><AbStateBadge state={r.state} queued={r.job?.state === "queued"} /></TD>
+                    <TD>{p.name}{p.about}</TD>
+                    <TD>{p.badge}</TD>
                     <TD className="hidden text-right text-[13px] whitespace-nowrap tabular-nums sm:table-cell">
                       {r.outcome ? (
                         <><span className={changeText(r.outcome.change)}>{r.outcome.ratio.toFixed(2)}×</span>
@@ -154,7 +182,7 @@ export function AbTests() {
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
                       <Button variant="link" size="sm" asChild>
-                        <Link to={to(path)} aria-label={`${r.state === "running" ? "Follow" : "Open"} the A/B test of ${r.name}`}>
+                        <Link to={to(p.path)} aria-label={`${r.state === "running" ? "Follow" : "Open"} the A/B test of ${r.name}`}>
                           {r.state === "running" ? "Follow" : "Open"}
                         </Link>
                       </Button>

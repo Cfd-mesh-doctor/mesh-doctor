@@ -9,6 +9,7 @@ import { Link, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
+import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,6 +19,7 @@ import { useAppPath } from "@/engine/context";
 import { useJobs, useRepairs } from "@/engine/hooks";
 import { caseName, newestFirst, runStep, runUpdated } from "@/engine/verdict";
 import { formatCells, formatDateTime, formatRelative } from "@/lib/format";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { useNameFilter } from "./nameFilter";
 import { RUN_FILTERS, jobOf, runGroup, runLink, shownJobState, type RunFilter } from "./runs";
@@ -79,6 +81,34 @@ export function Repairs() {
     for (const r of named) counts[runGroup(r)]++;
   }
   const shown = filter === "all" ? named : named.filter((r) => runGroup(r) === filter);
+  const phone = usePhone();
+  /** A run's name (its link, when it has a page to open), what it is of and its badge: a table's row or a phone's
+   *  card. */
+  const parts = (r: (typeof items)[number]) => {
+    const job = jobOf(jobs.data?.items, r.name);
+    const link = runLink(r, job);
+    const step = runStep(r);
+    const updated = runUpdated(r);
+    const state = shownJobState(r, job);
+    return {
+      link,
+      name: link ? (
+        <Link to={to(link.path)} className={`font-medium wrap-anywhere underline-offset-4 hover:underline ${CARD_LINK}`}>{r.name}</Link>
+      ) : (
+        <span className="font-medium wrap-anywhere">{r.name}</span>
+      ),
+      about: (
+        <div className="text-xs text-muted-foreground wrap-anywhere">
+          {/* A finished run names its case; one under way says its last step and when it was. */}
+          {r.source ? caseName(r.source) : (step ?? "Starting")}
+          {!r.source && updated && <>{" "}<span className="whitespace-nowrap">· {formatRelative(updated)}</span></>}
+        </div>
+      ),
+      // A run with no verdict that a job is making says what the job is doing (running, failed, cancelled), rather
+      // than only that it hasn't finished.
+      badge: state ? <JobStateBadge state={state} /> : <VerdictBadge verdict={r.verdict} pending={step} empty="No verdict" />,
+    };
+  };
 
   return (
     <>
@@ -142,12 +172,28 @@ export function Repairs() {
           <EmptyState icon={Search} title="No repair run matches">Try another part of its name, or of its case&apos;s.</EmptyState>
         ) : shown.length === 0 ? (
           <EmptyState icon={Wrench} title="No repair runs in this view">Pick another filter to see the rest.</EmptyState>
+        ) : phone ? (
+          // On a phone, a run is a card that opens as a whole, as the Jobs screen's: its name and case, its verdict
+          // beside them. Its name alone was its link, 17 px tall.
+          <ul className="divide-y divide-border" aria-label="Repair runs">
+            {shown.map((r) => {
+              const p = parts(r);
+              return (
+                <li key={r.name} className={p.link ? PHONE_CARD : "px-4 py-3.5"}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">{p.name}{p.about}</div>
+                    {p.badge}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
                 {/* A column shows from the width where the card has room for it, as on the Jobs screen: Finished and
-                    the link from sm, Cells from md, Limits from xl. On phones the run's name is its link. */}
+                    the link from sm, Cells from md, Limits from xl. */}
                 <TH>Run</TH>
                 <TH>Verdict</TH>
                 <TH className="hidden text-right md:table-cell">Cells</TH>
@@ -158,30 +204,11 @@ export function Repairs() {
             </THead>
             <TBody>
               {shown.map((r) => {
-                const job = jobOf(jobs.data?.items, r.name);
-                const link = runLink(r, job);
-                const step = runStep(r);
-                const updated = runUpdated(r);
-                const state = shownJobState(r, job);
+                const p = parts(r);
                 return (
                   <TR key={r.name}>
-                    <TD>
-                      {link ? (
-                        <Link to={to(link.path)} className="font-medium wrap-anywhere underline-offset-4 hover:underline">{r.name}</Link>
-                      ) : (
-                        <span className="font-medium wrap-anywhere">{r.name}</span>
-                      )}
-                      <div className="text-xs text-muted-foreground wrap-anywhere">
-                        {/* A finished run names its case; one under way says its last step and when it was. */}
-                        {r.source ? caseName(r.source) : (step ?? "Starting")}
-                        {!r.source && updated && <>{" "}<span className="whitespace-nowrap">· {formatRelative(updated)}</span></>}
-                      </div>
-                    </TD>
-                    <TD>
-                      {/* A run with no verdict that a job is making says what the job is doing (running, failed,
-                          cancelled), rather than only that it hasn't finished. */}
-                      {state ? <JobStateBadge state={state} /> : <VerdictBadge verdict={r.verdict} pending={step} empty="No verdict" />}
-                    </TD>
+                    <TD>{p.name}{p.about}</TD>
+                    <TD>{p.badge}</TD>
                     <TD className="hidden text-right text-[13px] tabular-nums md:table-cell">{formatCells(r.nCells)}</TD>
                     <TD className="hidden text-[13px] xl:table-cell">{r.profile ? (LIMITS[r.profile] ?? r.profile) : "–"}</TD>
                     <TD className="hidden text-[13px] whitespace-nowrap text-muted-foreground sm:table-cell"
@@ -189,9 +216,9 @@ export function Repairs() {
                       {r.finished ? formatRelative(r.finished) : "–"}
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
-                      {link && (
+                      {p.link && (
                         <Button variant="link" size="sm" asChild>
-                          <Link to={to(link.path)} aria-label={`${link.label} of ${r.name}`}>{link.label}</Link>
+                          <Link to={to(p.link.path)} aria-label={`${p.link.label} of ${r.name}`}>{p.link.label}</Link>
                         </Button>
                       )}
                     </TD>

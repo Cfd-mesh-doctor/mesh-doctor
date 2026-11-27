@@ -272,7 +272,7 @@ export function Connect() {
                 </div>
               </div>
             ))}
-            <a href="/safety" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+            <a href="/safety" target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 text-[13px] font-medium text-primary hover:underline">
               The full safety model <ArrowRight className="size-3.5" />
             </a>
           </aside>

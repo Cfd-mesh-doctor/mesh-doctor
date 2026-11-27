@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Accessibility basics on every page, with no extra library: the page's language, one top heading, one main
 // landmark, a name on every control and picture the accessibility tree shows (read from Playwright's ARIA snapshot,
-// the browser's own tree), ids used once, and a skip link as the first thing Tab reaches; and every piece of text's
-// contrast against what it sits on, in light mode and in dark (WCAG AA: 4.5:1, or 3:1 for large text).
+// the browser's own tree), ids used once, and a skip link as the first thing Tab reaches; every piece of text's
+// contrast against what it sits on, in light mode and in dark (WCAG AA: 4.5:1, or 3:1 for large text); and on a phone,
+// every control's size for a finger (WCAG 2.5.8: 24 by 24 px).
 import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = [
@@ -105,6 +106,50 @@ async function lowContrast(page: Page): Promise<string[]> {
     }
     return out;
   });
+}
+
+/** The controls under WCAG 2.5.8's 24 by 24 px for a finger, inside `root`, as `tag "name" WxH`. What a control covers
+ *  counts: a link whose ::after stretches over its card (a list's row on a phone) is as big as the card, and a field as
+ *  big as its label. Left out: a link or button in a sentence (WCAG's inline exception), one that is hidden, and a
+ *  chart's window handles (sliders), as the window's From and To fields do the same (its equivalent exception). */
+async function smallTargets(page: Page, root = "body"): Promise<string[]> {
+  return page.evaluate((root) => {
+    const found: string[] = [];
+    const controls = "a[href], button, summary, input:not([type=hidden]), select, textarea, [role=button], [role=link], " +
+      "[role=radio], [role=tab], [role=switch], [role=checkbox], [role=menuitem], [role=option]";
+    const hitBox = (el: HTMLElement): DOMRect => {
+      let box = el.getBoundingClientRect();
+      const after = getComputedStyle(el, "::after");
+      if (after.content !== "none" && after.position === "absolute") {
+        for (let up = el.parentElement; up; up = up.parentElement) {
+          if (getComputedStyle(up).position !== "static") {
+            box = up.getBoundingClientRect();
+            break;
+          }
+        }
+      }
+      if (el instanceof HTMLInputElement) {
+        for (const label of el.labels ?? []) {
+          const b = label.getBoundingClientRect();
+          if (b.width * b.height > box.width * box.height) box = b;
+        }
+      }
+      return box;
+    };
+    for (const el of document.querySelector(root)!.querySelectorAll<HTMLElement>(controls)) {
+      const own = el.getBoundingClientRect();
+      if (own.width < 1 || own.height < 1 || getComputedStyle(el).visibility === "hidden") continue;
+      if (el.closest("[aria-hidden=true], [inert], .sr-only")) continue;
+      const inSentence = (el.tagName === "A" || el.tagName === "BUTTON") &&
+        [...el.parentElement!.childNodes].some((n) => n !== el && n.nodeType === Node.TEXT_NODE && n.textContent!.trim().length > 2);
+      if (inSentence) continue;
+      const box = hitBox(el);
+      if (box.width >= 24 && box.height >= 24) continue;
+      const name = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
+      found.push(`${el.tagName.toLowerCase()} "${name}" ${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+    return [...new Set(found)];
+  }, root);
 }
 
 test("every page has a language, one top heading, one main landmark, named controls and pictures, unique ids and a skip link first", async ({ page }) => {
@@ -210,4 +255,54 @@ test("the contrast sweep finds text under 4.5:1, and leaves out large text over 
     add("button", "Greyed out", "color:#999;font-size:14px").setAttribute("disabled", ""); // 2.8:1, disabled
   });
   expect(await lowContrast(page)).toEqual(['"Grey words" 3.95:1, needs 4.5']);
+});
+
+test("on a phone every control a finger taps is 24 by 24 px or more, but one in a sentence", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const found: string[] = [];
+  // The pages of the other sweeps, and the demo's screens they leave out.
+  const pages = [...PAGES, "/demo/solve", "/demo/solve/ahmed-25-coarse", "/demo/abtests", "/demo/abtests/ahmed25-coarse-fix", "/demo/first-run"];
+  for (const path of pages) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    await page.locator("h1, main").first().waitFor();
+    await page.waitForTimeout(300); // past the screens' fade-in
+    for (const p of await smallTargets(page)) found.push(`${path}: ${p}`);
+  }
+  expect(found).toEqual([]);
+});
+
+test("the size sweep finds a control under 24 px, and leaves out one in a sentence, a card's link and a labelled box", async ({ page }) => {
+  await page.goto("/docs");
+  await page.waitForLoadState("networkidle");
+  await page.locator("h1").first().waitFor();
+  await page.evaluate(() => {
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = ".card-link::after{content:'';position:absolute;inset:0}";
+    const box = document.querySelector("main")!.appendChild(document.createElement("div"));
+    box.id = "sizes";
+    const add = <K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, text = "", style = "") => {
+      const el = parent.appendChild(document.createElement(tag));
+      if (text) el.append(text);
+      if (style) el.setAttribute("style", style);
+      return el;
+    };
+    add(box, "button", "Small", "height:20px;padding:0 4px;font-size:12px;line-height:20px");
+    const sentence = add(box, "p", "Read the ");
+    add(sentence, "a", "limits").setAttribute("href", "/limits");
+    sentence.append(" first, or ");
+    add(sentence, "button", "change the window");
+    sentence.append(" later.");
+    const card = add(box, "div", "", "position:relative;padding:16px");
+    const link = add(card, "a", "Safety");
+    link.href = "/safety";
+    link.className = "card-link";
+    const label = add(box, "label", "", "display:block;padding:8px");
+    add(label, "input", "", "width:14px;height:14px").type = "checkbox";
+    label.append(" Mesh");
+  });
+  const found = await smallTargets(page, "#sizes");
+  expect(found).toHaveLength(1);
+  expect(found[0]).toMatch(/^button "Small" \d+x20$/);
 });

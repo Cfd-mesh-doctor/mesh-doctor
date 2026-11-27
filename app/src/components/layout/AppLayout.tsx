@@ -42,11 +42,11 @@ function DemoNotice({ onTour }: { onTour: () => void }) {
       <button
         type="button"
         onClick={onTour}
-        className="inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
+        className="inline-flex min-h-6 items-center gap-1 font-semibold underline-offset-4 hover:underline"
       >
         <Compass className="size-3.5" /> Take the tour
       </button>
-      <Link to="/connect" className="inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline">
+      <Link to="/connect" className="inline-flex min-h-6 items-center gap-1 font-semibold underline-offset-4 hover:underline">
         Connect your own engine <ArrowRight className="size-3.5" />
       </Link>
     </div>

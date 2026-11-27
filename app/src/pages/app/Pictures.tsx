@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { JobStateBadge } from "@/components/shared/badges";
+import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ import { asEngineError } from "@/engine/errors";
 import { useJobs, usePictureSets } from "@/engine/hooks";
 import type { PictureSetBrief } from "@/engine/types";
 import { formatCount, formatDateTime, formatRelative } from "@/lib/format";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { MakePicturesDialog } from "./MakePictures";
 import { kindsText, makingPictures, setHeading, setPath, setShown, setTitle } from "./pictureSets";
@@ -78,6 +80,17 @@ export function Pictures() {
   const [starting, setStarting] = useState(false);
   const old = tooOld(sets);
   const items = sets.data?.items ?? [];
+  const phone = usePhone();
+  /** A set's case, its link; what the set is; and its state: a table's row or a phone's card. */
+  const parts = (s: (typeof items)[number]) => {
+    const path = to(setPath(s.case, s.set));
+    return {
+      path,
+      name: <Link to={path} className={`font-medium wrap-anywhere underline-offset-4 hover:underline ${CARD_LINK}`}>{s.case}</Link>,
+      about: <div className="text-xs text-muted-foreground wrap-anywhere">{setHeading(s)} · {about(s)}</div>,
+      badge: <SetState s={s} />,
+    };
+  };
 
   return (
     <>
@@ -118,12 +131,27 @@ export function Pictures() {
         ) : !items.length ? (
           // A list that didn't load isn't empty: the message above says why, and no first step is offered.
           sets.isError ? <EmptyState icon={Image} title="The pictures didn't load" /> : <NoPicturesYet onStart={() => setStarting(true)} />
+        ) : phone ? (
+          // On a phone, a set is a card that opens as a whole, as the Jobs screen's: its case and what it is, its
+          // state beside them. Its case alone was its link, 17 px tall.
+          <ul className="divide-y divide-border" aria-label="Picture sets">
+            {items.map((s) => {
+              const p = parts(s);
+              return (
+                <li key={`${s.case}/${s.set}`} className={PHONE_CARD}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">{p.name}{p.about}</div>
+                    {p.badge}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
-                {/* As on the Repairs screen: Pictures shows from md, Made and the link from sm. On phones the
-                    set's name is its link. */}
+                {/* As on the Repairs screen: Pictures shows from md, Made and the link from sm. */}
                 <TH>Set</TH>
                 <TH>State</TH>
                 <TH className="hidden text-right md:table-cell">Pictures</TH>
@@ -133,17 +161,12 @@ export function Pictures() {
             </THead>
             <TBody>
               {items.map((s) => {
-                const path = to(setPath(s.case, s.set));
+                const p = parts(s);
                 const heading = `${s.case}, ${setTitle(s)}`;
                 return (
                   <TR key={`${s.case}/${s.set}`}>
-                    <TD>
-                      <Link to={path} className="font-medium wrap-anywhere underline-offset-4 hover:underline">{s.case}</Link>
-                      <div className="text-xs text-muted-foreground wrap-anywhere">
-                        {setHeading(s)} · {about(s)}
-                      </div>
-                    </TD>
-                    <TD><SetState s={s} /></TD>
+                    <TD>{p.name}{p.about}</TD>
+                    <TD>{p.badge}</TD>
                     <TD className="hidden text-right text-[13px] tabular-nums md:table-cell">
                       {s.count == null ? "–" : s.count}
                     </TD>
@@ -153,7 +176,7 @@ export function Pictures() {
                     </TD>
                     <TD className="hidden text-right sm:table-cell">
                       <Button variant="link" size="sm" asChild>
-                        <Link to={path} aria-label={`Open the pictures of ${heading}`}>Open</Link>
+                        <Link to={p.path} aria-label={`Open the pictures of ${heading}`}>Open</Link>
                       </Button>
                     </TD>
                   </TR>

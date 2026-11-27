@@ -174,7 +174,7 @@ function AboutCard() {
           ["Safety model", "/safety"],
           ["Troubleshooting", "/troubleshooting"],
         ].map(([label, href]) => (
-          <a key={href} href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+          <a key={href} href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center gap-1 font-medium text-primary hover:underline">
             {label} <ExternalLink className="size-3.5" />
           </a>
         ))}

@@ -30,6 +30,7 @@ import { formatCellCount, formatCount, formatDateTime, formatRelative } from "@/
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { SearchInput } from "@/components/shared/SearchInput";
+import { CARD_LINK, OPENS_ON_PHONE } from "@/components/shared/listCard";
 import { NewCaseDialog } from "./NewCase";
 import { useNameFilter } from "./nameFilter";
 import { CopyDialog, SolveDialog } from "./SolveDialog";
@@ -325,12 +326,12 @@ function RunItem({ row, cells, templates, onSolve }: {
   const now = current(row.run, row.shown);
   const fraction = now && row.shown === "running" ? stretchFraction(now) : undefined;
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+    <li className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 py-3", page && OPENS_ON_PHONE)}>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           {page ? (
             <Link to={to(`/solve/${encodeURIComponent(row.name)}`)}
-              className="font-mono text-[13px] font-medium text-primary underline-offset-4 hover:underline">{row.name}</Link>
+              className={cn("font-mono text-[13px] font-medium text-primary underline-offset-4 hover:underline", CARD_LINK)}>{row.name}</Link>
           ) : (
             <span className="font-mono text-[13px] font-medium">{row.name}</span>
           )}
@@ -342,7 +343,7 @@ function RunItem({ row, cells, templates, onSolve }: {
         )}
       </div>
       {row.shown === "unsolved" && (
-        <Button size="sm" variant="secondary" onClick={onSolve} aria-label={`Solve ${row.name}`}>
+        <Button size="sm" variant="secondary" className="relative" onClick={onSolve} aria-label={`Solve ${row.name}`}>
           <Play aria-hidden /> Solve…
         </Button>
       )}

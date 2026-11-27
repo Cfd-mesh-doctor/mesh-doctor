@@ -27,7 +27,7 @@ export function PageHeader({ title, description, more, actions }: {
       {/* Below the row of the title and the buttons, so opening it doesn't move the buttons. */}
       {more && (
         <details className="group mt-2 max-w-2xl">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md text-[13px] font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-md text-[13px] font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
             <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
             How this screen works
           </summary>

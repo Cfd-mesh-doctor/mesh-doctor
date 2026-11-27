@@ -45,7 +45,8 @@ function Next({ icon: Icon, title, text, children }: { icon: LucideIcon; title: 
       <span className="grid size-9 place-items-center rounded-lg bg-primary-soft text-primary"><Icon className="size-4" aria-hidden /></span>
       <h3 className="mt-3 font-semibold">{title}</h3>
       <p className="mt-1 flex-1 text-[13px] text-muted-foreground">{text}</p>
-      <p className="mt-3 text-sm">{children}</p>
+      {/* Its link a line of its own, as tall as a finger needs (24 px). */}
+      <p className="mt-3 text-sm [&>a]:inline-flex [&>a]:min-h-6 [&>a]:items-center">{children}</p>
     </Card>
   );
 }

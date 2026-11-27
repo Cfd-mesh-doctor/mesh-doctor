@@ -19,7 +19,7 @@ export function MapMarks({ map }: { map: MapSummary }) {
   const patches = rows.some(({ d }) => d.patches.length > 0); // older maps don't name them: no empty column then
   return (
     <details className="group mt-4 print:hidden">
-      <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-md text-sm font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 rounded-md text-sm font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-4 transition-transform group-open:rotate-90" aria-hidden />
         List the {formatInt(rows.length)} mark{rows.length === 1 ? "" : "s"}
       </summary>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { testReport } from "../src/report/testReport";
 import { ENGINE, MATCHING, mockEngine, pairingLink, PLAN, run, transientRun } from "./engine";
 import { lineBreaks } from "./text";
@@ -517,7 +517,7 @@ test("on a small phone, a case's size and its estimate show under the name", asy
 test("on a small phone the Overview's repair runs show their whole names and cases, the verdict under them", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/demo");
-  const runs = page.getByRole("main").getByRole("listitem");
+  const runs = page.getByRole("list", { name: "Repair runs" }).getByRole("listitem");
   await expect(runs).toHaveCount(6);
   // Nothing in a run is cut off: no line of it is wider than its box (they were cut with "…").
   const cut = () => runs.evaluateAll((items) =>
@@ -792,5 +792,30 @@ test("on a phone the size estimator answers near the top, and follows what you t
     expect((await cells.boundingBox())?.y, "the field where it was").toBe(before?.y);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `wider than a ${width} px screen`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("on a phone a list's row opens wherever it's tapped, not just on its name", async ({ page }) => {
+  // Each list's first card, tapped near its far corner, away from its name (17 to 20 px tall, its only link before):
+  // the page its link opens.
+  const lists: [string, (p: Page) => Locator][] = [
+    ["/demo/repairs", (p) => p.getByRole("list", { name: "Repair runs" })],
+    ["/demo/abtests", (p) => p.getByRole("list", { name: "A/B tests" })],
+    ["/demo/pictures", (p) => p.getByRole("list", { name: "Picture sets" })],
+    ["/demo", (p) => p.getByRole("list", { name: "Recent jobs" })],
+    ["/demo", (p) => p.getByRole("list", { name: "Repair runs" })],
+    ["/demo/solve", (p) => p.getByRole("list", { name: "Runs" })],
+    ["/demo/results", (p) => p.locator('[data-tour="results"]').getByRole("list")],
+    ["/docs", (p) => p.getByRole("region", { name: "On this site" }).getByRole("list")],
+  ];
+  for (const [path, list] of lists) {
+    await page.goto(path);
+    const card = list(page).getByRole("listitem").first();
+    await expect(card).toBeVisible();
+    const href = (await card.getByRole("link").first().getAttribute("href"))!;
+    await card.scrollIntoViewIfNeeded();
+    const box = (await card.boundingBox())!;
+    await page.mouse.click(box.x + box.width - 6, box.y + box.height - 6);
+    await expect(page, `${path}: its first card's corner opens ${href}`).toHaveURL((url) => url.pathname + url.search === href);
   }
 });

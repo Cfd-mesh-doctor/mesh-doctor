@@ -161,13 +161,13 @@ export function Landing() {
             ))}
           </div>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-primary">
-            <Link to="/how-it-works" className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline">
+            <Link to="/how-it-works" className="inline-flex min-h-6 items-center gap-1.5 underline-offset-4 hover:underline">
               How each step works, and the command behind it <ArrowRight className="size-4" aria-hidden />
             </Link>
-            <Link to="/accuracy" className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline">
+            <Link to="/accuracy" className="inline-flex min-h-6 items-center gap-1.5 underline-offset-4 hover:underline">
               How close it gets to a wind tunnel <ArrowRight className="size-4" aria-hidden />
             </Link>
-            <Link to="/gallery" className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline">
+            <Link to="/gallery" className="inline-flex min-h-6 items-center gap-1.5 underline-offset-4 hover:underline">
               The pictures it makes <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
@@ -239,7 +239,7 @@ export function Landing() {
                 <span className="font-mono text-xs text-muted-foreground">Step {i + 1} · {when}</span>
                 <p className="mt-2 font-semibold">{title}</p>
                 <p className="mt-1.5 flex-1 text-[13.5px] text-muted-foreground">{text}</p>
-                <Link to={link.to} className="mt-3 text-[13px] font-medium text-primary hover:underline">{link.label}</Link>
+                <Link to={link.to} className="mt-3 flex min-h-6 items-center text-[13px] font-medium text-primary hover:underline">{link.label}</Link>
                 {[cmd].flat().map((c, j) => {
                   const { command, prompt, label }: StepCommand = typeof c === "string" ? { command: c } : c;
                   return (

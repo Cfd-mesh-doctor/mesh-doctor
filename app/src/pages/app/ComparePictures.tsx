@@ -110,7 +110,7 @@ function Side({ tag, name, set, doc, picture, making, onMake }: {
       ) : (
         <>
           <SidePicture key={`${s.set}/${s.made}/${picture.file}`} s={s} picture={picture} />
-          <Link to={to(setPath(s.case, s.set))} className={cn(LINK, "mt-1.5 inline-block text-xs")}
+          <Link to={to(setPath(s.case, s.set))} className={cn(LINK, "mt-1 inline-flex min-h-6 items-center text-xs")}
             aria-label={`Open its set of ${name}`}>
             Open its set
           </Link>

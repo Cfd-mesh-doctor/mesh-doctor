@@ -94,7 +94,9 @@ export function PublicHeader() {
 }
 
 export function PublicFooter() {
-  const ext = { target: "_blank", rel: "noreferrer", className: navLink };
+  // Each link as tall as a finger needs (24 px), the rows 4 px apart: the footer is as tall as it was.
+  const footLink = `${navLink} inline-flex min-h-6 items-center`;
+  const ext = { target: "_blank", rel: "noreferrer", className: footLink };
   return (
     <footer className="border-t border-border print:hidden">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-[13px] text-muted-foreground sm:px-6 md:flex-row md:items-start md:justify-between">
@@ -106,21 +108,21 @@ export function PublicFooter() {
             marks.
           </p>
         </div>
-        <nav className="grid grid-cols-2 gap-x-10 gap-y-2" aria-label="Footer">
+        <nav className="grid grid-cols-2 gap-x-10 gap-y-1" aria-label="Footer">
           <a href={REPO_URL} {...ext}>Source code</a>
-          <Link to="/docs" className={navLink}>Docs</Link>
-          <Link to="/install" className={navLink}>Install</Link>
-          <Link to="/troubleshooting" className={navLink}>Troubleshooting</Link>
-          <Link to="/how-it-works" className={navLink}>How it works</Link>
-          <Link to="/accuracy" className={navLink}>Accuracy check</Link>
-          <Link to="/gallery" className={navLink}>Gallery</Link>
-          <Link to="/safety" className={navLink}>Safety model</Link>
-          <Link to="/limits" className={navLink}>Limits</Link>
+          <Link to="/docs" className={footLink}>Docs</Link>
+          <Link to="/install" className={footLink}>Install</Link>
+          <Link to="/troubleshooting" className={footLink}>Troubleshooting</Link>
+          <Link to="/how-it-works" className={footLink}>How it works</Link>
+          <Link to="/accuracy" className={footLink}>Accuracy check</Link>
+          <Link to="/gallery" className={footLink}>Gallery</Link>
+          <Link to="/safety" className={footLink}>Safety model</Link>
+          <Link to="/limits" className={footLink}>Limits</Link>
           <a href={DOCS.example} {...ext}>Worked example</a>
           <a href={DOCS.license} {...ext}>Licence</a>
-          <Link to="/report" className={navLink}>Report viewer</Link>
-          <Link to="/estimate" className={navLink}>Size estimator</Link>
-          <Link to="/demo" className={navLink}>Demo</Link>
+          <Link to="/report" className={footLink}>Report viewer</Link>
+          <Link to="/estimate" className={footLink}>Size estimator</Link>
+          <Link to="/demo" className={footLink}>Demo</Link>
         </nav>
       </div>
     </footer>
