@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import { isActive, type Job, type MachineInfo, type PictureSet, type PictureSetBrief, type Run } from "@/engine/types";
+import { formatDateTime } from "@/lib/format";
 import { catchDownloads } from "@/test/downloads";
 import { renderScreen } from "@/test/render";
 import { PictureSetPage } from "./PictureSet";
@@ -351,7 +352,8 @@ describe("a set of pictures", () => {
   it("shows its pictures by kind and its notes, each picture fetched with the key and shown through a blob: URL", async () => {
     const { fetched } = setPage("ahmed", "2000", { sets: [SET] });
     expect(await screen.findByRole("heading", { level: 1, name: "ahmed" })).toBeInTheDocument();
-    expect(await screen.findByText(/^Pictures · written time 2000 · made .+ ago$/)).toBeInTheDocument();
+    // when it was made, and the exact time: a touch screen can't hover for it
+    expect(await screen.findByText(/^Pictures · written time 2000 · made .+ ago \(.+\)$/)).toHaveTextContent(`(${formatDateTime(SET.made)})`);
     expect(within(screen.getByRole("region", { name: "Notes" })).getByText(SET.notes[0]!)).toBeInTheDocument();
     const card = (title: string) => within(screen.getByRole("heading", { name: title }).closest("section")!);
     expect(card("Cuts").getAllByRole("button").map((b) => b.textContent)).toEqual(TITLES.slice(0, 2));

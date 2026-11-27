@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CircleCheck, KeyRound, Laptop, Link2, LoaderCircle, Lock, PlugZap, ShieldCheck, TriangleExclamationPoint } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { When } from "@/components/shared/When";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { Logo } from "@/components/brand/Logo";
 import { ThemeMenu } from "@/components/layout/ThemeMenu";
@@ -19,7 +20,6 @@ import { usePairing } from "@/engine/context";
 import { maskKey, parsePairingHash, parsePairingLink, type ParsedLink } from "@/engine/pairing";
 import { browserCantReachLocal, pageIsLocal } from "@/engine/permission";
 import type { EngineInfo } from "@/engine/types";
-import { formatRelative } from "@/lib/format";
 import { BROWSERS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -189,7 +189,7 @@ export function Connect() {
           <div className="min-w-0 flex-1">
             <div className="truncate font-mono text-[0.8125rem]">{pairing.engine}</div>
             <div className="text-xs text-muted-foreground">
-              Key {maskKey(pairing.key)}{pairing.paired && ` · paired ${formatRelative(pairing.paired)}`}
+              Key {maskKey(pairing.key)}{pairing.paired && <> · paired <When iso={pairing.paired} /></>}
             </div>
           </div>
         </div>

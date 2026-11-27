@@ -25,7 +25,7 @@ import { asEngineError } from "@/engine/errors";
 import { useDeletePictures, useJobs, usePicture, usePictureSet } from "@/engine/hooks";
 import { isActive, type Job, type Picture, type PictureSet } from "@/engine/types";
 import { useBlobSrc, useSeen } from "@/lib/blobImage";
-import { formatCount, formatPercent, formatRelative, toMillis } from "@/lib/format";
+import { formatCount, formatDateTime, formatPercent, formatRelative, toMillis } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { Section } from "@/pages/report/Section";
@@ -338,7 +338,8 @@ export function PictureSetPage() {
   const sub = [
     "Pictures",
     setTitle(at),
-    s?.made && `made ${formatRelative(s.made)}`,
+    // The exact time too, as a run's page gives it: a touch screen or the keyboard can't hover for it.
+    s?.made && `made ${formatRelative(s.made)} (${formatDateTime(s.made)})`,
     mode === "demo" && "recorded demo",
   ].filter((x): x is string => typeof x === "string");
   const actions = (

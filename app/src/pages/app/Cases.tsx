@@ -24,7 +24,7 @@ import type { RepairSummary } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
 import { cellsField } from "@/estimate/estimate";
 import { ADDRESS_FIELD } from "@/lib/addressField";
-import { formatCellCount, formatCells, formatCount, formatRelative } from "@/lib/format";
+import { formatCellCount, formatCells, formatCount } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { useCopy } from "@/lib/useCopy";
 import { useTitle } from "@/lib/useTitle";
@@ -244,7 +244,7 @@ export function Cases() {
                             {repairs.isPending
                               ? "…"
                               : r.runs.length
-                                ? `${r.runs.length} ${r.runs.length === 1 ? "run" : "runs"} · ${formatRelative(r.latest?.finished)}`
+                                ? <>{r.runs.length} {r.runs.length === 1 ? "run" : "runs"} · <When iso={r.latest?.finished} /></>
                                 : "Not repaired yet"}
                           </div>
                         )}

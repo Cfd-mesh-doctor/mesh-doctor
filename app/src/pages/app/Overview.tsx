@@ -7,6 +7,7 @@
 import { ArrowRight, ChartLine, Cpu, FolderOpen, FolderPlus, Image, ListChecks, Wrench } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
+import { When } from "@/components/shared/When";
 import { StepList, type Step } from "@/components/shared/Steps";
 import { CopyCommand } from "@/components/shared/CopyCommand";
 import { DashboardLink } from "@/components/shared/DashboardLink";
@@ -26,7 +27,7 @@ import { asEngineError } from "@/engine/errors";
 import { useCases, useEngineInfo, useJobs, usePictureSets, useRepairs, useResultsList, useRuns } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Job, type JobKind } from "@/engine/types";
 import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated } from "@/engine/verdict";
-import { formatCellCount, formatCount, formatRelative } from "@/lib/format";
+import { formatCellCount, formatCount } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
@@ -489,7 +490,7 @@ export function Overview() {
                       )}
                     </TD>
                     <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
-                      {j.started ? formatRelative(j.started) : "–"}
+                      {j.started ? <When iso={j.started} /> : "–"}
                     </TD>
                   </TR>
                 ))}
@@ -550,7 +551,7 @@ export function Overview() {
                       {/* The size or the time stays on one line with its dot. */}
                       {r.source
                         ? r.nCells != null && <>{" "}<span className="whitespace-nowrap">· {formatCellCount(r.nCells)}</span></>
-                        : runUpdated(r) && <>{" "}<span className="whitespace-nowrap">· {formatRelative(runUpdated(r))}</span></>}
+                        : runUpdated(r) && <>{" "}<span className="whitespace-nowrap">· <When iso={runUpdated(r)} /></span></>}
                     </div>
                   </div>
                   {/* A list's own badge: a run with no verdict says so, not with a dash; one that a job is making says

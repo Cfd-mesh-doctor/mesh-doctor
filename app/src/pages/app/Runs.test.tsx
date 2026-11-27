@@ -202,7 +202,7 @@ describe("the Solve screen's runs", () => {
     const items = list.getAllByRole("listitem");
     expect(items.map((i) => i.textContent)).toEqual([
       "aSolvingSolving (foamRun) · iteration 120 of 200",
-      expect.stringMatching(/^bStoppedStopped at iteration 150, (about )?1 hour ago$/),
+      expect.stringMatching(/^bStoppedStopped at iteration 150, (about )?1 hour ago \(.+\)$/), // and the exact time, said after it
       "cNot solvedMade from the ahmed-body template, 0.48\u00a0M\u00a0cells Solve…",
     ]);
     expect(list.getByRole("link", { name: "a" })).toHaveAttribute("href", "/app/solve/a");

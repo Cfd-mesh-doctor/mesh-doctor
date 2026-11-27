@@ -116,7 +116,7 @@ function ProgressCell({ job, jobs }: { job: Job; jobs?: readonly Job[] }) {
   }
   if (job.state === "failed") return <span className="line-clamp-2 text-xs text-danger">{job.error || `Exit code ${job.exitCode ?? "?"}`}</span>;
   if (job.state === "cancelled") return <span className="text-xs text-muted-foreground">Stopped by request</span>;
-  return <span className="text-xs text-muted-foreground">Finished {formatRelative(job.finished)}</span>;
+  return <span className="text-xs text-muted-foreground">Finished <When iso={job.finished} /></span>;
 }
 
 function CancelDialog({ job, onClose, nameOf }: {

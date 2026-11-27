@@ -25,7 +25,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCaseResults, useRuns } from "@/engine/hooks";
 import type { CaseResults, ResultForce, ResultsWindow } from "@/engine/types";
-import { formatCellCount, formatNumber, formatRelative } from "@/lib/format";
+import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -439,7 +439,8 @@ export function CaseResultsPage() {
     "Results",
     doc && `${doc.transient ? "Transient" : "Steady"}, ${spanText(doc)}`,
     doc?.cells != null && formatCellCount(doc.cells),
-    doc?.updated && `forces written ${formatRelative(doc.updated)}`,
+    // The exact time too, as a run's page gives it: a touch screen or the keyboard can't hover for it.
+    doc?.updated && `forces written ${formatRelative(doc.updated)} (${formatDateTime(doc.updated)})`,
     mode === "demo" && "recorded demo",
   ].filter((x): x is string => typeof x === "string");
   const header = (

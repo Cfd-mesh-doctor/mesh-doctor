@@ -6,6 +6,7 @@ import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import { savePairing } from "@/engine/pairing";
+import { formatDateTime, formatRelative } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
 import { renderScreen } from "@/test/render";
@@ -168,7 +169,8 @@ describe("the Cases screen of your own engine", () => {
 
   it("says nothing failed when the runs load, and counts them", async () => {
     ownEngine(["wing"], undefined, [run("wing-fix", "wing")]);
-    expect(await screen.findByText(/^1 run · /)).toBeInTheDocument();
+    // the phone's card: its runs, when the latest ended, and the exact time, which a screen reader says after it
+    expect((await screen.findByText(/^1 run ·$/)).textContent).toBe(`1 run · ${formatRelative("2026-11-21 12:05:00")} (${formatDateTime("2026-11-21 12:05:00")})`);
     expect(within(caseRow("wing")).getAllByRole("cell")[1]).toHaveTextContent(/^1$/);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText(/didn't load/)).toBeNull();

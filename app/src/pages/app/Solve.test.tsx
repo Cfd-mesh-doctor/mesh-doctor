@@ -232,8 +232,11 @@ describe("the Solve screen's other parts", () => {
     expect(list.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
       ["ahmed-25-coarse", "/demo/solve/ahmed-25-coarse"], ["ahmed-25-medium", "/demo/solve/ahmed-25-medium"],
     ]);
-    expect(list.getByText("Solved to iteration 2,000, 4 hours ago")).toBeInTheDocument();
-    expect(list.getByText("Solved to iteration 2,000, 5 hours ago")).toBeInTheDocument();
+    // when each ended, and the exact time, which a screen reader says after it
+    expect(list.getAllByText(/hours ago$/).map((t) => t.closest("p")!.textContent)).toEqual([
+      expect.stringMatching(/^Solved to iteration 2,000, 4 hours ago \(.+\)$/),
+      expect.stringMatching(/^Solved to iteration 2,000, 5 hours ago \(.+\)$/),
+    ]);
     expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
   });
 

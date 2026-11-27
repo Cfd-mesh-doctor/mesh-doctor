@@ -13,6 +13,7 @@
 import { ChevronDown, CircleCheck, CircleX, CopyPlus, FolderPlus, Play, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
+import { When } from "@/components/shared/When";
 import { RunStateBadge } from "@/components/shared/badges";
 import { CopyCommand } from "@/components/shared/CopyCommand";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
@@ -26,7 +27,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useJobs, useReadiness, useRuns, useTemplates } from "@/engine/hooks";
 import { isActive, type Readiness, type ReadinessCheck, type Template } from "@/engine/types";
-import { formatCellCount, formatCount, formatDateTime, formatRelative } from "@/lib/format";
+import { formatCellCount, formatCount, formatDateTime } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { SearchInput } from "@/components/shared/SearchInput";
@@ -285,9 +286,9 @@ function SolveCopyButton() {
   );
 }
 
-/** What a run's line says under its name: where it is, or where it ended; a transient run's, in seconds, and what it
- * is a transient run of. */
-function runLine(row: RunRow, cells: number | null | undefined, templates: readonly Template[] | undefined): string {
+/** What a run's line says under its name: where it is, or where it ended and when (the exact time said after it, as
+ * in the lists); a transient run's, in seconds, and what it is a transient run of. */
+function runLine(row: RunRow, cells: number | null | undefined, templates: readonly Template[] | undefined): ReactNode {
   const { run, shown } = row;
   const now = current(run, shown);
   const from = madeFrom(row.made, templates);
@@ -295,7 +296,7 @@ function runLine(row: RunRow, cells: number | null | undefined, templates: reado
     .filter((x): x is string => typeof x === "string").join(", ");
   const transient = isTransient(run) || row.made?.transientOf != null;
   const at = (n: number) => atText(n, transient);
-  const when = run?.finished ? `, ${formatRelative(run.finished)}` : "";
+  const when = run?.finished ? <>, <When iso={run.finished} /></> : null;
   const of = transient && from ? ` (${from})` : "";
   switch (shown) {
     case "unsolved": return made || "Not solved yet";
@@ -304,11 +305,11 @@ function runLine(row: RunRow, cells: number | null | undefined, templates: reado
       return [solveStep(now?.step) ?? "Starting",
         now?.iteration != null && now.end != null && ofText(now.iteration, now.end, transient)]
         .filter(Boolean).join(" · ") + of;
-    case "done": return `Solved to ${at(run?.written ?? 0)}${when}${of}`;
-    case "stopped": return `Stopped at ${at(run?.written ?? 0)}${when}${of}`;
-    case "cancelled": return `Cancelled${run?.written ? `, written to ${at(run.written)}`
-      : ` before it wrote ${transient ? "a time" : "an iteration"}`}${when}`;
-    case "failed": return `Stopped with an error${run?.written ? `, written to ${at(run.written)}` : ""}${when}`;
+    case "done": return <>Solved to {at(run?.written ?? 0)}{when}{of}</>;
+    case "stopped": return <>Stopped at {at(run?.written ?? 0)}{when}{of}</>;
+    case "cancelled": return <>Cancelled{run?.written ? `, written to ${at(run.written)}`
+      : ` before it wrote ${transient ? "a time" : "an iteration"}`}{when}</>;
+    case "failed": return <>Stopped with an error{run?.written ? `, written to ${at(run.written)}` : ""}{when}</>;
     case "interrupted": return `Its solve is gone, written to ${at(run?.written ?? 0)}`;
   }
 }

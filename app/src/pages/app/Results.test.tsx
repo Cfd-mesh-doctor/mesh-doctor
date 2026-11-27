@@ -12,6 +12,7 @@ import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { CaseResults, ForceHistory, ResultForce, ResultsList } from "@/engine/types";
+import { formatDateTime } from "@/lib/format";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { CaseResultsPage } from "./CaseResults";
@@ -297,10 +298,13 @@ describe("Results on a phone", () => {
 
 describe("a case's results", () => {
   it("shows its headline numbers, its forces and coefficients by group, its residuals and its window", async () => {
-    page("car", engine({ docs: [results("car")] }));
+    const doc = results("car");
+    page("car", engine({ docs: [doc] }));
     expect(await screen.findByText("16.12 N")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "car" })).toBeInTheDocument();
-    expect(screen.getByText(/Results · Steady, iterations 0 to 2,000 · 0\.48 M cells · forces written 1 hour ago/)).toBeInTheDocument();
+    // when its forces were written, and the exact time: a touch screen can't hover for it
+    expect(screen.getByText(/^Results · Steady, iterations 0 to 2,000 · 0\.48 M cells · forces written 1 hour ago \(.+\)$/))
+      .toHaveTextContent(`(${formatDateTime(doc.updated)})`);
     expect(screen.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/app/results");
     expect(screen.getByRole("link", { name: "Compare…" })).toHaveAttribute("href", "/app/compare?a=car");
     expect(screen.queryByRole("link", { name: "Its run" })).toBeNull();    // a case you made, with no run listed

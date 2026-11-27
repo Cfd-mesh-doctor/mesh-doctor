@@ -102,7 +102,7 @@ export function Repairs() {
         <div className="text-xs text-muted-foreground wrap-anywhere">
           {/* A finished run names its case; one under way says its last step and when it was. */}
           {r.source ? caseName(r.source) : (step ?? "Starting")}
-          {!r.source && updated && <>{" "}<span className="whitespace-nowrap">· {formatRelative(updated)}</span></>}
+          {!r.source && updated && <>{" "}<span className="whitespace-nowrap">· <When iso={updated} /></span></>}
         </div>
       ),
       // A run with no verdict that a job is making says what the job is doing (running, failed, cancelled), rather
