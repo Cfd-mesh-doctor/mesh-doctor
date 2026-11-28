@@ -5,6 +5,7 @@
 // the tour) left the Cases screen's retry, with the engine down, without one: "Missing queryFn". skipToken stays only
 // for what is in the query's key (no engine, no name), which every watcher of that key has alike.
 import { QueryClient, keepPreviousData, skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { api } from "./client";
 import { useEngine } from "./context";
 import { asEngineError } from "./errors";
@@ -34,6 +35,24 @@ export const IDLE_POLL_MS = 15_000;
 
 export function jobsPollInterval(data: JobList | undefined): number {
   return data?.items.some((j) => isActive(j.state)) ? ACTIVE_POLL_MS : IDLE_POLL_MS;
+}
+
+/**
+ * When the engine answers again after not answering (its info, asked every 20 s), asks again for whatever failed
+ * meanwhile, so a screen that didn't load picks up by itself instead of waiting for its Try again: a list that asks
+ * again only while it's empty (Cases) stayed on "didn't load" though the top bar said Connected. The layout calls it.
+ */
+export function useAskAgainWhenBack(): void {
+  const { isError, isSuccess, dataUpdatedAt } = useEngineInfo();
+  const client = useQueryClient();
+  const down = useRef(false);
+  useEffect(() => {
+    if (isError) down.current = true;
+    else if (isSuccess && down.current) {
+      down.current = false;
+      void client.refetchQueries({ predicate: (q) => q.state.status === "error" });
+    }
+  }, [isError, isSuccess, dataUpdatedAt, client]);
 }
 
 export function useEngineInfo() {

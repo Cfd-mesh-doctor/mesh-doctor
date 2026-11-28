@@ -9,7 +9,7 @@ import { TOUR_SEEN, TOUR_STEPS, engineTourSteps } from "@/components/shared/tour
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/dialog";
 import { useAppPath, useEngine } from "@/engine/context";
-import { useRepairs } from "@/engine/hooks";
+import { useAskAgainWhenBack, useRepairs } from "@/engine/hooks";
 import { latestFinished } from "@/engine/verdict";
 import { focusOnce } from "@/lib/focusOnce";
 import { REPO_URL } from "@/lib/site";
@@ -102,6 +102,8 @@ function JobEnds() {
 
 export function AppLayout() {
   const { mode } = useEngine();
+  // An engine back after not answering: what failed meanwhile is asked for again, on every screen.
+  useAskAgainWhenBack();
   const to = useAppPath();
   const title = usePageTitle();
   const { pathname } = useLocation();
