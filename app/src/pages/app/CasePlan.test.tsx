@@ -96,7 +96,9 @@ describe("Plan a transient run of a case you made", () => {
     await waitFor(() => expect(posted).toEqual([{ kind: "tplan", params: { name: "mine" } }]));
     expect(await dialog().findByText(/^Waiting to start: OpenFOAM works out each cell's Courant number from this case's result/))
       .toBeInTheDocument();
-    expect(dialog().getByRole("button", { name: "Plan" })).toBeDisabled();
+    // Off while its plan is on its way, saying so under it.
+    expect(dialog().getByRole("button", { name: "Plan" })).toHaveAttribute("aria-disabled", "true");
+    expect(dialog().getByRole("button", { name: "Plan" })).toHaveAccessibleDescription("A plan is on its way: it shows here once made.");
     await user.click(dialog().getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -109,7 +111,7 @@ describe("Plan a transient run of a case you made", () => {
       .toBeInTheDocument();
     expect(dialog().getByText("Planned from its result at time 300, in 12 s. The case has a later result since, at time "
       + "500: Plan again plans from there.")).toBeInTheDocument();
-    expect(dialog().getByRole("button", { name: "Plan again" })).toBeEnabled();
+    expect(dialog().getByRole("button", { name: "Plan again" })).not.toHaveAttribute("aria-disabled");
     expect(dialog().queryByRole("button", { name: /Start a transient run/ })).toBeNull();     // planned only
   });
 });

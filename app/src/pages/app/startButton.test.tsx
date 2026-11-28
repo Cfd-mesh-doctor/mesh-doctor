@@ -67,6 +67,22 @@ describe("a job dialog's start button", () => {
     expect(start()).toHaveAccessibleDescription("Pick a case first.");
   });
 
+  it("outside a form, does what it does when it can, and nothing while it can't", async () => {
+    const user = userEvent.setup();
+    const begin = vi.fn();
+    const { rerender } = render(<StartButton ready={false} why="The demo can't plan." onClick={begin}>Plan</StartButton>);
+    const plan = screen.getByRole("button", { name: "Plan" });
+    expect(plan).toHaveAttribute("type", "button");
+    expect(plan).toHaveAttribute("aria-disabled", "true");
+    expect(plan).toHaveAccessibleDescription("The demo can't plan.");
+    await user.click(plan);
+    expect(begin).not.toHaveBeenCalled();
+    rerender(<StartButton ready why="The demo can't plan." onClick={begin}>Plan</StartButton>);
+    expect(plan).not.toHaveAttribute("aria-disabled");
+    await user.click(plan);
+    expect(begin).toHaveBeenCalledOnce();
+  });
+
   it("says nothing under it while the job it started is on its way", () => {
     render(<Form ready={false} pending why={FIX} submit={vi.fn()} />);
     expect(start()).toHaveAttribute("aria-disabled", "true");

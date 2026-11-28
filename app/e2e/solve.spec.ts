@@ -384,6 +384,20 @@ test("the demo's runs: listed on the Solve screen, each page with its charts, ju
   await expect(page.getByText("The engine has no solve of this case.")).toBeVisible();
 });
 
+test("the demo's plan says why it can't plan: Plan again stays in the Tab order, and Enter on it plans nothing", async ({ page }) => {
+  await page.goto("/demo/solve/ahmed-25-coarse");
+  const again = page.getByRole("button", { name: "Plan again" });
+  await expect(again).toBeDisabled(); // aria-disabled: greyed, but not taken out of the Tab order
+  await expect(again).toHaveAccessibleDescription(
+    "The demo can't plan again: with your own engine paired, this plans from the run's latest result.");
+  await again.focus();
+  await expect(again).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/^(Waiting to start|Planning): /)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0); // and no error from asking the demo for a job
+  await expect(page.getByRole("button", { name: "Start a transient run…" })).toBeEnabled(); // whose dialog says what the demo can't do
+});
+
 test("the Cases screen plans a transient run of a case you made that has a result", async ({ page }) => {
   await mockEngine(page, { results: { motorBike: "300", wing: null }, noJobs: true,
     kinds: ["repair", "case", "solve", "tplan"], tplans: { motorBike: { ...PLAN, case: "motorBike" } } });

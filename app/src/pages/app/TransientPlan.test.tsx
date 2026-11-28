@@ -9,6 +9,7 @@ import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { CaseList, Job, RunDetail, TransientPlan } from "@/engine/types";
 import { renderScreen } from "@/test/render";
+import { WAIT } from "./startWhy";
 import { OLD_ENGINE_TPLAN, TransientPlanCard } from "./TransientPlan";
 
 const RUN: RunDetail = {
@@ -116,7 +117,11 @@ const CASES: CaseList = {
   made: { ahmed: { template: "ahmed-body" }, "ahmed-ddes": { transientOf: "ahmed" } },
 };
 const button = (name: string) => screen.getByRole("button", { name });
-const enabled = (name: string) => waitFor(() => expect(button(name)).toBeEnabled());
+/** Waits for a button to be on: not disabled, nor greyed in the Tab order (aria-disabled) saying why it is off. */
+const enabled = (name: string) => waitFor(() => {
+  expect(button(name)).toBeEnabled();
+  expect(button(name)).not.toHaveAttribute("aria-disabled");
+});
 
 describe("Plan a transient run", () => {
   it("before a plan: says what it does, and plans the run as a tplan job, which it then follows", async () => {
@@ -124,14 +129,21 @@ describe("Plan a transient run", () => {
     const { posted } = show();
     expect(screen.getByRole("heading", { name: "Plan a transient run" })).toBeInTheDocument();
     expect(screen.getByText(/^A steady run that won.t settle \(the judge.s “plateau \/ oscillation”\)/)).toBeInTheDocument();
-    expect(screen.getByText("It reads the result and doesn't solve: about 2 s for half a million cells.")).toBeInTheDocument();
+    // Until the engine says it plans, it waits for its answer, and says so.
+    expect(button("Plan a transient run")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Plan a transient run")).toHaveAccessibleDescription(WAIT);
     await enabled("Plan a transient run");
+    expect(button("Plan a transient run")).toHaveAccessibleDescription("It reads the result and doesn't solve: about 2 s for half a million cells.");
     await user.click(button("Plan a transient run"));
     expect(posted).toEqual([{ kind: "tplan", params: { name: "ahmed" } }]);
     expect(await screen.findByText(/^Waiting to start: OpenFOAM works out each cell's Courant number from this run's/))
       .toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Its job" })).toHaveAttribute("href", `/app/jobs?job=${NEW}`);
-    expect(button("Plan a transient run")).toBeDisabled();
+    // Off while its plan is on its way, saying so; pressed again, it asks for no second plan.
+    expect(button("Plan a transient run")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Plan a transient run")).toHaveAccessibleDescription("A plan is on its way: it shows here once made.");
+    await user.click(button("Plan a transient run"));
+    expect(posted).toHaveLength(1);
   });
 
   it("while it plans: its job, a bar with no end, and no second plan", async () => {
@@ -139,7 +151,8 @@ describe("Plan a transient run", () => {
     expect(await screen.findByText(/^Planning: OpenFOAM works out each cell's Courant number/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Its job" })).toHaveAttribute("href", `/app/jobs?job=${ID}`);
     expect(screen.getByRole("progressbar", { name: "Planning a transient run of ahmed" })).not.toHaveAttribute("aria-valuenow");
-    expect(button("Plan a transient run")).toBeDisabled();
+    expect(button("Plan a transient run")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Plan a transient run")).toHaveAccessibleDescription("A plan is on its way: it shows here once made.");
   });
 
   it("a plan: the time step at each Courant number, what a run would take, and which cells set the pace, where", async () => {
@@ -325,11 +338,17 @@ describe("Plan a transient run", () => {
     expect(await screen.findByText(/^Your engine is older than this page and can't plan a transient run from here yet/))
       .toBeInTheDocument();
     expect(OLD_ENGINE_TPLAN).toContain("`git pull`");
-    expect(button("Plan a transient run")).toBeDisabled();
+    expect(button("Plan a transient run")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Plan a transient run")).toHaveAccessibleDescription("Your engine can't plan yet: update it, as said above.");
     expect(old.asked).not.toContain("/tplans/ahmed");
     old.unmount();
     const demo = show({ kind: "demo" });
     await waitFor(() => expect(demo.asked).toContain("/tplans/ahmed"));
-    expect(button("Plan a transient run")).toBeDisabled();
+    // Greyed, but in the Tab order, saying why; pressed, it asks for nothing.
+    expect(button("Plan a transient run")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Plan a transient run")).toHaveAccessibleDescription("The demo can't plan: with your own engine "
+      + "paired, this reads the run's result and doesn't solve, about 2 s for half a million cells.");
+    await userEvent.click(button("Plan a transient run"));
+    expect(demo.posted).toEqual([]);
   });
 });

@@ -8,9 +8,10 @@
 // one (TransientDialog in SolveDialog.tsx): a new case of the run's mesh, settings and latest result, solved in time;
 // the transient runs made of the run are listed under the plan. The Cases screen plans a case you made that has a
 // result (GET /cases' `results`, API 1.8) the same way, in a dialog (CasePlanDialog): planned only, as a transient run
-// starts from a solved run of a case Mesh Doctor made.
+// starts from a solved run of a case Mesh Doctor made. While Plan can't plan (the demo, an engine from before the
+// plan), it stays in the Tab order and says why beside it, as a dialog's start button does.
 import { Hourglass, RotateCw, Waves } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { TextWithCode } from "@/components/shared/InlineCode";
@@ -24,8 +25,9 @@ import { asEngineError } from "@/engine/errors";
 import { useCases, useEngineInfo, useJobs, useStartJob, useTransientPlan } from "@/engine/hooks";
 import { isActive, type RunDetail, type TransientPlan } from "@/engine/types";
 import { formatInt } from "@/lib/format";
-import { JobDialog } from "./dialogParts";
+import { JobDialog, StartButton } from "./dialogParts";
 import { TransientDialog } from "./SolveDialog";
+import { WAIT } from "./startWhy";
 import {
   cellSetLine, planHeadline, planIteration, planJobOf, planMade, planProcs, planRows, planStale, regionLines, setBy,
 } from "./tplan";
@@ -109,7 +111,22 @@ function usePlanOf(name: string) {
   const failed = !planning && job?.state === "failed" ? job : undefined;
   const cancelled = !planning && !shown && job?.state === "cancelled";
   const begin = () => start.mutate({ kind: "tplan", params: { name } });
-  return { can, old, job, planning, plan, code, shown, failed, cancelled, start, begin };
+  return { can, old, waiting: info.isPending, job, planning, plan, code, shown, failed, cancelled, start, begin };
+}
+
+/** Why Plan (or Plan again) can't plan, in words, or none when it can or the job it asked for is starting: the demo,
+ *  an engine from before the plan (said above it too), the engine's answer still on its way, or a plan being made. */
+function planWhy(p: ReturnType<typeof usePlanOf>, demo: boolean, what: "run" | "case"): string | undefined {
+  if (demo) {
+    return p.shown
+      ? `The demo can't plan again: with your own engine paired, this plans from the ${what}'s latest result.`
+      : `The demo can't plan: with your own engine paired, this reads the ${what}'s result and doesn't solve, about 2 s `
+        + "for half a million cells.";
+  }
+  if (p.old) return "Your engine can't plan yet: update it, as said above.";
+  if (p.waiting) return WAIT;
+  if (p.planning) return "A plan is on its way: it shows here once made.";
+  return undefined;
 }
 
 /** What the plan's job is doing, how it ended, or why there is no plan: a run's card and a case's dialog say it. */
@@ -150,6 +167,10 @@ export function TransientPlanCard({ run }: { run: RunDetail }) {
   const { mode } = useEngine();
   const p = usePlanOf(run.name);
   const { can, old, planning, code, shown, failed, cancelled, start } = p;
+  // Plan can plan; else it says why beside it, in place of what it does.
+  const ready = can && !planning && !start.isPending && mode !== "demo";
+  const why = planWhy(p, mode === "demo", "run");
+  const id = useId();
   const cases = useCases();
   // The transient runs made of this run (GET /cases' `made`: `transientOf`), by name.
   const made = Object.entries(cases.data?.made ?? {}).filter(([, m]) => m.transientOf === run.name).map(([n]) => n).sort();
@@ -195,12 +216,13 @@ export function TransientPlanCard({ run }: { run: RunDetail }) {
             <Waves aria-hidden /> Start a transient run…
           </Button>
         )}
-        <Button size="sm" variant={shown ? "secondary" : "primary"}
-          disabled={!can || planning || start.isPending || mode === "demo"} onClick={p.begin}>
+        <Button size="sm" variant={shown ? "secondary" : "primary"} aria-disabled={!ready || undefined}
+          aria-describedby={id} onClick={() => { if (ready) p.begin(); }}>
           {shown ? <RotateCw aria-hidden /> : <Hourglass aria-hidden />} {shown ? "Plan again" : "Plan a transient run"}
         </Button>
-        <span className="text-muted-foreground">
-          {shown ? "Plans again from the run's latest result." : "It reads the result and doesn't solve: about 2 s for half a million cells."}
+        <span id={id} className="text-muted-foreground">
+          {why ?? (shown ? "Plans again from the run's latest result."
+            : "It reads the result and doesn't solve: about 2 s for half a million cells.")}
         </span>
       </CardFooter>
       {shown && <TransientDialog open={starting} onOpenChange={setStarting} target={{ run, plan: shown }} />}
@@ -250,9 +272,10 @@ export function CasePlanDialog({ name, result, open, onOpenChange }: {
         <DialogClose asChild>
           <Button variant="secondary">Done</Button>
         </DialogClose>
-        <Button disabled={!can || planning || start.isPending || mode === "demo"} onClick={p.begin}>
+        <StartButton ready={can && !planning && !start.isPending && mode !== "demo"} pending={start.isPending}
+          why={planWhy(p, mode === "demo", "case")} onClick={p.begin}>
           {shown ? <RotateCw aria-hidden /> : <Hourglass aria-hidden />} {shown ? "Plan again" : "Plan"}
-        </Button>
+        </StartButton>
       </DialogActions>
     </JobDialog>
   );

@@ -718,7 +718,9 @@ describe("a run's page", () => {
     // Its transient plan, from its 6 processes' result; the demo plans nothing again
     expect(await screen.findByText("At a largest Courant number of 1, which DES and LES need, the time step is 18 µs: "
       + "11,371 steps for 0.21 s of flow (8 body lengths), about 3.8 h on 6 processes.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Plan again/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Plan again/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: /Plan again/ })).toHaveAccessibleDescription("The demo can't plan again: "
+      + "with your own engine paired, this plans from the run's latest result.");
     // Continue… gives the command, as the demo can't start jobs
     await user.click(screen.getByRole("button", { name: "Continue…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Continue ahmed-25-coarse" }));

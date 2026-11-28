@@ -90,16 +90,17 @@ export function JobDialog({ open, onOpenChange, children, wide = false }: {
  * job the engine is running) it was turned off: the Tab skipped it and nothing said why, so someone who can't see it
  * might not find it at all. Now it stays in the Tab order, greyed out (aria-disabled), says `why` under it, tied to it,
  * and, pressed, puts the focus on the first field to fix (startWhy.ts's onStart). Starting, it says so on itself.
+ * Outside a form, `onClick` is what it does when it can; pressed while it can't, it does nothing.
  */
-export function StartButton({ ready, pending, why, children }: {
-  ready: boolean; pending?: boolean; why?: string; children: ReactNode;
+export function StartButton({ ready, pending, why, onClick, children }: {
+  ready: boolean; pending?: boolean; why?: string; onClick?: () => void; children: ReactNode;
 }) {
   const id = useId();
   const said = ready || pending ? undefined : why;
   return (
     <>
-      <Button type="submit" aria-disabled={!ready || undefined} aria-describedby={said ? id : undefined}
-        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
+      <Button type={onClick ? "button" : "submit"} onClick={onClick && (() => { if (ready) onClick(); })}
+        aria-disabled={!ready || undefined} aria-describedby={said ? id : undefined}>
         {children}
       </Button>
       {said && <p id={id} className="basis-full text-right text-[0.8125rem] text-muted-foreground">{said}</p>}
