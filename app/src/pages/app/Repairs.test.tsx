@@ -141,28 +141,38 @@ describe("the Repairs screen before any run", () => {
   });
 });
 
-/** The filter's choices as they read: each one's name, and its count once there is one. */
-const choices = () => within(filter()).getAllByRole("radio").map((r) => r.textContent);
-const CHOICES = ["All", "Improved", "Unchanged", "Worse", "Not finished"];
+/** The filters over the list, where they show: the verdicts' choice and the box for a name. */
+const filters = () => [
+  screen.queryByRole("radiogroup", { name: "Show repair runs" }),
+  screen.queryByRole("searchbox", { name: "Filter repair runs" }),
+];
 
-describe("the Repairs screen's filter", () => {
-  it("counts no runs while the list loads, rather than 0 of each", async () => {
-    ownEngine("slow");
-    expect(await screen.findByRole("radiogroup", { name: "Show repair runs" })).toBeInTheDocument();
-    expect(document.querySelector("[aria-busy]")).not.toBeNull(); // the list's placeholder: it is still loading
-    expect(choices()).toEqual(CHOICES);
+describe("the Repairs screen's filters", () => {
+  it("show once the list has something in it, each choice with its count", async () => {
+    open();
+    expect(await screen.findByRole("link", { name: "pitzdaily-fix" })).toBeInTheDocument();
+    expect(within(filter()).getAllByRole("radio").map((r) => r.textContent))
+      .toEqual(["All6", "Improved1", "Unchanged3", "Worse1", "Not finished1"]);
+    expect(filters().every(Boolean)).toBe(true);
   });
 
-  it("counts none when the list didn't load", async () => {
+  // With nothing to filter they would be controls that do nothing, over the empty list's first step.
+  it("don't show while the list loads", async () => {
+    ownEngine("slow");
+    await waitFor(() => expect(document.querySelector("[aria-busy]")).not.toBeNull()); // the list's placeholder
+    expect(filters()).toEqual([null, null]);
+  });
+
+  it("don't show when the list didn't load", async () => {
     ownEngine(null);
     expect(await screen.findByRole("heading", { name: "The repair runs didn't load" })).toBeInTheDocument();
-    expect(choices()).toEqual(CHOICES);
+    expect(filters()).toEqual([null, null]);
   });
 
-  it("counts a list once it is in, an empty one's 0s too, so a 0 always means none", async () => {
+  it("don't show over an empty list, so its first step comes first", async () => {
     ownEngine([]);
     expect(await screen.findByRole("heading", { name: "No repair runs yet" })).toBeInTheDocument();
-    expect(choices()).toEqual(CHOICES.map((c) => `${c}0`));
+    expect(filters()).toEqual([null, null]);
   });
 });
 

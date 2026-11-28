@@ -167,24 +167,29 @@ export function Cases() {
         />
       )}
       <Card data-tour="cases">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-          {/* The site's search box: "/" puts the cursor in it, as in the Docs and Troubleshooting searches. */}
-          <SearchInput
-            icon={Search}
-            className="w-full max-w-xs"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter cases"
-            aria-label="Filter cases"
-            autoComplete="off"
-            spellCheck={false}
-          />
-          <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
-            <span>{cases.data ? `${shown.length} of ${formatCount(rows.length, "case")}` : ""}</span>
-            {/* What the message at the top is about: the cases are here, but not what was done to them. */}
-            {cases.data && runsFailed && <span> · repair runs didn't load</span>}
-          </span>
-        </div>
+        {/* The filter box and its count, once the list has a case in it, as on Solve and Results: over a list
+            still loading, one that didn't load or an empty one (0 of 0 cases) they could do nothing, and stood
+            over the empty list's first step. */}
+        {rows.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
+            {/* The site's search box: "/" puts the cursor in it, as in the Docs and Troubleshooting searches. */}
+            <SearchInput
+              icon={Search}
+              className="w-full max-w-xs"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter cases"
+              aria-label="Filter cases"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
+              <span>{cases.data ? `${shown.length} of ${formatCount(rows.length, "case")}` : ""}</span>
+              {/* What the message at the top is about: the cases are here, but not what was done to them. */}
+              {cases.data && runsFailed && <span> · repair runs didn't load</span>}
+            </span>
+          </div>
+        )}
         {cases.isPending ? (
           <TableSkeleton rows={5} cols={4} />
         ) : rows.length === 0 && cases.isError ? (

@@ -81,6 +81,9 @@ describe("the Cases screen of your own engine", () => {
   it("with no cases, says where the engine looks and how to point it at another folder", async () => {
     ownEngine([]);
     expect(await screen.findByRole("heading", { name: "No cases found" })).toBeInTheDocument();
+    // No filter box over it, nor 0 of 0 cases: there's nothing to filter, and its first step comes first.
+    expect(screen.queryByRole("searchbox", { name: "Filter cases" })).toBeNull();
+    expect(screen.queryByText(/ of 0 cases$/)).toBeNull();
     expect(screen.getByRole("button", { name: "Copy “MESHDOCTOR_CASES=~/cases meshdoctor serve”" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     // ...and how to get a first case: New case on Solve makes one from a template, or the README's First run sets up
@@ -104,6 +107,7 @@ describe("the Cases screen of your own engine", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("The engine hit an error");
     expect(screen.queryByRole("heading", { name: "No case matches" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "No cases found" })).toBeNull();
+    expect(screen.queryByRole("searchbox", { name: "Filter cases" })).toBeNull(); // nothing for it to filter
   });
 
   it("counts one case as “1 of 1 case”, and none shown of it as “0 of 1 case”", async () => {

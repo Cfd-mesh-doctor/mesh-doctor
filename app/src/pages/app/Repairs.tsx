@@ -75,12 +75,9 @@ export function Repairs() {
   const items = useMemo(() => newestFirst(repairs.data?.items ?? []), [repairs.data]);
   // The runs whose name, or their case's, has what's typed in the filter box.
   const named = items.filter((r) => matches(r.name, caseName(r.source)));
-  // Each filter's count once the list is in: none while it loads or when it didn't load, so a 0 always means none.
-  let counts: Record<RunFilter, number> | null = null;
-  if (repairs.data) {
-    counts = { all: named.length, improved: 0, unchanged: 0, worse: 0, unfinished: 0 };
-    for (const r of named) counts[runGroup(r)]++;
-  }
+  // Each filter's count among the runs the name box keeps (the filters show once the list has a run in it).
+  const counts: Record<RunFilter, number> = { all: named.length, improved: 0, unchanged: 0, worse: 0, unfinished: 0 };
+  for (const r of named) counts[runGroup(r)]++;
   const shown = filter === "all" ? named : named.filter((r) => runGroup(r) === filter);
   // What the filters found, said to a screen reader once the typing in the box stops, in the list's own words.
   useFilterSaid(query, !repairs.data || !items.length ? undefined
@@ -145,33 +142,37 @@ export function Repairs() {
         <ErrorPanel className="mb-6" error={repairs.error} onRetry={() => repairs.refetch()} retrying={repairs.isFetching} />
       )}
       <Card data-tour="repairs">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
-          {/* Like the Jobs screen's: the choices that don't fit a phone's width go on to a second line, and the filter by
-              name on to its own. */}
-          <Segmented
-            label="Show repair runs"
-            wrap
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: <CountLabel text="All" count={counts?.all} /> },
-              { value: "improved", label: <CountLabel text="Improved" count={counts?.improved} /> },
-              { value: "unchanged", label: <CountLabel text="Unchanged" count={counts?.unchanged} /> },
-              { value: "worse", label: <CountLabel text="Worse" count={counts?.worse} /> },
-              { value: "unfinished", label: <CountLabel text="Not finished" count={counts?.unfinished} /> },
-            ]}
-          />
-          <SearchInput
-            icon={Search}
-            className="w-full sm:ml-auto sm:w-56"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter repair runs"
-            aria-label="Filter repair runs"
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </div>
+        {/* The filters, once the list has a run in it, as on Solve and Results: over a list still loading, one
+            that didn't load or an empty one they could do nothing, and stood over the empty list's first step. */}
+        {items.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
+            {/* Like the Jobs screen's: the choices that don't fit a phone's width go on to a second line, and the
+                filter by name on to its own. */}
+            <Segmented
+              label="Show repair runs"
+              wrap
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: <CountLabel text="All" count={counts.all} /> },
+                { value: "improved", label: <CountLabel text="Improved" count={counts.improved} /> },
+                { value: "unchanged", label: <CountLabel text="Unchanged" count={counts.unchanged} /> },
+                { value: "worse", label: <CountLabel text="Worse" count={counts.worse} /> },
+                { value: "unfinished", label: <CountLabel text="Not finished" count={counts.unfinished} /> },
+              ]}
+            />
+            <SearchInput
+              icon={Search}
+              className="w-full sm:ml-auto sm:w-56"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter repair runs"
+              aria-label="Filter repair runs"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+        )}
         {repairs.isPending ? (
           <TableSkeleton rows={5} cols={4} />
         ) : !items.length ? (

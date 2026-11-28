@@ -195,6 +195,20 @@ test("before your first repair, your own app's tour rings Where to start on the 
   await expect(spot).toContainText("1 of 6 done");
 });
 
+test("before your first repair or job, Repairs and Jobs lead with their first steps, with no filters over them", async ({ page }) => {
+  await mockEngine(page, { noJobs: true, repairs: [] });
+  await page.goto(pairingLink());
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
+  for (const [path, empty] of [["repairs", "No repair runs yet"], ["jobs", "No jobs yet"]] as const) {
+    await page.goto(`/app/${path}`);
+    await expect(page.getByRole("heading", { name: empty })).toBeVisible();
+    // Nothing to filter: no choices with 0 beside each, no box to type a name in.
+    await expect(page.getByRole("radiogroup")).toHaveCount(0);
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
+  }
+});
+
 test("on a laptop's screen, the tour's box stands clear of Where to start's command", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await mockEngine(page, { noJobs: true });

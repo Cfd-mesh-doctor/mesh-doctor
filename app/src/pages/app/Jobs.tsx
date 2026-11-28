@@ -314,14 +314,11 @@ export function Jobs() {
   const items = useMemo(() => jobs.data?.items ?? [], [jobs.data]);
   // The jobs whose name has what's typed in the filter box.
   const listed = items.filter((j) => named(j.name));
-  // Each filter's count once the list is in: none while it loads or when it didn't load, so a 0 always means none.
-  let counts: Record<Filter, number> | null = null;
-  if (jobs.data) {
-    counts = { all: listed.length, active: 0, done: 0, failed: 0, cancelled: 0 };
-    for (const j of listed) {
-      if (isActive(j.state)) counts.active++;
-      else counts[j.state as Exclude<Filter, "all" | "active">]++;
-    }
+  // Each filter's count among the jobs the name box keeps (the filters show once the list has a job in it).
+  const counts: Record<Filter, number> = { all: listed.length, active: 0, done: 0, failed: 0, cancelled: 0 };
+  for (const j of listed) {
+    if (isActive(j.state)) counts.active++;
+    else counts[j.state as Exclude<Filter, "all" | "active">]++;
   }
   const shown = listed.filter((j) => matches(filter, j.state));
   // What the filters found, said to a screen reader once the typing in the box stops, in the list's own words.
@@ -363,34 +360,38 @@ export function Jobs() {
       />
       {jobs.isError && <ErrorPanel className="mb-6" error={jobs.error} onRetry={() => jobs.refetch()} retrying={jobs.isFetching} />}
       <Card data-tour="jobs">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
-          {/* Its five choices and their counts need 356 px, more than a phone up to 414 px wide has: the ones that
-              don't fit go on to a second line, rather than Cancelled being cut at the edge; the filter by name goes on
-              to its own. */}
-          <Segmented
-            label="Show jobs"
-            wrap
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: <CountLabel text="All" count={counts?.all} /> },
-              { value: "active", label: <CountLabel text="Active" count={counts?.active} /> },
-              { value: "done", label: <CountLabel text="Done" count={counts?.done} /> },
-              { value: "failed", label: <CountLabel text="Failed" count={counts?.failed} /> },
-              { value: "cancelled", label: <CountLabel text="Cancelled" count={counts?.cancelled} /> },
-            ]}
-          />
-          <SearchInput
-            icon={Search}
-            className="w-full sm:ml-auto sm:w-56"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter jobs"
-            aria-label="Filter jobs"
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </div>
+        {/* The filters, once the list has a job in it, as on Solve and Results: over a list still loading, one
+            that didn't load or an empty one they could do nothing, and stood over the empty list's first step. */}
+        {items.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
+            {/* Its five choices and their counts need 356 px, more than a phone up to 414 px wide has: the ones
+                that don't fit go on to a second line, rather than Cancelled being cut at the edge; the filter by name
+                goes on to its own. */}
+            <Segmented
+              label="Show jobs"
+              wrap
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: <CountLabel text="All" count={counts.all} /> },
+                { value: "active", label: <CountLabel text="Active" count={counts.active} /> },
+                { value: "done", label: <CountLabel text="Done" count={counts.done} /> },
+                { value: "failed", label: <CountLabel text="Failed" count={counts.failed} /> },
+                { value: "cancelled", label: <CountLabel text="Cancelled" count={counts.cancelled} /> },
+              ]}
+            />
+            <SearchInput
+              icon={Search}
+              className="w-full sm:ml-auto sm:w-56"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter jobs"
+              aria-label="Filter jobs"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </div>
+        )}
         {jobs.isPending ? (
           <TableSkeleton rows={5} cols={4} />
         ) : !items.length ? (

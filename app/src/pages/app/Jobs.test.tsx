@@ -335,28 +335,38 @@ function ownEngine(jobs: unknown[] | null | "slow" = []) {
   return renderScreen(<Jobs />, { path: "/app/jobs", transport });
 }
 
-/** The filter's choices as they read: each one's name, and its count once there is one. */
-const choices = () => within(filter()).getAllByRole("radio").map((r) => r.textContent);
-const CHOICES = ["All", "Active", "Done", "Failed", "Cancelled"];
+/** The filters over the list, where they show: the states' choice and the box for a name. */
+const filters = () => [
+  screen.queryByRole("radiogroup", { name: "Show jobs" }),
+  screen.queryByRole("searchbox", { name: "Filter jobs" }),
+];
 
-describe("the Jobs screen's filter", () => {
-  it("counts no jobs while the list loads, rather than 0 of each", async () => {
-    ownEngine("slow");
-    expect(await screen.findByRole("radiogroup", { name: "Show jobs" })).toBeInTheDocument();
-    expect(document.querySelector("[aria-busy]")).not.toBeNull(); // the list's placeholder: it is still loading
-    expect(choices()).toEqual(CHOICES);
+describe("the Jobs screen's filters", () => {
+  it("show once the list has something in it, each choice with its count", async () => {
+    open(path);
+    expect(await screen.findAllByRole("button", { name: "ahmed25-medium-fix" })).toHaveLength(2);
+    expect(within(filter()).getAllByRole("radio").map((r) => r.textContent))
+      .toEqual(["All8", "Active1", "Done6", "Failed0", "Cancelled1"]);
+    expect(filters().every(Boolean)).toBe(true);
   });
 
-  it("counts none when the list didn't load", async () => {
+  // With nothing to filter they would be controls that do nothing, over the empty list's first step.
+  it("don't show while the list loads", async () => {
+    ownEngine("slow");
+    await waitFor(() => expect(document.querySelector("[aria-busy]")).not.toBeNull()); // the list's placeholder
+    expect(filters()).toEqual([null, null]);
+  });
+
+  it("don't show when the list didn't load", async () => {
     ownEngine(null);
     expect(await screen.findByRole("heading", { name: "The jobs didn't load" })).toBeInTheDocument();
-    expect(choices()).toEqual(CHOICES);
+    expect(filters()).toEqual([null, null]);
   });
 
-  it("counts a list once it is in, an empty one's 0s too, so a 0 always means none", async () => {
+  it("don't show over an empty list, so its first step comes first", async () => {
     ownEngine();
     expect(await screen.findByRole("heading", { name: "No jobs yet" })).toBeInTheDocument();
-    expect(choices()).toEqual(CHOICES.map((c) => `${c}0`));
+    expect(filters()).toEqual([null, null]);
   });
 });
 
