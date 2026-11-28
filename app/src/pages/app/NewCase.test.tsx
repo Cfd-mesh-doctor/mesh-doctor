@@ -94,7 +94,7 @@ function ownEngine({ jobs = [], templates = true, refuse, disk }: {
 const dialog = () => within(screen.getByRole("dialog"));
 const nameBox = () => dialog().getByRole("textbox", { name: "Name of the new case" });
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: "New case" }));
+  await user.click(screen.getByRole("button", { name: "New case…" }));
   await dialog().findByRole("combobox", { name: "Template" });
 }
 
@@ -169,7 +169,7 @@ describe("New case on the Solve screen", () => {
   it("tells an engine older than templates to update", async () => {
     const user = userEvent.setup();
     ownEngine({ templates: false });
-    await user.click(screen.getByRole("button", { name: "New case" }));
+    await user.click(screen.getByRole("button", { name: "New case…" }));
     expect(await dialog().findByText((_, el) => el?.tagName === "P" && el.textContent === OLD_ENGINE_CASES.replace(/`/g, "")))
       .toBeInTheDocument();
     expect(dialog().getByText("git pull").tagName).toBe("CODE");

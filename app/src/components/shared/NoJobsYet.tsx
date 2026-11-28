@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useAppPath, useEngineDashboard } from "@/engine/context";
 
 /**
- * No job has been started yet. Repairs start from a case's Repair button (Cases) or New repair (Repairs), A/B tests
+ * No job has been started yet. Repairs start from a case's Repair… button (Cases) or Start a repair… (Repairs), A/B tests
  * from a finished repair (Start an A/B test on the A/B tests screen, or the repair's report), new cases and solves
  * from Solve (and a run's page), transient plans from a solved run (its page, or Cases for a case you made) and
  * pictures from Pictures; buttons go to Cases and Solve. The engine's own dashboard starts repairs and A/B tests too,

@@ -76,7 +76,7 @@ function EngineCard() {
           <Link to="/connect"><PlugZap /> Pair again</Link>
         </Button>
         <Button ref={forgetButton} variant="danger-ghost" size="sm" className="sm:ml-auto" onClick={() => setConfirm(true)}>
-          <Unplug /> Forget this engine
+          <Unplug /> Forget this engine…
         </Button>
       </CardFooter>
       <Dialog open={confirm} onOpenChange={setConfirm}>

@@ -32,14 +32,14 @@ describe("the Jobs screen on a phone", () => {
     const running = within(cards().find((c) => c.textContent?.includes("Running"))!);
     expect(running.getByText("A/B test")).toBeInTheDocument();
     expect(running.getByText("Solving on the repaired mesh")).toBeInTheDocument();
-    const ask = running.getByRole("button", { name: "Cancel" });
+    const ask = running.getByRole("button", { name: "Cancel…" });
     await userEvent.click(ask);
     const confirm = await screen.findByRole("dialog", { name: "Cancel ahmed25-medium-fix?" });
     await userEvent.click(within(confirm).getByRole("button", { name: "Keep running" }));
     await waitFor(() => expect(ask).toHaveFocus());
     // A finished job has no button of its own: its card opens its details, as a row does.
     const done = cards().find((c) => c.textContent?.includes("pitzdaily-fix"))!;
-    expect(within(done).queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(within(done).queryByRole("button", { name: "Cancel…" })).toBeNull();
     await userEvent.click(done);
     expect(await screen.findByRole("dialog", { name: "pitzdaily-fix" })).toBeInTheDocument();
   });
@@ -156,7 +156,7 @@ describe("the Jobs screen", () => {
     open(path);
     await screen.findAllByRole("button", { name: "ahmed25-medium-fix" });
     const running = rows().find((r) => r.textContent?.includes("Running"))!;
-    const ask = within(running).getByRole("button", { name: "Cancel" });
+    const ask = within(running).getByRole("button", { name: "Cancel…" });
     await userEvent.click(ask);
     const confirm = await screen.findByRole("dialog", { name: "Cancel ahmed25-medium-fix?" });
     await userEvent.click(within(confirm).getByRole("button", { name: "Keep running" }));
@@ -168,12 +168,12 @@ describe("the Jobs screen", () => {
     await screen.findAllByRole("button", { name: "ahmed25-medium-fix" });
     const running = rows().find((r) => r.textContent?.includes("Running"))!;
     const name = within(running).getByRole("button", { name: "ahmed25-medium-fix" });
-    await userEvent.click(within(running).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(within(running).getByRole("button", { name: "Cancel…" }));
     const confirm = await screen.findByRole("dialog", { name: "Cancel ahmed25-medium-fix?" });
     await userEvent.click(within(confirm).getByRole("button", { name: /Cancel job/ }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(name).toHaveFocus());
-    expect(within(running).queryByRole("button", { name: "Cancel" })).toBeNull(); // the button that asked has gone
+    expect(within(running).queryByRole("button", { name: "Cancel…" })).toBeNull(); // the button that asked has gone
   });
 
   it("heads the jobs' times Duration, not Took, as a running job's time is so far", async () => {
@@ -207,7 +207,7 @@ describe("the Jobs screen", () => {
     open(path);
     const follow = await screen.findByRole("link", { name: "Follow the A/B test of ahmed25-medium-fix" });
     expect(follow).toHaveAttribute("href", "/demo/abtests/ahmed25-medium-fix");
-    expect(follow.parentElement).toContainElement(screen.getByRole("button", { name: "Cancel" })); // the running test's row still cancels it
+    expect(follow.parentElement).toContainElement(screen.getByRole("button", { name: "Cancel…" })); // the running test's row still cancels it
     expect(screen.getByRole("link", { name: "Open the A/B test of ahmed25-coarse-fix" })).toHaveAttribute("href", "/demo/abtests/ahmed25-coarse-fix");
     // The repairs of the same names have their reports, as before.
     expect(screen.getByRole("link", { name: "Report of ahmed25-coarse-fix" })).toHaveAttribute("href", "/demo/repairs/ahmed25-coarse-fix/report");

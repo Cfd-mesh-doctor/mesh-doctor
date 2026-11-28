@@ -283,11 +283,11 @@ export function Cases() {
                                 <button
                                   type="button"
                                   onClick={() => setRepairing(r.name)}
-                                  aria-label={`Repair ${r.name}`}
+                                  aria-label={`Repair ${r.name}…`}
                                   className={ROW_BUTTON}
                                 >
                                   <Wrench className="size-3.5 shrink-0" aria-hidden />
-                                  Repair
+                                  Repair…
                                 </button>
                                 <CopyRepairCommand command={r.command} />
                               </>
@@ -296,11 +296,11 @@ export function Cases() {
                               <button
                                 type="button"
                                 onClick={() => setPlanning({ name: r.name, result: r.result! })}
-                                aria-label={`Plan a transient run of ${r.name}`}
+                                aria-label={`Plan a transient run of ${r.name}…`}
                                 className={ROW_BUTTON}
                               >
                                 <Hourglass className="size-3.5 shrink-0" aria-hidden />
-                                Plan a transient run
+                                Plan a transient run…
                               </button>
                             )}
                           </div>

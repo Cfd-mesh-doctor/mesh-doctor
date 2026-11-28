@@ -254,7 +254,7 @@ test("the demo shows recorded jobs, and cancelling asks first", async ({ page })
   const running = page.getByRole("row", { name: "ahmed25-medium-fix A/B test" });
   await expect(running).toContainText("Running");
   await expect(running).toContainText("Solving on the repaired mesh"); // the step in words, as on the test's page
-  await running.getByRole("button", { name: "Cancel" }).click();
+  await running.getByRole("button", { name: "Cancel…" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Cancel ahmed25-medium-fix?");
   await dialog.getByRole("button", { name: "Cancel job" }).click();
@@ -346,8 +346,8 @@ test("once something has run, the Overview's Start a repair card (pointing to ea
   await expect(dashboard).toHaveAttribute("href", `${ENGINE}/meshdoctor`);
   await expect(dashboard).toHaveAttribute("target", "_blank");
   await expect(main.getByRole("button", { name: "Copy “meshdoctor full <case> <name>”" })).toBeVisible();
-  // ...after the app's own New repair, which opens the repair dialog.
-  await main.getByRole("button", { name: "New repair" }).click();
+  // ...after the app's own Start a repair, which opens the repair dialog.
+  await main.getByRole("button", { name: "Start a repair…" }).click();
   await expect(page.getByRole("dialog", { name: "Start a repair" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -378,7 +378,7 @@ test("the Cases screen gives each case its own repair command to copy, naming th
   // Wait for the Cases screen itself (it loads on demand), or the Overview's own links could answer for it. Each case
   // starts its repair from its Repair button now, rather than from the engine's dashboard.
   await expect(main.getByRole("heading", { name: "Cases", level: 1 })).toBeVisible();
-  await expect(main.getByRole("button", { name: "Repair wing" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Repair wing…" })).toBeVisible();
   await expect(main.getByRole("link", { name: "the engine's dashboard" })).toHaveCount(0);
   // wing-fix is taken: a repair named so would replace it.
   const wing = main.getByRole("button", { name: "Copy repair command: meshdoctor full wing wing-fix-2" });
@@ -439,7 +439,7 @@ test("Solve's New case makes a case from a template: a free name, the memory it 
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   await page.goto("/app/solve");
-  await page.getByRole("button", { name: "New case", exact: true }).click();
+  await page.getByRole("button", { name: "New case…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New case" });
   await expect(dialog.getByRole("combobox", { name: "Template" })).toHaveValue("ahmed-body");
   const name = dialog.getByRole("textbox", { name: "Name of the new case" });
@@ -473,7 +473,7 @@ test("an engine older than templates is told to update when New case opens", asy
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   await page.goto("/app/solve");
-  await page.getByRole("button", { name: "New case", exact: true }).click();
+  await page.getByRole("button", { name: "New case…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New case" });
   await expect(dialog.getByText(/^Your engine is older than this page and can't make cases from templates yet/)).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Make case" })).toHaveCount(0);
@@ -579,7 +579,7 @@ test("live jobs can be cancelled on a real (mocked) engine", async ({ page }) =>
   await page.goto("/app/jobs");
   const row = page.getByRole("row", { name: /wing-fix/ });
   await expect(row).toContainText("62 %");
-  await row.getByRole("button", { name: "Cancel" }).click();
+  await row.getByRole("button", { name: "Cancel…" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel job" }).click();
   await expect(row).toContainText("Cancelled");
   // The row's Cancel button has gone with the cancel: the focus is on the job's name, not lost to the page.
@@ -592,7 +592,7 @@ test("Settings: keeping the engine hands the focus back to Forget this engine", 
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   await page.goto("/app/settings");
-  const forget = page.getByRole("button", { name: "Forget this engine" });
+  const forget = page.getByRole("button", { name: "Forget this engine…" });
   await forget.focus();
   await page.keyboard.press("Enter");
   const ask = page.getByRole("dialog", { name: "Forget this engine?" });

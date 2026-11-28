@@ -86,7 +86,7 @@ function WhereToStart({ cases, jobs, made, canMake }: {
   // The repair dialog, which offers that same case first, and the New case dialog.
   const [starting, setStarting] = useState(false);
   const [making, setMaking] = useState(false);
-  const start = <Button size="sm" onClick={() => setStarting(true)}><Wrench aria-hidden /> Start a repair</Button>;
+  const start = <Button size="sm" onClick={() => setStarting(true)}><Wrench aria-hidden /> Start a repair…</Button>;
   const aCase: Step = cases.length
     ? {
         title: "Make a case",
@@ -108,7 +108,7 @@ function WhereToStart({ cases, jobs, made, canMake }: {
         ? {
             title: "Make a case",
             state: "next",
-            action: <Button size="sm" onClick={() => setMaking(true)}><FolderPlus aria-hidden /> New case</Button>,
+            action: <Button size="sm" onClick={() => setMaking(true)}><FolderPlus aria-hidden /> New case…</Button>,
             text: (
               <>
                 None yet. New case makes one from a template, such as the Ahmed body, and meshes it on the
@@ -600,13 +600,13 @@ export function Overview() {
                 lists that first offer it have gone, and where the command for a terminal stays. */}
             <CardTitle>Start a repair</CardTitle>
             <CardDescription>
-              Pick one of your cases with New repair: the engine repairs a copy of it, so the case itself is never
+              Pick one of your cases: the engine repairs a copy of it, so the case itself is never
               changed, and the run shows under Repair runs once the copy is made. Or start one from <DashboardLink />,
               or with this command in a WSL or Linux terminal {blanks(".")} {ownCommands}
             </CardDescription>
           </div>
           <div className="flex flex-col items-start gap-2 sm:w-80">
-            <Button size="sm" onClick={() => setStarting(true)}><Wrench aria-hidden /> New repair</Button>
+            <Button size="sm" onClick={() => setStarting(true)}><Wrench aria-hidden /> Start a repair…</Button>
             <CopyCommand command={REPAIR_COMMAND} className="w-full" />
           </div>
         </Card>

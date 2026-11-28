@@ -244,7 +244,7 @@ describe("the Overview before anything has run", () => {
     expect(screen.getAllByRole("button", { name: COPY_REPAIR })).toHaveLength(1);
     // The app's own way first. The demo has no engine of its own: the card names the dashboard without linking it.
     expect(screen.getByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").startsWith(
-      "Pick one of your cases with New repair: the engine repairs a copy of it, so the case itself is never changed, and "
+      "Pick one of your cases: the engine repairs a copy of it, so the case itself is never changed, and "
       + "the run shows under Repair runs once the copy is made. Or start one from the engine's dashboard, or with this "
       + `command in a WSL or Linux terminal ${BLANKS}.`)))
       .toBeInTheDocument();
@@ -277,8 +277,8 @@ describe("the Overview once something has run", () => {
     // ...and points to each case's own command, on the Cases screen.
     expect(within(card).getByRole("link", { name: "Cases screen" })).toHaveAttribute("href", "/app/cases");
     expect(card).toHaveTextContent(/On the Cases screen, each case has its own, with the names filled in\.$/);
-    // ...and starts one here: New repair opens the repair dialog.
-    await userEvent.click(screen.getByRole("button", { name: "New repair" }));
+    // ...and starts one here: Start a repair opens the repair dialog.
+    await userEvent.click(screen.getByRole("button", { name: "Start a repair…" }));
     expect(within(screen.getByRole("dialog")).getByRole("heading", { name: "Start a repair" })).toBeInTheDocument();
     // With a run, the tile counts the verdicts, even when none is in yet.
     expect(screen.getByText("0 improved, none worse")).toBeInTheDocument();
@@ -342,7 +342,7 @@ describe("the Overview's Where to start", () => {
     expect(aCase).toHaveTextContent("None yet. New case makes one from a template, such as the Ahmed body, and meshes it "
       + "on the engine's computer. For cases of your own, the Cases screen says how to point the engine at their folder.");
     expect(screen.queryByRole("button", { name: /^Copy the 5 lines/ })).toBeNull(); // New case, rather than the set-up
-    await userEvent.click(within(aCase).getByRole("button", { name: "New case" }));
+    await userEvent.click(within(aCase).getByRole("button", { name: "New case…" }));
     expect(await screen.findByRole("dialog", { name: "New case" })).toBeInTheDocument();
     unmount();
     // While its job waits or runs, the step says so, with no button to make another.
@@ -393,7 +393,7 @@ describe("the Overview's Where to start", () => {
     // The command is on the page once: the empty list of runs doesn't give it again.
     expect(screen.getAllByRole("button", { name: /^Copy “meshdoctor full/ })).toHaveLength(1);
     // Start a repair opens the repair dialog, on that same case.
-    await userEvent.click(within(repair).getByRole("button", { name: "Start a repair" }));
+    await userEvent.click(within(repair).getByRole("button", { name: "Start a repair…" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Start a repair" })).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "Case" })).toHaveValue("motorBike");

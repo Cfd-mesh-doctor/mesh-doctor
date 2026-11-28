@@ -196,7 +196,7 @@ describe("the Cases screen of your own engine", () => {
     ownEngine(["wing"]);
     expect(await screen.findByText(/To repair one, press Repair under its name and follow the job on the Jobs screen, or copy/))
       .toHaveTextContent(/copy its repair command and run it in a WSL or Linux terminal\. The run shows up here when it finishes\.$/);
-    expect(await screen.findByRole("button", { name: "Repair wing" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Repair wing…" })).toBeInTheDocument();
   });
 });
 

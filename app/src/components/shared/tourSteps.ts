@@ -41,7 +41,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
   {
     title: "Repairs: every repair run",
-    text: "Repairs lists every repair run, newest first, with its verdict: whether the repair made the mesh better. Each finished run opens its report, and New repair starts another, always on a copy of the case.",
+    text: "Repairs lists every repair run, newest first, with its verdict: whether the repair made the mesh better. Each finished run opens its report, and Start a repair, at the top, starts another, always on a copy of the case.",
     page: "/repairs",
     spot: "repairs",
   },

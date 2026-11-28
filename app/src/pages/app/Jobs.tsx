@@ -259,7 +259,7 @@ function DetailsDialog({ job, jobs, onClose, onCancel, nameOf }: {
             <DialogActions>
               {isActive(job.state) && (
                 <Button variant="danger-ghost" onClick={() => onCancel(job)}>
-                  <OctagonX /> Cancel job
+                  <OctagonX /> Cancel job…
                 </Button>
               )}
               <Button ref={close} variant="secondary" onClick={onClose}>Close</Button>
@@ -435,7 +435,7 @@ export function Jobs() {
                     <Button variant="danger-ghost" size="sm" onClick={(e) => {
                       e.stopPropagation();
                       setCancelId(j.id);
-                    }}>Cancel</Button>
+                    }}>Cancel…</Button>
                   </div>
                 )}
               </li>
@@ -455,7 +455,9 @@ export function Jobs() {
                 <TH className="hidden xl:table-cell">Started</TH>
                 {/* Not "Took": a running job's time is how long it has run so far. */}
                 <TH className="hidden md:table-cell">Duration</TH>
-                <TH className="text-right"><span className="sr-only">Actions</span></TH>
+                {/* Half the left padding: the buttons have their own, and the room a Cancel… takes beside a job's
+                    name at 1024 px came from it. */}
+                <TH className="pl-2 text-right"><span className="sr-only">Actions</span></TH>
               </TR>
             </THead>
             <TBody>
@@ -486,14 +488,14 @@ export function Jobs() {
                     {j.started ? <When iso={j.started} /> : "–"}
                   </TD>
                   <TD className="hidden text-[0.8125rem] whitespace-nowrap tabular-nums md:table-cell">{duration(j)}</TD>
-                  <TD className="text-right" onClick={(e) => e.stopPropagation()}>
+                  <TD className="pl-2 text-right" onClick={(e) => e.stopPropagation()}>
                     {isActive(j.state) ? (
                       // A running A/B test or solve can be followed on its own page too. Its two buttons sit one
                       // above the other: side by side (even at 1280 px), they took the room a job's name needs for
                       // its line.
                       <div className="flex flex-col items-end gap-1">
                         <RunLink job={j} />
-                        <Button variant="danger-ghost" size="sm" onClick={() => setCancelId(j.id)}>Cancel</Button>
+                        <Button variant="danger-ghost" size="sm" onClick={() => setCancelId(j.id)}>Cancel…</Button>
                       </div>
                     ) : runPath(j) ? (
                       // A finished repair offers its report, an A/B job its test's page, a solve or a plan its

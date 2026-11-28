@@ -67,7 +67,7 @@ function AbNextCard({ run, command, job, onStart }: {
               settings, and compares how they converge. Start it here, or run this in a WSL or Linux terminal: its result
               shows up in this report.
             </p>
-            <Button size="sm" className="mt-3" onClick={onStart}><FlaskConical aria-hidden />Start an A/B test</Button>
+            <Button size="sm" className="mt-3" onClick={onStart}><FlaskConical aria-hidden />Start an A/B test…</Button>
             {command && <CopyCommand command={command} className="mt-3" />}
           </>
         )}

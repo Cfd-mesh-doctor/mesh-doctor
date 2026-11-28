@@ -61,7 +61,7 @@ test("an active job's details open on Close: Enter twice opens and closes them, 
 
 test("dismissing the cancel confirmation hands the focus back to the row's Cancel button", async ({ page }) => {
   await page.goto("/demo/jobs?show=active");
-  const ask = page.getByRole("button", { name: "Cancel", exact: true });
+  const ask = page.getByRole("button", { name: "Cancel…", exact: true });
   await ask.focus();
   await page.keyboard.press("Enter");
   const confirm = page.getByRole("dialog", { name: "Cancel ahmed25-medium-fix?" });
@@ -150,7 +150,7 @@ test("a running A/B job's row follows the test on its own page, and the page's j
 
 test("a job's end is said to a screen reader, as its badge alone changes: the demo's A/B test, cancelled", async ({ page }) => {
   await page.goto("/demo/jobs?show=active");
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Cancel…", exact: true }).click();
   await page.getByRole("dialog", { name: "Cancel ahmed25-medium-fix?" }).getByRole("button", { name: /Cancel job/ }).click();
   await expect(page.getByRole("heading", { name: "No job is running or waiting" })).toBeVisible();
   // the page's polite live region (lib/announce.ts), out of sight: said once the jobs list shows the end

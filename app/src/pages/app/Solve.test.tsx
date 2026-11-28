@@ -217,7 +217,7 @@ describe("the Solve screen's other parts", () => {
     renderScreen(<Solve />, { path: "/demo/solve", transport: demoTransport(undefined, 0) });
     const inOrder = [
       screen.getByRole("button", { name: "Solve a case you made…" }),
-      screen.getByRole("button", { name: "New case" }),
+      screen.getByRole("button", { name: "New case…" }),
       screen.getByRole("heading", { name: "Ready to solve?" }),
       screen.getByRole("heading", { name: "Runs" }),
       screen.getByRole("heading", { name: "Verify install" }),
@@ -225,7 +225,7 @@ describe("the Solve screen's other parts", () => {
     inOrder.slice(1).forEach((el, i) => {
       expect(inOrder[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
-    expect(screen.getByRole("button", { name: "New case" })).toHaveAttribute("data-tour", "new-case"); // the tour's ring
+    expect(screen.getByRole("button", { name: "New case…" })).toHaveAttribute("data-tour", "new-case"); // the tour's ring
     expect(screen.queryByRole("heading", { name: "Coming next on this screen" })).toBeNull();
     // The demo's runs: the recorded solves of the two cases it made from the Ahmed body template, the newest first,
     // each a link to its page.
@@ -248,7 +248,7 @@ describe("the Solve screen's other parts", () => {
     expect(runs.getByText("meshdoctor new").tagName).toBe("CODE");
     expect(runs.getByText("meshdoctor solve <case>").tagName).toBe("CODE");
     expect(screen.queryByRole("dialog")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "New case" }));
+    await user.click(screen.getByRole("button", { name: "New case…" }));
     expect(await screen.findByRole("dialog", { name: "New case" })).toBeInTheDocument();
   });
 

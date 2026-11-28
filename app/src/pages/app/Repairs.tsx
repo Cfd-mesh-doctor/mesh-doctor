@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Every repair run in the engine's workspace, newest first: its case, size, limits and verdict, its report once it
-// has finished, and the job of a run the engine is making; New repair starts one (StartRepair.tsx). The filter lives
+// has finished, and the job of a run the engine is making; Start a repair… starts one (StartRepair.tsx). The filter lives
 // in the address (?show=worse), so a reload or a link keeps it, and counts each choice's runs once the list is in;
 // so does the filter by name beside it (?q=), which the counts follow.
 import { FolderOpen, Search, Wrench } from "lucide-react";
@@ -40,7 +40,7 @@ function NoRunsYet({ onStart }: { onStart: () => void }) {
       title="No repair runs yet"
       action={(
         <div className="flex flex-wrap justify-center gap-2">
-          <Button size="sm" onClick={onStart}><Wrench aria-hidden /> Start a repair</Button>
+          <Button size="sm" onClick={onStart}><Wrench aria-hidden /> Start a repair…</Button>
           <Button variant="secondary" size="sm" asChild>
             <Link to={to("/cases")}><FolderOpen aria-hidden /> Go to your cases</Link>
           </Button>
@@ -123,7 +123,7 @@ export function Repairs() {
         description="Every repair run, newest first, with its verdict: checkMesh before the repair and after it."
         more={
           <>
-            A repair works on a copy of a case, so the case itself is never changed. Start one with New repair, or
+            A repair works on a copy of a case, so the case itself is never changed. Start one here, or
             from its case on the <Link to={to("/cases")} className={LINK}>Cases screen</Link>.
           </>
         }
@@ -134,7 +134,10 @@ export function Repairs() {
                 Updated {formatRelative(new Date(repairs.dataUpdatedAt).toISOString())}
               </span>
             )}
-            <Button size="sm" onClick={() => setStarting(true)}><Wrench aria-hidden /> New repair</Button>
+            {/* Once the list has a run, or didn't load: an empty list has the same button as its first step. */}
+            {(items.length > 0 || repairs.isError) && (
+              <Button size="sm" onClick={() => setStarting(true)}><Wrench aria-hidden /> Start a repair…</Button>
+            )}
           </>
         }
       />

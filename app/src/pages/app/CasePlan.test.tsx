@@ -70,20 +70,20 @@ const dialog = () => within(screen.getByRole("dialog"));
 describe("Plan a transient run of a case you made", () => {
   it("is offered under a case you made with a result: not one without, one Mesh Doctor made, or by an older engine", async () => {
     const view = show();
-    expect(await screen.findByRole("button", { name: "Plan a transient run of mine" })).toHaveTextContent("Plan a transient run");
-    expect(screen.queryByRole("button", { name: "Plan a transient run of fresh" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Plan a transient run of ahmed" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Plan a transient run of mine…" })).toHaveTextContent("Plan a transient run…");
+    expect(screen.queryByRole("button", { name: "Plan a transient run of fresh…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Plan a transient run of ahmed…" })).toBeNull();
     view.unmount();
 
     show({ cases: { items: CASES.items, cells: CASES.cells, made: CASES.made } });       // an engine before API 1.8
-    expect(await screen.findByRole("button", { name: "Repair mine" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Repair mine…" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Plan a transient run of / })).toBeNull();
   });
 
   it("plans it with a tplan job, as a run's page does, and says where a transient run of it starts", async () => {
     const user = userEvent.setup();
     const { posted } = show();
-    await user.click(await screen.findByRole("button", { name: "Plan a transient run of mine" }));
+    await user.click(await screen.findByRole("button", { name: "Plan a transient run of mine…" }));
     expect(dialog().getByRole("heading", { name: "Plan a transient run of mine" })).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "From its result at time 300: the time step a transient run would need at each largest Courant number");
@@ -106,7 +106,7 @@ describe("Plan a transient run of a case you made", () => {
   it("shows the plan made before, and says when the case has a later result", async () => {
     const user = userEvent.setup();
     show({ cases: { ...CASES, results: { ...CASES.results, mine: "500" } }, plan: PLAN });
-    await user.click(await screen.findByRole("button", { name: "Plan a transient run of mine" }));
+    await user.click(await screen.findByRole("button", { name: "Plan a transient run of mine…" }));
     expect(await dialog().findByRole("table", { name: "The time step and time of a transient run at each largest Courant number" }))
       .toBeInTheDocument();
     expect(dialog().getByText("Planned from its result at time 300, in 12 s. The case has a later result since, at time "

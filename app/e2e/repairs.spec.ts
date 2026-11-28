@@ -8,7 +8,7 @@ async function repairDialog(page: Page, kase: string) {
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   await page.goto("/app/cases");
-  await page.getByRole("button", { name: `Repair ${kase}` }).click();
+  await page.getByRole("button", { name: `Repair ${kase}…` }).click();
   return page.getByRole("dialog", { name: `Repair ${kase}` });
 }
 
@@ -44,7 +44,7 @@ test("the Overview's Repair runs card leads to every run", async ({ page }) => {
 
 test("a case's Repair button opens the repair dialog, which in the demo gives the command instead of starting it", async ({ page }) => {
   await page.goto("/demo/cases");
-  await page.getByRole("button", { name: "Repair pitzDaily" }).click();
+  await page.getByRole("button", { name: "Repair pitzDaily…" }).click();
   const dialog = page.getByRole("dialog", { name: "Repair pitzDaily" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("combobox", { name: "Case" })).toHaveValue("pitzDaily");
@@ -55,12 +55,12 @@ test("a case's Repair button opens the repair dialog, which in the demo gives th
   await expect(dialog.getByRole("button", { name: "Start repair" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "Repair pitzDaily" })).toBeFocused(); // back where it was opened
+  await expect(page.getByRole("button", { name: "Repair pitzDaily…" })).toBeFocused(); // back where it was opened
 });
 
-test("New repair on the Repairs screen opens the dialog with a case to pick", async ({ page }) => {
+test("Start a repair… on the Repairs screen opens the dialog with a case to pick", async ({ page }) => {
   await page.goto("/demo/repairs");
-  await page.getByRole("button", { name: "New repair" }).click();
+  await page.getByRole("button", { name: "Start a repair…" }).click();
   const dialog = page.getByRole("dialog", { name: "Start a repair" });
   await dialog.getByRole("combobox", { name: "Case" }).selectOption("ahmed-35-medium");
   await expect(dialog.getByRole("textbox", { name: "Name of the new run" })).toHaveValue("ahmed-35-medium-fix");

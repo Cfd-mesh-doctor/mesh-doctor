@@ -157,7 +157,7 @@ describe("Jobs", () => {
   it("cancels only after confirming", async () => {
     renderScreen(<Jobs />, { transport: demoTransport(data(), 0) });
     const row = (await screen.findByText("ahmed25-fine-strict")).closest("tr") as HTMLElement;
-    await userEvent.click(within(row).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(within(row).getByRole("button", { name: "Cancel…" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Cancel ahmed25-fine-strict?")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: /cancel job/i }));

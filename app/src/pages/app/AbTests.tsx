@@ -40,7 +40,7 @@ function NoTestsYet({ canStart, onStart }: { canStart: boolean; onStart: () => v
       action={(
         <div className="flex flex-wrap justify-center gap-2">
           {canStart && (
-            <Button size="sm" onClick={onStart}><FlaskConical aria-hidden /> Start an A/B test</Button>
+            <Button size="sm" onClick={onStart}><FlaskConical aria-hidden /> Start an A/B test…</Button>
           )}
           <Button variant="secondary" size="sm" asChild>
             <Link to={to("/repairs")}><Wrench aria-hidden /> Go to your repairs</Link>
@@ -113,7 +113,7 @@ export function AbTests() {
               </span>
             )}
             {canStart && (rows.length > 0 || list.isError) && (
-              <Button onClick={() => setStarting(true)}><FlaskConical aria-hidden /> Start an A/B test</Button>
+              <Button onClick={() => setStarting(true)}><FlaskConical aria-hidden /> Start an A/B test…</Button>
             )}
           </div>
         )}

@@ -250,7 +250,7 @@ function NewCaseButton() {
   return (
     <>
       <Button size="sm" data-tour="new-case" onClick={() => setOpen(true)}>
-        <FolderPlus aria-hidden /> New case
+        <FolderPlus aria-hidden /> New case…
       </Button>
       <NewCaseDialog open={open} onOpenChange={setOpen} />
     </>
@@ -344,7 +344,7 @@ function RunItem({ row, cells, templates, onSolve }: {
         )}
       </div>
       {row.shown === "unsolved" && (
-        <Button size="sm" variant="secondary" className="relative" onClick={onSolve} aria-label={`Solve ${row.name}`}>
+        <Button size="sm" variant="secondary" className="relative" onClick={onSolve} aria-label={`Solve ${row.name}…`}>
           <Play aria-hidden /> Solve…
         </Button>
       )}

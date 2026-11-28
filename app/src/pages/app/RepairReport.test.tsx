@@ -94,7 +94,7 @@ describe("a repair's report on your own engine", () => {
     expect(screen.getByText(/Start it here, or run this in a WSL or Linux terminal: its result shows up in this report\.$/)).toBeInTheDocument();
     // The source case by its folder's name, which the engine finds in the cases folder, then the run.
     expect(screen.getByRole("button", { name: "Copy “meshdoctor ab ahmed-35-medium ahmed35-medium-fix”" })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Start an A/B test" }));
+    await user.click(screen.getByRole("button", { name: "Start an A/B test…" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByRole("heading", { name: "Start an A/B test of ahmed35-medium-fix" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("combobox", { name: "Repair run" })).toBeNull(); // this run's, no other
@@ -106,7 +106,7 @@ describe("a repair's report on your own engine", () => {
     expect(await screen.findByText("Being tested")).toBeInTheDocument();
     expect(screen.getByText("Its A/B test is running: the result shows up in this report once both runs have ended.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Follow the A/B test" })).toHaveAttribute("href", "/app/abtests/ahmed25-medium-fix");
-    expect(screen.queryByRole("button", { name: "Start an A/B test" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start an A/B test…" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Copy “meshdoctor ab / })).toBeNull();
   });
 
@@ -116,6 +116,6 @@ describe("a repair's report on your own engine", () => {
     expect(screen.getByText("Did it help the solver?")).toBeInTheDocument();
     expect(screen.queryByText("Not tested yet")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Copy “meshdoctor ab / })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Start an A/B test" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start an A/B test…" })).toBeNull();
   });
 });

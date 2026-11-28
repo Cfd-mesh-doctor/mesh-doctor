@@ -276,7 +276,7 @@ export function AbTest() {
         </Button>
       )}
       {longer && (
-        <Button onClick={() => setExtending(true)}><FastForward />Run longer</Button>
+        <Button onClick={() => setExtending(true)}><FastForward />Run longer…</Button>
       )}
       {longer && <ExtendAbTestDialog open={extending} onOpenChange={setExtending} test={longer} />}
     </div>

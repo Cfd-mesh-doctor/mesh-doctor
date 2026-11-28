@@ -41,7 +41,7 @@ test("the demo's running A/B test shows its step, its progress and its first run
   // Cancelling its job on the Jobs screen shows here as cancelled (in the same visit: the demo forgets it on a reload).
   await page.getByRole("link", { name: "Job details" }).click();
   await expect(page).toHaveURL(/\/demo\/jobs\?job=/);
-  await page.getByRole("dialog").getByRole("button", { name: "Cancel job" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel job…" }).click();
   await page.getByRole("dialog", { name: "Cancel ahmed25-medium-fix?" }).getByRole("button", { name: "Cancel job" }).click();
   await expect(page.getByRole("dialog", { name: "Cancel ahmed25-medium-fix?" })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -54,7 +54,7 @@ test("the demo's running A/B test shows its step, its progress and its first run
 
 test("Start an A/B test opens its dialog, which in the demo gives the command instead of starting it", async ({ page }) => {
   await page.goto("/demo/abtests");
-  const opener = page.getByRole("button", { name: "Start an A/B test" });
+  const opener = page.getByRole("button", { name: "Start an A/B test…" });
   await opener.click();
   const dialog = page.getByRole("dialog", { name: "Start an A/B test" });
   await expect(dialog.getByRole("combobox", { name: "Repair run" })).toHaveValue("ahmed25-fine-fix"); // the first with no test
@@ -73,7 +73,7 @@ test("Start an A/B test opens its dialog, which in the demo gives the command in
 
 test("a finished test's Run longer continues its second run: in the demo, with the command", async ({ page }) => {
   await page.goto("/demo/abtests/ahmed25-coarse-fix");
-  await page.getByRole("button", { name: "Run longer" }).click();
+  await page.getByRole("button", { name: "Run longer…" }).click();
   const dialog = page.getByRole("dialog", { name: "Run ahmed25-coarse-fix longer" });
   const target = dialog.getByRole("textbox", { name: "Continue to iteration" });
   await expect(target).toHaveValue("400");
@@ -136,7 +136,7 @@ test("on your own engine, Start A/B test starts the job, whose test's page and J
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   await page.getByRole("complementary").getByRole("link", { name: "A/B tests" }).click();
   await expect(page.getByRole("heading", { name: "No A/B tests yet" })).toBeVisible();
-  await page.getByRole("button", { name: "Start an A/B test" }).click();
+  await page.getByRole("button", { name: "Start an A/B test…" }).click();
   const dialog = page.getByRole("dialog", { name: "Start an A/B test" });
   await expect(dialog.getByRole("combobox", { name: "Repair run" })).toHaveValue("wing-fix");
   // 2 M cells, 200 iterations a run on the laptop's 4 cores.

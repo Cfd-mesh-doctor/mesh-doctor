@@ -106,7 +106,7 @@ describe("starting a repair from the Cases screen", () => {
   it("names the run, says what the limits do and that it fits, then starts the job and opens it on Jobs", async () => {
     const user = userEvent.setup();
     const { posted, router } = ownEngine({ runs: [run("wing-fix", "/cases/wing")] });
-    await user.click(await screen.findByRole("button", { name: "Repair wing" }));
+    await user.click(await screen.findByRole("button", { name: "Repair wing…" }));
     expect(within(dialog()).getByRole("heading", { name: "Repair wing" })).toBeInTheDocument();
     expect(within(dialog()).getByRole("combobox", { name: "Case" })).toHaveValue("wing");
     expect(within(dialog()).getByText("12,225 cells")).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe("starting a repair from the Cases screen", () => {
   it("won't start a run with a name that's taken or that the engine refuses, and says why", async () => {
     const user = userEvent.setup();
     const { posted } = ownEngine({ runs: [run("wing-fix", "/cases/wing")] });
-    await user.click(await screen.findByRole("button", { name: "Repair wing" }));
+    await user.click(await screen.findByRole("button", { name: "Repair wing…" }));
     const box = within(dialog()).getByRole("textbox", { name: "Name of the new run" });
     await user.clear(box);
     await user.type(box, "wing-fix");
@@ -144,7 +144,7 @@ describe("starting a repair from the Cases screen", () => {
   it("waits while another job runs, as the engine runs one big job at a time", async () => {
     const user = userEvent.setup();
     ownEngine({ jobs: [job("cyl-fix", "running")] });
-    await user.click(await screen.findByRole("button", { name: "Repair wing" }));
+    await user.click(await screen.findByRole("button", { name: "Repair wing…" }));
     expect(await within(dialog()).findByText(/Repair cyl-fix is running\. The engine runs one big job at a time/)).toBeInTheDocument();
     expect(startButton()).toHaveAttribute("aria-disabled", "true");
   });
@@ -153,7 +153,7 @@ describe("starting a repair from the Cases screen", () => {
     const user = userEvent.setup();
     const why = "not enough memory: repair of 12,225 cells needs about 0.5 GB; 0.2 GB free. Close other programs.";
     ownEngine({ refuse: new EngineError("not-enough-memory", why, 409) });
-    await user.click(await screen.findByRole("button", { name: "Repair wing" }));
+    await user.click(await screen.findByRole("button", { name: "Repair wing…" }));
     await user.click(startButton());
     expect(await within(dialog()).findByText("Not enough free memory")).toBeInTheDocument();
     expect(within(dialog()).getByRole("alert")).toHaveTextContent("It needs about 0.5 GB, and 0.2 GB is free.");
@@ -164,8 +164,8 @@ describe("starting a repair from the Cases screen", () => {
 describe("starting a repair from the Repairs screen", () => {
   it("offers the first case the engine can repair, and says when one can't be repaired from here", async () => {
     const user = userEvent.setup();
-    ownEngine({ screen: <Repairs /> });
-    await user.click(await screen.findByRole("button", { name: "New repair" }));
+    ownEngine({ screen: <Repairs />, runs: [run("cyl-fix", "/cases/cyl")] });
+    await user.click(await screen.findByRole("button", { name: "Start a repair…" })); // the header's, over the list
     expect(within(dialog()).getByRole("heading", { name: "Start a repair" })).toBeInTheDocument();
     const pick = within(dialog()).getByRole("combobox", { name: "Case" });
     expect(pick).toHaveValue("wing");
@@ -177,10 +177,12 @@ describe("starting a repair from the Repairs screen", () => {
     expect(within(dialog()).getByRole("textbox", { name: "Name of the new run" })).toHaveValue("wing-fix");
   });
 
-  it("starts one from the empty list too", async () => {
+  it("starts one from the empty list too, from its first step: the header's button shows once a run does", async () => {
     const user = userEvent.setup();
     ownEngine({ screen: <Repairs /> });
-    await user.click(await screen.findByRole("button", { name: "Start a repair" }));
+    expect(await screen.findByText("No repair runs yet")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Start a repair…" })).toHaveLength(1); // not the header's too
+    await user.click(screen.getByRole("button", { name: "Start a repair…" }));
     expect(within(dialog()).getByRole("heading", { name: "Start a repair" })).toBeInTheDocument();
   });
 });
@@ -189,7 +191,7 @@ describe("the demo's repair dialog", () => {
   it("says the demo can't start jobs and gives the command that does the same, with the limits picked", async () => {
     const user = userEvent.setup();
     renderScreen(<Cases />, { path: "/demo/cases", transport: demoTransport(undefined, 0) });
-    await user.click(await screen.findByRole("button", { name: "Repair pitzDaily" }));
+    await user.click(await screen.findByRole("button", { name: "Repair pitzDaily…" }));
     expect(dialog()).toHaveTextContent("The demo can't start jobs.");
     expect(dialog()).toHaveTextContent("Needs about 0.5 GB of memory; the demo engine's computer has");
     expect(within(dialog()).getByText("meshdoctor full pitzDaily pitzDaily-fix")).toBeInTheDocument();
@@ -206,7 +208,7 @@ describe("the repair dialog's disk check", () => {
   it("says what the copy and its repair take on the disk of the engine's workspace, for the case picked", async () => {
     const user = userEvent.setup();
     const { asked } = ownEngine({ disk: { needMb: 212, freeMb: 402_339 } });
-    await user.click(await screen.findByRole("button", { name: "Repair wing" }));
+    await user.click(await screen.findByRole("button", { name: "Repair wing…" }));
     await waitFor(() => expect(dialog()).toHaveTextContent(
       "The copy and its repair need about 212 MB of disk space; the disk the engine's workspace is on has 393 GB free."));
     expect(asked).toContain("/disk/repair?source=wing");
@@ -219,7 +221,7 @@ describe("the repair dialog's disk check", () => {
   it("warns when that and what the engine keeps free are more than the disk has, and leaves the refusal to the engine", async () => {
     const user = userEvent.setup();
     ownEngine({ disk: { needMb: 212, freeMb: 1200 } });
-    await user.click(await screen.findByRole("button", { name: "Repair wing" }));
+    await user.click(await screen.findByRole("button", { name: "Repair wing…" }));
     await waitFor(() => expect(dialog()).toHaveTextContent("The copy and its repair need about 212 MB of disk space, more than "
       + "the disk the engine's workspace is on can give: it has 1.2 GB free, and the engine keeps 1.0 GB of that for "
       + "everything else. Delete runs or results you no longer need: the engine refuses a repair that won't fit."));
@@ -229,7 +231,7 @@ describe("the repair dialog's disk check", () => {
   it("says nothing of it for an engine before API 1.12, which doesn't check a repair's disk", async () => {
     const user = userEvent.setup();
     ownEngine();
-    await user.click(await screen.findByRole("button", { name: "Repair wing" }));
+    await user.click(await screen.findByRole("button", { name: "Repair wing…" }));
     await waitFor(() => expect(dialog()).toHaveTextContent("Needs about"));
     expect(dialog()).not.toHaveTextContent("of disk space");
   });

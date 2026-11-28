@@ -210,13 +210,13 @@ describe("the Solve screen's runs", () => {
     expect(list.queryByRole("link", { name: "c" })).toBeNull();
     expect(list.getByRole("progressbar", { name: "Progress of the solve of a" })).toHaveAttribute("aria-valuenow", "60");
     expect(list.getAllByRole("button")).toHaveLength(1);
-    expect(list.getByRole("button", { name: "Solve c" })).toBeInTheDocument();
+    expect(list.getByRole("button", { name: "Solve c…" })).toBeInTheDocument();
   });
 
   it("solves a case with Solve…, on the processes picked, and opens its page", async () => {
     const user = userEvent.setup();
     const { posted, router } = solvePage({ made: { c: { template: "ahmed-body" } } });
-    await user.click(await screen.findByRole("button", { name: "Solve c" }));
+    await user.click(await screen.findByRole("button", { name: "Solve c…" }));
     expect(dialog().getByRole("heading", { name: "Solve c" })).toBeInTheDocument();
     expect(dialog().getByRole("textbox", { name: "Solve to iteration" })).toHaveValue("2000");
     const procs = dialog().getByRole("combobox", { name: "Processes" });
@@ -237,7 +237,7 @@ describe("the Solve screen's runs", () => {
   it("won't start a solve while another job runs, and says why", async () => {
     const user = userEvent.setup();
     solvePage({ made: { c: { template: "ahmed-body" } }, jobs: [job("wing-fix", "running", "repair")] });
-    await user.click(await screen.findByRole("button", { name: "Solve c" }));
+    await user.click(await screen.findByRole("button", { name: "Solve c…" }));
     expect(await dialog().findByText(/Repair wing-fix is running\. The engine runs one big job at a time/)).toBeInTheDocument();
     expect(dialog().getByRole("button", { name: "Solve" })).toHaveAttribute("aria-disabled", "true");
   });
@@ -245,7 +245,7 @@ describe("the Solve screen's runs", () => {
   it("gives the command in the demo, which can't start jobs", async () => {
     const user = userEvent.setup();
     solvePage({ made: { c: { template: "ahmed-body" } }, kind: "demo" });
-    await user.click(await screen.findByRole("button", { name: "Solve c" }));
+    await user.click(await screen.findByRole("button", { name: "Solve c…" }));
     expect(await dialog().findByRole("button", { name: "Copy “meshdoctor solve c --to 2000 --np 4”" })).toBeInTheDocument();
     expect(dialog().queryByRole("button", { name: "Solve" })).toBeNull();
     expect(dialog().getByText(/^The demo can't start jobs\. With your own engine paired, Solve runs this/)).toBeInTheDocument();

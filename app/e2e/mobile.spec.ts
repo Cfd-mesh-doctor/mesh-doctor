@@ -373,7 +373,7 @@ test("on a phone Settings' buttons line up on the left when they wrap; on a wide
   for (const width of [320, 412, 800]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/app/settings");
-    const footer = page.getByRole("button", { name: "Forget this engine" }).locator("..");
+    const footer = page.getByRole("button", { name: "Forget this engine…" }).locator("..");
     const { left, right, buttons } = await footer.evaluate((f) => {
       const cs = getComputedStyle(f);
       const r = f.getBoundingClientRect();
@@ -386,7 +386,7 @@ test("on a phone Settings' buttons line up on the left when they wrap; on a wide
         }),
       };
     });
-    expect(buttons.map((b) => b.name)).toEqual(["Test connection", "Pair again", "Forget this engine"]);
+    expect(buttons.map((b) => b.name)).toEqual(["Test connection", "Pair again", "Forget this engine…"]);
     const lines = new Set(buttons.map((b) => Math.round(b.middle)));
     if (width < 640) {
       expect(lines.size, `${width} px: the buttons wrap`).toBeGreaterThan(1);
@@ -435,7 +435,7 @@ test("on a small phone, jobs show progress under the name and every filter shows
   await expect(running.getByText("Solving on the repaired mesh").filter({ visible: true })).toHaveCount(1);
   for (const width of [360, 320]) {
     await page.setViewportSize({ width, height: 800 });
-    const cancel = await running.getByRole("button", { name: "Cancel" }).boundingBox();
+    const cancel = await running.getByRole("button", { name: "Cancel…" }).boundingBox();
     const card = await running.boundingBox();
     expect(cancel && card && cancel.x + cancel.width <= card.x + card.width, `Cancel inside its card at ${width} px`).toBe(true);
   }
@@ -480,7 +480,7 @@ test("on a small phone the New case dialog fits the screen, with its command in 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.emulateMedia({ reducedMotion: "reduce" }); // no pop-in while measuring
   await page.goto("/demo/solve");
-  await page.getByRole("button", { name: "New case", exact: true }).click();
+  await page.getByRole("button", { name: "New case…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New case" });
   await expect(dialog.getByRole("textbox", { name: "Name of the new case" })).toHaveValue("ahmed-medium");
   const box = (await dialog.boundingBox())!;

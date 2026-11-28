@@ -27,7 +27,7 @@ test("the Solve screen lists the cases Mesh Doctor made with their solves, and s
   // the template it was made from, by the label the engine gives it (GET /templates)
   await expect(runs.getByRole("listitem").last()).toContainText("Made from the Wheel and front wing template");
 
-  await runs.getByRole("button", { name: "Solve wheel-wing" }).click();
+  await runs.getByRole("button", { name: "Solve wheel-wing…" }).click();
   const dialog = page.getByRole("dialog", { name: "Solve wheel-wing" });
   await expect(dialog.getByLabel("Solve to iteration")).toHaveValue("2000");
   await expect(dialog.getByLabel("Processes")).toHaveValue("4");
@@ -403,7 +403,7 @@ test("the Cases screen plans a transient run of a case you made that has a resul
     kinds: ["repair", "case", "solve", "tplan"], tplans: { motorBike: { ...PLAN, case: "motorBike" } } });
   await pair(page);
   await page.goto("/app/cases");
-  await page.getByRole("button", { name: "Plan a transient run of motorBike" }).click();
+  await page.getByRole("button", { name: "Plan a transient run of motorBike…" }).click();
   const dialog = page.getByRole("dialog", { name: "Plan a transient run of motorBike" });
   await expect(dialog.getByText(/^From its result at time 300: the time step a transient run would need/)).toBeVisible();
   await expect(dialog.getByRole("table", { name: /^The time step and time of a transient run/ })).toBeVisible();
@@ -412,9 +412,9 @@ test("the Cases screen plans a transient run of a case you made that has a resul
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
   // A case with no result yet has none to plan from.
-  await expect(page.getByRole("button", { name: "Plan a transient run of wing" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Plan a transient run of wing…" })).toHaveCount(0);
   // A transient run starts from a solved copy: the plan opens Solve a case you made… with this case picked.
-  await page.getByRole("button", { name: "Plan a transient run of motorBike" }).click();
+  await page.getByRole("button", { name: "Plan a transient run of motorBike…" }).click();
   await dialog.getByRole("link", { name: "Solve a case you made…" }).click();
   const copy = page.getByRole("dialog", { name: "Solve a copy of a case you made" });
   await expect(copy.getByLabel("Case")).toHaveValue("motorBike");

@@ -135,7 +135,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
       runs: [run("wing-fix", "/cases/wing"), run("wing-fix-2", "/cases/wing")],
       tests: ["wing-fix"],
     });
-    await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
+    await user.click(await screen.findByRole("button", { name: "Start an A/B test…" }));
     expect(within(dialog()).getByRole("heading", { name: "Start an A/B test" })).toBeInTheDocument();
     expect(pick("Repair run")).toHaveValue("wing-fix-2"); // wing-fix has a test already
     expect(dialog()).toHaveTextContent("case wing · 2 M cells");
@@ -159,7 +159,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
     const user = userEvent.setup();
     const { posted, router } = ownEngine(<AbTests />, "/app/abtests");
     // No test yet: the empty list starts one.
-    await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
+    await user.click(await screen.findByRole("button", { name: "Start an A/B test…" }));
     const second = pick("Second run");
     await within(second).findByRole("option", { name: "Original mesh, SIMPLEC (consistent yes, U 0.9)" });
     await user.selectOptions(second, "simplec");
@@ -176,7 +176,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
   it("won't start with iterations the engine refuses, nor over a test unless Replace is ticked", async () => {
     const user = userEvent.setup();
     const { posted, router } = ownEngine(<AbTests />, "/app/abtests", { tests: ["wing-fix"] });
-    await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
+    await user.click(await screen.findByRole("button", { name: "Start an A/B test…" }));
     expect(dialog()).toHaveTextContent("The engine has an A/B test called wing-fix already. Starting this one replaces it: its results are deleted.");
     expect(startButton()).toHaveAttribute("aria-disabled", "true");
     await user.click(within(dialog()).getByRole("checkbox", { name: "Replace wing-fix" }));
@@ -196,7 +196,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
   it("waits while another job runs, as the engine runs one big job at a time", async () => {
     const user = userEvent.setup();
     ownEngine(<AbTests />, "/app/abtests", { jobs: [job("repair", "cyl-fix", "running")] });
-    await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
+    await user.click(await screen.findByRole("button", { name: "Start an A/B test…" }));
     expect(await within(dialog()).findByText(/Repair cyl-fix is running\. The engine runs one big job at a time/)).toBeInTheDocument();
     expect(startButton()).toHaveAttribute("aria-disabled", "true");
   });
@@ -206,7 +206,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
     ownEngine(<AbTests />, "/app/abtests", {
       refuse: new EngineError("unsupported", "A/B test supports serial (root) meshes only for now", 422),
     });
-    await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
+    await user.click(await screen.findByRole("button", { name: "Start an A/B test…" }));
     await user.click(startButton());
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent("A/B test supports serial (root) meshes only for now");
     expect(startButton()).not.toHaveAttribute("aria-disabled");
@@ -215,7 +215,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
   it("offers the repaired mesh alone when the engine doesn't say which other settings it has", async () => {
     const user = userEvent.setup();
     ownEngine(<AbTests />, "/app/abtests", { variants: false });
-    await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
+    await user.click(await screen.findByRole("button", { name: "Start an A/B test…" }));
     await waitFor(() => expect(pick("Second run")).toHaveAccessibleDescription(
       "Tests the repair: only the mesh differs. The engine didn't say which other solver settings it has."));
     expect(within(pick("Second run")).getAllByRole("option")).toHaveLength(1);
@@ -225,7 +225,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
     ownEngine(<AbTests />, "/app/abtests", { runs: [run("wing-fix", "/cases/wing", null)] });
     expect(await screen.findByRole("heading", { name: "No A/B tests yet" })).toBeInTheDocument();
     expect(screen.getByText(/It starts from a finished repair, so repair a case first; each test shows here while it runs\./)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Start an A/B test" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start an A/B test…" })).toBeNull();
   });
 });
 
@@ -233,7 +233,7 @@ describe("the demo's A/B test dialog", () => {
   it("says the demo can't start jobs and gives the command that does the same, with what was picked", async () => {
     const user = userEvent.setup();
     renderScreen(<AbTests />, { path: "/demo/abtests", transport: demoTransport(undefined, 0) });
-    await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
+    await user.click(await screen.findByRole("button", { name: "Start an A/B test…" }));
     expect(pick("Repair run")).toHaveValue("ahmed25-fine-fix"); // the first with no test
     expect(dialog()).toHaveTextContent("The demo can't start jobs.");
     // 1,565,115 cells, 200 iterations a run on the demo computer's 6 of 8 cores.
@@ -282,7 +282,7 @@ describe("running an A/B test longer", () => {
   it("continues the second run from where it stopped, at the pace it had, and the page follows the job", async () => {
     const user = userEvent.setup();
     const { posted } = ownDemo("ahmed25-coarse-fix", true);
-    await user.click(await screen.findByRole("button", { name: "Run longer" }));
+    await user.click(await screen.findByRole("button", { name: "Run longer…" }));
     expect(within(dialog()).getByRole("heading", { name: "Run ahmed25-coarse-fix longer" })).toBeInTheDocument();
     // 200 iterations a run: as far again, at the 0.39 s an iteration the recorded run took.
     expect(field("Continue to iteration")).toHaveValue("400");
@@ -303,19 +303,19 @@ describe("running an A/B test longer", () => {
     // Its job is waiting: the page says so, and there is nothing to run longer until it has ended.
     expect(await screen.findByRole("link", { name: "Job details" })).toHaveAttribute("href",
       `/app/jobs?job=${encodeURIComponent(job("abextend", "ahmed25-coarse-fix", "queued").id)}`);
-    expect(screen.queryByRole("button", { name: "Run longer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run longer…" })).toBeNull();
   });
 
   it("isn't offered while the test runs", async () => {
     ownDemo("ahmed25-medium-fix");
     expect(await screen.findByText("Running")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Run longer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run longer…" })).toBeNull();
   });
 
   it("in the demo, gives the command that does the same", async () => {
     const user = userEvent.setup();
     renderScreen(<AbTest />, { path: "/demo/abtests/:name", at: "/demo/abtests/ahmed25-coarse-fix", transport: demoTransport(undefined, 0) });
-    await user.click(await screen.findByRole("button", { name: "Run longer" }));
+    await user.click(await screen.findByRole("button", { name: "Run longer…" }));
     expect(dialog()).toHaveTextContent("The demo can't start jobs. With your own engine paired, Continue runs this on your computer");
     expect(within(dialog()).getByText("meshdoctor ab extend ahmed25-coarse-fix 400")).toBeInTheDocument();
     expect(within(dialog()).queryByRole("button", { name: "Continue" })).toBeNull();
@@ -358,7 +358,7 @@ describe("what an A/B test and running it longer take on the disk", () => {
   it("says what the test writes in the engine's workspace, for the run and the settings picked", async () => {
     const user = userEvent.setup();
     const { asked } = ownEngine(<AbTests />, "/app/abtests", { disk: 484 });
-    await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
+    await user.click(await screen.findByRole("button", { name: "Start an A/B test…" }));
     await waitFor(() => expect(dialog()).toHaveTextContent(
       "The test needs about 484 MB of disk space; the disk the engine's workspace is on has 393 GB free."));
     expect(asked).toContain("/disk/abtest?name=wing-fix&iters=200&init=auto");
@@ -376,7 +376,7 @@ describe("what an A/B test and running it longer take on the disk", () => {
   it("says what running it longer writes, for the iteration it continues to", async () => {
     const user = userEvent.setup();
     const { asked } = ownDemo("ahmed25-coarse-fix", true);
-    await user.click(await screen.findByRole("button", { name: "Run longer" }));
+    await user.click(await screen.findByRole("button", { name: "Run longer…" }));
     await waitFor(() => expect(dialog()).toHaveTextContent(
       "The continuation needs about 106 MB of disk space; the disk the engine's workspace is on has 393 GB free."));
     expect(asked).toContain("/disk/abextend?name=ahmed25-coarse-fix&to=400");

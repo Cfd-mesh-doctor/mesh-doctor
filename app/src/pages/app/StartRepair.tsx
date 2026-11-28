@@ -23,7 +23,7 @@ import { PROFILES, caseCells, nameProblem, repairMemory, takenNames } from "./re
 /**
  * The repair dialog, for case `source` or, without one, the first case the engine can repair (a list to pick
  * another from). It is made afresh each time it opens, so nothing typed last time stays; the focus goes back to the
- * button that opened it (a case's Repair, or New repair).
+ * button that opened it (a case's Repair…, or Start a repair…).
  */
 export function StartRepairDialog({ open, onOpenChange, source = null }: {
   open: boolean;
