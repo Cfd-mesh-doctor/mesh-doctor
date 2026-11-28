@@ -3,8 +3,9 @@
 // it, a <select>'s look, the lines that say how things stand, an amount of memory or disk space kept on one line, and
 // the line that says what a job takes on the disk.
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useFocusBack } from "@/lib/useFocusBack";
 import type { DiskJob } from "@/engine/types";
 import { gigabytes } from "@/estimate/estimate";
 import { cn } from "@/lib/utils";
@@ -63,8 +64,8 @@ export function DiskNote({ disk, needs, refuses }: { disk: DiskJob | undefined; 
 
 /**
  * A dialog that starts a job. Its form is a child, made afresh each time it opens, so nothing typed last time
- * stays. Radix gives the focus back only to a Dialog.Trigger: this gives it back to the button that opened the
- * dialog, unless that is gone, as after a start that moved on to another screen.
+ * stays. It gives the focus back to the button that opened it (useFocusBack), unless that is gone, as after a start
+ * that moved on to another screen.
  */
 export function JobDialog({ open, onOpenChange, children, wide = false }: {
   open: boolean;
@@ -73,20 +74,10 @@ export function JobDialog({ open, onOpenChange, children, wide = false }: {
   /** Wider, for a table: a transient plan's. */
   wide?: boolean;
 }) {
-  const opener = useRef<HTMLElement | null>(null);
+  const back = useFocusBack();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className={wide ? "max-w-3xl" : "max-w-lg"}
-        onOpenAutoFocus={() => {
-          const active = document.activeElement;
-          opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
-        }}
-        onCloseAutoFocus={(e) => {
-          e.preventDefault();
-          if (opener.current?.isConnected) opener.current.focus();
-        }}
-      >
+      <DialogContent className={wide ? "max-w-3xl" : "max-w-lg"} {...back}>
         {children}
       </DialogContent>
     </Dialog>

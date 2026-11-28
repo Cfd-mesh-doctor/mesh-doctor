@@ -26,6 +26,7 @@ import { useDeletePictures, useJobs, usePicture, usePictureSet } from "@/engine/
 import { isActive, type Job, type Picture, type PictureSet } from "@/engine/types";
 import { useBlobSrc, useSeen } from "@/lib/blobImage";
 import { formatCount, formatDateTime, formatPercent, formatRelative, toMillis } from "@/lib/format";
+import { useFocusBack } from "@/lib/useFocusBack";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { Section } from "@/pages/report/Section";
@@ -270,9 +271,12 @@ function DeleteDialog({ s, open, onOpenChange }: { s: PictureSet; open: boolean;
   const to = useAppPath();
   const navigate = useNavigate();
   const del = useDeletePictures();
+  // Delete… opens it through state, not as a Dialog.Trigger: the focus goes back to Delete… as it closes (Escape,
+  // Keep them), or on to the Pictures screen's heading once the set is deleted.
+  const back = useFocusBack();
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) del.reset(); onOpenChange(o); }}>
-      <DialogContent>
+      <DialogContent {...back}>
         <DialogTitle>Delete the pictures of {s.case}, {setTitle(s)}?</DialogTitle>
         <DialogDescription>
           This deletes its {formatCount(s.pictures.length, "picture")} and its job&apos;s log from the engine&apos;s

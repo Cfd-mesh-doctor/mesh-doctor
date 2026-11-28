@@ -4,7 +4,7 @@
 // the list alone. The 3D view (three.js) is loaded the first time a cluster is opened.
 import { useQuery } from "@tanstack/react-query";
 import { Box, ChevronLeft, ChevronRight } from "lucide-react";
-import { lazy, Suspense, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { buildShapes, FACE_CLASSES, LOOK, type FaceClass, type PickedFace } from "@/components/three/shapes";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,7 @@ import { Segmented } from "@/components/ui/misc";
 import { asEngineError } from "@/engine/errors";
 import type { ClusterShape } from "@/engine/types";
 import { formatCount, formatInt, formatNumber } from "@/lib/format";
+import { useFocusBack } from "@/lib/useFocusBack";
 import { kindLabel, placeLabel, type ClusterRow, type ClusterTag } from "@/report/clusters";
 
 const ClusterScene = lazy(() => import("@/components/three/ClusterScene"));
@@ -136,23 +137,12 @@ function ClusterDialog({ rows, index, tag, source, onIndex, onClose }: {
   onClose: () => void;
 }) {
   // Opened from a list, not by a dialog trigger, so it gives the focus back to the button that opened it itself.
-  const opener = useRef<HTMLElement | null>(null);
+  const back = useFocusBack();
   const c = rows[index];
   if (!c) return null;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        className="max-w-3xl p-4 sm:p-6"
-        onOpenAutoFocus={() => {
-          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        }}
-        onCloseAutoFocus={(e) => {
-          if (opener.current?.isConnected) {
-            e.preventDefault();
-            opener.current.focus();
-          }
-        }}
-      >
+      <DialogContent className="max-w-3xl p-4 sm:p-6" {...back}>
         <DialogTitle>Cluster #{formatInt(c.id + 1)}, {tag === "before" ? "before the repair" : "after the repair"}</DialogTitle>
         <DialogDescription>{[c.kinds.map(kindLabel).join(", "), details(c)].filter(Boolean).join(". ")}</DialogDescription>
         <ClusterBody key={`${tag}-${c.id}`} row={c} tag={tag} source={source} />

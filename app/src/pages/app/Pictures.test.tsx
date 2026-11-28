@@ -463,10 +463,24 @@ describe("a set of pictures", () => {
     await user.click(within(dialog).getByRole("button", { name: "Keep them" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posted).toEqual([]);
+    expect(screen.getByRole("button", { name: "Delete…" })).toHaveFocus(); // given back, not left on the page
     await user.click(screen.getByRole("button", { name: "Delete…" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/app/pictures"));
     expect(posted).toEqual([{ path: "/pictures/ahmed/2000/delete", body: undefined }]);
+  });
+
+  it("gives the focus back to Delete… when its confirmation closes with Escape, so the next Tab goes on from there", async () => {
+    const user = userEvent.setup();
+    setPage("ahmed", "2000", { sets: [SET] });
+    const ask = await screen.findByRole("button", { name: "Delete…" });
+    ask.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog", { name: "Delete the pictures of ahmed, written time 2000?" })).toBeInTheDocument();
+    expect(ask).not.toHaveFocus(); // the confirmation has it
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(ask).toHaveFocus();
   });
 
   it("says when the engine won't delete it, and keeps the confirmation open", async () => {

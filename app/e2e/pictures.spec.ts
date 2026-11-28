@@ -42,6 +42,22 @@ test("the demo's set: its pictures show, one opens large and saves as a PNG name
   await expect(page.getByRole("button", { name: /^Cross cut 0\.2 m behind the base/ })).toBeFocused();
 });
 
+test("closing Delete…'s confirmation gives the focus back to Delete…, so the next Tab goes on from there", async ({ page }) => {
+  await page.goto("/demo/pictures/ahmed-25-medium/2000");
+  const ask = page.getByRole("button", { name: "Delete…" });
+  await ask.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Delete the pictures of ahmed-25-medium, written time 2000?" });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(ask).toBeFocused();
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: "Keep them" }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(ask).toBeFocused();
+});
+
 test("deleting the demo's set lasts for the visit only", async ({ page }) => {
   await page.goto("/demo/pictures/ahmed-25-medium/2000");
   await page.getByRole("button", { name: "Delete…" }).click();
