@@ -11,6 +11,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ArrowLeft, ArrowLeftRight, Hourglass, RotateCcw, TriangleAlert } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { LineChart, type Band } from "@/components/charts/LineChart";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
@@ -25,6 +26,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useAbtestForces, useComparison, useForceHistory, useResultsList } from "@/engine/hooks";
 import type { CompareAsk, ComparedGroup, ComparedSide, Comparison, ForceHistory } from "@/engine/types";
+import { focusFirstWrong } from "@/lib/firstWrong";
 import { formatInt, formatNumber } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -82,10 +84,14 @@ function PickCard({ ask }: { ask: CompareAsk }) {
   const problem = !a || !b ? "Pick two cases to compare." : a === b ? "Pick two different cases." : null;
   const shown = tried && problem;
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setTried(true);
-    if (problem) return;
+    // Marked at once, so the focus can go to the first field to fix: a screen reader reads it with what's wrong.
+    flushSync(() => setTried(true));
+    if (problem) {
+      focusFirstWrong(e.currentTarget);
+      return;
+    }
     void navigate(to(comparePagePath({ a, b, mesh })));
   }
   const select = (key: "a" | "b", value: string, set: (v: string) => void) => (
@@ -150,9 +156,12 @@ function CompareWindow({ ask, doc }: { ask: CompareAsk; doc: Comparison | undefi
     : "iterations or a transient run's seconds of flow"}. Leave From empty for the later of their judges' starts, and To `
     + "for the shorter run's end.";
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (problem) return;
+    if (problem) {
+      focusFirstWrong(e.currentTarget); // to the field to fix, which says what's wrong
+      return;
+    }
     void navigate(to(comparePagePath({ ...ask, from: f, to: t })));
   }
   const field = (key: "from" | "to", label: string, value: string, set: (v: string) => void, bad: boolean) => (

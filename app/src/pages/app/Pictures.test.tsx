@@ -470,6 +470,19 @@ describe("a set of pictures", () => {
     expect(posted).toEqual([{ path: "/pictures/ahmed/2000/delete", body: undefined }]);
   });
 
+  it("says that a set needs a kind of picture as the last is unticked, tied to the kinds' group", async () => {
+    const user = userEvent.setup();
+    listPage({ runs: [run("wing")] });
+    await user.click((await screen.findAllByRole("button", { name: "Make pictures…" }))[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Make pictures" });
+    const group = await within(dialog).findByRole("group", { name: "What to make" });
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    for (const box of within(group).getAllByRole("checkbox")) if ((box as HTMLInputElement).checked) await user.click(box);
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Pick at least one.");
+    expect(group).toHaveAccessibleDescription("Pick at least one.");
+    expect(within(dialog).getByRole("button", { name: "Make pictures" })).toBeDisabled();
+  });
+
   it("gives the focus back to Delete… when its confirmation closes with Escape, so the next Tab goes on from there", async () => {
     const user = userEvent.setup();
     setPage("ahmed", "2000", { sets: [SET] });

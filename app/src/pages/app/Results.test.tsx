@@ -452,6 +452,7 @@ describe("a case's results", () => {
     expect(screen.getByLabelText("From (iteration)")).toHaveAttribute("aria-invalid", "true");
     await user.click(screen.getByRole("button", { name: "Average" }));
     expect(asked.filter((p) => p.includes("?"))).toEqual([]);
+    expect(screen.getByLabelText("From (iteration)")).toHaveFocus(); // the field to fix, which says what's wrong
   });
 
   it("says why a window can't be averaged, and keeps the window to change", async () => {

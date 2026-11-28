@@ -163,6 +163,17 @@ describe("the Compare screen", () => {
     expect(screen.getByRole("link", { name: "Open its set of ahmed-25-medium" })).toHaveAttribute("href", "/demo/pictures/ahmed-25-medium/2000");
   });
 
+  it("puts the focus on a window's field to fix when Average is pressed with a mistake, and asks for nothing", async () => {
+    const { router } = demo("?a=ahmed-25-coarse&b=ahmed-25-medium");
+    expect(await screen.findByText("Two designs · recorded demo")).toBeVisible();
+    await userEvent.type(screen.getByLabelText("From (iteration)"), "2000");
+    await userEvent.type(screen.getByLabelText("To (iteration)"), "1000");
+    await userEvent.click(screen.getByRole("button", { name: "Average" }));
+    expect(screen.getByLabelText("From (iteration)")).toHaveFocus();
+    expect(screen.getByLabelText("From (iteration)")).toHaveAttribute("aria-invalid", "true");
+    expect(router.state.location.search).toBe("?a=ahmed-25-coarse&b=ahmed-25-medium");
+  });
+
   it("puts the two designs' cells warning first, and says the demo can't average them over another window", async () => {
     const { router } = demo("?a=ahmed-25-coarse&b=ahmed-25-medium");
     expect(await screen.findByText("Two designs · recorded demo")).toBeVisible();
@@ -191,9 +202,14 @@ describe("the Compare screen", () => {
     expect(screen.getByLabelText("Case a")).toHaveValue("wing");
     await userEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(screen.getByText("Pick two cases to compare.")).toBeVisible();
+    // the focus goes to the field to fix, which says what's wrong with it
+    expect(b).toHaveFocus();
+    expect(b).toHaveAttribute("aria-invalid", "true");
+    expect(b).toHaveAccessibleDescription("Pick two cases to compare.");
     await userEvent.selectOptions(b, "wing");
     await userEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(screen.getByText("Pick two different cases.")).toBeVisible();
+    expect(screen.getByLabelText("Case a")).toHaveFocus(); // the first of the two marked
     expect(e.asked.some((p) => p.startsWith("/compare"))).toBe(false);
     await userEvent.selectOptions(b, "wing-v2");
     await userEvent.click(screen.getByLabelText(/A mesh study/));

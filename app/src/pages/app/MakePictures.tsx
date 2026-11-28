@@ -267,7 +267,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
           )}
 
           {plain && (
-            <fieldset className="space-y-2">
+            <fieldset className="space-y-2" aria-describedby={asked.length === 0 ? `${id}-none` : undefined}>
               <legend className="mb-1.5 text-sm font-medium">What to make</legend>
               {KINDS.map((k) => (
                 <label key={k.value} className="flex items-start gap-2 text-[0.8125rem]">
@@ -304,7 +304,9 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
                   </span>
                 </label>
               )}
-              {asked.length === 0 && <p className="text-xs text-danger">Pick at least one.</p>}
+              {/* Said as it shows (an alert, as the pairing link's mistake is), and tied to the group, so moving into
+                  it says it again: the button below can't say why it's off. */}
+              {asked.length === 0 && <p id={`${id}-none`} role="alert" className="text-xs text-danger">Pick at least one.</p>}
             </fieldset>
           )}
 

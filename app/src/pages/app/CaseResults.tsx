@@ -25,6 +25,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCaseResults, useRuns } from "@/engine/hooks";
 import type { CaseResults, ResultForce, ResultsWindow } from "@/engine/types";
+import { focusFirstWrong } from "@/lib/firstWrong";
 import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
@@ -115,9 +116,12 @@ function WindowCard({ id, name, doc, w }: { id: string; name: string; doc: CaseR
   const hint = `The forces after From, up to and with To, in ${doc?.transient ? "seconds of flow" : doc ? "iterations"
     : "iterations or a transient run's seconds of flow"}. Leave From empty for the judge's window, and To for the end.`;
 
-  function submit(e: FormEvent) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (problem) return;
+    if (problem) {
+      focusFirstWrong(e.currentTarget); // to the field to fix, which says what's wrong
+      return;
+    }
     void navigate(to(resultsPagePath(name, { from: f, to: t })));
   }
   const field = (key: "from" | "to", label: string, value: string, set: (v: string) => void, bad: boolean) => (
