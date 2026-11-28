@@ -2,6 +2,7 @@
 // A repair's verdict in words. The engine lists the checkMesh numbers that got better, worse
 // (regressions) or stayed the same; a repair should never make one worse.
 import type { BadgeTone } from "@/components/ui/badge";
+import { inWords, measureWords } from "@/report/measures";
 import type { RepairSummary } from "./types";
 
 export type Verdict = NonNullable<RepairSummary["verdict"]>;
@@ -16,16 +17,25 @@ export function verdictText(v: Verdict | null | undefined): VerdictText | null {
   if (!v) return null;
   const better = v.improved ?? [];
   const worse = v.regressions ?? [];
+  // Which numbers, named as the report's table names them ("max skewness and min volume ratio"), not by their keys.
+  const named = (keys: string[]) => inWords(keys.map(measureWords));
   if (worse.length && better.length) {
     return {
       tone: "warning",
       label: `${better.length} better, ${worse.length} worse`,
-      detail: `Better: ${better.join(", ")}. Worse: ${worse.join(", ")}.`,
+      detail: `Better: ${named(better)}. Worse: ${named(worse)}.`,
     };
   }
-  if (worse.length) return { tone: "danger", label: `Worse ${worse.length}`, detail: `Worse: ${worse.join(", ")}.` };
-  if (better.length) return { tone: "success", label: `Improved ${better.length}`, detail: `Better: ${better.join(", ")}.` };
+  if (worse.length) return { tone: "danger", label: `Worse ${worse.length}`, detail: `Worse: ${named(worse)}.` };
+  if (better.length) return { tone: "success", label: `Improved ${better.length}`, detail: `Better: ${named(better)}.` };
   return { tone: "neutral", label: "Unchanged", detail: "No checkMesh number changed: nothing in this mesh needed this repair." };
+}
+
+/** Which checkMesh numbers a repair made better or worse, in words, for a phone's card, where its badge has no hint:
+ *  none when none changed (its badge says Unchanged) or it has no verdict yet. */
+export function verdictWhy(v: Verdict | null | undefined): string | null {
+  const changed = (v?.improved ?? []).length + (v?.regressions ?? []).length > 0;
+  return changed ? (verdictText(v)?.detail ?? null) : null;
 }
 
 /** Improved at least one number and made none worse. */

@@ -101,9 +101,12 @@ export function JudgeBadge({ verdict, why }: { verdict: string | null | undefine
  * The repair's verdict: how many checkMesh numbers got better or worse. Hover for which ones.
  * `pending` is the last step of a run with no verdict yet (still running, or stopped). `empty` says, in words, that
  * there is neither: without it, that shows as a dash, a table's empty cell.
+ * `plain`: just the badge, for a phone's card. A touch doesn't show a hint, and the card's link covers the card, so
+ * there the hint showed nothing and was a Tab stop for nothing: the card says which numbers changed in words of its
+ * own (verdictWhy).
  */
-export function VerdictBadge({ verdict, pending, empty }: {
-  verdict: Verdict | null | undefined; pending?: string | null; empty?: string;
+export function VerdictBadge({ verdict, pending, empty, plain }: {
+  verdict: Verdict | null | undefined; pending?: string | null; empty?: string; plain?: boolean;
 }) {
   const v =
     verdictText(verdict) ??
@@ -111,11 +114,11 @@ export function VerdictBadge({ verdict, pending, empty }: {
       ? { tone: "neutral" as const, label: "Not finished", detail: `No verdict yet. Last step: ${pending}.` }
       : null);
   if (!v) return empty ? <Badge tone="neutral">{empty}</Badge> : <span className="text-xs text-muted-foreground">–</span>;
+  const badge = <Badge tone={v.tone}>{v.label}</Badge>;
+  if (plain) return badge;
   return (
     <Tip label={v.detail}>
-      <span tabIndex={0} className="rounded-md">
-        <Badge tone={v.tone}>{v.label}</Badge>
-      </span>
+      <span tabIndex={0} className="rounded-md">{badge}</span>
     </Tip>
   );
 }

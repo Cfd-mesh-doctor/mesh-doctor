@@ -5,7 +5,9 @@ import { EngineError, explain } from "./errors";
 import { ACTIVE_POLL_MS, IDLE_POLL_MS, jobsPollInterval } from "./hooks";
 import { browserCantReachLocal } from "./permission";
 import type { Job, JobList, RepairSummary } from "./types";
-import { caseName, improvedCleanly, latestFinished, madeWorse, newestFirst, runStep, runUpdated, verdictText } from "./verdict";
+import {
+  caseName, improvedCleanly, latestFinished, madeWorse, newestFirst, runStep, runUpdated, verdictText, verdictWhy,
+} from "./verdict";
 
 const job = (state: Job["state"]): Job => ({
   schemaVersion: "1.0", id: `20261121-120000-repair-x-${state.slice(0, 4).padEnd(4, "0")}`, kind: "repair",
@@ -23,6 +25,21 @@ describe("verdicts", () => {
     expect(verdictText({ improved: [], regressions: ["c"], unchanged: [] })).toMatchObject({ tone: "danger" });
     expect(verdictText({ improved: [], regressions: [], unchanged: ["nSkew"] })).toMatchObject({ label: "Unchanged" });
     expect(verdictText(null)).toBeNull();
+  });
+
+  it("names the numbers that changed as the report does, not by their keys", () => {
+    expect(verdictText({ improved: ["maxSkewness", "minVolRatio"], regressions: ["maxNonOrtho"], unchanged: [] })?.detail)
+      .toBe("Better: max skewness and min volume ratio. Worse: max non-orthogonality.");
+    expect(verdictText({ improved: ["nConcaveCells", "maxNonOrtho", "minWeight"], regressions: [], unchanged: [] })?.detail)
+      .toBe("Better: concave cells, max non-orthogonality and min face weight.");
+    // A number this app doesn't know yet keeps its key.
+    expect(verdictText({ improved: [], regressions: ["nNewCheck"], unchanged: [] })?.detail).toBe("Worse: nNewCheck.");
+  });
+
+  it("says which numbers changed for a phone's card, and nothing when none did or there's no verdict", () => {
+    expect(verdictWhy({ improved: ["maxSkewness"], regressions: [], unchanged: [] })).toBe("Better: max skewness.");
+    expect(verdictWhy({ improved: [], regressions: [], unchanged: ["nSkew"] })).toBeNull();
+    expect(verdictWhy(null)).toBeNull();
   });
 
   it("counts a repair as clean only with no regression", () => {

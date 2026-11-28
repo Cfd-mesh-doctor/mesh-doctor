@@ -26,7 +26,7 @@ import { useAppPath, useEngine, usePairing } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useEngineInfo, useJobs, usePictureSets, useRepairs, useResultsList, useRuns } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Job, type JobKind } from "@/engine/types";
-import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated } from "@/engine/verdict";
+import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated, verdictWhy } from "@/engine/verdict";
 import { formatCellCount, formatCount } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { usePhone } from "@/lib/usePhone";
@@ -539,6 +539,9 @@ export function Overview() {
                 const job = jobOf(jobItems, r.name);
                 const link = runLink(r, job);
                 const state = shownJobState(r, job);
+                // On a phone, which numbers got better or worse, in words: its badge has no hint there (a touch
+                // doesn't show one, and the Report link covers the card).
+                const why = phone && !state ? verdictWhy(r.verdict) : null;
                 return (
                 <li key={r.name} className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 ${link ? OPENS_ON_PHONE : ""}`}>
                   {/* The whole name and case, wrapping rather than cut off (a long name breaks at its hyphens first).
@@ -559,7 +562,7 @@ export function Overview() {
                   {state ? (
                     <JobStateBadge state={state} />
                   ) : (
-                    <VerdictBadge verdict={r.verdict} pending={runStep(r)} empty="No verdict" />
+                    <VerdictBadge verdict={r.verdict} pending={runStep(r)} empty="No verdict" plain={phone} />
                   )}
                   {/* Its report, or else its job's progress or details. */}
                   {link && (
@@ -568,6 +571,7 @@ export function Overview() {
                       {link.label}
                     </Link>
                   )}
+                  {why && <p className="basis-full text-xs wrap-break-word text-muted-foreground">{why}</p>}
                 </li>
                 );
               })}

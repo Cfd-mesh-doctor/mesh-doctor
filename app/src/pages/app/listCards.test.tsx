@@ -22,6 +22,10 @@ async function cards(name: string): Promise<HTMLElement[]> {
     expect(links, card.textContent ?? "").toHaveLength(1);
     expect(links[0]!.className).toContain("max-sm:after:inset-0");
     expect(card.className).toMatch(/(^|\s)(max-sm:)?relative(\s|$)/);
+    // Anything else in it that takes the focus sits above the link, so a tap reaches it (listCard.ts): under it, a
+    // finger can't, and the Tab stops on something a touch screen never shows.
+    const others = card.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    for (const other of others) expect(other.className, `${other.tagName} ${other.textContent ?? ""}`).toMatch(/(^|\s)relative(\s|$)/);
   }
   return items;
 }
@@ -39,6 +43,12 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     expect(run.getByRole("link")).toHaveAccessibleName("ahmed25-medium-fix");
     expect(run.getByRole("link")).toHaveAttribute("href", "/demo/repairs/ahmed25-medium-fix/report");
     expect(run.getByText("ahmed-25-medium")).toBeInTheDocument(); // its case
+    expect(run.getByText("Unchanged")).toBeInTheDocument();
+    // A run that changed some numbers says which, in words, as its badge's hint does on a wider screen.
+    const mixed = within(runs.find((c) => c.textContent?.includes("pitzdaily-fix"))!);
+    expect(mixed.getByText("2 better, 1 worse")).toBeInTheDocument();
+    expect(mixed.getByText("Better: max skewness and min volume ratio. Worse: max non-orthogonality.")).toBeInTheDocument();
+    expect(run.queryByText(/^Better: |^Worse: /)).toBeNull(); // one that changed none: its badge says it
   });
 
   it("on A/B tests: each test's name is the link of its card, with its state", async () => {
@@ -69,5 +79,14 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     expect(runs).toHaveLength(6);
     expect(within(runs.find((c) => c.textContent?.includes("ahmed25-medium-fix"))!).getByRole("link"))
       .toHaveAccessibleName("Report of ahmed25-medium-fix");
+    expect(within(runs.find((c) => c.textContent?.includes("ahmed35-medium-fix"))!)
+      .getByText("Better: concave cells, max non-orthogonality, min face weight and min volume ratio.")).toBeInTheDocument();
+  });
+
+  it("on a wider screen, a run's verdict keeps its hint, which the Tab reaches, and no words of its own", async () => {
+    open(<Repairs />, "/demo/repairs");
+    const row = (await screen.findByText("pitzdaily-fix")).closest("tr")!;
+    expect(within(row).getByText("2 better, 1 worse").parentElement).toHaveAttribute("tabindex", "0");
+    expect(within(row).queryByText(/^Better: /)).toBeNull();
   });
 });

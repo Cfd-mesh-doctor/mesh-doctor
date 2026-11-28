@@ -3,31 +3,12 @@
 // value is checked before it is used: a missing or odd field gives "–", never a broken page.
 import { clusterRows, type ClusterRow } from "./clusters";
 import { mapSummary, type MapSummary } from "./map";
+import { CHECKMESH, measureLabel } from "./measures";
 import type { Report } from "./read";
 import { arr, num, obj, str, strs, type Obj } from "./values";
 
-/** checkMesh's numbers, in the order the engine's pages show them. */
-const CHECKMESH: [string, string][] = [
-  ["nWrongPyramids", "Inverted face pyramids"],
-  ["nBadTets", "Bad face tets"],
-  ["maxNonOrtho", "Max non-orthogonality (°)"],
-  ["avgNonOrtho", "Mean non-orthogonality (°)"],
-  ["nSevereNonOrtho", "Severely non-orthogonal faces"],
-  ["maxSkewness", "Max skewness"],
-  ["nSkew", "Highly skewed faces"],
-  ["nLowWeight", "Low-weight faces"],
-  ["minWeight", "Min face weight"],
-  ["nSmallDeterminant", "Small-determinant cells"],
-  ["minDeterminant", "Min cell determinant"],
-  ["nConcaveCells", "Concave cells"],
-  ["nLowVolRatio", "Low volume-ratio faces"],
-  ["minVolRatio", "Min volume ratio"],
-  ["failedChecks", "Failed checkMesh checks"],
-];
-
-export function measureLabel(key: string): string {
-  return CHECKMESH.find(([k]) => k === key)?.[1] ?? key;
-}
+// A checkMesh number's name, from measures.ts, where a repair's verdict finds it too.
+export { measureLabel };
 
 export type Change = "better" | "worse" | null;
 

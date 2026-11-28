@@ -821,6 +821,35 @@ test("on a phone a list's row opens wherever it's tapped, not just on its name",
   }
 });
 
+test("on a phone a repair run's card says which numbers changed, and a tap anywhere on it, its verdict too, opens it", async ({ page }) => {
+  for (const [path, list, link] of [
+    ["/demo/repairs", "Repair runs", "pitzdaily-fix"],
+    ["/demo", "Repair runs", "Report of pitzdaily-fix"],
+  ] as const) {
+    await page.goto(path);
+    const card = page.getByRole("list", { name: list }).getByRole("listitem").filter({ hasText: "pitzdaily-fix" });
+    // Its badge's hint, which a touch doesn't show, in words of its own.
+    await expect(card).toContainText("Better: max skewness and min volume ratio. Worse: max non-orthogonality.");
+    const own = card.getByRole("link", { name: link, exact: true });
+    const href = (await own.getAttribute("href"))!;
+    // The Tab goes from its link out of the card, either way: its badge is no stop of its own.
+    const inCard = () => card.evaluate((li) => li.contains(document.activeElement));
+    await own.focus();
+    await page.keyboard.press("Tab");
+    expect(await inCard(), `${path}: the Tab left the card`).toBe(false);
+    await page.keyboard.press("Shift+Tab");
+    await expect(own).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    expect(await inCard(), `${path}: the Tab back left the card`).toBe(false);
+    // A tap on its verdict, under the link that covers the card, opens it as a tap anywhere else on it does.
+    const badge = card.getByText("2 better, 1 worse");
+    await badge.scrollIntoViewIfNeeded();
+    const box = (await badge.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page, `${path}: a tap on its verdict opens ${href}`).toHaveURL((url) => url.pathname === href);
+  }
+});
+
 test("on a phone held sideways the menu scrolls as one: it opens on your screen with most of the others in sight, and the Tab brings each of the rest into sight", async ({ page }) => {
   // A phone on its side, 390 px tall: the menu's foot (Settings, the docs, the tour, a first run) once kept its place
   // there, and its nine screens scrolled in the 119 px left, two or three at a time; and it opened with the focus on

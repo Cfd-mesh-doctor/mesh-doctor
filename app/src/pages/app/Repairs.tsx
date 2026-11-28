@@ -18,7 +18,7 @@ import { CountLabel, Segmented } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath } from "@/engine/context";
 import { useJobs, useRepairs } from "@/engine/hooks";
-import { caseName, newestFirst, runStep, runUpdated } from "@/engine/verdict";
+import { caseName, newestFirst, runStep, runUpdated, verdictWhy } from "@/engine/verdict";
 import { formatCells, formatCount, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
@@ -112,7 +112,10 @@ export function Repairs() {
       ),
       // A run with no verdict that a job is making says what the job is doing (running, failed, cancelled), rather
       // than only that it hasn't finished.
-      badge: state ? <JobStateBadge state={state} /> : <VerdictBadge verdict={r.verdict} pending={step} empty="No verdict" />,
+      badge: state ? <JobStateBadge state={state} />
+        : <VerdictBadge verdict={r.verdict} pending={step} empty="No verdict" plain={phone} />,
+      // On a phone's card, which numbers got better or worse, in words: its badge has no hint there.
+      why: phone && !state ? verdictWhy(r.verdict) : null,
     };
   };
 
@@ -190,6 +193,8 @@ export function Repairs() {
                     <div className="min-w-0">{p.name}{p.about}</div>
                     {p.badge}
                   </div>
+                  {/* Under both, as a screen reader reads it after the badge: the badge's hint, which a tap can't show. */}
+                  {p.why && <p className="mt-1 text-xs wrap-break-word text-muted-foreground">{p.why}</p>}
                 </li>
               );
             })}
