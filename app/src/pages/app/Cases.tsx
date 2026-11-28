@@ -3,7 +3,8 @@
 // finished repair, the size estimate for its mesh, a Repair button that starts a repair of a copy of it (its dialog
 // is in StartRepair.tsx), and the command that does the same in a terminal; under a case you made that has a result
 // (API 1.8), Plan a transient run (CasePlanDialog in TransientPlan.tsx). What's typed in the filter box stays in the
-// address (?q=), as in the site's other search boxes, so a reload or a link keeps it.
+// address (?q=), as in the site's other search boxes, so a reload or a link keeps it. On a phone, which numbers a
+// case's latest run changed shows under its name, as its verdict's hint doesn't open on a tap.
 import { Check, Copy, FolderOpen, Hourglass, Search, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -21,12 +22,13 @@ import { repairCommand } from "@/engine/commands";
 import { useAppPath } from "@/engine/context";
 import { useCases, useRepairs } from "@/engine/hooks";
 import type { RepairSummary } from "@/engine/types";
-import { caseName } from "@/engine/verdict";
+import { caseName, verdictWhy } from "@/engine/verdict";
 import { cellsField } from "@/estimate/estimate";
 import { ADDRESS_FIELD } from "@/lib/addressField";
 import { formatCellCount, formatCells, formatCount } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { useCopy } from "@/lib/useCopy";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { When } from "@/components/shared/When";
 import { cn } from "@/lib/utils";
@@ -76,6 +78,13 @@ function EstimateLink({ name, cells, className }: { name: string; cells: number 
   );
 }
 
+/** On a phone, which numbers a case's latest run made better or worse, under the case's name: its verdict's hint,
+ * which a tap doesn't open, in words of their own, as on the Repairs and Overview cards. None when none changed. */
+function LatestWhy({ run }: { run: RepairSummary | undefined }) {
+  const why = verdictWhy(run?.verdict);
+  return why ? <p className="text-xs wrap-break-word text-muted-foreground">{why}</p> : null;
+}
+
 /** Copies the command that repairs a copy of a case, to run in WSL or a Linux terminal; pointing at it or focusing it
  * shows the command (beside it: above it, it would hide the case's name). */
 function CopyRepairCommand({ command }: { command: string }) {
@@ -104,6 +113,8 @@ export function Cases() {
   const to = useAppPath();
   const cases = useCases();
   const repairs = useRepairs();
+  // A phone's: a verdict's hint doesn't open on a tap, so its words go under the case's name (LatestWhy).
+  const phone = usePhone();
   // The case whose repair dialog is open, if any.
   const [repairing, setRepairing] = useState<string | null>(null);
   // The case you made whose transient plan is open, with its latest result.
@@ -257,6 +268,7 @@ export function Cases() {
                                 : "Not repaired yet"}
                           </div>
                         )}
+                        {phone && <LatestWhy run={r.latest} />}
                         {/* The Cells column shows from md: below that, the size and its estimate go here. */}
                         {r.cells != null && (
                           <div className="text-xs text-muted-foreground md:hidden">
@@ -304,9 +316,10 @@ export function Cases() {
                     {/* The latest run is the latest finished one when there is one (unfinished runs sort last). On
                         phones the link goes under the badge, so this column stays narrow and the names keep their room.
                         A run with no verdict says so in words, as on the Overview; a case never repaired keeps its
-                        dash. */}
+                        dash. On a phone its hint, which a tap doesn't open, is said under the case's name, and the
+                        badge is no Tab stop of its own. */}
                     <div className="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
-                      <VerdictBadge verdict={r.latest?.verdict} empty={r.latest && "No verdict"} />
+                      <VerdictBadge verdict={r.latest?.verdict} empty={r.latest && "No verdict"} plain={phone} />
                       {r.latest?.verdict && <ReportLink run={r.latest.name} className="text-[0.8125rem]" />}
                     </div>
                   </TD>

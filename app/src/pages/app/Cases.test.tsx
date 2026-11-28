@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
@@ -9,6 +9,7 @@ import { savePairing } from "@/engine/pairing";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
+import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { said } from "@/test/said";
 import { Cases } from "./Cases";
@@ -209,5 +210,32 @@ describe("the demo's Cases screen", () => {
       .toHaveAccessibleName("Copy repair command: meshdoctor full ahmed-25-medium ahmed-25-medium-fix");
     expect(screen.getAllByRole("button", { name: COPY })).toHaveLength(5);
     expect(screen.getAllByRole("button", { name: /^Repair / })).toHaveLength(5);
+  });
+});
+
+// A verdict's hint (which numbers its run made better or worse) doesn't open on a tap: on a phone it is said in the row.
+describe("the demo's Cases screen on a phone", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const PITZ = "Better: max skewness and min volume ratio. Worse: max non-orthogonality.";
+
+  it("says under a case's name which numbers its latest run changed, with its badge no Tab stop of its own", async () => {
+    stubPhone();
+    open(path);
+    expect(await screen.findByText(PITZ)).toBeVisible();
+    const pitz = caseRow("pitzDaily");
+    expect(within(pitz).getByText(PITZ)).toBeVisible();
+    expect(within(pitz).getByText("2 better, 1 worse").closest("[tabindex]")).toBeNull(); // a hint a tap wouldn't open
+    expect(within(caseRow("ahmed-35-medium")).getByText(/^Better: .+\.$/)).toBeVisible();
+    // An unchanged run made nothing better or worse: its badge says all there is.
+    expect(within(caseRow("ahmed-25-coarse")).getByText("Unchanged")).toBeVisible();
+    expect(within(caseRow("ahmed-25-coarse")).queryByText(/^(Better|Worse): /)).toBeNull();
+  });
+
+  it("but on a computer's screen leaves them to its badge's hint, which a pointer or the Tab opens", async () => {
+    open(path);
+    expect(await screen.findByText("2 better, 1 worse")).toBeVisible();
+    const pitz = caseRow("pitzDaily");
+    expect(within(pitz).queryByText(PITZ)).toBeNull();
+    expect(within(pitz).getByText("2 better, 1 worse").closest("[tabindex]")).toHaveAttribute("tabindex", "0");
   });
 });

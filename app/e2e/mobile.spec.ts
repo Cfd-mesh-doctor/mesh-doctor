@@ -850,6 +850,22 @@ test("on a phone a repair run's card says which numbers changed, and a tap anywh
   }
 });
 
+test("on a phone the Cases screen says under a case's name which numbers its latest run changed, its verdict no Tab stop", async ({ page }) => {
+  await page.goto("/demo/cases");
+  const row = page.getByRole("row").filter({ has: page.getByText("pitzDaily", { exact: true }) });
+  // Its verdict's hint, which a tap doesn't open, in words of their own, beside the badge.
+  const why = row.getByText("Better: max skewness and min volume ratio. Worse: max non-orthogonality.");
+  await expect(why).toBeVisible();
+  const badge = row.getByText("2 better, 1 worse");
+  await expect(badge).toBeVisible();
+  const [w, b] = [(await why.boundingBox())!, (await badge.boundingBox())!];
+  expect(w.x + w.width <= b.x, "the words stay left of the badge's column").toBe(true);
+  // The Tab goes from the case's last action to its Report: the badge, with a hint a tap wouldn't open, is no stop.
+  await row.getByRole("button", { name: /^Copy repair command: / }).focus();
+  await page.keyboard.press("Tab");
+  await expect(row.getByRole("link", { name: /^Report of / })).toBeFocused();
+});
+
 test("on a phone held sideways the menu scrolls as one: it opens on your screen with most of the others in sight, and the Tab brings each of the rest into sight", async ({ page }) => {
   // A phone on its side, 390 px tall: the menu's foot (Settings, the docs, the tour, a first run) once kept its place
   // there, and its nine screens scrolled in the 119 px left, two or three at a time; and it opened with the focus on
