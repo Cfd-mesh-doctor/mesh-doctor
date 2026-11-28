@@ -206,10 +206,13 @@ describe("the Compare screen", () => {
     expect(b).toHaveFocus();
     expect(b).toHaveAttribute("aria-invalid", "true");
     expect(b).toHaveAccessibleDescription("Pick two cases to compare.");
+    expect(b).toHaveClass("border-danger"); // the red edge the other wrong fields have
+    expect(screen.getByLabelText("Case a")).not.toHaveClass("border-danger"); // picked, so not marked
     await userEvent.selectOptions(b, "wing");
     await userEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(screen.getByText("Pick two different cases.")).toBeVisible();
     expect(screen.getByLabelText("Case a")).toHaveFocus(); // the first of the two marked
+    expect(screen.getByLabelText("Case a")).toHaveClass("border-danger");
     expect(e.asked.some((p) => p.startsWith("/compare"))).toBe(false);
     await userEvent.selectOptions(b, "wing-v2");
     await userEvent.click(screen.getByLabelText(/A mesh study/));

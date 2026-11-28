@@ -90,7 +90,7 @@ describe("Verify install", () => {
     await user.clear(name);
     await user.type(name, "mine");
     expect(dialog().getByText("A case or a run has this name already. Pick another name.")).toBeInTheDocument();
-    expect(dialog().getByRole("button", { name: "Verify install" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: "Verify install" })).toHaveAttribute("aria-disabled", "true");
     await user.clear(name);
     await user.type(name, "verify-install-2");
     expect(dialog().getByRole("combobox", { name: "Processes" })).toHaveValue("6");
@@ -110,7 +110,7 @@ describe("Verify install", () => {
     await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("Its mesh and its solve need about 283 MB "
       + "of disk space, more than the disk the cases are on can give: it has 1.2 GB free, and the engine keeps 1.0 GB of "
       + "that for everything else. Delete runs or results you no longer need: the engine refuses a solve that won't fit."));
-    expect(dialog().getByRole("button", { name: "Verify install" })).toBeEnabled();            // the engine decides
+    expect(dialog().getByRole("button", { name: "Verify install" })).not.toHaveAttribute("aria-disabled");            // the engine decides
     await user.selectOptions(dialog().getByRole("combobox", { name: "Processes" }), "1");      // unsplit, it writes less
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "Its mesh and its solve need about 148 MB of disk space; the disk the cases are on has 1.2 GB free.");

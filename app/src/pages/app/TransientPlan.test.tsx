@@ -256,7 +256,7 @@ describe("Plan a transient run", () => {
     await user.clear(co);
     await user.type(co, "3");
     expect(co).toHaveAccessibleDescription("DDES resolves the wake's eddies, which needs about 1: give 2 or less, or pick URANS.");
-    expect(dialog.getByRole("button", { name: "Start the transient run" })).toBeDisabled();
+    expect(dialog.getByRole("button", { name: "Start the transient run" })).toHaveAttribute("aria-disabled", "true");
     await user.clear(co);
     await user.type(co, "0.8");
     await user.clear(to);
@@ -294,7 +294,7 @@ describe("Plan a transient run", () => {
       await user.type(writes, bad);
       expect(writes).toHaveAccessibleDescription("Give a whole number from 1 to 200.");
       expect(writes).toHaveAttribute("aria-invalid", "true");
-      expect(dialog.getByRole("button", { name: "Start the transient run" })).toBeDisabled();
+      expect(dialog.getByRole("button", { name: "Start the transient run" })).toHaveAttribute("aria-disabled", "true");
       expect(screen.getByRole("dialog")).not.toHaveTextContent("of disk space");
     }
     await user.clear(writes);

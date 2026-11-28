@@ -480,7 +480,7 @@ describe("a set of pictures", () => {
     for (const box of within(group).getAllByRole("checkbox")) if ((box as HTMLInputElement).checked) await user.click(box);
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Pick at least one.");
     expect(group).toHaveAccessibleDescription("Pick at least one.");
-    expect(within(dialog).getByRole("button", { name: "Make pictures" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Make pictures" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("gives the focus back to Delete… when its confirmation closes with Escape, so the next Tab goes on from there", async () => {

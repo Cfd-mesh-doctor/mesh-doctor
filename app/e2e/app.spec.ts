@@ -451,7 +451,14 @@ test("Solve's New case makes a case from a template: a free name, the memory it 
   await expect(dialog).toContainText("Its mesh needs about 68 MB of disk space; the disk the cases are on has 393 GB free.");
   await name.fill("wing");                                                       // a case's name
   await expect(dialog.getByText("A case with this name exists already. Pick another name.")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Make case" })).toBeDisabled();
+  // Off (aria-disabled), but still in the Tab order, saying why; Enter on it puts the focus on the name to fix.
+  const make = dialog.getByRole("button", { name: "Make case" });
+  await expect(make).toBeDisabled();
+  await expect(make).toHaveAccessibleDescription("Fix what's marked above first.");
+  await make.focus();
+  await page.keyboard.press("Enter");
+  await expect(name).toBeFocused();
+  expect(engine.started).toEqual([]);
   await name.fill("ahmed-coarse");
   await dialog.getByRole("button", { name: "Make case" }).click();
   await expect(page).toHaveURL(/\/app\/jobs\?job=20261123-120000-case-ahmed-coarse-e2e1$/);

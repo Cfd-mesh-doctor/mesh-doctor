@@ -94,16 +94,20 @@ function PickCard({ ask }: { ask: CompareAsk }) {
     }
     void navigate(to(comparePagePath({ a, b, mesh })));
   }
-  const select = (key: "a" | "b", value: string, set: (v: string) => void) => (
-    <div className="min-w-0 flex-1 basis-48 space-y-1.5 sm:max-w-xs">
-      <label htmlFor={`${id}-${key}`} className="block text-sm font-medium">Case {key}</label>
-      <select id={`${id}-${key}`} className={FIELD} value={value} aria-describedby={`${id}-hint`}
-        aria-invalid={shown && (!value || a === b) ? true : undefined} onChange={(e) => set(e.target.value)}>
-        <option value="">{list.isPending ? "Reading the cases…" : "Pick a case"}</option>
-        {names.map((n) => <option key={n} value={n}>{n}</option>)}
-      </select>
-    </div>
-  );
+  const select = (key: "a" | "b", value: string, set: (v: string) => void) => {
+    // Marked wrong with the red edge the other wrong fields have, as well as for a screen reader.
+    const wrong = shown && (!value || a === b);
+    return (
+      <div className="min-w-0 flex-1 basis-48 space-y-1.5 sm:max-w-xs">
+        <label htmlFor={`${id}-${key}`} className="block text-sm font-medium">Case {key}</label>
+        <select id={`${id}-${key}`} className={cn(FIELD, wrong && "border-danger")} value={value}
+          aria-describedby={`${id}-hint`} aria-invalid={wrong || undefined} onChange={(e) => set(e.target.value)}>
+          <option value="">{list.isPending ? "Reading the cases…" : "Pick a case"}</option>
+          {names.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </div>
+    );
+  };
   return (
     <Card className="mb-4">
       <CardHeader className="block">

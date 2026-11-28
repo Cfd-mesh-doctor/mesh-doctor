@@ -133,11 +133,11 @@ describe("starting a repair from the Cases screen", () => {
     await user.type(box, "wing-fix");
     expect(box).toHaveAccessibleDescription("A run with this name exists already. Pick another name.");
     expect(box).toHaveAttribute("aria-invalid", "true");
-    expect(startButton()).toBeDisabled();
+    expect(startButton()).toHaveAttribute("aria-disabled", "true");
     await user.clear(box);
     await user.type(box, "wing fix");
     expect(box).toHaveValue("wingfix"); // spaces never go in
-    expect(startButton()).toBeEnabled();
+    expect(startButton()).not.toHaveAttribute("aria-disabled");
     expect(posted).toEqual([]);
   });
 
@@ -146,7 +146,7 @@ describe("starting a repair from the Cases screen", () => {
     ownEngine({ jobs: [job("cyl-fix", "running")] });
     await user.click(await screen.findByRole("button", { name: "Repair wing" }));
     expect(await within(dialog()).findByText(/Repair cyl-fix is running\. The engine runs one big job at a time/)).toBeInTheDocument();
-    expect(startButton()).toBeDisabled();
+    expect(startButton()).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the engine's reason when it refuses the job, and stays open", async () => {
@@ -157,7 +157,7 @@ describe("starting a repair from the Cases screen", () => {
     await user.click(startButton());
     expect(await within(dialog()).findByText("Not enough free memory")).toBeInTheDocument();
     expect(within(dialog()).getByRole("alert")).toHaveTextContent("It needs about 0.5 GB, and 0.2 GB is free.");
-    expect(startButton()).toBeEnabled(); // try again once memory is free
+    expect(startButton()).not.toHaveAttribute("aria-disabled"); // try again once memory is free
   });
 });
 
@@ -172,7 +172,7 @@ describe("starting a repair from the Repairs screen", () => {
     await user.selectOptions(pick, "my case");
     expect(dialog()).toHaveTextContent("The engine can't repair this case from here");
     expect(within(dialog()).queryByRole("textbox", { name: "Name of the new run" })).toBeNull();
-    expect(startButton()).toBeDisabled();
+    expect(startButton()).toHaveAttribute("aria-disabled", "true");
     await user.selectOptions(pick, "wing");
     expect(within(dialog()).getByRole("textbox", { name: "Name of the new run" })).toHaveValue("wing-fix");
   });
@@ -223,7 +223,7 @@ describe("the repair dialog's disk check", () => {
     await waitFor(() => expect(dialog()).toHaveTextContent("The copy and its repair need about 212 MB of disk space, more than "
       + "the disk the engine's workspace is on can give: it has 1.2 GB free, and the engine keeps 1.0 GB of that for "
       + "everything else. Delete runs or results you no longer need: the engine refuses a repair that won't fit."));
-    expect(startButton()).toBeEnabled();
+    expect(startButton()).not.toHaveAttribute("aria-disabled");
   });
 
   it("says nothing of it for an engine before API 1.12, which doesn't check a repair's disk", async () => {

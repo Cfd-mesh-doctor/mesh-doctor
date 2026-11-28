@@ -27,7 +27,8 @@ import {
   AB_EXTEND_MAX, AB_INITS, AB_ITERS, abRanks, abTestName, extendTarget, itersProblem, runSeconds, targetProblem,
   testableRuns, wholeNumber, type AbInit,
 } from "./abStart";
-import { DiskNote, FIELD, GB, JobDialog, Note } from "./dialogParts";
+import { DiskNote, FIELD, GB, JobDialog, Note, StartButton } from "./dialogParts";
+import { busyWhy, firstWhy, FIX, onStart } from "./startWhy";
 import { caseCells, stepMemory } from "./repairStart";
 
 /** The line that says a big job is under way, so this one waits: the engine runs one at a time. */
@@ -111,6 +112,13 @@ function StartAbTestForm({ run, onDone }: { run: string | null; onDone: () => vo
   const computer = demo ? "the demo engine's computer" : "your engine's computer";
   const Computer = demo ? "The demo engine's computer" : "Your engine's computer";
   const ready = !demo && !!chosen && !problem && (!taken || replace) && !busy && !start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([
+    [!chosen, "Pick a repair run first."],
+    [problem, FIX],
+    [taken && !replace, `Tick Replace ${name} above first.`],
+    [busy, busyWhy(busy)],
+  ]);
 
   const submit = () => {
     if (!ready || !chosen || iters == null) return;
@@ -123,7 +131,7 @@ function StartAbTestForm({ run, onDone }: { run: string | null; onDone: () => vo
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>{run ? `Start an A/B test of ${run}` : "Start an A/B test"}</DialogTitle>
       <DialogDescription>
         The engine solves a repaired case twice with the same settings, on copies: on the original mesh and on the
@@ -274,10 +282,10 @@ function StartAbTestForm({ run, onDone }: { run: string | null; onDone: () => vo
             <DialogClose asChild>
               <Button variant="secondary">Cancel</Button>
             </DialogClose>
-            <Button type="submit" disabled={!ready}>
+            <StartButton ready={ready} pending={start.isPending} why={why}>
               <FlaskConical aria-hidden />
               {start.isPending ? "Starting…" : "Start A/B test"}
-            </Button>
+            </StartButton>
           </>
         )}
       </DialogActions>
@@ -337,6 +345,8 @@ function ExtendAbTestForm({ test, onDone }: { test: ExtendTarget; onDone: () => 
   // the times it writes, as the engine's disk guard counts them (API 1.12)
   const disk = useDiskJob("abextend", !demo && !atEnd && !problem && target != null ? { name: test.name, to: target } : null);
   const ready = !demo && !atEnd && !problem && !busy && !start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([[atEnd, "It has run as far as an A/B test goes."], [problem, FIX], [busy, busyWhy(busy)]]);
   const which = withVariant(test.variant ? `the original mesh with ${test.variant} settings` : "the repaired mesh", test.variant);
 
   const submit = () => {
@@ -345,7 +355,7 @@ function ExtendAbTestForm({ test, onDone }: { test: ExtendTarget; onDone: () => 
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>Run {test.name} longer</DialogTitle>
       <DialogDescription>
         The engine continues the test&apos;s second run, on {which}, from where it stopped, and judges it again. The first
@@ -409,10 +419,10 @@ function ExtendAbTestForm({ test, onDone }: { test: ExtendTarget; onDone: () => 
             <DialogClose asChild>
               <Button variant="secondary">Cancel</Button>
             </DialogClose>
-            <Button type="submit" disabled={!ready}>
+            <StartButton ready={ready} pending={start.isPending} why={why}>
               <FastForward aria-hidden />
               {start.isPending ? "Starting…" : "Continue"}
-            </Button>
+            </StartButton>
           </>
         )}
       </DialogActions>

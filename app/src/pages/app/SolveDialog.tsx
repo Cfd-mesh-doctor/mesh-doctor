@@ -26,7 +26,8 @@ import { JOB_KIND_LABEL, isActive, type Run, type RunDetail, type TransientPlan 
 import { machineFields } from "@/estimate/machine";
 import { formatCellCount, formatInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { FIELD, GB, JobDialog, Note, Space } from "./dialogParts";
+import { FIELD, GB, JobDialog, Note, Space, StartButton } from "./dialogParts";
+import { busyWhy, firstWhy, FIX, onStart } from "./startWhy";
 import { stepMemory } from "./repairStart";
 import {
   FIRST_TO, WRITES, copyName, copyNameProblem, copyTaken, diskCheck, formatTime, isTransient, procChoices,
@@ -266,7 +267,7 @@ function DemoCommand({ verb, command }: { verb: string; command: string }) {
   );
 }
 
-function Actions({ s, ready, children }: { s: SolveStart; ready: boolean; children: ReactNode }) {
+function Actions({ s, ready, why, children }: { s: SolveStart; ready: boolean; why?: string; children: ReactNode }) {
   return (
     <DialogActions>
       {s.demo ? (
@@ -278,7 +279,7 @@ function Actions({ s, ready, children }: { s: SolveStart; ready: boolean; childr
           <DialogClose asChild>
             <Button variant="secondary">Cancel</Button>
           </DialogClose>
-          <Button type="submit" disabled={!ready}>{children}</Button>
+          <StartButton ready={ready} pending={s.start.isPending} why={why}>{children}</StartButton>
         </>
       )}
     </DialogActions>
@@ -306,6 +307,8 @@ function SolveForm({ target, onDone }: { target: SolveTarget; onDone: () => void
   const writesBad = asks ? writesProblem(typedWrites) : null;
   const writes = asks && !writesBad ? Number(typedWrites) : null;
   const ready = !s.demo && !problem && !writesBad && !s.busy && !s.start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([[problem || writesBad, FIX], [s.busy, busyWhy(s.busy)]]);
   const procs = run?.nProcs;
   const on = procs && procs > 1 ? `on the run's ${procs} processes` : "unsplit, as the run was";
   const disk = useDisk(s.demo ? null : name, writes ?? undefined);
@@ -320,7 +323,7 @@ function SolveForm({ target, onDone }: { target: SolveTarget; onDone: () => void
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>{first ? `Solve ${name}` : `Continue ${name}`}</DialogTitle>
       <DialogDescription>
         {transient
@@ -362,7 +365,7 @@ function SolveForm({ target, onDone }: { target: SolveTarget; onDone: () => void
 
       {s.start.isError && <ErrorPanel compact className="mt-4" error={s.start.error} />}
 
-      <Actions s={s} ready={ready}>
+      <Actions s={s} ready={ready} why={why}>
         {first ? <Play aria-hidden /> : <FastForward aria-hidden />}
         {s.start.isPending ? "Starting…" : first ? "Solve" : "Continue"}
       </Actions>
@@ -384,6 +387,8 @@ function VerifyForm({ onDone }: { onDone: (name: string) => void }) {
   // its new case and what its solve writes, as the engine's disk guard counts them (API 1.13)
   const disk = useTemplateDisk(s.demo ? null : VERIFY.template, VERIFY.size);
   const ready = !s.demo && !nameProblem && !s.busy && !s.start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([[nameProblem, FIX], [s.busy, busyWhy(s.busy)]]);
 
   const submit = () => {
     if (!ready) return;
@@ -394,7 +399,7 @@ function VerifyForm({ onDone }: { onDone: (name: string) => void }) {
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>Verify install</DialogTitle>
       <DialogDescription>
         The engine makes the coarse Ahmed body from its template (about {formatCellCount(VERIFY_CELLS)}), then solves
@@ -427,7 +432,7 @@ function VerifyForm({ onDone }: { onDone: (name: string) => void }) {
 
       {s.start.isError && <ErrorPanel compact className="mt-4" error={s.start.error} />}
 
-      <Actions s={s} ready={ready}>
+      <Actions s={s} ready={ready} why={why}>
         <ShieldCheck aria-hidden />
         {s.start.isPending ? "Starting…" : "Verify install"}
       </Actions>
@@ -453,6 +458,8 @@ function CopyForm({ source: asked, onDone }: { source?: string; onDone: () => vo
   const cells = source != null ? s.cases.data?.cells?.[source] ?? null : null;
   const disk = useDisk(s.demo ? null : source);
   const ready = !s.demo && source != null && !nameProblem && !problem && !s.busy && !s.start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([[source == null, "Pick a case of yours first."], [nameProblem || problem, FIX], [s.busy, busyWhy(s.busy)]]);
 
   const submit = () => {
     if (!ready || source == null) return;
@@ -463,7 +470,7 @@ function CopyForm({ source: asked, onDone }: { source?: string; onDone: () => vo
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>Solve a copy of a case you made</DialogTitle>
       <DialogDescription>
         Mesh Doctor never changes a case you made. The engine copies its mesh and settings, not its results, into a new
@@ -529,7 +536,7 @@ function CopyForm({ source: asked, onDone }: { source?: string; onDone: () => vo
 
       {s.start.isError && <ErrorPanel compact className="mt-4" error={s.start.error} />}
 
-      <Actions s={s} ready={ready}>
+      <Actions s={s} ready={ready} why={why}>
         <CopyPlus aria-hidden />
         {s.start.isPending ? "Starting…" : "Solve a copy"}
       </Actions>
@@ -568,6 +575,8 @@ function TransientForm({ target, onDone }: { target: TransientTarget; onDone: ()
   const writesBad = s.writable ? writesProblem(typedWrites) : null;
   const writes = writesBad ? WRITES : Number(typedWrites);
   const ready = !s.demo && !nameProblem && !coBad && !toBad && !writesBad && !s.busy && !s.start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([[nameProblem || coBad || toBad || writesBad, FIX], [s.busy, busyWhy(s.busy)]]);
   const planned = planIteration(plan);
   const flow = flowHint(plan);
   const disk = useDisk(s.demo ? null : steady, s.writable && !writesBad ? writes : undefined);
@@ -581,7 +590,7 @@ function TransientForm({ target, onDone }: { target: TransientTarget; onDone: ()
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>Start a transient run of {steady}</DialogTitle>
       <DialogDescription>
         The engine makes a new case of {steady}&apos;s mesh, settings and latest result
@@ -656,7 +665,7 @@ function TransientForm({ target, onDone }: { target: TransientTarget; onDone: ()
 
       {s.start.isError && <ErrorPanel compact className="mt-4" error={s.start.error} />}
 
-      <Actions s={s} ready={ready}>
+      <Actions s={s} ready={ready} why={why}>
         <Waves aria-hidden />
         {s.start.isPending ? "Starting…" : "Start the transient run"}
       </Actions>

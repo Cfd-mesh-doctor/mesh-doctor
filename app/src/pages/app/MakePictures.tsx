@@ -21,7 +21,8 @@ import {
 } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type DiskPictures, type PictureKind, type Run } from "@/engine/types";
 import { formatCellCount } from "@/lib/format";
-import { DiskNote, FIELD, GB, JobDialog, Note } from "./dialogParts";
+import { DiskNote, FIELD, GB, JobDialog, Note, StartButton } from "./dialogParts";
+import { busyWhy, firstWhy, onStart } from "./startWhy";
 import {
   FASTEST, KINDS, MAX_TIMES, drawsFastest, hasMeanFlow, joinsTimes, makesOverTime, overTimes, pictureTimes,
   picturesMemory, splitTimes,
@@ -148,6 +149,15 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
   const pictureDisk: DiskPictures | undefined = disk.data;
   const computer = demo ? "the demo engine's computer" : "your engine's computer";
   const ready = !demo && plain && !solving && !nothing && asked.length > 0 && !busy && !start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([
+    [!chosen, "Pick a case first."],
+    [!plain, "Pick another case first."],
+    [solving, "Its solve has to finish first."],
+    [nothing, "Pick a case with a written time first."],
+    [asked.length === 0, "Pick at least one kind of picture first."],
+    [busy, busyWhy(busy)],
+  ]);
   const command = chosen ? picturesCommand(chosen, { time: at || undefined, kinds: asked, mean: withMean }) : null;
   const options = solved.length + yours.length;
 
@@ -162,7 +172,7 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>{name ? `Make pictures of ${name}` : "Make pictures"}</DialogTitle>
       <DialogDescription>
         ParaView draws the flow offscreen, at a written time of a solved case, and the pictures go in the engine&apos;s
@@ -374,10 +384,10 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
             <DialogClose asChild>
               <Button variant="secondary">Cancel</Button>
             </DialogClose>
-            <Button type="submit" disabled={!ready}>
+            <StartButton ready={ready} pending={start.isPending} why={why}>
               <ImagePlus aria-hidden />
               {start.isPending ? "Starting…" : "Make pictures"}
-            </Button>
+            </StartButton>
           </>
         )}
       </DialogActions>

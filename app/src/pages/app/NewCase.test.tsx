@@ -142,7 +142,12 @@ describe("New case on the Solve screen", () => {
     await user.clear(nameBox());
     await user.type(nameBox(), "wing");
     expect(nameBox()).toHaveAccessibleDescription("A case with this name exists already. Pick another name.");
-    expect(dialog().getByRole("button", { name: "Make case" })).toBeDisabled();
+    const make = dialog().getByRole("button", { name: "Make case" });
+    // Greyed out, but in the Tab order, saying why; pressed, it puts the focus on the name to fix.
+    expect(make).toHaveAttribute("aria-disabled", "true");
+    expect(make).toHaveAccessibleDescription("Fix what's marked above first.");
+    await user.click(make);
+    expect(nameBox()).toHaveFocus();
     await user.clear(nameBox());
     await user.type(nameBox(), "ahmed-coarse");
     expect(nameBox()).toHaveAccessibleDescription(
@@ -197,6 +202,6 @@ describe("what a new case takes on the disk", () => {
     await user.click(dialog().getByRole("radio", { name: "Coarse" }));
     await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent(
       "Its mesh needs about 68 MB of disk space; the disk the cases are on has 1.1 GB free."));
-    expect(dialog().getByRole("button", { name: "Make case" })).toBeEnabled();
+    expect(dialog().getByRole("button", { name: "Make case" })).not.toHaveAttribute("aria-disabled");
   });
 });

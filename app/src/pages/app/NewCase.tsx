@@ -18,7 +18,8 @@ import { useCases, useDiskJob, useJobs, useMachine, useStartJob, useTemplates } 
 import { JOB_KIND_LABEL, isActive, type TemplateSize } from "@/engine/types";
 import { formatCellCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { DiskNote, FIELD, GB, JobDialog, Note } from "./dialogParts";
+import { DiskNote, FIELD, GB, JobDialog, Note, StartButton } from "./dialogParts";
+import { busyWhy, firstWhy, FIX, onStart, WAIT } from "./startWhy";
 import { OLD_ENGINE_CASES, checkCaseName, newCaseCommand, suggestName, takenCaseNames } from "./caseStart";
 import { stepMemory } from "./repairStart";
 
@@ -70,6 +71,14 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
   const Computer = demo ? "The demo engine's computer" : "Your engine's computer";
   const old = templates.isError && !templates.data && asEngineError(templates.error).code === "not-found";
   const ready = !demo && !!template && !!size && !!cases.data && !check.problem && !busy && !start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([
+    [!template, WAIT],
+    [!size, "Pick a mesh first."],
+    [!cases.data, WAIT],
+    [check.problem, FIX],
+    [busy, busyWhy(busy)],
+  ]);
 
   const submit = () => {
     if (!ready || !template || !size) return;
@@ -80,7 +89,7 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>New case</DialogTitle>
       <DialogDescription>
         The engine copies a template into its cases folder under a new name, makes its geometry and meshes it on one
@@ -199,10 +208,10 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
             <DialogClose asChild>
               <Button variant="secondary">Cancel</Button>
             </DialogClose>
-            <Button type="submit" disabled={!ready}>
+            <StartButton ready={ready} pending={start.isPending} why={why}>
               <FolderPlus aria-hidden />
               {start.isPending ? "Starting…" : check.again ? "Make it again" : "Make case"}
-            </Button>
+            </StartButton>
           </>
         )}
       </DialogActions>

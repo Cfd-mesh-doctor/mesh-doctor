@@ -239,7 +239,7 @@ describe("the Solve screen's runs", () => {
     solvePage({ made: { c: { template: "ahmed-body" } }, jobs: [job("wing-fix", "running", "repair")] });
     await user.click(await screen.findByRole("button", { name: "Solve c" }));
     expect(await dialog().findByText(/Repair wing-fix is running\. The engine runs one big job at a time/)).toBeInTheDocument();
-    expect(dialog().getByRole("button", { name: "Solve" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: "Solve" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("gives the command in the demo, which can't start jobs", async () => {
@@ -279,7 +279,7 @@ describe("solving a copy of a case you made", () => {
     await user.clear(name);
     await user.type(name, "mine-run");
     expect(name).toHaveAccessibleDescription("A case with this name is in the cases folder already. Pick another name.");
-    expect(dialog().getByRole("button", { name: "Solve a copy" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: "Solve a copy" })).toHaveAttribute("aria-disabled", "true");
     await user.clear(name);
     await user.type(name, ".x");
     expect(name).toHaveAccessibleDescription(/^Use only letters, digits/);
@@ -320,7 +320,7 @@ describe("solving a copy of a case you made", () => {
     await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("The copy and its solve need about 277 MB "
       + "of disk space, more than the disk the cases are on can give: it has 1.2 GB free, and the engine keeps 1.0 GB of "
       + "that for everything else. Delete runs or results you no longer need: the engine refuses a solve that won't fit."));
-    expect(dialog().getByRole("button", { name: "Solve a copy" })).toBeEnabled();              // the engine decides
+    expect(dialog().getByRole("button", { name: "Solve a copy" })).not.toHaveAttribute("aria-disabled");              // the engine decides
     await user.selectOptions(dialog().getByRole("combobox", { name: "Processes" }), "1");      // unsplit, it writes less
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "The copy and its solve need about 143 MB of disk space; the disk the cases are on has 1.2 GB free.");
@@ -336,7 +336,7 @@ describe("solving a copy of a case you made", () => {
     const view = solvePage({ made: { mine: { template: "ahmed-body" } } });     // every case there made here
     await user.click(await screen.findByRole("button", { name: "Solve a case you made…" }));
     expect(await dialog().findByText(/cases folder has no case of yours with a mesh/)).toBeInTheDocument();
-    expect(dialog().getByRole("button", { name: "Solve a copy" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: "Solve a copy" })).toHaveAttribute("aria-disabled", "true");
     view.unmount();
     solvePage({ kind: "demo" });
     await user.click(await screen.findByRole("button", { name: "Solve a case you made…" }));
@@ -457,7 +457,7 @@ describe("a run's page", () => {
     await user.clear(to);
     await user.type(to, "150");
     expect(to).toHaveAccessibleDescription("Give one past 150, the latest iteration written: the solve continues from there.");
-    expect(dialog().getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
     await user.clear(to);
     await user.type(to, "400");
     await user.click(dialog().getByRole("button", { name: "Continue" }));
@@ -578,7 +578,7 @@ describe("a run's page", () => {
     await user.clear(to);
     await user.type(to, "0.0002");
     expect(to).toHaveAccessibleDescription("Give one past 0.00025 s, the latest time written: the run continues from there.");
-    expect(dialog().getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
     await user.clear(to);
     await user.type(to, "0.002");
     await user.click(dialog().getByRole("button", { name: "Continue" }));
@@ -612,7 +612,7 @@ describe("a run's page", () => {
       + "needs about 199 MB of disk space"));
     await user.clear(writes);
     expect(writes).toHaveAccessibleDescription("Give a whole number from 1 to 200.");
-    expect(dialog().getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(dialog().getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
     await user.type(writes, "12");
     await user.click(dialog().getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(posted).toHaveLength(1));

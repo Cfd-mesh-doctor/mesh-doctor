@@ -16,7 +16,8 @@ import { useCases, useDiskJob, useJobs, useMachine, useRepairs, useStartJob } fr
 import { JOB_KIND_LABEL, isActive } from "@/engine/types";
 import { formatCellCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { DiskNote, FIELD, GB, JobDialog, Note } from "./dialogParts";
+import { DiskNote, FIELD, GB, JobDialog, Note, StartButton } from "./dialogParts";
+import { busyWhy, firstWhy, FIX, onStart, WAIT } from "./startWhy";
 import { PROFILES, caseCells, nameProblem, repairMemory, takenNames } from "./repairStart";
 
 /**
@@ -69,6 +70,14 @@ function StartRepairForm({ source, onDone }: { source: string | null; onDone: ()
   const computer = demo ? "the demo engine's computer" : "your engine's computer";
   const Computer = demo ? "The demo engine's computer" : "Your engine's computer";
   const ready = !demo && plain && !!repairs.data && !problem && !busy && !start.isPending;
+  // Why it can't start yet, said under its button.
+  const why = firstWhy([
+    [!chosen, "Pick a case to repair first."],
+    [!plain, "Pick another case first."],
+    [!repairs.data, WAIT],
+    [problem, FIX],
+    [busy, busyWhy(busy)],
+  ]);
   const about = PROFILES.find((p) => p.value === profile)?.about;
 
   const submit = () => {
@@ -82,7 +91,7 @@ function StartRepairForm({ source, onDone }: { source: string | null; onDone: ()
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); submit(); }} noValidate>
+    <form onSubmit={onStart(ready, submit)} noValidate>
       <DialogTitle>{chosen && source ? `Repair ${chosen}` : "Start a repair"}</DialogTitle>
       <DialogDescription>
         The engine copies the case into its workspace, checks the copy with checkMesh, repairs it and checks it again.
@@ -209,10 +218,10 @@ function StartRepairForm({ source, onDone }: { source: string | null; onDone: ()
             <DialogClose asChild>
               <Button variant="secondary">Cancel</Button>
             </DialogClose>
-            <Button type="submit" disabled={!ready}>
+            <StartButton ready={ready} pending={start.isPending} why={why}>
               <Wrench aria-hidden />
               {start.isPending ? "Starting…" : "Start repair"}
-            </Button>
+            </StartButton>
           </>
         )}
       </DialogActions>

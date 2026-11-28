@@ -47,7 +47,7 @@ export function DialogDescription({ className, ...props }: ComponentProps<typeof
 }
 
 export function DialogActions({ children }: { children: ReactNode }) {
-  return <div className="mt-6 flex justify-end gap-2">{children}</div>;
+  return <div className="mt-6 flex flex-wrap justify-end gap-2">{children}</div>;
 }
 
 /** A panel that slides in from the left: the navigation on small screens. */

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What the dialogs that start a job share: the dialog itself, which gives the focus back to the button that opened
 // it, a <select>'s look, the lines that say how things stand, an amount of memory or disk space kept on one line, and
-// the line that says what a job takes on the disk.
+// the line that says what a job takes on the disk, and the button that starts the job, which says why it can't.
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useFocusBack } from "@/lib/useFocusBack";
 import type { DiskJob } from "@/engine/types";
@@ -81,5 +82,27 @@ export function JobDialog({ open, onOpenChange, children, wide = false }: {
         {children}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The button that starts a dialog's job. While it can't (a field to fix, a choice to make, an answer it waits for, a
+ * job the engine is running) it was turned off: the Tab skipped it and nothing said why, so someone who can't see it
+ * might not find it at all. Now it stays in the Tab order, greyed out (aria-disabled), says `why` under it, tied to it,
+ * and, pressed, puts the focus on the first field to fix (startWhy.ts's onStart). Starting, it says so on itself.
+ */
+export function StartButton({ ready, pending, why, children }: {
+  ready: boolean; pending?: boolean; why?: string; children: ReactNode;
+}) {
+  const id = useId();
+  const said = ready || pending ? undefined : why;
+  return (
+    <>
+      <Button type="submit" aria-disabled={!ready || undefined} aria-describedby={said ? id : undefined}
+        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50">
+        {children}
+      </Button>
+      {said && <p id={id} className="basis-full text-right text-[0.8125rem] text-muted-foreground">{said}</p>}
+    </>
   );
 }

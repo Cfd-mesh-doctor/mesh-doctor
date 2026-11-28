@@ -178,15 +178,15 @@ describe("starting an A/B test from the A/B tests screen", () => {
     const { posted, router } = ownEngine(<AbTests />, "/app/abtests", { tests: ["wing-fix"] });
     await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
     expect(dialog()).toHaveTextContent("The engine has an A/B test called wing-fix already. Starting this one replaces it: its results are deleted.");
-    expect(startButton()).toBeDisabled();
+    expect(startButton()).toHaveAttribute("aria-disabled", "true");
     await user.click(within(dialog()).getByRole("checkbox", { name: "Replace wing-fix" }));
-    expect(startButton()).toBeEnabled();
+    expect(startButton()).not.toHaveAttribute("aria-disabled");
 
     await user.clear(field("Iterations"));
     await user.type(field("Iterations"), "10");
     expect(field("Iterations")).toHaveAccessibleDescription("A whole number from 20 to 2,000.");
     expect(field("Iterations")).toHaveAttribute("aria-invalid", "true");
-    expect(startButton()).toBeDisabled();
+    expect(startButton()).toHaveAttribute("aria-disabled", "true");
     await user.type(field("Iterations"), "0");
     await user.click(startButton());
     await waitFor(() => expect(router.state.location.pathname).toBe("/app/abtests/wing-fix"));
@@ -198,7 +198,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
     ownEngine(<AbTests />, "/app/abtests", { jobs: [job("repair", "cyl-fix", "running")] });
     await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
     expect(await within(dialog()).findByText(/Repair cyl-fix is running\. The engine runs one big job at a time/)).toBeInTheDocument();
-    expect(startButton()).toBeDisabled();
+    expect(startButton()).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the engine's reason when it refuses the test, and stays open", async () => {
@@ -209,7 +209,7 @@ describe("starting an A/B test from the A/B tests screen", () => {
     await user.click(await screen.findByRole("button", { name: "Start an A/B test" }));
     await user.click(startButton());
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent("A/B test supports serial (root) meshes only for now");
-    expect(startButton()).toBeEnabled();
+    expect(startButton()).not.toHaveAttribute("aria-disabled");
   });
 
   it("offers the repaired mesh alone when the engine doesn't say which other settings it has", async () => {
@@ -292,7 +292,7 @@ describe("running an A/B test longer", () => {
     await user.clear(field("Continue to iteration"));
     await user.type(field("Continue to iteration"), "150");
     expect(field("Continue to iteration")).toHaveAccessibleDescription("A whole number from 201 to 5,000.");
-    expect(within(dialog()).getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(within(dialog()).getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
     await user.clear(field("Continue to iteration"));
     await user.type(field("Continue to iteration"), "1000");
     expect(dialog()).toHaveTextContent("Solves 800 more iterations on the second run's copy, about 5 min");
