@@ -19,10 +19,10 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath } from "@/engine/context";
 import { useJobs, useRepairs } from "@/engine/hooks";
 import { caseName, newestFirst, runStep, runUpdated } from "@/engine/verdict";
-import { formatCells, formatRelative } from "@/lib/format";
+import { formatCells, formatCount, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
-import { useNameFilter } from "./nameFilter";
+import { useFilterSaid, useNameFilter } from "./nameFilter";
 import { RUN_FILTERS, jobOf, runGroup, runLink, shownJobState, type RunFilter } from "./runs";
 import { StartRepairDialog } from "./StartRepair";
 
@@ -82,6 +82,11 @@ export function Repairs() {
     for (const r of named) counts[runGroup(r)]++;
   }
   const shown = filter === "all" ? named : named.filter((r) => runGroup(r) === filter);
+  // What the filters found, said to a screen reader once the typing in the box stops, in the list's own words.
+  useFilterSaid(query, !repairs.data || !items.length ? undefined
+    : !named.length ? "No repair run matches"
+      : !shown.length ? "No repair runs in this view"
+        : `${shown.length} of ${formatCount(items.length, "repair run")}`);
   const phone = usePhone();
   /** A run's name (its link, when it has a page to open), what it is of and its badge: a table's row or a phone's
    *  card. */

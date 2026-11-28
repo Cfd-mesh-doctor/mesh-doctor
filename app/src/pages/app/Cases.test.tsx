@@ -10,6 +10,7 @@ import { formatDateTime, formatRelative } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
 import { renderScreen } from "@/test/render";
+import { said } from "@/test/said";
 import { Cases } from "./Cases";
 
 const path = "/demo/cases";
@@ -19,7 +20,7 @@ const open = (at: string) => renderScreen(<Cases />, { path, at, transport: demo
 const rows = () => screen.getAllByRole("row").slice(1);
 
 describe("the Cases screen", () => {
-  it("keeps what's typed in its filter box in the address, so a reload or a link keeps it", async () => {
+  it("keeps what's typed in its filter box in the address, so a reload or a link keeps it, and says what it found", async () => {
     const { router } = open(`${path}?q=pitz`);
     expect(await screen.findByText("1 of 5 cases")).toBeInTheDocument();
     const box = screen.getByRole("searchbox", { name: "Filter cases" });
@@ -34,6 +35,8 @@ describe("the Cases screen", () => {
     expect(router.state.location.search).toBe("?q=ahmed-25");
     expect(screen.getByText("3 of 5 cases")).toBeInTheDocument();
     expect(rows()).toHaveLength(3);
+    // and a screen reader hears it once the typing stops, as the box keeps the focus
+    await waitFor(() => expect(said()).toBe("3 of 5 cases"), { timeout: 2000 });
   });
 
   it("puts the cursor in its filter box on “/”, as the site's search boxes do", async () => {

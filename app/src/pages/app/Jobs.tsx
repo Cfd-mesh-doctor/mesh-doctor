@@ -23,12 +23,12 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { ACTIVE_POLL_MS, useCancelJob, useJobs } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Job, type JobState } from "@/engine/types";
-import { elapsed, formatDateTime, formatDuration, formatPercent, formatRelative } from "@/lib/format";
+import { elapsed, formatCount, formatDateTime, formatDuration, formatPercent, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { settingsOf, stepText } from "@/report/abtest";
 import { caseStep } from "./caseStart";
-import { useNameFilter } from "./nameFilter";
+import { useFilterSaid, useNameFilter } from "./nameFilter";
 import { pictureStep, setOfJob, setPath } from "./pictureSets";
 
 const FILTERS = ["all", "active", "done", "failed", "cancelled"] as const;
@@ -324,6 +324,11 @@ export function Jobs() {
     }
   }
   const shown = listed.filter((j) => matches(filter, j.state));
+  // What the filters found, said to a screen reader once the typing in the box stops, in the list's own words.
+  useFilterSaid(query, !jobs.data || !items.length ? undefined
+    : !listed.length ? "No job matches"
+      : !shown.length ? (filter === "active" ? "No job is running or waiting" : "No jobs in this view")
+        : `${shown.length} of ${formatCount(items.length, "job")}`);
   // Look the job up again on every refresh, so an open dialog shows live progress.
   const details = items.find((j) => j.id === detailsId) ?? null;
   // Open details have an address of their own, so the tab names the job too: a bookmark or history entry tells it apart.

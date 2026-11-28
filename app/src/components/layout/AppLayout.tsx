@@ -16,6 +16,7 @@ import { REPO_URL } from "@/lib/site";
 import { canStore, readItem, writeItem } from "@/lib/storage";
 import { TitleMark } from "@/lib/useTitle";
 import { ConnectionPill } from "./ConnectionPill";
+import { useJobEndsSaid } from "./jobEnds";
 import { Sidebar } from "./Sidebar";
 import { ThemeMenu } from "./ThemeMenu";
 
@@ -92,6 +93,13 @@ function TourOffer({ onTour, onDecline }: { onTour: () => void; onDecline: () =>
   );
 }
 
+/** Says each job's end to a screen reader, whichever screen is open (jobEnds.ts). A component of its own, so a new
+ *  list of jobs every few seconds renders only this, not the frame and its screen. */
+function JobEnds() {
+  useJobEndsSaid();
+  return null;
+}
+
 export function AppLayout() {
   const { mode } = useEngine();
   const to = useAppPath();
@@ -140,6 +148,7 @@ export function AppLayout() {
         </SheetContent>
       </Sheet>
       <AppTour open={tour} onClose={() => setTour(false)} steps={steps} />
+      <JobEnds />
       <div className="flex min-w-0 flex-1 flex-col">
         {mode === "demo" && <DemoNotice onTour={onTour} />}
         {/* On a phone the menu button, the logo and the engine's state share the bar (the state in short under

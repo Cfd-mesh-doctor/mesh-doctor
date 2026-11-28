@@ -7,6 +7,7 @@ import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { Job, RepairSummary } from "@/engine/types";
 import { renderScreen } from "@/test/render";
+import { said } from "@/test/said";
 import { Repairs } from "./Repairs";
 import { jobOf, runGroup, runLink, shownJobState } from "./runs";
 
@@ -170,13 +171,14 @@ it("the demo's recorded runs are the ones the screen counts", () => {
 });
 
 describe("the Repairs screen's filter by name", () => {
-  it("keeps the runs whose name or case has what's typed, in the address beside the verdict's filter, and counts them", async () => {
+  it("keeps the runs whose name or case has what's typed, in the address beside the verdict's filter, counts them and says what it found", async () => {
     const { router } = open(`${path}?show=worse`);
     expect(await screen.findByRole("link", { name: "pitzdaily-fix" })).toBeInTheDocument();
     const box = screen.getByRole("searchbox", { name: "Filter repair runs" });
     await userEvent.type(box, "ahmed25");
     expect(router.state.location.search).toBe("?show=worse&q=ahmed25");
     expect(screen.getByRole("heading", { name: "No repair runs in this view" })).toBeInTheDocument();
+    await waitFor(() => expect(said()).toBe("No repair runs in this view"), { timeout: 2000 }); // as the typing stops
     await userEvent.click(within(filter()).getByRole("radio", { name: /^All/ }));
     expect(router.state.location.search).toBe("?q=ahmed25");
     expect(rows()).toHaveLength(4);
@@ -184,8 +186,10 @@ describe("the Repairs screen's filter by name", () => {
     await userEvent.clear(box);
     await userEvent.type(box, "PITZ"); // whatever the case of its letters
     expect(rows()).toHaveLength(1);
+    await waitFor(() => expect(said()).toBe("1 of 6 repair runs"), { timeout: 2000 });
     await userEvent.clear(box);
     await userEvent.type(box, "nothing-like-it");
     expect(screen.getByRole("heading", { name: "No repair run matches" })).toBeInTheDocument();
+    await waitFor(() => expect(said()).toBe("No repair run matches"), { timeout: 2000 });
   });
 });

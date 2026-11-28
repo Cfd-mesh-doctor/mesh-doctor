@@ -147,3 +147,12 @@ test("a running A/B job's row follows the test on its own page, and the page's j
   await details.getByRole("link", { name: "Open A/B test" }).click();
   await expect(page).toHaveURL(/\/demo\/abtests\/ahmed25-medium-fix$/);
 });
+
+test("a job's end is said to a screen reader, as its badge alone changes: the demo's A/B test, cancelled", async ({ page }) => {
+  await page.goto("/demo/jobs?show=active");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("dialog", { name: "Cancel ahmed25-medium-fix?" }).getByRole("button", { name: /Cancel job/ }).click();
+  await expect(page.getByRole("heading", { name: "No job is running or waiting" })).toBeVisible();
+  // the page's polite live region (lib/announce.ts), out of sight: said once the jobs list shows the end
+  await expect(page.locator("body > [aria-live=polite]")).toHaveText("A/B test ahmed25-medium-fix was cancelled.");
+});

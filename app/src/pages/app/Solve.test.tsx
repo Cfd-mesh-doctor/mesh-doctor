@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { DEMO_READINESS, demoTransport } from "@/demo/transport";
@@ -7,6 +7,7 @@ import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { Readiness, ReadinessCheck } from "@/engine/types";
 import { renderScreen } from "@/test/render";
+import { said } from "@/test/said";
 import { CHECK_COMMAND, OLD_ENGINE, cellsAtMost } from "./readiness";
 import { Solve } from "./Solve";
 
@@ -251,7 +252,7 @@ describe("the Solve screen's other parts", () => {
     expect(await screen.findByRole("dialog", { name: "New case" })).toBeInTheDocument();
   });
 
-  it("filters its runs by name, keeps what's typed in the address, and says when no run matches", async () => {
+  it("filters its runs by name, keeps what's typed in the address, and says what it found, or that no run matches", async () => {
     const user = userEvent.setup();
     const { router } = renderScreen(<Solve />, { path: "/demo/solve", transport: demoTransport(undefined, 0) });
     const runs = async () => within(await screen.findByRole("list", { name: "Runs" }));
@@ -260,10 +261,12 @@ describe("the Solve screen's other parts", () => {
     await user.type(box, "MEDIUM"); // whatever the case of its letters
     expect(router.state.location.search).toBe("?q=MEDIUM");
     expect((await runs()).getAllByRole("link").map((a) => a.textContent)).toEqual(["ahmed-25-medium"]);
+    await waitFor(() => expect(said()).toBe("1 of 2 runs"), { timeout: 2000 }); // once the typing stops
     await user.clear(box);
     await user.type(box, "nothing-like-it");
     expect(screen.getByRole("heading", { name: "No run matches" })).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Runs" })).toBeNull();
+    await waitFor(() => expect(said()).toBe("No run matches"), { timeout: 2000 });
     await user.clear(box);
     expect(router.state.location.search).toBe("");
     expect((await runs()).getAllByRole("link")).toHaveLength(2);

@@ -15,6 +15,7 @@ import type { CaseResults, ForceHistory, ResultForce, ResultsList } from "@/engi
 import { formatDateTime } from "@/lib/format";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
+import { said } from "@/test/said";
 import { CaseResultsPage } from "./CaseResults";
 import { Results } from "./Results";
 import { chartWindow, headlineDrift, resultsPagePath, waitingParts, windowOf, windowProblem } from "./resultsView";
@@ -202,7 +203,7 @@ describe("Results", () => {
 });
 
 describe("the Results screen's filter by name", () => {
-  it("keeps the cases whose name has what's typed, in the address, those not averaged yet too, and says when none does", async () => {
+  it("keeps the cases whose name has what's typed, in the address, those not averaged yet too, and says what it found, or that none does", async () => {
     const user = userEvent.setup();
     const waiting = [{ case: "run2", why: "run2 has too few forces to average yet" }];
     const { router } = list(engine({ docs: [results("car"), results("wing")], waiting }));
@@ -213,12 +214,14 @@ describe("the Results screen's filter by name", () => {
     expect(screen.getByRole("link", { name: "wing" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "car" })).toBeNull();
     expect(screen.queryByText("Not averaged yet")).toBeNull();
+    await waitFor(() => expect(said()).toBe("1 of 2 cases with results"), { timeout: 2000 }); // once the typing stops
     // still two cases to compare, whatever is typed
     expect(screen.getByRole("link", { name: "Compare two cases" })).toBeInTheDocument();
     await user.clear(box);
     await user.type(box, "run2");
     expect(screen.getByRole("heading", { name: "No case with results matches" })).toBeInTheDocument();
     expect(screen.getByText("Not averaged yet")).toBeInTheDocument();
+    await waitFor(() => expect(said()).toBe("No case with results matches, 1 case not averaged yet"), { timeout: 2000 });
     await user.clear(box);
     expect(router.state.location.search).toBe("");
     expect(screen.getByRole("link", { name: "car" })).toBeInTheDocument();

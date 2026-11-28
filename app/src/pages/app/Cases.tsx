@@ -31,6 +31,7 @@ import { useTitle } from "@/lib/useTitle";
 import { When } from "@/components/shared/When";
 import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
+import { useFilterSaid } from "./nameFilter";
 import { StartRepairDialog } from "./StartRepair";
 import { CasePlanDialog } from "./TransientPlan";
 
@@ -133,6 +134,9 @@ export function Cases() {
 
   const q = query.trim().toLowerCase();
   const shown = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
+  // What the filter found, said to a screen reader once the typing stops: the count beside the box, or none.
+  useFilterSaid(query, !cases.data || !rows.length ? undefined
+    : shown.length ? `${shown.length} of ${formatCount(rows.length, "case")}` : "No case matches");
   // What didn't load, and why, at the top: the cases first, else the repair runs. Try again asks again for each one
   // that failed. Runs that didn't load are unknown, not none: no case is called "Not repaired yet" for that.
   const lists = [cases, repairs];

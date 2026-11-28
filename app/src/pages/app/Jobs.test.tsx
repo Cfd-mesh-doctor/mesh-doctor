@@ -9,6 +9,7 @@ import { savePairing } from "@/engine/pairing";
 import type { JobList } from "@/engine/types";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
+import { said } from "@/test/said";
 import { Jobs } from "./Jobs";
 
 const path = "/demo/jobs";
@@ -409,7 +410,7 @@ describe("the Jobs screen once jobs have run", () => {
 });
 
 describe("the Jobs screen's filter by name", () => {
-  it("keeps the jobs whose name has what's typed, in the address beside the state's filter, and counts them", async () => {
+  it("keeps the jobs whose name has what's typed, in the address beside the state's filter, counts them and says what it found", async () => {
     const { router } = open(`${path}?show=done`);
     expect(await screen.findByRole("button", { name: "pitzdaily-fix" })).toBeInTheDocument();
     const box = screen.getByRole("searchbox", { name: "Filter jobs" });
@@ -417,8 +418,10 @@ describe("the Jobs screen's filter by name", () => {
     expect(router.state.location.search).toBe("?show=done&q=PITZ");
     expect(rows()).toHaveLength(1);
     expect(within(filter()).getByRole("radio", { name: /^All/ })).toHaveTextContent("All1");
+    await waitFor(() => expect(said()).toBe("1 of 8 jobs"), { timeout: 2000 }); // once the typing stops
     await userEvent.clear(box);
     await userEvent.type(box, "nothing-like-it");
     expect(screen.getByRole("heading", { name: "No job matches" })).toBeInTheDocument();
+    await waitFor(() => expect(said()).toBe("No job matches"), { timeout: 2000 });
   });
 });

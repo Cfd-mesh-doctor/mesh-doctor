@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { CARD_LINK, OPENS_ON_PHONE } from "@/components/shared/listCard";
 import { NewCaseDialog } from "./NewCase";
-import { useNameFilter } from "./nameFilter";
+import { useFilterSaid, useNameFilter } from "./nameFilter";
 import { CopyDialog, SolveDialog } from "./SolveDialog";
 import { CHECK_COMMAND, OLD_ENGINE, cellsAtMost, foundLine, sentence } from "./readiness";
 import {
@@ -368,6 +368,9 @@ function Runs() {
   // The runs whose name has what's typed in the filter box, kept in the address (?q=) as on Cases.
   const { query, setQuery, matches } = useNameFilter();
   const named = rows.filter((r) => matches(r.name));
+  // What the filter found, said to a screen reader once the typing in the box stops, in the list's own words.
+  useFilterSaid(query, old || runs.isError || loading || !rows.length ? undefined
+    : named.length ? `${named.length} of ${formatCount(rows.length, "run")}` : "No run matches");
   return (
     <Card className="mt-6">
       <CardHeader className="block">

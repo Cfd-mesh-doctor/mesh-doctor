@@ -21,8 +21,8 @@ import { asEngineError } from "@/engine/errors";
 import { useResultsList } from "@/engine/hooks";
 import type { CaseResults, ResultsList } from "@/engine/types";
 import { comparePagePath } from "./compareView";
-import { useNameFilter } from "./nameFilter";
-import { formatCellCount, formatNumber, formatRelative } from "@/lib/format";
+import { useFilterSaid, useNameFilter } from "./nameFilter";
+import { formatCellCount, formatCount, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { judgeText } from "@/report/summary";
@@ -155,6 +155,12 @@ export function Results() {
   const named = items.filter((doc) => matches(doc.case));
   // and the cases not averaged yet the same way, while there is a box to type in (the list has results)
   const waiting = (q.data?.waiting ?? []).filter((w) => !items.length || matches(w.case));
+  // What the filter found, said to a screen reader once the typing in the box stops, in the list's own words, and
+  // the cases not averaged yet that it found under it.
+  useFilterSaid(query, !q.data || old || !items.length ? undefined : [
+    named.length ? `${named.length} of ${formatCount(items.length, "case")} with results` : "No case with results matches",
+    ...(waiting.length ? [`${formatCount(waiting.length, "case")} not averaged yet`] : []),
+  ].join(", "));
 
   return (
     <>
