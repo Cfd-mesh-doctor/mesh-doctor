@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { DESIGN } from "@/pages/architecture/design";
 import { GALLERY } from "@/pages/gallery/pictures";
+import { GLOSSARY } from "@/pages/glossary/terms";
 import { GROUPS } from "@/pages/troubleshooting/problems";
 import { ON_SITE } from "./entries";
 import { SEARCH_INDEX, SUMMED, hitTarget, searchDocs } from "./searchIndex";
@@ -15,6 +16,7 @@ describe("searching the docs", () => {
     expect(at("/architecture").map((e) => e.id)).toEqual(DESIGN.map((s) => s.id));
     expect(at("/troubleshooting").map((e) => e.id)).toEqual(GROUPS.map((g) => g.id));
     expect(at("/gallery").map((e) => e.id)).toEqual(GALLERY.map((s) => s.id));
+    expect(at("/glossary").map((e) => e.id)).toEqual(GLOSSARY.map((s) => s.id));
     expect(new Set(SEARCH_INDEX.map((e) => `${e.page}#${e.id}`)).size).toBe(SEARCH_INDEX.length);
     // The pages written as pages of their own: their top, then each of their sections.
     expect(at("/how-it-works").map((e) => e.id))
@@ -22,7 +24,8 @@ describe("searching the docs", () => {
     expect(at("/accuracy").map((e) => e.id)).toEqual([""]);
     expect(at("/install").map((e) => e.id)).toEqual(["", "one-command", "by-hand", "next"]);
     expect(new Set(SEARCH_INDEX.filter((e) => e.id).map((e) => e.page))).toEqual(new Set([
-      "/how-it-works", "/gallery", "/install", "/limits", "/safety", "/your-own-case", "/claude-code", "/dashboard-tour",
+      "/how-it-works", "/glossary", "/gallery", "/install", "/limits", "/safety", "/your-own-case", "/claude-code",
+      "/dashboard-tour",
       "/architecture", "/troubleshooting",
     ]));
     // Every page the Docs page lists is in it; the two whose words aren't searched (the tools) once, by what the
@@ -75,7 +78,8 @@ describe("searching the docs", () => {
     expect(expected.length).toBeGreaterThan(0);
     expect(searchDocs("PAIR", 100).map((h) => `${h.page}#${h.id}`).sort()).toEqual(expected.sort());
     expect(SEARCH_INDEX.some((e) => /repair/i.test(e.text) && !starts.test(`${e.title} ${e.text}`))).toBe(true);
-    expect(searchDocs("orthogonality").map((h) => h.id)).toContain("what-mesh-doctor-is-not"); // in "non-orthogonality"
+    expect(searchDocs("orthogonality", 100).map((h) => h.id)).toContain("what-mesh-doctor-is-not"); // in "non-orthogonality"
+    expect(searchDocs("orthogonality")[0]?.id).toBe("non-orthogonality"); // the glossary's word, its title holding it
   });
 
   it("finds the Troubleshooting group whose problem quotes a line pasted from a log, first, and opens it there", () => {

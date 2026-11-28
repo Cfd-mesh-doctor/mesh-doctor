@@ -524,7 +524,9 @@ describe("a run's page", () => {
     expect(screen.getByText("It averages its flow once its forces have settled: they haven't yet.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "s" })).toHaveAttribute("href", "/app/solve/s");
     expect(screen.getByRole("img", { name: "Initial residual of p per time step, log scale" })).toBeInTheDocument();
-    expect(screen.getByText(/^Initial residual at each time step, log scale/)).toBeInTheDocument();
+    const residual = screen.getByRole("link", { name: "Initial residual" }); // what residuals are, in the glossary
+    expect(residual).toHaveAttribute("href", "/glossary#residuals");
+    expect(residual.parentElement).toHaveTextContent(/^Initial residual at each time step, log scale/);
     expect(screen.getByRole("img", { name: "Downforce from body over time" })).toBeInTheDocument();
     expect(screen.getByText(/a transient run's forces swing with the flow/)).toBeInTheDocument();
     // The live page's judge is the transient judge, in time steps

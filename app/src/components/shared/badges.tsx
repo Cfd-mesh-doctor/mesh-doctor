@@ -9,6 +9,10 @@ import type { JobState, RunShown } from "@/engine/types";
 import { verdictText, type Verdict } from "@/engine/verdict";
 import type { AbState } from "@/report/abtest";
 import { judgeText } from "@/report/summary";
+import { TAP_HEIGHT, WithTerm } from "./Term";
+
+/** The judge's reason for "not converged", as the engine words it ("plateau/oscillation") or the demo does. */
+const PLATEAU = /plateau ?\/ ?oscillation/;
 
 const JOB: Record<JobState, { label: string; tone: BadgeTone; icon: LucideIcon; spin?: boolean }> = {
   queued: { label: "Queued", tone: "neutral", icon: CircleDashed },
@@ -75,9 +79,13 @@ export function RunStateBadge({ state }: { state: RunShown }) {
 
 /**
  * The judge's verdict on a solve's forces, as a badge like a repair's: a word or two ("Not converged"), with why
- * ("plateau/oscillation") on hover or focus, or after it with `why`, where there is room for it.
+ * ("plateau/oscillation") on hover or focus, or after it with `why`, where there is room for it. `term`: that reason
+ * linked to the glossary's entry for it, where one run's verdict stands alone; not in a list or Compare's two sides,
+ * where each would link it again, nor in a phone's card, which is a link itself.
  */
-export function JudgeBadge({ verdict, why }: { verdict: string | null | undefined; why?: boolean }) {
+export function JudgeBadge({ verdict, why, term = false }: {
+  verdict: string | null | undefined; why?: boolean; term?: boolean;
+}) {
   if (!verdict) return <span className="text-xs text-muted-foreground">–</span>;
   const v = judgeText(verdict);
   const badge = <Badge tone={v.tone} className="whitespace-normal">{v.label}</Badge>;
@@ -85,7 +93,11 @@ export function JudgeBadge({ verdict, why }: { verdict: string | null | undefine
     return (
       <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
         {badge}
-        {v.why && <span className="text-[0.8125rem] text-muted-foreground">{v.why}</span>}
+        {v.why && (
+          <span className="text-[0.8125rem] text-muted-foreground">
+            {term ? <WithTerm text={v.why} word={PLATEAU} name="plateau" className={TAP_HEIGHT} /> : v.why}
+          </span>
+        )}
       </span>
     );
   }

@@ -62,6 +62,7 @@ describe("the Repairs screen", () => {
   it("lists every run with its case and verdict, each named link going to its report", async () => {
     open();
     const report = await screen.findByRole("link", { name: "ahmed35-medium-fix" });
+    expect(screen.getByRole("link", { name: "checkMesh" })).toHaveAttribute("href", "/glossary#checkmesh"); // in the glossary
     expect(report).toHaveAttribute("href", "/demo/repairs/ahmed35-medium-fix/report");
     expect(rows()).toHaveLength(6);
     const row = report.closest("tr")!;

@@ -107,8 +107,8 @@ describe("Plan a transient run of a case you made", () => {
     const user = userEvent.setup();
     show({ cases: { ...CASES, results: { ...CASES.results, mine: "500" } }, plan: PLAN });
     await user.click(await screen.findByRole("button", { name: "Plan a transient run of mine…" }));
-    expect(await dialog().findByRole("table", { name: "The time step and time of a transient run at each largest Courant number" }))
-      .toBeInTheDocument();
+    const table = await dialog().findByRole("table", { name: "The time step and time of a transient run at each largest Courant number" });
+    expect(within(table).getByRole("link", { name: "Courant number" })).toHaveAttribute("href", "/glossary#courant-number");
     expect(dialog().getByText("Planned from its result at time 300, in 12 s. The case has a later result since, at time "
       + "500: Plan again plans from there.")).toBeInTheDocument();
     expect(dialog().getByRole("button", { name: "Plan again" })).not.toHaveAttribute("aria-disabled");

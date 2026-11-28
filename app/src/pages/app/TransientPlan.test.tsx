@@ -128,7 +128,9 @@ describe("Plan a transient run", () => {
     const user = userEvent.setup();
     const { posted } = show();
     expect(screen.getByRole("heading", { name: "Plan a transient run" })).toBeInTheDocument();
-    expect(screen.getByText(/^A steady run that won.t settle \(the judge.s “plateau \/ oscillation”\)/)).toBeInTheDocument();
+    const plateau = screen.getByRole("link", { name: "plateau / oscillation" }); // what it is, in the glossary
+    expect(plateau).toHaveAttribute("href", "/glossary#plateau--oscillation");
+    expect(plateau.parentElement).toHaveTextContent(/^A steady run that won.t settle \(the judge.s “plateau \/ oscillation”\)/);
     // Until the engine says it plans, it waits for its answer, and says so.
     expect(button("Plan a transient run")).toHaveAttribute("aria-disabled", "true");
     expect(button("Plan a transient run")).toHaveAccessibleDescription(WAIT);
@@ -167,6 +169,7 @@ describe("Plan a transient run", () => {
         ["5", "92 µs", "2,274", "45 min", "200 µs, 21 min"],
         ["20", "370 µs", "569", "11 min", "810 µs, 5 min"],
       ]);
+    expect(within(table).getByRole("link", { name: "Courant number" })).toHaveAttribute("href", "/glossary#courant-number");
     expect(screen.getByText("62 cells of 478,901 are within 2× of the largest Courant number: they set the time step. "
       + "Without the 100 fastest, it could be 2.2× larger: so few cells set the pace of the whole run.")).toBeInTheDocument();
     // where the fastest are, by which wall, and how fast the flow is there
@@ -239,7 +242,9 @@ describe("Plan a transient run", () => {
     const name = dialog.getByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("ahmed-ddes-2");                                // ahmed-ddes is taken
     expect(dialog.getByRole("radio", { name: "DDES" })).toHaveAttribute("aria-checked", "true");
-    expect(dialog.getByText(/^Delayed detached-eddy simulation \(kOmegaSSTDES\)/)).toBeInTheDocument();
+    const ddes = dialog.getByRole("link", { name: "Delayed detached-eddy simulation" }); // the glossary's DDES and URANS
+    expect(ddes).toHaveAttribute("href", "/glossary#ddes-and-urans");
+    expect(ddes.parentElement).toHaveTextContent(/^Delayed detached-eddy simulation \(kOmegaSSTDES\)/);
     const co = dialog.getByRole("textbox", { name: "Largest Courant number" });
     expect(co).toHaveValue("1");
     expect(co).toHaveAccessibleDescription("At 1 the plan's time step is 18 µs: 11,369 steps to 0.2088 s, about 3.8 h on "

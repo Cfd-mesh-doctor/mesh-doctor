@@ -94,9 +94,11 @@ describe("Try it on the Ahmed body", () => {
     expect(await screen.findByText("4 of 6 done")).toBeInTheDocument();
     // the verdict as Results and a case's results give it: a badge, and why after it, not the engine's own words
     const judged = within(step("Read the judge's verdict"));
-    expect(judged.getByText(/^The judge.s verdict/)).toBeInTheDocument();
+    const words = judged.getByRole("link", { name: "judge's verdict" }); // what it is, in the glossary
+    expect(words).toHaveAttribute("href", "/glossary#the-judges-verdict");
+    expect(words.parentElement).toHaveTextContent(/^The judge.s verdict$/);
     expect(judged.getByText("Not converged")).toBeInTheDocument();
-    expect(judged.getByText("plateau/oscillation")).toBeInTheDocument();
+    expect(judged.getByRole("link", { name: "plateau/oscillation" })).toHaveAttribute("href", "/glossary#plateau--oscillation");
     expect(step("Read the judge's verdict")).not.toHaveTextContent("not converged (plateau/oscillation)");
     expect(step("Read the judge's verdict")).toHaveTextContent(/Its page shows why; if it hasn.t converged yet/);
     expect(within(step("Solve it, to iteration 1,000")).getByRole("link", { name: "its page" }))

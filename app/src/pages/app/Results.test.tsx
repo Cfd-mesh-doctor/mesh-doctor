@@ -310,6 +310,7 @@ describe("a case's results", () => {
       .toHaveTextContent(`(${formatDateTime(doc.updated)})`);
     expect(screen.getByRole("link", { name: "Results" })).toHaveAttribute("href", "/app/results");
     expect(screen.getByRole("link", { name: "Compare…" })).toHaveAttribute("href", "/app/compare?a=car");
+    expect(screen.getByRole("link", { name: "judge's verdict" })).toHaveAttribute("href", "/glossary#the-judges-verdict");
     expect(screen.queryByRole("link", { name: "Its run" })).toBeNull();    // a case you made, with no run listed
     expect(screen.getByText("± 0.0097 N · drift 0.2 %")).toBeInTheDocument();
     expect(screen.getByText("Lift")).toBeInTheDocument();

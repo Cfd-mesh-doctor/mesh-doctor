@@ -20,6 +20,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Segmented } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { InlineCode } from "@/components/shared/InlineCode";
+import { Term, WithTerm } from "@/components/shared/Term";
+import type { TermName } from "@/lib/glossary";
 import { formatCellCount, formatDateTime, formatInt, formatNumber } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
@@ -343,7 +345,7 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
 
       {s.judge && (
         <Section title={`Is ${abWords(s.ab?.settings).secondRun} converged?`}>
-          <JudgeCard judge={s.judge} title={withVariant(`Is ${abWords(s.ab?.settings).secondRun} converged?`, s.ab?.settings)} />
+          <JudgeCard judge={s.judge} title={withVariant(`Is ${abWords(s.ab?.settings).secondRun} converged?`, s.ab?.settings)} term />
         </Section>
       )}
 
@@ -354,12 +356,32 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
   );
 }
 
+/** The words in checkMesh's measures that the glossary explains, as the measures' names write them. */
+const MEASURE_TERMS: [RegExp, TermName][] = [
+  [/non-orthogonality/, "nonOrtho"],
+  [/skewness/, "skewness"],
+  [/volume[ -]ratio/, "volumeRatio"],
+];
+
+/** The measures' names, the first that holds each of those words with it linked to its entry, as a newcomer reads
+ *  down the table. */
+function measureNames(labels: string[]): ReactNode[] {
+  const linked = new Set<TermName>();
+  return labels.map((label) => {
+    const found = MEASURE_TERMS.find(([word, name]) => !linked.has(name) && word.test(label));
+    if (!found) return label;
+    linked.add(found[1]);
+    return <WithTerm text={label} word={found[0]} name={found[1]} />;
+  });
+}
+
 function CheckMeshCard({ rows }: { rows: ReportSummary["checkMesh"] }) {
+  const names = measureNames(rows.map((r) => r.label));
   return (
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>checkMesh, before and after the repair</CardTitle>
+          <CardTitle><Term name="checkMesh">checkMesh</Term>, before and after the repair</CardTitle>
           <CardDescription>Green is better after the repair, red is worse. Counts and maxima should go down, minima up.</CardDescription>
         </div>
       </CardHeader>
@@ -375,9 +397,9 @@ function CheckMeshCard({ rows }: { rows: ReportSummary["checkMesh"] }) {
             </TR>
           </THead>
           <TBody>
-            {rows.map((row) => (
+            {rows.map((row, i) => (
               <TR key={row.key}>
-                <TD>{row.label}</TD>
+                <TD>{names[i]}</TD>
                 <TD className="text-right tabular-nums">{formatNumber(row.before)}</TD>
                 <TD className={cn("text-right tabular-nums", changeText(row.change))}>
                   {formatNumber(row.after)}

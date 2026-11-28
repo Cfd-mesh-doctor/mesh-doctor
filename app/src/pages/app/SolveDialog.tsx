@@ -15,6 +15,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { CopyCommand } from "@/components/shared/CopyCommand";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
+import { Term } from "@/components/shared/Term";
 import { Button } from "@/components/ui/button";
 import { DialogActions, DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input, Segmented } from "@/components/ui/misc";
@@ -544,12 +545,14 @@ function CopyForm({ source: asked, onDone }: { source?: string; onDone: () => vo
   );
 }
 
-/** What each model is, in a sentence or two (meshdoctor/transient.py). */
-const MODEL_HINT: Record<Model, string> = {
-  DDES: "Delayed detached-eddy simulation (kOmegaSSTDES): the boundary layers stay RANS and the wake's large eddies "
-    + "are resolved. It needs a largest Courant number of about 1, at most 2.",
-  URANS: "Unsteady RANS: the steady run's own RAS model in time, which resolves the flow's slow swings but not its "
-    + "eddies. It can run at a larger Courant number, up to 20, so it costs far less.",
+/** What each model is, in a sentence or two (meshdoctor/transient.py), its name linked to the glossary's entry for
+ *  both. */
+const MODEL_HINT: Record<Model, ReactNode> = {
+  DDES: <><Term name="models">Delayed detached-eddy simulation</Term> (kOmegaSSTDES): the boundary layers stay RANS
+    and the wake&apos;s large eddies are resolved. It needs a largest Courant number of about 1, at most 2.</>,
+  URANS: <><Term name="models">Unsteady RANS</Term>: the steady run&apos;s own RAS model in time, which resolves the
+    flow&apos;s slow swings but not its eddies. It can run at a larger Courant number, up to 20, so it costs far
+    less.</>,
 };
 
 function TransientForm({ target, onDone }: { target: TransientTarget; onDone: () => void }) {

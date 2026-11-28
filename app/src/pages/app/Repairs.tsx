@@ -12,6 +12,7 @@ import { SearchInput } from "@/components/shared/SearchInput";
 import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
 import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
+import { Term } from "@/components/shared/Term";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CountLabel, Segmented } from "@/components/ui/misc";
@@ -120,7 +121,8 @@ export function Repairs() {
     <>
       <PageHeader
         title="Repairs"
-        description="Every repair run, newest first, with its verdict: checkMesh before the repair and after it."
+        description={<>Every repair run, newest first, with its verdict: <Term name="checkMesh">checkMesh</Term> before
+          the repair and after it.</>}
         more={
           <>
             A repair works on a copy of a case, so the case itself is never changed. Start one here, or

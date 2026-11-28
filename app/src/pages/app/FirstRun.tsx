@@ -10,6 +10,7 @@ import { JudgeBadge } from "@/components/shared/badges";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { PageHeader } from "@/components/shared/page";
+import { Term } from "@/components/shared/Term";
 import { StepList, type Step } from "@/components/shared/Steps";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
@@ -115,7 +116,7 @@ export function FirstRun() {
         ? <>{typeof verdict === "string"
               // as Results, a case's results and Compare give it: a badge, and why after it
               ? <span className="my-1 flex flex-wrap items-center gap-2">
-                  The judge&apos;s verdict <JudgeBadge verdict={verdict} why />
+                  <span>The <Term name="judge">judge&apos;s verdict</Term></span> <JudgeBadge verdict={verdict} why term />
                 </span>
               : "The judge has judged it."}{" "}
             Its page shows why; if it hasn't converged yet, Continue there solves on from where it ended.</>

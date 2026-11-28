@@ -108,6 +108,7 @@ export const routes: RouteObject[] = [
       },
       { path: "/limits", lazy: async () => ({ Component: (await import("@/pages/limits/Limits")).Limits }) },
       { path: "/safety", lazy: async () => ({ Component: (await import("@/pages/safety/Safety")).Safety }) },
+      { path: "/glossary", lazy: async () => ({ Component: (await import("@/pages/glossary/Glossary")).Glossary }) },
       { path: "/docs", lazy: async () => ({ Component: (await import("@/pages/docs/Docs")).Docs }) },
       { path: "*", element: <NotFoundPage /> },
     ],

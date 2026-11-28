@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const DOC_PAGES = [
   "/how-it-works", "/accuracy", "/gallery", "/install", "/dashboard-tour", "/your-own-case", "/claude-code",
-  "/troubleshooting", "/limits", "/safety", "/architecture",
+  "/troubleshooting", "/limits", "/safety", "/glossary", "/architecture",
 ];
 
 /** The text of the page's paragraphs, list items, cells, headings and captions that still looks like Markdown. */

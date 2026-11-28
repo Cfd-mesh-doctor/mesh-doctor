@@ -150,11 +150,13 @@ export function ResidualCard({ history, settings, className = "mt-4" }: {
 }
 
 /** The judge's verdict on one run, its averaged forces and its notes. `title` names the run it judged. A transient
- * run's says from when its means are: when its forces settled, or else the last two windows. */
-export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?", className = "mt-4" }: {
+ * run's says from when its means are: when its forces settled, or else the last two windows. `term`: its reason linked
+ * to the glossary, where it is the only judge's card (JudgeBadge). */
+export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?", className = "mt-4", term = false }: {
   judge: JudgeSummary;
   title?: ReactNode;
   className?: string;
+  term?: boolean;
 }) {
   const over = judge.window == null ? null : `${formatInt(judge.window)} ${judge.transient ? "time steps" : "iterations"}`;
   return (
@@ -175,7 +177,7 @@ export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?"
           )}
         </div>
         {/* Why after it, unless the flags listed below say it already ("but check: k bounded in 90% of steps"). */}
-        <JudgeBadge verdict={judge.verdict} why={!judge.flags.some((f) => judgeText(judge.verdict).why.includes(f))} />
+        <JudgeBadge verdict={judge.verdict} why={!judge.flags.some((f) => judgeText(judge.verdict).why.includes(f))} term={term} />
       </CardHeader>
       {judge.averages.length > 0 && (
         <Table>

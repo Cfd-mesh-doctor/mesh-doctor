@@ -7,6 +7,7 @@ It also answers "did it help?": an A/B solver test runs the same case on the ori
 For **OpenFOAM 14 (openfoam.org)** on Linux, Windows through WSL, Docker, or a Slurm cluster.
 
 - [How it works](docs/how-it-works.md): detect → highlight → correct, and which parts need simulation results
+- [Glossary](docs/glossary.md): the words a newcomer meets first (checkMesh's measures, residuals, the judge's verdicts, the Courant number), in plain words
 - [Dashboard tour](docs/dashboard.md)
 - [Safety model](docs/safety.md): what protects your cases and your machine
 - [Limits](docs/limits.md): what it does not do, and the experimental tools

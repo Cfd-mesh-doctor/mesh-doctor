@@ -15,7 +15,7 @@ import { whollyInSight } from "./sight";
 /** Every page and screen, the demo's for the app's. */
 const SCREENS = [
   "/", "/connect", "/install", "/report", "/report?sample=ahmed35-medium-fix", "/estimate", "/how-it-works",
-  "/accuracy", "/gallery", "/docs", "/troubleshooting", "/limits", "/safety", "/your-own-case", "/claude-code", "/dashboard-tour", "/architecture", "/nowhere",
+  "/accuracy", "/gallery", "/docs", "/troubleshooting", "/limits", "/safety", "/glossary", "/your-own-case", "/claude-code", "/dashboard-tour", "/architecture", "/nowhere",
   "/demo", "/demo/cases", "/demo/repairs", "/demo/jobs", "/demo/settings", "/demo/estimate", "/demo/repairs/ahmed35-medium-fix/report",
   "/demo/pictures", "/demo/pictures/ahmed-25-medium/2000", "/demo/results", "/demo/results/ahmed-25-coarse",
   "/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true", "/demo/nowhere",

@@ -115,6 +115,7 @@ export function PublicFooter() {
           <Link to="/install" className={footLink}>Install</Link>
           <Link to="/troubleshooting" className={footLink}>Troubleshooting</Link>
           <Link to="/how-it-works" className={footLink}>How it works</Link>
+          <Link to="/glossary" className={footLink}>Glossary</Link>
           <Link to="/accuracy" className={footLink}>Accuracy check</Link>
           <Link to="/gallery" className={footLink}>Gallery</Link>
           <Link to="/safety" className={footLink}>Safety model</Link>

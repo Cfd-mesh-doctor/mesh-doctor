@@ -15,6 +15,7 @@ import { useId, useState } from "react";
 import { Link } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { TextWithCode } from "@/components/shared/InlineCode";
+import { Term } from "@/components/shared/Term";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogActions, DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -51,7 +52,7 @@ function PlanView({ plan, what, since }: { plan: TransientPlan; what: "run" | "c
       <Table aria-label="The time step and time of a transient run at each largest Courant number">
         <THead>
           <TR>
-            <TH>Largest Courant number</TH>
+            <TH>Largest <Term name="courant">Courant number</Term></TH>
             <TH className={NUM}>Time step</TH>
             <TH className={NUM}>Steps</TH>
             <TH className={NUM}>Time on {planProcs(plan)}</TH>
@@ -183,7 +184,8 @@ export function TransientPlanCard({ run }: { run: RunDetail }) {
       <CardHeader className="block">
         <CardTitle>Plan a transient run</CardTitle>
         <CardDescription>
-          A steady run that won&apos;t settle (the judge&apos;s &ldquo;plateau / oscillation&rdquo;) can be a flow that is
+          A steady run that won&apos;t settle (the judge&apos;s
+          &ldquo;<Term name="plateau">plateau / oscillation</Term>&rdquo;) can be a flow that is
           unsteady in fact, such as a wing-tip vortex or a wake. A transient run with averaged forces is then the way on,
           and it costs far more: this works out from the run&apos;s result the time step it would need, which cells set
           it, and how long it would take. It only reads the case. With a plan, Start a transient run starts one, as

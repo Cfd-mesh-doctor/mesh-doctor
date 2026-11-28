@@ -22,6 +22,7 @@ import { RunStateBadge } from "@/components/shared/badges";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { PageHeader } from "@/components/shared/page";
+import { Term } from "@/components/shared/Term";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, Segmented } from "@/components/ui/misc";
@@ -201,10 +202,11 @@ function ResidualsCard({ residuals, transient }: { residuals: RunLive["residuals
         <div>
           <CardTitle>Residuals</CardTitle>
           <CardDescription>
+            <Term name="residuals">Initial residual</Term>
             {transient
-              ? "Initial residual at each time step, log scale: in a transient run they rise and fall with the flow, "
+              ? " at each time step, log scale: in a transient run they rise and fall with the flow, "
                 + "and what counts is that each time step converges, which the judge checks."
-              : "Initial residual per iteration, log scale: lower and still falling is better."}
+              : " per iteration, log scale: lower and still falling is better."}
           </CardDescription>
         </div>
         {fields.length > 1 && (
@@ -491,7 +493,7 @@ export function RunPage() {
 
       {shownJudge && (
         <Section title={liveJudge ? "Is it converged so far?" : "Is it converged?"}>
-          <JudgeCard judge={shownJudge} title={liveJudge ? "The live judge, so far" : "The judge on the whole run"} />
+          <JudgeCard judge={shownJudge} title={liveJudge ? "The live judge, so far" : "The judge on the whole run"} term />
         </Section>
       )}
       {!liveJudge && judge.isError && (

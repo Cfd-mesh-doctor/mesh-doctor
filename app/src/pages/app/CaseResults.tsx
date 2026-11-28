@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, Field, PageHeader, StatTile } from "@/components/shared/page";
 import { JudgeBadge } from "@/components/shared/badges";
+import { Term } from "@/components/shared/Term";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -70,7 +71,7 @@ function Over({ doc, onChange }: { doc: CaseResults; onChange: () => void }) {
         <button type="button" onClick={onChange} className={cn(LINK, "whitespace-nowrap")}>Change the window</button>
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        The judge&apos;s verdict <JudgeBadge verdict={doc.verdict} why />
+        <span>The <Term name="judge">judge&apos;s verdict</Term></span> <JudgeBadge verdict={doc.verdict} why term />
       </div>
     </div>
   );

@@ -16,6 +16,8 @@ export interface DocEntry {
 export const ON_SITE: DocEntry[] = [
   { title: "How it works", page: "/how-it-works", file: "how-it-works.md",
     about: "Each step and the command behind it: the repair, which looks only at the mesh, the checks that it helped, a solved case's results and pictures of its flow." },
+  { title: "Glossary", page: "/glossary", file: "glossary.md",
+    about: "The words a newcomer meets first, in plain words: checkMesh's measures, residuals and the judge's verdicts, and the transient runs' Courant number." },
   { title: "Accuracy check", page: "/accuracy", file: "validation.md",
     about: "The Ahmed body, run through the same chain you would use for a car, against its wind-tunnel measurements." },
   { title: "Gallery", page: "/gallery", file: "gallery.md",

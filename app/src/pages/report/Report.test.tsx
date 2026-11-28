@@ -24,6 +24,13 @@ describe("Report viewer", () => {
     expect(within(cm).getByText("71.34")).toBeInTheDocument();
     expect(within(cm).getByText("64.91")).toHaveClass("text-success");
     expect(within(screen.getByRole("row", { name: /^Max skewness/ })).getByText("4.105")).toHaveClass("text-danger");
+    // The words a newcomer may not know link to the glossary: checkMesh, and each measure's word in the first row
+    // that holds it, so Mean non-orthogonality's isn't a link too.
+    expect(screen.getByRole("link", { name: "checkMesh" })).toHaveAttribute("href", "/glossary#checkmesh");
+    expect(within(cm).getByRole("link", { name: "non-orthogonality" })).toHaveAttribute("href", "/glossary#non-orthogonality");
+    expect(screen.getAllByRole("link", { name: "non-orthogonality" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "skewness" })).toHaveAttribute("href", "/glossary#skewness");
+    expect(screen.getByRole("link", { name: /^volume.ratio$/ })).toHaveAttribute("href", "/glossary#volume-ratio");
 
     expect(within(screen.getByRole("row", { name: /^p / })).getByText("0.50×")).toBeInTheDocument();
     expect(screen.getByText(/so the repair helped the solver\./)).toBeInTheDocument();

@@ -10,6 +10,7 @@ import { DESIGN } from "@/pages/architecture/design";
 import { GUIDE as CLAUDE } from "@/pages/claude/guide";
 import { TOUR } from "@/pages/dashboard/tour";
 import { GALLERY, type GallerySection } from "@/pages/gallery/pictures";
+import { GLOSSARY } from "@/pages/glossary/terms";
 import { LIMITS } from "@/pages/limits/sections";
 import { GUIDE as OWN_CASE } from "@/pages/own-case/guide";
 import { SAFETY } from "@/pages/safety/rules";
@@ -68,6 +69,7 @@ const listedAt = (page: string) => ON_SITE.findIndex((d) => d.page === page);
 /** The sections, in the Docs page's order, so a tie between two sections goes to the page listed first. */
 const SECTIONS: SearchEntry[] = [
   ...PAGE_TEXT.map((e) => ({ ...e, pageTitle: titleOf(e.page) })),
+  ...sections("/glossary", GLOSSARY),
   ...GALLERY.map(gallery),
   ...sections("/dashboard-tour", TOUR),
   ...sections("/your-own-case", OWN_CASE),

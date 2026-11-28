@@ -30,5 +30,6 @@ describe("public header", () => {
     expect(site.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
     const footer = within(screen.getByRole("navigation", { name: "Footer" }));
     expect(footer.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/docs");
+    expect(footer.getByRole("link", { name: "Glossary" })).toHaveAttribute("href", "/glossary"); // the words, for a newcomer
   });
 });
