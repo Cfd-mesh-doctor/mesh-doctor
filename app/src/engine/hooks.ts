@@ -10,7 +10,7 @@ import { api } from "./client";
 import { useEngine } from "./context";
 import { asEngineError } from "./errors";
 import {
-  isActive, type AbtestDetail, type CaseResults, type CompareAsk, type Comparison, type DiskJobKind, type ForceHistory,
+  isActive, type AbtestDetail, type AxlesBody, type AxlesCleared, type AxlesSaved, type CaseResults, type CompareAsk, type Comparison, type DiskJobKind, type ForceHistory,
   type Job, type JobList,
   type JobRequest, type PictureSet, type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail,
 } from "./types";
@@ -518,6 +518,22 @@ export function useStartJob() {
       }
       if (body.kind === "pictures") void qc.invalidateQueries({ queryKey: [transport?.scope, "pictures"] });
     },
+  });
+}
+
+/** Sets a case's axles (POST /cases/{case}/axles, API 1.28), or clears them (`clear`): the cases are asked for again,
+ *  and every result, force history and comparison, whose balance they change (an A/B test's too, as its runs take
+ *  its source case's axles). */
+export function useAxles() {
+  const { transport } = useEngine();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { name: string; axles: AxlesBody } | { name: string; clear: true }): Promise<AxlesSaved | AxlesCleared> => {
+      if (!transport) throw new Error("not connected");
+      return "clear" in a ? api.clearAxles(transport, a.name) : api.setAxles(transport, a.name, a.axles);
+    },
+    onSettled: () => Promise.all(["cases", "results", "compare", "abtest", "abtest-forces"].map((k) =>
+      qc.invalidateQueries({ queryKey: [transport?.scope, k] }))),
   });
 }
 

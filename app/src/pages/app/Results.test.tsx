@@ -613,7 +613,7 @@ describe("a case's results", () => {
     expect(screen.getByText("Aero balance (front)")).toBeInTheDocument();
     expect(screen.getByText("± 0.40 points · centre of pressure 0.87 m behind the front axle")).toBeInTheDocument();
     // the card: the axles it is about, each axle's load, the share and centre of pressure, and the side force, yaw and roll
-    expect(screen.getByText(/^How its lift splits between its axles: its front axle at x = 0\.2 m, its rear at x = 1\.73 m \(a wheelbase of 1\.53 m\), its ground at z = 0 m; from the moments of forceCoeffs, so its drag's pitching moment counts\.$/))
+    expect(screen.getByText(/^How its lift splits between its axles: its front axle at x = 0\.2\sm, its rear at x = 1\.73\sm \(a wheelbase of 1\.53\sm\), its ground at z = 0\sm; from the moments of forceCoeffs, so its drag's pitching moment counts\.$/))
       .toBeInTheDocument();
     expect(screen.getByText("6.75")).toBeInTheDocument();
     expect(screen.getByText("9.32")).toBeInTheDocument();
@@ -625,10 +625,11 @@ describe("a case's results", () => {
     expect(screen.getByText("-1.2")).toBeInTheDocument();
   });
 
-  it("says how to set its axles, for its aero balance", async () => {
+  it("leads to its case's page to set its axles, for its aero balance", async () => {
     page("car", engine({ docs: [results("car", { schemaVersion: "1.2", axles: null, moments: false, balanceGroup: null })] }));
-    const hint = await screen.findByText(/^Set its axles for it:/);
-    expect(within(hint).getByText("meshdoctor axles")).toBeInTheDocument();
+    const link = await screen.findByRole("link", { name: "Set its axles" });
+    expect(link).toHaveAttribute("href", "/app/cases/car#axles");
+    expect(link.parentElement).toHaveTextContent(/^Set its axles on its case's page$/);
   });
 
   it("in the demo, shows its recorded results and says it can't average over another window", async () => {
@@ -642,7 +643,7 @@ describe("a case's results", () => {
     // its aero balance, from the real run's moments about the body's nose and tail: its axle loads doubled, its share not
     expect(screen.getAllByText("24.6 %")).toHaveLength(2);
     expect(screen.getByText("± 0.027 points · centre of pressure 0.787 m behind the front axle")).toBeInTheDocument();
-    expect(screen.getByText(/^How its lift splits between its axles: its front axle at x = 0 m, its rear at x = -1\.044 m \(a wheelbase of 1\.044 m\)/))
+    expect(screen.getByText(/^How its lift splits between its axles: its front axle at x = 0\sm, its rear at x = −1\.044\sm \(a wheelbase of 1\.044\sm\)/))
       .toHaveTextContent("Its axle loads are the whole car's, doubled");
     expect(screen.getByText("7.902")).toBeInTheDocument();
     expect(screen.getByText("24.23")).toBeInTheDocument();

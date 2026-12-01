@@ -4,7 +4,7 @@
 import { NOT_THE_ENGINE, EngineError, isEngineCode } from "./errors";
 import { localAccessState } from "./permission";
 import type {
-  AbtestDetail, AbtestList, AbtestLive, CaseJudge, CaseList, ClusterShape, DiskInfo, DiskJob, DiskJobKind, EngineInfo, Job,
+  AbtestDetail, AbtestList, AbtestLive, AxlesBody, AxlesCleared, AxlesSaved, CaseJudge, CaseList, ClusterShape, DiskInfo, DiskJob, DiskJobKind, EngineInfo, Job,
   JobList, JobRequest, JudgeAnswer, MachineInfo, PictureSet, PictureSetList, PicturesDeleted, Readiness, RepairList,
   ResultsList, ResultsWindow, RunDetail, RunList, RunLive, RunValidation, TemplateList, TransientPlan, VariantList,
   CaseResults, CompareAsk, Comparison, ForceHistory,
@@ -156,6 +156,10 @@ export const api = {
     return info;
   },
   cases: (t: Transport, signal?: AbortSignal) => t.request<CaseList>("GET", "/cases", undefined, signal),
+  setAxles: (t: Transport, name: string, body: AxlesBody) =>
+    t.request<AxlesSaved>("POST", `/cases/${encodeURIComponent(name)}/axles`, body),
+  clearAxles: (t: Transport, name: string) =>
+    t.request<AxlesCleared>("POST", `/cases/${encodeURIComponent(name)}/axles/delete`),
   jobs: (t: Transport, signal?: AbortSignal) => t.request<JobList>("GET", "/jobs?limit=200", undefined, signal),
   job: (t: Transport, id: string, signal?: AbortSignal) =>
     t.request<Job>("GET", `/jobs/${encodeURIComponent(id)}`, undefined, signal),

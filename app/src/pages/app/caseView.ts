@@ -7,6 +7,9 @@ import { caseName } from "@/engine/verdict";
 /** A case's own page, under /app or /demo. */
 export const casePath = (name: string) => `/cases/${encodeURIComponent(name)}`;
 
+/** Where a link to a case's axles leads, on its own page: its aero balance part. */
+export const AXLES_ID = "axles";
+
 /** Its repair runs, the latest finished first and the unfinished last, as the Cases screen takes its latest. */
 export function caseRepairs(repairs: readonly RepairSummary[] | undefined, name: string): RepairSummary[] {
   return (repairs ?? []).filter((r) => caseName(r.source) === name)

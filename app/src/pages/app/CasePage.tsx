@@ -4,13 +4,16 @@
 // downforce or lift, L/D and how far they still drift, with Its results and Compare…. Then its mesh (its cells, its
 // repair runs with their verdicts and reports, Repair…), its solve (a case Mesh Doctor made: its run; a case you made
 // with a result: Plan a transient run…; the copies and transient runs made from it), its pictures and its A/B tests.
+// Under its results, its aero balance: where its axles are, set here (Set axles…, API 1.28), and the share of its
+// downforce or lift on the front axle once its results give it; its results' balance tile leads here (#axles).
 // The Cases screen's names lead here, as do a run's, a case's results' and a set of pictures' pages (Its case). Each
 // part asks the engine for its own list, so one an older engine lacks, or that fails, leaves the others as they are.
 import {
-  ArrowLeft, ArrowLeftRight, ChartLine, FlaskConical, FolderOpen, Hourglass, Image, Play, Wrench, type LucideIcon,
+  ArrowLeft, ArrowLeftRight, ChartLine, FlaskConical, FolderOpen, Hourglass, Image, Play, Ruler, Scale, Wrench,
+  type LucideIcon,
 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Link, useLocation, useParams } from "react-router";
 import { AbStateBadge, JudgeBadge, RunStateBadge, VerdictBadge } from "@/components/shared/badges";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { EmptyState, Field, PageHeader } from "@/components/shared/page";
@@ -28,11 +31,15 @@ import { caseName } from "@/engine/verdict";
 import { cellsField } from "@/estimate/estimate";
 import { formatCellCount, formatCount, formatNumber } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
 import { changeText } from "@/pages/report/tone";
 import { abRows } from "@/report/abtest";
-import { casePath, caseRepairs, madeFromCase } from "./caseView";
+import { axesOf, coord, rearOf } from "./axles";
+import { AxlesDialog, type CaseAxles } from "./AxlesDialog";
+import { AXLES_ID, casePath, caseRepairs, madeFromCase } from "./caseView";
 import { comparePagePath } from "./compareView";
 import { setHeading, setPath } from "./pictureSets";
+import { carBalance, percentText, uText } from "./raceNumbers";
 import { sentence } from "./readiness";
 import { DriftBadge } from "./Results";
 import { headlineDrift, newtons, plusMinus, resultsPagePath, spanText, totalGroup, verticalWord } from "./resultsView";
@@ -48,15 +55,20 @@ const ITEM = `${LINK} inline-flex min-h-6 items-center wrap-anywhere`;
 const LINE = "text-[0.8125rem] text-muted-foreground";
 
 /** One part of the page: its title with its icon and what goes beside it (a verdict, a state), a line under it, what
- *  it shows, and the buttons that lead on. */
-function Part({ icon: Icon, title, badge, line, children, actions }: {
-  icon: LucideIcon; title: string; badge?: ReactNode; line?: ReactNode; children?: ReactNode; actions?: ReactNode;
+ *  it shows, and the buttons that lead on. One with an id is a place a link leads to (/cases/a#axles): it takes the
+ *  focus there, so a screen reader reads it, and stops below the site's top bar. */
+function Part({ id, icon: Icon, title, badge, line, children, actions }: {
+  id?: string; icon: LucideIcon; title: string; badge?: ReactNode; line?: ReactNode; children?: ReactNode;
+  actions?: ReactNode;
 }) {
+  const titleId = useId();
   return (
-    <Card className="flex flex-col">
+    <Card id={id} tabIndex={id ? -1 : undefined} aria-labelledby={id ? titleId : undefined}
+      className={cn("flex flex-col",
+        id && "scroll-mt-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none")}>
       <CardHeader className="block">
         <CardTitleRow>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle id={titleId} className="flex items-center gap-2">
             <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             {title}
           </CardTitle>
@@ -141,6 +153,78 @@ function ResultsPart({ name, doc, pending, error, solved }: {
   );
 }
 
+/** Its aero balance (API 1.28): where its axles are, the share of its downforce or lift on the front axle once its
+ *  results give it, and the form that sets them. Its results' balance tile leads here (#axles): the part comes after
+ *  its cases list, so it scrolls itself into view once it is there. */
+function AxlesPart({ name, all, doc, onSet }: {
+  name: string;
+  /** GET /cases' axles: undefined from an engine older than API 1.28 */
+  all: Readonly<Record<string, CaseAxles>> | undefined;
+  doc: CaseResults | undefined;
+  onSet: () => void;
+}) {
+  const to = useAppPath();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === `#${AXLES_ID}`) document.getElementById(AXLES_ID)?.scrollIntoView({ block: "start" });
+  }, [hash]);
+  const set = all?.[name];
+  const axes = axesOf(doc?.axes);
+  const word = doc ? verticalWord(doc).toLowerCase() : "downforce or lift";
+  const share = doc ? carBalance(doc)?.share : null;
+  const x = axes ? `, ${axes.flow}` : "";
+  return (
+    <Part
+      id={AXLES_ID}
+      icon={Scale}
+      title="Aero balance"
+      actions={all && (
+        <Button variant="secondary" size="sm" onClick={onSet}>
+          <Ruler aria-hidden />{set ? "Change axles…" : "Set axles…"}
+        </Button>
+      )}
+    >
+      {!all ? (
+        <p className={LINE}>
+          Your engine is older than the aero balance (API 1.28): update Mesh Doctor to set its axles here.
+        </p>
+      ) : !set ? (
+        <p className={LINE}>
+          Set where its axles are, and its results give how its {word} splits between them: the share on the front
+          axle and its centre of pressure.
+        </p>
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
+            <Field label="On the front axle">
+              {share ? (
+                <>
+                  <span className="tabular-nums">{percentText(share.mean)}</span>{" "}
+                  {share.u != null && (
+                    <span className="text-xs whitespace-nowrap text-muted-foreground">± {uText(share.u * 100)} points</span>
+                  )}
+                </>
+              ) : "–"}
+            </Field>
+            <Field label={`Front axle${x} (m)`}><span className="tabular-nums">{coord(set.front)}</span></Field>
+            <Field label={`Rear axle${x} (m)`}>
+              <span className="tabular-nums">{axes ? coord(rearOf(set.front, set.wheelbase, axes)) : "–"}</span>
+            </Field>
+            <Field label="Wheelbase (m)"><span className="tabular-nums">{coord(set.wheelbase)}</span></Field>
+            <Field label={`Ground${axes ? `, ${axes.up}` : ""} (m)`}><span className="tabular-nums">{coord(set.ground)}</span></Field>
+          </dl>
+          {!share && (
+            <p className={LINE}>
+              {!doc ? "Its results give its balance once it has solved."
+                : <>Its results give no balance: <Link to={to(resultsPagePath(name))} className={ITEM}>their notes</Link> say why.</>}
+            </p>
+          )}
+        </>
+      )}
+    </Part>
+  );
+}
+
 export function CasePage() {
   const { name = "" } = useParams();
   useTitle(`Case ${name}`);
@@ -161,6 +245,7 @@ export function CasePage() {
   const [repairing, setRepairing] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [picturing, setPicturing] = useState(false);
+  const [axling, setAxling] = useState(false);
 
   const theirs = useMemo(() => caseRepairs(repairs.data?.items, name), [repairs.data, name]);
   const from = useMemo(() => madeFromCase(cases.data?.made, name), [cases.data, name]);
@@ -236,6 +321,7 @@ export function CasePage() {
       <div className="space-y-4">
         <ResultsPart name={name} doc={doc} pending={results.isPending} error={results.isError ? results.error : null}
           solved={made ? hasPage : null} />
+        <AxlesPart name={name} all={cases.data?.axles} doc={doc} onSet={() => setAxling(true)} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Part
@@ -355,6 +441,8 @@ export function CasePage() {
       <StartRepairDialog open={repairing} onOpenChange={setRepairing} source={name} />
       {planning && result && <CasePlanDialog open name={name} result={result} onOpenChange={setPlanning} />}
       <MakePicturesDialog open={picturing} onOpenChange={setPicturing} name={name} />
+      <AxlesDialog open={axling} onOpenChange={setAxling} name={name} axles={cases.data?.axles?.[name] ?? null}
+        axes={axesOf(doc?.axes)} word={doc ? verticalWord(doc).toLowerCase() : "downforce or lift"} />
     </>
   );
 }

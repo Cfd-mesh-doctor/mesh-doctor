@@ -82,9 +82,12 @@ describe("demo transport", () => {
     expect(data["/jobs"].items[0]?.created).toBe("2026-11-24T23:56:00.000Z");
   });
 
-  it("never starts anything", async () => {
+  it("never starts anything, nor sets or clears a case's axles", async () => {
     const t = demoTransport(answers(), 0);
     await expect(t.request("POST", "/jobs", { kind: "repair" })).rejects.toMatchObject({ code: "forbidden" });
+    const cant = { code: "forbidden", message: "The demo can't set a case's axles. Connect your own engine to set them." };
+    await expect(api.setAxles(t, "ahmed-25-coarse", { front: 0, wheelbase: 1.5, ground: 0 })).rejects.toMatchObject(cant);
+    await expect(api.clearAxles(t, "ahmed-25-coarse")).rejects.toMatchObject(cant);
   });
 
   it("moves recorded times so the newest is a few minutes ago", () => {

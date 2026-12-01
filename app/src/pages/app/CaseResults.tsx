@@ -22,7 +22,6 @@ import { groupHues, hueOf, type Hue } from "@/components/charts/palette";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, Field, PageHeader, StatTile } from "@/components/shared/page";
 import { JudgeBadge } from "@/components/shared/badges";
-import { InlineCode } from "@/components/shared/InlineCode";
 import { Term } from "@/components/shared/Term";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,7 +37,8 @@ import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
-import { casePath } from "./caseView";
+import { coordText } from "./axles";
+import { AXLES_ID, casePath } from "./caseView";
 import { comparePagePath } from "./compareView";
 import { ForceCharts, type WindowMeans } from "./ForceCharts";
 import {
@@ -97,6 +97,7 @@ function Over({ doc, onChange }: { doc: CaseResults; onChange: () => void }) {
  * front axle, with its centre of pressure. Doubled: a half model's, for the whole car. Two by two on a phone, as the
  * Overview's, so all four are on its first screen. */
 function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
+  const to = useAppPath();
   const g = totalGroup(doc);
   const word = verticalWord(doc).toLowerCase();
   const n = lead(doc, doubled);
@@ -114,7 +115,7 @@ function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
     : doc.axles === undefined
       ? "Your engine is older than the balance (API 1.28): update Mesh Doctor for it"
       : doc.axles === null
-        ? <>Set its axles for it: <InlineCode text="meshdoctor axles" /></>
+        ? <><Link to={to(`${casePath(doc.case)}#${AXLES_ID}`)} className={LINK}>Set its axles</Link> on its case&apos;s page</>
         : "Not worked out: the note below says why";
   return (
     <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -174,7 +175,7 @@ function BalanceCard({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
   if (!b || !g || !doc.axles) return null;
   const k = doubled ? 2 : 1;
   const flow = doc.axes.flow.slice(-1);
-  const m = (x: number) => `${formatNumber(x)} m`;
+  const m = coordText;
   const { front, rear, wheelbase, ground } = doc.axles;
   const whole = g.side != null || g.yaw != null || g.roll != null;
   return (
