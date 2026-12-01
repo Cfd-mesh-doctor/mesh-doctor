@@ -8,7 +8,7 @@
 // coefficients, and how far its residuals fell. While another window is being averaged, the last one's numbers stay,
 // dimmed. Compare… opens the Compare screen with this case as a, to pick the case to compare it with; Its run opens
 // the page of its solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads
-// here. On a phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are,
+// here; the header says what such a case was made from, with the settings that differ from its template's own. On a phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are,
 // and its residuals a table without First.
 import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
-import { useCaseResults, useRuns } from "@/engine/hooks";
+import { useCaseResults, useCases, useRuns, useTemplates } from "@/engine/hooks";
 import type { CaseResults, ResultForce, ResultsWindow } from "@/engine/types";
 import { focusFirstWrong } from "@/lib/firstWrong";
 import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
@@ -38,6 +38,7 @@ import {
   chartWindow, driftText, driftWarns, newtons, ordersText, plusMinus, resultsPagePath, spanText, totalGroup,
   verticalWord, windowNumber, windowOf, windowProblem, windowText,
 } from "./resultsView";
+import { madeFrom } from "./solveStart";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -430,6 +431,11 @@ export function CaseResultsPage() {
   const e = q.isError ? asEngineError(q.error) : null;
   const runs = useRuns(false);
   const solved = runs.data?.items.some((r) => r.name === name) ?? false;
+  // A case Mesh Doctor made: what from, with the settings it was made with that differ from its template's own.
+  const cases = useCases();
+  const made = cases.data?.made?.[name];
+  const templates = useTemplates(made != null);
+  const from = madeFrom(made, templates.data?.items);
   const formId = useId();
   // The force charts stand above the window's form, and until their history is read they're a line high: drawn, they
   // push the form down, out of sight. So Change the window, pressed before then, brings From back once they are.
@@ -456,6 +462,7 @@ export function CaseResultsPage() {
     "Results",
     doc && `${doc.transient ? "Transient" : "Steady"}, ${spanText(doc)}`,
     doc?.cells != null && formatCellCount(doc.cells),
+    from,
     // The exact time too, as a run's page gives it: a touch screen or the keyboard can't hover for it.
     doc?.updated && `forces written ${formatRelative(doc.updated)} (${formatDateTime(doc.updated)})`,
     mode === "demo" && "recorded demo",

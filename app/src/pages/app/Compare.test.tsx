@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import recorded from "@/demo/compare.json";
 import { DEMO_COMPARE_NOTE } from "@/demo/results";
-import { demoTransport } from "@/demo/transport";
+import { DEMO_TEMPLATES, demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { Compared, Comparison, ForceHistory, PictureSet, PictureSetBrief } from "@/engine/types";
@@ -364,6 +364,11 @@ describe("the Compare screen's words and numbers", () => {
     expect(compareWindowText({ ...DESIGN, window: null })).toMatch(/^Each averaged over its own judge's window/);
     const made = { ...MESH.a, made: { template: "ahmed-body", size: "coarse" } };
     expect(sideText(made)).toBe("Steady · 0.48\u00a0M\u00a0cells · made from ahmed-body (coarse) · 400 values");
+    // with the settings it was made with that differ from its template's own, where the template's are known
+    const wing = { ...MESH.a, made: { template: "wheel-wing", size: "medium", settings: { speed: 15, aoa: 8, clearance: 50, sink: 5 } } };
+    expect(sideText(wing, DEMO_TEMPLATES.items))
+      .toBe("Steady · 0.48\u00a0M\u00a0cells · made from wheel-wing (medium; wing angle 8°) · 400 values");
+    expect(sideText(wing)).toBe("Steady · 0.48\u00a0M\u00a0cells · made from wheel-wing (medium) · 400 values");
     expect(sideWindowText(MESH.a)).toBe("its judge's window: after iteration 1,600, up to 2,000");
   });
 

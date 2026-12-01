@@ -8,7 +8,10 @@ import { EngineError, explain } from "@/engine/errors";
 import type { Job, MachineInfo } from "@/engine/types";
 import { savePairing } from "@/engine/pairing";
 import { renderScreen } from "@/test/render";
-import { OLD_ENGINE_CASES, caseStep, checkCaseName, newCaseCommand, suggestName, takenCaseNames } from "./caseStart";
+import {
+  OLD_ENGINE_CASES, caseStep, changedSettings, checkCaseName, checkSetting, newCaseCommand, rangeText, settingsOf,
+  settingsText, suggestName, takenCaseNames, withUnit, type TemplateSetting,
+} from "./caseStart";
 import { Solve } from "./Solve";
 
 const [AHMED, WHEEL] = DEMO_TEMPLATES.items as [typeof DEMO_TEMPLATES.items[0], typeof DEMO_TEMPLATES.items[0]];
@@ -40,6 +43,15 @@ describe("a new case's name and command", () => {
     expect(newCaseCommand(AHMED, "fine", "ahmed")).toBe("meshdoctor new ahmed-body ahmed --size fine");
   });
 
+  it("has each setting that differs from the template's own: as its option in the command, and in the name", () => {
+    expect(newCaseCommand(WHEEL, "medium", "w", { aoa: 8, clearance: 35 })).toBe("meshdoctor new wheel-wing w --aoa 8 --clearance 35");
+    expect(newCaseCommand(WHEEL, "medium", "w", {})).toBe("meshdoctor new wheel-wing w");
+    expect(suggestName(WHEEL, "medium", new Set(), { aoa: 8 })).toBe("wheel-wing-aoa8");
+    expect(suggestName(WHEEL, "medium", new Set(["wheel-wing-speed20-aoa7.5"]), { speed: 20, aoa: 7.5 }))
+      .toBe("wheel-wing-speed20-aoa7.5-2");
+    expect(checkCaseName("wheel-wing-speed20-aoa7.5", [], []).problem).toBeNull();     // a name the engine takes
+  });
+
   it("is made in steps the Jobs screen says in plain words", () => {
     expect(caseStep("snappyHexMesh: adding layers")).toBe("Adding layers at the walls (snappyHexMesh)");
     expect(caseStep("geometry")).toBe("Making the geometry");
@@ -53,12 +65,43 @@ describe("a new case's name and command", () => {
   });
 });
 
+describe("a template's settings", () => {
+  const [SPEED, AOA] = settingsOf(WHEEL) as [TemplateSetting, TemplateSetting];
+  const ALL = { speed: 20, aoa: 6, clearance: 35, sink: 5 };
+
+  it("are each a number within its range, said as the engine says it", () => {
+    expect([withUnit(20, "m/s"), withUnit(8, "°"), rangeText(SPEED), rangeText(AOA)])
+      .toEqual(["20\u00a0m/s", "8°", "5 to 40\u00a0m/s", "0 to 15°"]);
+    expect(checkSetting(SPEED, "20")).toEqual({ value: 20, problem: null });
+    expect(checkSetting(AOA, " 7.5 ")).toEqual({ value: 7.5, problem: null });
+    expect(checkSetting(AOA, ".5")).toEqual({ value: 0.5, problem: null });
+    expect(checkSetting(SPEED, "50")).toEqual({ value: 50, problem: "Speed is 5 to 40\u00a0m/s, not 50\u00a0m/s." });
+    expect(checkSetting(AOA, "16").problem).toBe("Wing angle is 0 to 15°, not 16°.");
+    for (const typed of ["", "7,5", "1e1", "0x10", "fast", "-"]) {
+      expect(checkSetting(AOA, typed), typed).toEqual({ value: null, problem: "Give the wing angle as a number, 0 to 15°." });
+    }
+  });
+
+  it("that differ from the template's own are said in words, and none of a template an older engine lists", () => {
+    expect(changedSettings(settingsOf(WHEEL), ALL)).toEqual({ speed: 20, clearance: 35 });
+    expect(changedSettings(settingsOf(WHEEL), { aoa: null, sink: 3, camber: 2 })).toEqual({ sink: 3 });  // its own only
+    expect(settingsText(settingsOf(WHEEL), ALL)).toBe("speed 20\u00a0m/s, ground clearance 35\u00a0mm");
+    expect(settingsText(settingsOf(WHEEL), { aoa: 8 })).toBe("wing angle 8°");
+    expect(settingsText(settingsOf(WHEEL), { speed: 15, aoa: 6 })).toBeNull();                       // the template's own
+    expect(settingsText(settingsOf(WHEEL), undefined)).toBeNull();
+    expect(settingsOf(AHMED)).toEqual([]);
+    expect(settingsOf({})).toEqual([]);                  // as an engine before API 1.27 lists a template: no settings
+    expect(settingsText(settingsOf({}), ALL)).toBeNull();
+  });
+});
+
 /** Your own engine, paired: its templates (none: older than API 1.5), cases, jobs and a 16 GB computer. */
 /** The cells of the Ahmed body's meshes, for what GET /disk/case says each takes (API 1.12). */
 const CELLS: Record<string, number> = { coarse: 480_000, medium: 836_000, fine: 1_570_000 };
 
 function ownEngine({ jobs = [], templates = true, refuse, disk }: {
-  jobs?: Job[]; templates?: boolean; refuse?: EngineError;
+  /** false: none, as from an engine before API 1.5; "no settings": as an engine before API 1.27 lists them */
+  jobs?: Job[]; templates?: boolean | "no settings"; refuse?: EngineError;
   /** the MB free GET /disk/case says (API 1.12): nothing, as an older engine, unless given */
   disk?: number;
 } = {}) {
@@ -76,7 +119,11 @@ function ownEngine({ jobs = [], templates = true, refuse, disk }: {
         const p = (body as { params: { name: string } }).params;
         return { ...job(p.name, "queued"), params: p } as T;
       }
-      if (route === "/templates" && templates) return structuredClone(DEMO_TEMPLATES) as T;
+      if (route === "/templates" && templates) {
+        const list = structuredClone(DEMO_TEMPLATES) as { items: Partial<typeof DEMO_TEMPLATES.items[0]>[] };
+        if (templates === "no settings") for (const t of list.items) delete t.settings;
+        return list as T;
+      }
       if (route === "/cases") return { items: ["wing", "ahmed-medium"], cells: { wing: 12_225, "ahmed-medium": 836_000 } } as T;
       if (route === "/jobs") return { items: jobs } as T;
       if (route === "/machine") return MACHINE as T;
@@ -133,6 +180,77 @@ describe("New case on the Solve screen", () => {
     expect(nameBox()).toHaveValue("wheel-wing");
   });
 
+  it("gives the wheel and wing's settings, each at the template's own, and the ones changed in the name and the job", async () => {
+    const user = userEvent.setup();
+    const { posted } = ownEngine();
+    await openDialog(user);
+    expect(dialog().queryByRole("group", { name: "Settings" })).toBeNull();                 // the Ahmed body has none
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Template" }), "wheel-wing");
+    const group = within(dialog().getByRole("group", { name: "Settings" }));
+    expect(group.getAllByRole("textbox").map((f) => (f as HTMLInputElement).value)).toEqual(["15", "6", "50", "5"]);
+    expect(["Speed", "Wing angle", "Ground clearance", "Tyre sink"].map((n) => group.getByRole("textbox", { name: n })))
+      .toEqual(group.getAllByRole("textbox"));
+    const angle = group.getByRole("textbox", { name: "Wing angle" });
+    expect(angle).toHaveAccessibleDescription(
+      "0 to 15°; the template's own is 6°. The wing's angle of attack: its trailing edge raised above its leading edge.");
+    const own = group.getByRole("button", { name: "The template's own values" });
+    expect(own).toBeDisabled();
+    await user.clear(angle);
+    await user.type(angle, "16");
+    expect(angle).toHaveAccessibleDescription("Wing angle is 0 to 15°, not 16°.");
+    expect(angle).toHaveAttribute("aria-invalid", "true");
+    const make = dialog().getByRole("button", { name: "Make case" });
+    expect(make).toHaveAttribute("aria-disabled", "true");
+    expect(make).toHaveAccessibleDescription("Fix what's marked above first.");
+    await user.click(make);
+    expect(angle).toHaveFocus();
+    expect(posted).toEqual([]);
+    await user.clear(angle);
+    await user.type(angle, "8");
+    const clearance = group.getByRole("textbox", { name: "Ground clearance" });
+    await user.clear(clearance);
+    await user.type(clearance, "35");
+    expect(nameBox()).toHaveValue("wheel-wing-aoa8-clearance35");
+    expect(own).toBeEnabled();
+    await user.click(make);
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toEqual({ kind: "case", params: {
+      template: "wheel-wing", size: "medium", name: "wheel-wing-aoa8-clearance35", replace: false,
+      settings: { aoa: 8, clearance: 35 },
+    } });
+  });
+
+  it("puts the settings back to the template's own, and another template starts from its own", async () => {
+    const user = userEvent.setup();
+    ownEngine();
+    await openDialog(user);
+    const template = dialog().getByRole("combobox", { name: "Template" });
+    await user.selectOptions(template, "wheel-wing");
+    const speed = () => dialog().getByRole("textbox", { name: "Speed" });
+    await user.clear(speed());
+    await user.type(speed(), "20");
+    expect(nameBox()).toHaveValue("wheel-wing-speed20");
+    await user.click(dialog().getByRole("button", { name: "The template's own values" }));
+    expect(speed()).toHaveValue("15");
+    expect(nameBox()).toHaveValue("wheel-wing");
+    await user.clear(speed());
+    await user.type(speed(), "30");
+    await user.selectOptions(template, "ahmed-body");
+    await user.selectOptions(template, "wheel-wing");
+    expect(speed()).toHaveValue("15");
+  });
+
+  it("makes a case as it is, without settings, from a template an engine before API 1.27 lists", async () => {
+    const user = userEvent.setup();
+    const { posted } = ownEngine({ templates: "no settings" });
+    await openDialog(user);
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Template" }), "wheel-wing");
+    expect(dialog().queryByRole("group", { name: "Settings" })).toBeNull();
+    await user.click(dialog().getByRole("button", { name: "Make case" }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toEqual({ kind: "case", params: { template: "wheel-wing", size: "medium", name: "wheel-wing", replace: false } });
+  });
+
   it("won't take a case's name, and makes again a new case that failed, replacing what it left", async () => {
     const user = userEvent.setup();
     const { posted } = ownEngine({ jobs: [job("ahmed-coarse", "failed")] });
@@ -186,6 +304,15 @@ describe("New case on the Solve screen", () => {
     expect(name).toBe("ahmed-fine");
     expect(dialog().getByRole("button", { name: `Copy “meshdoctor new ahmed-body ${name} --size fine”` })).toBeInTheDocument();
     expect(dialog().queryByRole("button", { name: "Make case" })).toBeNull();
+    // ...with the settings that differ from the template's own, each as its option
+    await user.selectOptions(dialog().getByRole("combobox", { name: "Template" }), "wheel-wing");
+    const sink = dialog().getByRole("textbox", { name: "Tyre sink" });
+    await user.clear(sink);
+    await user.type(sink, "3");
+    expect(dialog().getByRole("button", { name: "Copy “meshdoctor new wheel-wing wheel-wing-sink3 --sink 3”" })).toBeInTheDocument();
+    await user.clear(sink);
+    await user.type(sink, "30");                                          // none for settings the engine won't take
+    expect(dialog().queryByRole("button", { name: /^Copy “meshdoctor new/ })).toBeNull();
   });
 });
 

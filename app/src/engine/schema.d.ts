@@ -144,7 +144,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25) */
+        /** Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25) */
         get: operations["compare_runs"];
         put?: never;
         post?: never;
@@ -1890,7 +1890,7 @@ export interface operations {
                 b?: string;
                 /** @description average both after this iteration or second of flow (default: the later of their judges' starts) */
                 from?: number;
-                /** @description true: a and b are a mesh study, one design at two mesh sizes (two cases made from one template at two sizes are one without it): each force also says whether it moves less between the meshes than it swings */
+                /** @description true: a and b are a mesh study, one design at two mesh sizes (two cases made from one template at two sizes with the same settings are one without it): each force also says whether it moves less between the meshes than it swings */
                 mesh?: boolean;
                 /** @description up to and with this iteration or second (default: the shorter run's end) */
                 to?: number;
@@ -2022,7 +2022,7 @@ export interface operations {
                             } | null;
                         }[];
                         /**
-                         * @description mesh: a mesh study, one design at two mesh sizes (two cases made from one template at two sizes, or any two with mesh=true); abtest: an A/B test's two runs, its original mesh's (a) and its repaired mesh's (b), or of a test of solver settings on one mesh, its settings' (a) and the variant's (b); design: any other two
+                         * @description mesh: a mesh study, one design at two mesh sizes (two cases made from one template at two sizes with the same settings, or any two with mesh=true); abtest: an A/B test's two runs, its original mesh's (a) and its repaired mesh's (b), or of a test of solver settings on one mesh, its settings' (a) and the variant's (b); design: any other two
                          * @enum {unknown}
                          */
                         kind: "design" | "mesh" | "abtest";

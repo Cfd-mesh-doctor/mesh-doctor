@@ -467,6 +467,38 @@ test("Solve's New case makes a case from a template: a free name, the memory it 
   expect(engine.started).toEqual([{ kind: "case", params: { template: "ahmed-body", size: "coarse", name: "ahmed-coarse", replace: false } }]);
 });
 
+test("New case makes a wheel and wing case at settings of your own, each checked against its range", async ({ page }) => {
+  const engine = await mockEngine(page, { noJobs: true });
+  await page.goto(pairingLink());
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
+  await page.goto("/app/solve");
+  await page.getByRole("button", { name: "New case…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New case" });
+  await expect(dialog.getByRole("group", { name: "Settings" })).toHaveCount(0);           // the Ahmed body has none
+  await dialog.getByRole("combobox", { name: "Template" }).selectOption("wheel-wing");
+  const settings = dialog.getByRole("group", { name: "Settings" });
+  const angle = settings.getByRole("textbox", { name: "Wing angle" });
+  await expect(angle).toHaveValue("6");
+  await expect(angle).toHaveAccessibleDescription("0 to 15°; the template's own is 6°. The wing's angle of attack.");
+  await angle.fill("20");
+  await expect(angle).toHaveAccessibleDescription("Wing angle is 0 to 15°, not 20°.");
+  const make = dialog.getByRole("button", { name: "Make case" });
+  await make.focus();
+  await page.keyboard.press("Enter");
+  await expect(angle).toBeFocused();                                       // the field to fix
+  await angle.fill("8");
+  await settings.getByRole("textbox", { name: "Ground clearance" }).fill("35");
+  const name = dialog.getByRole("textbox", { name: "Name of the new case" });
+  await expect(name).toHaveValue("wheel-wing-aoa8-clearance35");
+  await make.click();
+  await expect(page).toHaveURL(/\/app\/jobs\?job=/);
+  expect(engine.started).toEqual([{ kind: "case", params: {
+    template: "wheel-wing", size: "medium", name: "wheel-wing-aoa8-clearance35", replace: false,
+    settings: { aoa: 8, clearance: 35 },
+  } }]);
+});
+
 test("an engine older than templates is told to update when New case opens", async ({ page }) => {
   await mockEngine(page, { templates: null, noJobs: true });
   await page.goto(pairingLink());

@@ -337,8 +337,8 @@ def main(argv=None):
     ap.add_argument("--to", dest="t_to", type=float, help="up to this iteration or time (default: the shorter run's "
                                                           "end)")
     ap.add_argument("--mesh", action="store_true", help="compare them as a mesh study: one design at two mesh sizes "
-                                                        "(two cases made from one template at two sizes are one by "
-                                                        "themselves)")
+                                                        "(two cases made from one template at two sizes with the "
+                                                        "same settings are one by themselves)")
     ap.add_argument("--json", action="store_true", help="the comparison as JSON")
     a = ap.parse_args(argv)
     if a.abtest is not None:

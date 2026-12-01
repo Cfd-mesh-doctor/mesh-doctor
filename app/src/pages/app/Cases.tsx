@@ -2,7 +2,8 @@
 // The source cases the engine may read, with what has been done to each so far, the report of each one's latest
 // finished repair, the size estimate for its mesh, a Repair button that starts a repair of a copy of it (its dialog
 // is in StartRepair.tsx), and the command that does the same in a terminal; under a case you made that has a result
-// (API 1.8), Plan a transient run (CasePlanDialog in TransientPlan.tsx). What's typed in the filter box stays in the
+// (API 1.8), Plan a transient run (CasePlanDialog in TransientPlan.tsx); under a case Mesh Doctor made, what from: its
+// template, with the settings it was made with that differ from the template's own (API 1.27). What's typed in the filter box stays in the
 // address (?q=), as in the site's other search boxes, so a reload or a link keeps it. On a phone, which numbers a
 // case's latest run changed shows under its name, as its verdict's hint doesn't open on a tap.
 import { Check, Copy, FolderOpen, Hourglass, Search, Wrench } from "lucide-react";
@@ -20,7 +21,7 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { Tip } from "@/components/ui/tooltip";
 import { repairCommand } from "@/engine/commands";
 import { useAppPath } from "@/engine/context";
-import { useCases, useRepairs } from "@/engine/hooks";
+import { useCases, useRepairs, useTemplates } from "@/engine/hooks";
 import type { RepairSummary } from "@/engine/types";
 import { caseName, verdictWhy } from "@/engine/verdict";
 import { cellsField } from "@/estimate/estimate";
@@ -34,6 +35,8 @@ import { When } from "@/components/shared/When";
 import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
 import { useFilterSaid } from "./nameFilter";
+import { sentence } from "./readiness";
+import { madeFrom } from "./solveStart";
 import { StartRepairDialog } from "./StartRepair";
 import { CasePlanDialog } from "./TransientPlan";
 
@@ -48,6 +51,9 @@ interface Row {
   /** a case you made: its latest written time with its face flux, which a transient plan starts from (API 1.8); null
    * before one, for an engine that doesn't say, and for a case Mesh Doctor made, whose run's page plans it */
   result: string | null;
+  /** a case Mesh Doctor made: what from, in words, with the settings it was made with that differ from its
+   * template's own ("Made from the Wheel and front wing template (wing angle 8°)"); null for a case you made */
+  made: string | null;
 }
 
 const LINK = "font-medium text-primary hover:underline";
@@ -113,6 +119,9 @@ export function Cases() {
   const to = useAppPath();
   const cases = useCases();
   const repairs = useRepairs();
+  // The engine's templates, to name the one each case Mesh Doctor made is from, and its settings: asked for only
+  // when there is one.
+  const templates = useTemplates(Object.keys(cases.data?.made ?? {}).length > 0);
   // A phone's: a verdict's hint doesn't open on a tap, so its words go under the case's name (LatestWhy).
   const phone = usePhone();
   // The case whose repair dialog is open, if any.
@@ -139,9 +148,11 @@ export function Cases() {
       // An engine older than API 1.2 doesn't say a case's size: its repairs counted the same mesh.
       const cells = cases.data?.cells?.[name] ?? runs.find((r) => r.nCells != null)?.nCells ?? null;
       const result = cases.data?.made?.[name] ? null : cases.data?.results?.[name] ?? null;
-      return { name, runs, latest: runs[0], cells, command: repairs.data ? repairCommand(name, names) : null, result };
+      const from = madeFrom(cases.data?.made?.[name], templates.data?.items);
+      return { name, runs, latest: runs[0], cells, command: repairs.data ? repairCommand(name, names) : null, result,
+               made: from && sentence(from) };
     });
-  }, [cases.data, repairs.data]);
+  }, [cases.data, repairs.data, templates.data]);
 
   const q = query.trim().toLowerCase();
   const shown = q ? rows.filter((r) => r.name.toLowerCase().includes(q)) : rows;
@@ -257,6 +268,7 @@ export function Cases() {
                       </div>
                       <div className="min-w-0">
                         <div className="font-medium">{r.name}</div>
+                        {r.made && <div className="text-xs text-muted-foreground">{r.made}</div>}
                         {/* Phones have only two columns: the runs and the date go under the name; nothing when the
                             runs didn't load, as they are unknown. */}
                         {!runsFailed && (

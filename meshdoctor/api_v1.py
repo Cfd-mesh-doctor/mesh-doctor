@@ -624,9 +624,10 @@ COMPARE = {
         "a": COMPARE_SIDE, "b": COMPARE_SIDE,
         "kind": {"enum": ["design", "mesh", "abtest"],
                  "description": "mesh: a mesh study, one design at two mesh sizes (two cases made from one template "
-                                "at two sizes, or any two with mesh=true); abtest: an A/B test's two runs, its original "
-                                "mesh's (a) and its repaired mesh's (b), or of a test of solver settings on one mesh, "
-                                "its settings' (a) and the variant's (b); design: any other two"},
+                                "at two sizes with the same settings, or any two with mesh=true); abtest: an A/B "
+                                "test's two runs, its original mesh's (a) and its repaired mesh's (b), or of a test of "
+                                "solver settings on one mesh, its settings' (a) and the variant's (b); design: any "
+                                "other two"},
         "window": {"type": ["object", "null"], "required": ["from", "to", "how"],
                    "description": "the window both are averaged over (the forces after from, up to and with to); null "
                                   "when one is steady and the other transient, each then over its own judge's",
@@ -653,9 +654,8 @@ COMPARE = {
 @route("GET", "/compare", "Two runs' results compared over the same window, up to the shorter run's end, from the "
        "later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's "
        "difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); "
-       "a mesh study (one template at two sizes, or mesh=true) also says whether each moves less between the meshes "
-       "than it swings; "
-       "and plain warnings (API 1.25)",
+       "a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves "
+       "less between the meshes than it swings; and plain warnings (API 1.25)",
        query={"a": {"schema": NAME, "description": "a case in the cases folder with a force history (GET /results)"},
               "b": {"schema": NAME, "description": "the case to compare with a: each difference is b's less a's"},
               "abtest": {"schema": NAME, "description": "instead of a and b: an A/B test (GET /abtests), its original "
@@ -668,8 +668,9 @@ COMPARE = {
                      "description": "up to and with this iteration or second (default: the shorter run's end)"},
               "mesh": {"schema": {"type": "boolean"},
                        "description": "true: a and b are a mesh study, one design at two mesh sizes (two cases made "
-                                      "from one template at two sizes are one without it): each force also says "
-                                      "whether it moves less between the meshes than it swings"}},
+                                      "from one template at two sizes with the same settings are one without it): "
+                                      "each force also says whether it moves less between the meshes than it "
+                                      "swings"}},
        ok=COMPARE)
 def compare_runs(p, q, b):
     import compare                         # only reads the two runs' force files and logs

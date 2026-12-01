@@ -71,7 +71,7 @@ export const DESIGN: DocSection[] = [
             [
               "`compare.py`",
               "core + CLI",
-              "two runs' results over the same window (up to the shorter run's end, from the later of their judges' starts): each force group's difference in N and %, real or inside the noise (both means' uncertainty and drift, added in quadrature); a mesh study (one template at two sizes, found back through copies and transient runs, or any two with `--mesh`) also says whether each force moves less between the meshes than it swings; plain warnings (meshes over 2 % apart in cells, a half model against a whole one, a run still drifting). `meshdoctor compare` prints it; it only reads the two runs (API 1.25). It also gives each run of an A/B test its force history for charts, a test made with `--base-from` taking the run it reused (API 1.26)"
+              "two runs' results over the same window (up to the shorter run's end, from the later of their judges' starts): each force group's difference in N and %, real or inside the noise (both means' uncertainty and drift, added in quadrature); a mesh study (one template at two sizes with the same settings, found back through copies and transient runs, or any two with `--mesh`) also says whether each force moves less between the meshes than it swings; plain warnings (meshes over 2 % apart in cells, a half model against a whole one, a run still drifting). `meshdoctor compare` prints it; it only reads the two runs (API 1.25). It also gives each run of an A/B test its force history for charts, a test made with `--base-from` taking the run it reused (API 1.26)"
             ],
             [
               "`repair.py`, `abtest.py`",

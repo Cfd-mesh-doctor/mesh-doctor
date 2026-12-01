@@ -11,6 +11,11 @@ cp -r examples/wheel-wing $FOAM_RUN/myWing && cd $FOAM_RUN/myWing
 ./Allrun 6 1500           # 6 cores, 1500 iterations; run again with a bigger number to continue
 ```
 
+Or let Mesh Doctor make it in its cases folder, at settings of your own if you like: New case on the app's Solve
+screen has a field for each, and `meshdoctor new wheel-wing myWing --speed 20 --aoa 8 --clearance 35` does the same in
+a terminal. The settings are the car's speed (5 to 40 m/s), the wing's angle (0 to 15 deg), its clearance over the
+ground, its ride height (20 to 200 mm), and the tyre sink (2 to 10 mm); each one left out keeps the value below.
+
 **Tested** (OpenFOAM 14, 6 cores): 0.92 M cells in under 3 min (1.7 GB), wing layers 2.9 of 3, wheel 2.6. checkMesh
 fails on concave cells and a few low-weight faces; `meshdoctor full` repairs the low-weight faces with no regressions.
 The solve runs at about 0.9 s per iteration (0.8 GB). After 300 iterations: wing 8.9 N downforce and 0.8 N drag

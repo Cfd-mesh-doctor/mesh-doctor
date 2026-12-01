@@ -7,7 +7,7 @@ import {
   isActive, type CaseList, type DiskInfo, type Job, type Made, type Run, type RunLive, type RunShown, type Template,
 } from "@/engine/types";
 import { formatInt } from "@/lib/format";
-import { caseStep } from "./caseStart";
+import { caseStep, settingsOf, settingsText } from "./caseStart";
 
 /** The iteration a first solve runs to: the solve job's own default. */
 export const FIRST_TO = 2000;
@@ -190,24 +190,32 @@ export function stretchesText(stretches: Run["stretches"], transient = false): s
 }
 
 /** What a case was made from, in a few words: "made from the Ahmed body template" (its label among the engine's
- * `templates`, GET /templates, else its name), "a copy of wing", or "a transient run of ahmed". */
+ * `templates`, GET /templates, else its name), with the settings it was made with that differ from the template's own
+ * ("made from the Wheel and front wing template (speed 20 m/s, wing angle 8°)", API 1.27); "a copy of wing", or "a
+ * transient run of ahmed", whose own pages say theirs. */
 export function madeFrom(made: Made | null | undefined,
-                         templates?: readonly Pick<Template, "name" | "label">[]): string | null {
+                         templates?: readonly (Pick<Template, "name" | "label"> & Partial<Pick<Template, "settings">>)[],
+): string | null {
   if (made?.transientOf) return `a transient run of ${made.transientOf}`;
   if (made?.copyOf) return `a copy of ${made.copyOf}`;
   if (made?.template) {
-    return `made from the ${templates?.find((t) => t.name === made.template)?.label ?? made.template} template`;
+    const template = templates?.find((t) => t.name === made.template);
+    const settings = settingsText(settingsOf(template), made.settings);
+    return `made from the ${template?.label ?? made.template} template${settings ? ` (${settings})` : ""}`;
   }
   return null;
 }
 
 /** What a solve job makes its case from: the case you made that it copies (its `source`), the template it makes
- * it from (its `template`), or the steady run it makes a transient run of (its `steady`), if it makes one. */
+ * it from (its `template`, with its `settings`), or the steady run it makes a transient run of (its `steady`), if it
+ * makes one. */
 export function madeOfJob(job: Job | undefined): Made | null {
-  const { source, template, steady } = job?.kind === "solve" ? job.params : {};
+  const { source, template, steady, settings } = job?.kind === "solve" ? job.params : {};
   if (typeof steady === "string" && steady) return { transientOf: steady };
   if (typeof source === "string" && source) return { copyOf: source };
-  return typeof template === "string" && template ? { template } : null;
+  if (typeof template !== "string" || !template) return null;
+  if (!settings || typeof settings !== "object") return { template };
+  return { template, settings: settings as Record<string, number> };
 }
 
 /** One line of the runs list: a case Mesh Doctor made, what from, its run once it has one, and its solve job. */

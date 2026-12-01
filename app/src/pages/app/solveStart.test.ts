@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from "vitest";
+import { DEMO_TEMPLATES } from "@/demo/transport";
 import type { DiskInfo, Job, Run } from "@/engine/types";
 import {
   MAX_TO, atText, averagingText, copyName, copyNameProblem, copyTaken, current, diskCheck, diskSpace, formatTime,
@@ -107,6 +108,21 @@ describe("a copy of a case you made", () => {
     expect(madeOfJob(job("v", "running", "solve", { name: "v", template: "ahmed-body", size: "coarse" })))
       .toEqual({ template: "ahmed-body" });
     expect(madeOfJob(job("w", "queued", "repair", { name: "w", source: "wing" }))).toBeNull();
+  });
+
+  it("says the settings a case was made with that differ from its template's own", () => {
+    const templates = DEMO_TEMPLATES.items;
+    const wing = (settings: Record<string, number>) => ({ template: "wheel-wing", settings });
+    expect(madeFrom(wing({ speed: 20, aoa: 6, clearance: 35, sink: 5 }), templates))
+      .toBe("made from the Wheel and front wing template (speed 20\u00a0m/s, ground clearance 35\u00a0mm)");
+    expect(madeFrom(wing({ speed: 15, aoa: 6, clearance: 50, sink: 5 }), templates))
+      .toBe("made from the Wheel and front wing template");                                  // the template's own
+    // Without its template's settings (an engine before API 1.27, or its templates not read yet), the template alone.
+    expect(madeFrom(wing({ speed: 20 }))).toBe("made from the wheel-wing template");
+    expect(madeFrom({ copyOf: "wing-20", ...wing({ speed: 20 }) }, templates)).toBe("a copy of wing-20");
+    // A solve job's, before its case is listed: the settings it was given.
+    expect(madeOfJob(job("w", "queued", "solve", { name: "w", template: "wheel-wing", settings: { aoa: 8 } })))
+      .toEqual({ template: "wheel-wing", settings: { aoa: 8 } });
   });
 
   it("is of one of the cases you made: those Mesh Doctor didn't", () => {

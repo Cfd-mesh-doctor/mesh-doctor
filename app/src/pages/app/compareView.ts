@@ -4,9 +4,10 @@
 // (ComparePictures.tsx).
 import type { BadgeTone } from "@/components/ui/badge";
 import type {
-  CompareAsk, Compared, Comparison, ComparedSide, Picture, PictureSet, PictureSetBrief,
+  CompareAsk, Compared, Comparison, ComparedSide, Picture, PictureSet, PictureSetBrief, Template,
 } from "@/engine/types";
 import { formatCellCount, formatCount, formatInt, formatNumber } from "@/lib/format";
+import { settingsOf, settingsText } from "./caseStart";
 import { windowNumber } from "./resultsView";
 
 /** The Compare screen: /compare?a=&b= (with mesh=true for a mesh study) or ?abtest=, with a window's from and to
@@ -89,12 +90,17 @@ export function compareWindowText(doc: Comparison): string {
     + `${w.how === "given" ? "" : ", up to the shorter run's end"}.`;
 }
 
-/** A side in brief: "Steady · 0.48 M cells · made from ahmed-body (coarse) · 400 values". */
-export function sideText(s: ComparedSide): string {
+/** A side in brief: "Steady · 0.48 M cells · made from ahmed-body (coarse) · 400 values", with the settings it was
+ *  made with that differ from its template's own (the engine's `templates`, GET /templates): "made from wheel-wing
+ *  (medium; wing angle 8°)". */
+export function sideText(s: ComparedSide,
+                         templates?: readonly (Pick<Template, "name"> & Partial<Pick<Template, "settings">>)[]): string {
+  const made = s.made;
+  const settings = made && settingsText(settingsOf(templates?.find((t) => t.name === made.template)), made.settings);
   return [
     s.transient ? "Transient" : "Steady",
     s.cells != null && formatCellCount(s.cells),
-    s.made && `made from ${s.made.template} (${s.made.size})`,
+    made && `made from ${made.template} (${made.size}${settings ? `; ${settings}` : ""})`,
     formatCount(s.window.n, "value"),
   ].filter((x): x is string => typeof x === "string").join(" · ");
 }

@@ -181,7 +181,8 @@ export const PLAN = {
   ],
 };
 
-/** GET /templates (API 1.5): the engine's two templates, the Ahmed body in three mesh sizes. */
+/** GET /templates (API 1.5): the engine's two templates, the Ahmed body in three mesh sizes, and the wheel and wing
+ *  in one, with the settings a case of it can be made with (API 1.27). */
 const TEMPLATES = {
   items: [
     {
@@ -191,10 +192,18 @@ const TEMPLATES = {
         { name: "medium", label: "Medium", cells: 836_000, about: "the accuracy check's mesh" },
         { name: "fine", label: "Fine", cells: 1_570_000, about: "twice the medium mesh's cells" },
       ],
+      settings: [],
     },
     {
       name: "wheel-wing", label: "Wheel and front wing", about: "A front wing ahead of a rolling wheel.", size: "medium",
       sizes: [{ name: "medium", label: "Medium", cells: 920_000, about: "the template's tested mesh" }],
+      settings: [
+        { name: "speed", label: "Speed", unit: "m/s", default: 15, min: 5, max: 40, about: "the car's speed" },
+        { name: "aoa", label: "Wing angle", unit: "°", default: 6, min: 0, max: 15, about: "the wing's angle of attack" },
+        { name: "clearance", label: "Ground clearance", unit: "mm", default: 50, min: 20, max: 200,
+          about: "the wing's lowest point above the ground: its ride height" },
+        { name: "sink", label: "Tyre sink", unit: "mm", default: 5, min: 2, max: 10, about: "how far the tyre sits in the ground" },
+      ],
     },
   ],
 };
@@ -285,8 +294,11 @@ export async function mockEngine(
     /** GET /templates' answer (two templates by default); null: none, as from an engine before API 1.5. */
     templates?: unknown;
     /** The cases Mesh Doctor made, each with what from (GET /cases' `made`, API 1.6): a template, a case you made
-     * (a copy of it), or a solved run (a transient run of it); listed with the others. */
-    made?: Record<string, { template?: string; copyOf?: string; transientOf?: string }>;
+     * (a copy of it), or a solved run (a transient run of it); listed with the others. A template's, with its mesh
+     * size and the settings it was made with (API 1.27). */
+    made?: Record<string, {
+      template?: string; copyOf?: string; transientOf?: string; size?: string; settings?: Record<string, number>;
+    }>;
     /** Their solves (GET /runs), each as run() makes it; a running one has a solve job running too. */
     runs?: RunDoc[];
     /** Verify install's comparison of a run (GET /runs/{name}/validation), by its name. */

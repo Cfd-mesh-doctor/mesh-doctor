@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Making a new case from the app (API 1.5): a template, its mesh size and the case's name, whether the mesh fits in
-// the memory of the engine's computer and on the disk the cases are on, then POST /jobs (a `case` job), and the new
-// job's details on the Jobs screen.
+// Making a new case from the app (API 1.5): a template, its mesh size, its settings (API 1.27: the wheel and wing's
+// speed, wing angle, ground clearance and tyre sink, each starting at the template's own value and checked against its
+// range) and the case's name, whether the mesh fits in the memory of the engine's computer and on the disk the cases
+// are on, then POST /jobs (a `case` job, with the settings that differ from the template's own), and the new job's
+// details on the Jobs screen.
 // The demo can't start jobs: it says so and gives the command that does the same in a terminal.
-import { FolderPlus } from "lucide-react";
+import { FolderPlus, RotateCcw } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { CopyCommand } from "@/components/shared/CopyCommand";
@@ -20,7 +22,11 @@ import { formatCellCount } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DiskNote, FIELD, GB, JobDialog, Note, StartButton } from "./dialogParts";
 import { busyWhy, firstWhy, FIX, onStart, WAIT } from "./startWhy";
-import { OLD_ENGINE_CASES, checkCaseName, newCaseCommand, suggestName, takenCaseNames } from "./caseStart";
+import {
+  OLD_ENGINE_CASES, changedSettings, checkCaseName, checkSetting, newCaseCommand, rangeText, settingsOf, suggestName,
+  takenCaseNames, withUnit, type TemplateSetting,
+} from "./caseStart";
+import { sentence } from "./readiness";
 import { stepMemory } from "./repairStart";
 
 /** The New case dialog. It is made afresh each time it opens, so nothing picked or typed last time stays. */
@@ -34,6 +40,36 @@ export function NewCaseDialog({ open, onOpenChange, preset }: {
     <JobDialog open={open} onOpenChange={onOpenChange}>
       <NewCaseForm onDone={() => onOpenChange(false)} preset={preset} />
     </JobDialog>
+  );
+}
+
+/** One of a template's settings: its number with its unit beside it, and beside them (under them on a phone) its
+ *  range, the template's own value and what it sets; or what's wrong with what's typed. */
+function SettingField({ id, s, typed, problem, onChange }: {
+  id: string; s: TemplateSetting; typed: string; problem: string | null; onChange: (typed: string) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-[0.8125rem] font-medium">{s.label}</label>
+      <div className="flex flex-col gap-x-3 gap-y-1 sm:flex-row sm:items-start">
+        <div className="flex shrink-0 items-center gap-2">
+          <Input
+            id={id}
+            value={typed}
+            onChange={(e) => onChange(e.target.value.trim())}
+            inputMode="decimal"
+            aria-invalid={problem ? true : undefined}
+            aria-describedby={`${id}-hint`}
+            autoComplete="off"
+            className={cn("w-24 tabular-nums", problem && "border-danger")}
+          />
+          <span className="w-9 text-[0.8125rem] text-muted-foreground">{s.unit}</span>
+        </div>
+        <p id={`${id}-hint`} className={cn("text-xs sm:pt-1", problem ? "text-danger" : "text-muted-foreground")}>
+          {problem ?? `${rangeText(s)}; the template's own is ${withUnit(s.default, s.unit)}. ${sentence(s.about)}.`}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -55,10 +91,20 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
   const [sized, setSized] = useState<TemplateSize["name"] | null>(preset?.size ?? null);
   const size = template?.sizes.find((s) => s.name === sized) ?? template?.sizes.find((s) => s.name === template.size)
     ?? template?.sizes[0] ?? null;
+  // Each setting as typed in its field, by its name: the template's own value until you type another. Another template
+  // starts from its own.
+  const [typedSettings, setTypedSettings] = useState<Record<string, string>>({});
+  const settings = settingsOf(template).map((s) => {
+    const typed = typedSettings[s.name] ?? String(s.default);
+    return { s, typed, ...checkSetting(s, typed) };
+  });
+  const settingsProblem = settings.find((x) => x.problem)?.problem ?? null;
+  const changed = changedSettings(settings.map((x) => x.s),
+    Object.fromEntries(settings.map((x) => [x.s.name, x.problem ? null : x.value])));
   const taken = useMemo(() => takenCaseNames(cases.data?.items, jobs.data?.items), [cases.data, jobs.data]);
-  // The name follows the template and its size until you type one of your own.
+  // The name follows the template, its size and its settings until you type one of your own.
   const [typed, setTyped] = useState<string | null>(null);
-  const suggested = template && size && cases.data ? suggestName(template, size.name, taken) : null;
+  const suggested = template && size && cases.data ? suggestName(template, size.name, taken, changed) : null;
   const name = typed ?? suggested ?? "";
   const check = cases.data ? checkCaseName(name, cases.data.items, jobs.data?.items ?? []) : { problem: null, again: null };
 
@@ -70,20 +116,25 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
   const computer = demo ? "the demo engine's computer" : "your engine's computer";
   const Computer = demo ? "The demo engine's computer" : "Your engine's computer";
   const old = templates.isError && !templates.data && asEngineError(templates.error).code === "not-found";
-  const ready = !demo && !!template && !!size && !!cases.data && !check.problem && !busy && !start.isPending;
+  const ready = !demo && !!template && !!size && !!cases.data && !settingsProblem && !check.problem && !busy
+    && !start.isPending;
   // Why it can't start yet, said under its button.
   const why = firstWhy([
     [!template, WAIT],
     [!size, "Pick a mesh first."],
     [!cases.data, WAIT],
-    [check.problem, FIX],
+    [settingsProblem || check.problem, FIX],
     [busy, busyWhy(busy)],
   ]);
 
   const submit = () => {
     if (!ready || !template || !size) return;
+    // Only the settings that differ from the template's own: the engine gives the others its own, and one older than
+    // settings (API 1.27) takes a case with none.
+    const params = { template: template.name, size: size.name, name, replace: check.again !== null,
+                     ...(Object.keys(changed).length ? { settings: changed } : {}) };
     start.mutate(
-      { kind: "case", params: { template: template.name, size: size.name, name, replace: check.again !== null } },
+      { kind: "case", params },
       { onSuccess: (job) => { onDone(); void navigate(to(`/jobs?job=${encodeURIComponent(job.id)}`)); } },
     );
   };
@@ -114,7 +165,8 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
         <div className="mt-5 space-y-5">
           <div className="space-y-1.5">
             <label htmlFor={`${id}-template`} className="text-sm font-medium">Template</label>
-            <select id={`${id}-template`} className={FIELD} value={template.name} onChange={(e) => setPicked(e.target.value)}>
+            <select id={`${id}-template`} className={FIELD} value={template.name}
+              onChange={(e) => { setPicked(e.target.value); setTypedSettings({}); }}>
               {list.map((t) => <option key={t.name} value={t.name}>{t.label}</option>)}
             </select>
             <p className="text-xs text-muted-foreground">{template.about}</p>
@@ -130,6 +182,22 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
               <span className="tabular-nums">About {formatCellCount(size.cells)}</span>: {size.about}.
             </p>
           </div>
+
+          {settings.length > 0 && (
+            <fieldset className="space-y-3">
+              <legend className="mb-1.5 text-sm font-medium">Settings</legend>
+              {settings.map((x) => (
+                <SettingField key={`${template.name}:${x.s.name}`} id={`${id}-setting-${x.s.name}`} s={x.s}
+                  typed={x.typed} problem={x.problem}
+                  onChange={(value) => setTypedSettings((t) => ({ ...t, [x.s.name]: value }))} />
+              ))}
+              {/* its icon in line with the fields: a ghost button's padding is room for its hover, not a gap */}
+              <Button type="button" variant="ghost" size="sm" className="-ml-3" onClick={() => setTypedSettings({})}
+                disabled={settings.every((x) => x.typed === String(x.s.default))}>
+                <RotateCcw aria-hidden /> The template&apos;s own values
+              </Button>
+            </fieldset>
+          )}
 
           <div className="space-y-1.5">
             <label htmlFor={`${id}-name`} className="text-sm font-medium">Name of the new case</label>
@@ -184,13 +252,13 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
             )}
           </div>
 
-          {demo && !check.problem && name && (
+          {demo && !settingsProblem && !check.problem && name && (
             <div className="space-y-2 rounded-lg border border-border bg-surface-2/50 p-3">
               <p className="text-[0.8125rem]">
                 The demo can&apos;t start jobs. With your own engine paired, Make case runs this on your computer; in a
                 WSL or Linux terminal, this command does the same:
               </p>
-              <CopyCommand command={newCaseCommand(template, size.name, name)} />
+              <CopyCommand command={newCaseCommand(template, size.name, name, changed)} />
             </div>
           )}
         </div>

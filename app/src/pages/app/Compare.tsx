@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
-import { useAbtestForces, useComparison, useForceHistory, useResultsList } from "@/engine/hooks";
+import { useAbtestForces, useComparison, useForceHistory, useResultsList, useTemplates } from "@/engine/hooks";
 import type { CompareAsk, ComparedGroup, ComparedSide, Comparison, ForceHistory } from "@/engine/types";
 import { focusFirstWrong } from "@/lib/firstWrong";
 import { formatInt, formatNumber } from "@/lib/format";
@@ -128,7 +128,8 @@ function PickCard({ ask }: { ask: CompareAsk }) {
               <span className="font-medium">A mesh study</span>
               <span className="block text-xs text-muted-foreground">
                 One design at two mesh sizes: each force also says whether it moves less between the meshes than it
-                swings. Two cases Mesh Doctor made from one template at two sizes are one without it.
+                swings. Two cases Mesh Doctor made from one template at two sizes, with the same settings, are one
+                without it.
               </span>
             </span>
           </label>
@@ -204,6 +205,8 @@ function CompareWindow({ ask, doc }: { ask: CompareAsk; doc: Comparison | undefi
  *  its values in the window and the judge's verdict; its own window where they share none. */
 function Side({ tag, s, link, own }: { tag: "a" | "b"; s: ComparedSide; link: boolean; own: boolean }) {
   const to = useAppPath();
+  // The engine's templates, for the settings a side made from one was made with: asked for only then.
+  const templates = useTemplates(s.made != null);
   return (
     <div className="min-w-0 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -212,7 +215,7 @@ function Side({ tag, s, link, own }: { tag: "a" | "b"; s: ComparedSide; link: bo
         {link ? <Link to={to(resultsPagePath(s.case))} className={cn(LINK, "wrap-anywhere")}>{s.case}</Link>
           : <span className="font-medium wrap-anywhere">{s.case}</span>}
       </div>
-      <p className="mt-1 text-[0.8125rem] text-muted-foreground">{sideText(s)}</p>
+      <p className="mt-1 text-[0.8125rem] text-muted-foreground">{sideText(s, templates.data?.items)}</p>
       {own && <p className="mt-1 text-[0.8125rem] text-muted-foreground">Averaged over {sideWindowText(s)}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
         The judge&apos;s verdict <JudgeBadge verdict={s.verdict} why />

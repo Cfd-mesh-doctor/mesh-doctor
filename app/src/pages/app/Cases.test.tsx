@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { demoTransport } from "@/demo/transport";
+import { DEMO_TEMPLATES, demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import { savePairing } from "@/engine/pairing";
@@ -71,12 +71,46 @@ function ownEngine(cases: string[] | null, at = "/app/cases", runs: unknown[] | 
   };
   return { ...renderScreen(<Cases />, { path: "/app/cases", at, transport }), asked };
 }
+/** Your own engine, paired, with a case you made (mine), one Mesh Doctor made from the wheel and wing template at a
+ *  wing angle of its own (wing-8), and a copy of that one. */
+function madeEngine() {
+  savePairing({ engine: "http://localhost:8765", key: "TestKey_0123456789abcdefghijklmnopqrstuvwxy", paired: "2026-11-22T12:00:00Z" });
+  const settings = { speed: 15, aoa: 8, clearance: 50, sink: 5 };
+  const transport: Transport = {
+    kind: "engine",
+    scope: "test",
+    request: async <T,>(_method: string, path: string) => {
+      const route = path.split("?")[0]!;
+      if (route === "/repairs") return { items: [] } as T;
+      if (route === "/templates") return structuredClone(DEMO_TEMPLATES) as T;
+      if (route === "/cases") {
+        return { items: ["mine", "wing-8", "wing-8-copy"], made: {
+          "wing-8": { template: "wheel-wing", size: "medium", settings },
+          "wing-8-copy": { copyOf: "wing-8", template: "wheel-wing", size: "medium", settings },
+        } } as T;
+      }
+      throw new EngineError("internal", "internal error; details are in the server window", 500);
+    },
+  };
+  return renderScreen(<Cases />, { path: "/app/cases", transport });
+}
 /** A finished repair run of a case, with no verdict. */
 const run = (name: string, source: string) =>
   ({ name, finished: "2026-11-21 12:05:00", nCells: 1000, profile: "openfoam", source, status: {}, verdict: null });
 /** The table row of the case with this name. */
 const caseRow = (name: string) => rows().find((r) => within(r).queryByText(name, { exact: true }))!;
 const COPY = /^Copy repair command/;
+
+describe("a case Mesh Doctor made", () => {
+  it("says under its name what from: its template, with the settings that differ from the template's own", async () => {
+    madeEngine();
+    expect(await screen.findByText("Made from the Wheel and front wing template (wing angle 8°)")).toBeInTheDocument();
+    expect(within(caseRow("wing-8")).getByText("Made from the Wheel and front wing template (wing angle 8°)"))
+      .toBeInTheDocument();
+    expect(within(caseRow("wing-8-copy")).getByText("A copy of wing-8")).toBeInTheDocument();
+    expect(within(caseRow("mine")).queryByText(/^(Made from|A copy of) /)).toBeNull();          // a case you made
+  });
+});
 
 describe("the Cases screen of your own engine", () => {
   it("with no cases, says where the engine looks and how to point it at another folder", async () => {
