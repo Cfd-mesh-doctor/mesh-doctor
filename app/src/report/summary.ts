@@ -38,7 +38,11 @@ export interface HistoryRun {
 export interface JudgeSummary {
   verdict: string;
   group: string;
-  averages: { name: string; mean: number; u: number | null }[];
+  /** each average's mean ± its uncertainty, over `from` to `to` where the judge says (GET /judge's do; the live
+   *  monitor's start at `avgFrom` instead) */
+  averages: { name: string; mean: number; u: number | null; from?: number | null; to?: number | null }[];
+  /** the live monitor's judge's: where its means start */
+  avgFrom?: number | null;
   flags: string[];
   window: number | null;
   transient: boolean;
@@ -231,8 +235,9 @@ export function judgeOf(doc: unknown): JudgeSummary | null {
     verdict: str(j.verdict) ?? "–",
     group: str(j.group) ?? str(j.total) ?? "all",
     averages: Object.entries(obj(j.average)).flatMap(([name, v]) => {
-      const mean = num(obj(v).mean);
-      return mean == null ? [] : [{ name, mean, u: num(obj(v).u) }];
+      const a = obj(v), mean = num(a.mean);
+      return mean == null ? [] : [{ name, mean, u: num(a.u), ...("from" in a && { from: num(a.from) }),
+        ...("to" in a && { to: num(a.to) }) }];
     }),
     flags: strs(j.flags),
     window: num(j.window),
@@ -240,6 +245,7 @@ export function judgeOf(doc: unknown): JudgeSummary | null {
     flow: str(axes.flow),
     up: str(axes.up),
     ...("settled" in j && { settled: num(j.settled) }),
+    ...("avgFrom" in j && { avgFrom: num(j.avgFrom) }),
   };
 }
 

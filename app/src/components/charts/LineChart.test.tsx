@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { LineChart, type LineSeries } from "./LineChart";
-import { nearest, niceTicks, thin } from "./scale";
+import { LineChart, type Level, type LineSeries } from "./LineChart";
+import { GREY, HUES, groupHues, hueOf } from "./palette";
+import { meanWidth, nearest, nearestIndex, niceTicks, runningMean, thin } from "./scale";
 
 const line = (name: string, y: (number | null)[]): LineSeries => ({
   name, stroke: "stroke-primary", swatch: "bg-primary", x: y.map((_, i) => i + 1), y,
@@ -169,5 +170,96 @@ describe("line chart", () => {
     render(<LineChart log label="residuals" empty="No residuals" series={[line("a", [0, null])]} />);
     expect(screen.getByText("No residuals")).toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("takes a running mean centred on each point, of fewer near the ends, and of more for a longer run", () => {
+    const pts: [number, number][] = [[0, 10], [1, 20], [2, 10], [3, 20], [4, 10], [5, 20], [6, 10]];
+    const m = runningMean(pts, 3);
+    expect(m.map((p) => p[0])).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    // each of 3: the 3 around each point, and at the ends the first and last 3
+    expect(m.map((p) => p[1])).toEqual([40 / 3, 40 / 3, 50 / 3, 40 / 3, 50 / 3, 40 / 3, 40 / 3]);
+    expect(runningMean(pts, 1)).toEqual(pts);
+    expect(runningMean([], 5)).toEqual([]);
+    // fewer values than the window: each the mean of them all
+    expect(runningMean([[0, 1], [1, 2], [2, 6]], 5).map((p) => p[1])).toEqual([3, 3, 3]);
+    // a large force keeps its digits: the sums are from its first value
+    expect(runningMean([[0, 1e9 + 1], [1, 1e9 + 3], [2, 1e9 + 5]], 3)[1]![1]).toBe(1e9 + 3);
+    expect([meanWidth(10), meanWidth(200), meanWidth(501), meanWidth(2000)]).toEqual([5, 9, 21, 81]);
+    expect(nearestIndex([[1, 5], [2, 6], [10, 7]], 7)).toBe(2);
+    expect(nearestIndex([], 7)).toBe(-1);
+  });
+
+  it("draws a swinging force thin and light under its running mean, and a mean over the window dotted over its band", () => {
+    const swing = Array.from({ length: 200 }, (_, i) => 16 + (i % 2 ? 8 : -8));
+    const level: Level = { name: "mean over the window", y: 16, u: 0.5, from: 101, stroke: "stroke-chart-2", fill: "fill-chart-2" };
+    const { container } = render(
+      <LineChart label="lift" series={[{ ...line("Lift", swing), stroke: "stroke-chart-2", swatch: "bg-chart-2", smooth: true }]}
+        levels={[level]} />,
+    );
+    const faint = container.querySelector("path[data-faint]")!;
+    expect(faint).toHaveClass("stroke-chart-2");
+    expect(faint).toHaveAttribute("stroke-opacity", "0.35");
+    expect(faint).toHaveAttribute("stroke-width", "1");
+    const mean = [...container.querySelectorAll("path:not([data-faint])")];
+    expect(mean).toHaveLength(1);
+    expect(mean[0]).toHaveAttribute("stroke-width", "2");
+    // the values a zig-zag 8 N either side of 16; their running mean, each of 9, swings a ninth as far, its ends too
+    const span = (d: string) => {
+      const ys = d.split(/[ML]/).filter(Boolean).map((xy) => Number(xy.split(" ")[1]));
+      return Math.max(...ys) - Math.min(...ys);
+    };
+    const values = span(faint.getAttribute("d")!);
+    expect(values).toBeGreaterThan(100);
+    expect(span(mean[0]!.getAttribute("d")!) / values).toBeCloseTo(1 / 9, 3);
+    // the mean over the window: from 101 to the end, a row of dots ringed in the surface's colour, over a band of ± 0.5
+    const dots = container.querySelector('line[data-level="mean over the window"]')!;
+    expect(dots).toHaveClass("stroke-chart-2");
+    expect(dots).toHaveAttribute("stroke-dasharray", "0 9");
+    expect(dots.previousElementSibling).toHaveClass("stroke-surface");
+    expect(dots.previousElementSibling).toHaveAttribute("stroke-width", "6");
+    const band = container.querySelector('rect[data-level="mean over the window"]')!;
+    expect(band).toHaveClass("fill-chart-2");
+    expect(Number(band.getAttribute("x"))).toBeCloseTo(Number(dots.getAttribute("x1")));
+    expect(Number(band.getAttribute("height"))).toBeGreaterThan(0);
+  });
+
+  it("reads out a point's value, its running mean, and the mean over the window it is in", () => {
+    const swing = Array.from({ length: 200 }, (_, i) => 16 + (i % 2 ? 8 : -8));
+    const level: Level = { name: "mean over the window", y: 16.02, u: 0.48, from: 101, stroke: "stroke-chart-1", fill: "fill-chart-1" };
+    const { container } = render(
+      <LineChart label="lift" series={[{ ...line("Lift", swing), smooth: true }]} levels={[level]} />,
+    );
+    const area = container.querySelector("rect.touch-pan-y")!;
+    // no layout in tests: the area is 1 px wide, so a pointer at x 0.25 is a quarter of the way along, before the window
+    fireEvent.pointerMove(area, { clientX: 0.25 });
+    expect(screen.getByText("running mean")).toBeInTheDocument();
+    expect(screen.queryByText("mean over the window")).toBeNull();
+    fireEvent.pointerMove(area, { clientX: 0.75 });
+    expect(screen.getByText("mean over the window").nextElementSibling).toHaveTextContent("16.02 ± 0.48");
+    fireEvent.pointerLeave(area);
+    expect(screen.queryByText("running mean")).toBeNull();
+  });
+
+  it("fits its y axis to a mean's band too", () => {
+    const { container } = render(
+      <LineChart label="drag" series={[line("Drag", [10, 11, 10, 11])]}
+        levels={[{ name: "mean", y: 30, u: 5, from: 2, stroke: "stroke-chart-1", fill: "fill-chart-1" }]} />,
+    );
+    const texts = [...container.querySelectorAll('text[text-anchor="end"]')].map((x) => Number(x.textContent));
+    expect(Math.max(...texts)).toBeGreaterThanOrEqual(35);
+  });
+
+  it("gives each force group a colour of its own: the total group's the first, then by name, grey past five", () => {
+    const hues = groupHues([
+      { name: "wheels" }, { name: "frontWing" }, { name: "forcesTotal", total: true }, { name: "rearWing" },
+      { name: "floor" }, { name: "sidepods" }, { name: "frontWing" },
+    ]);
+    expect([...hues.keys()]).toEqual(["forcesTotal", "floor", "frontWing", "rearWing", "sidepods", "wheels"]);
+    expect([...hues.values()]).toEqual([...HUES, GREY]);
+    // the same group, the same colour, whichever screen lists them in whichever order
+    expect(groupHues([{ name: "rearWing" }, { name: "forcesTotal", total: true }, { name: "frontWing" }]).get("rearWing"))
+      .toBe(HUES[2]);
+    expect(hueOf(hues, "nothing")).toBe(HUES[0]);
+    expect(hueOf(hues, null)).toBe(HUES[0]);
   });
 });

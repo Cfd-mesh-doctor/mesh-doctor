@@ -112,9 +112,10 @@ test("a run's page follows its solve, stops it and continues it", async ({ page 
   await expect(page.getByRole("img", { name: "Initial residual of p per iteration, log scale" })).toBeVisible();
   await page.getByRole("radiogroup", { name: "Field" }).getByRole("radio", { name: "Ux" }).click();
   await expect(page.getByRole("img", { name: "Initial residual of Ux per iteration, log scale" })).toBeVisible();
+  // its drag and downforce side by side, each thin and light under its running mean
   await expect(page.getByRole("img", { name: "Downforce from body per iteration" })).toBeVisible();
-  await page.getByRole("radiogroup", { name: "Force" }).getByRole("radio", { name: "Drag" }).click();
   await expect(page.getByRole("img", { name: "Drag from body per iteration" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Drag from body per iteration" }).locator("path[data-faint]")).toHaveCount(1);
   await expect(page.getByText("Not converged yet", { exact: true })).toBeVisible();
   await expect(page.getByText("the forces still drift", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Continue/ })).toHaveCount(0);

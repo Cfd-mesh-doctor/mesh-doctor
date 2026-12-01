@@ -454,9 +454,24 @@ describe("a case's results", () => {
     }
     expect(screen.getAllByRole("slider", { name: "End of the averaged part" })[0]).toHaveAttribute("aria-valuenow", "2000");
     expect(screen.getByText(/after the run's first tenth: larger ones before it run off its edges\. Drawn from 201 of its 2,001 values: each stretch's lowest and highest, so a swing or a spike still shows\.$/)).toBeInTheDocument();
+    // each force thin and light under its running mean, with its mean over the window the numbers are for dotted
+    // across it, in the total group's colour, the first, as its row in the tables
+    expect(screen.getByText(/^Each running mean is of 9 values in a row\./)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Lines" })).toHaveTextContent(
+      "its valuestheir running meanmean over the window, ± how sure it is");
+    const drag = screen.getByRole("img", { name: "Drag of forceCoeffs over the run, in N" });
+    expect(drag.querySelector("path[data-faint]")).toHaveClass("stroke-chart-1");
+    expect(drag.querySelector('line[data-level="mean over the window"]')).toHaveClass("stroke-chart-1");
+    const rows = screen.getAllByRole("columnheader", { name: "Force group" })[0]!.closest("table")!.querySelectorAll("tbody tr");
+    expect([...rows].map((r) => r.querySelector("span[aria-hidden]")?.getAttribute("class"))).toEqual([
+      expect.stringContaining("bg-chart-1"), expect.stringContaining("bg-chart-2"),
+    ]);
     await user.selectOptions(screen.getByLabelText("Force group"), "mirrors");
     expect(screen.getByRole("img", { name: "Drag of mirrors over the run, in N" })).toBeInTheDocument();
     expect(screen.getByText(/The mirrors group's drag and lift/)).toBeInTheDocument();
+    // in its own colour, as its row
+    expect(screen.getByRole("img", { name: "Drag of mirrors over the run, in N" }).querySelector("path[data-faint]"))
+      .toHaveClass("stroke-chart-2");
   });
 
   it("averages over the window its edges are moved to on a chart, and keeps it in the address", async () => {

@@ -147,12 +147,25 @@ describe("the Compare screen", () => {
     // both runs' forces, a's line solid and b's dashed, each chart with the window shaded
     expect(await screen.findByRole("img", { name: "Drag of forceCoeffs in both runs, in N" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Lift of forceCoeffs in both runs, in N" })).toBeVisible();
-    const lines = screen.getByRole("list", { name: "Lines" });
-    expect(within(lines).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["a: ahmed-25-coarse", "b: ahmed-25-medium"]);
+    const runs = screen.getByRole("list", { name: "Runs" });
+    expect(within(runs).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["a: ahmed-25-coarse", "b: ahmed-25-medium"]);
+    expect(within(screen.getByRole("list", { name: "Lines" })).getAllByRole("listitem").map((li) => li.textContent))
+      .toEqual(["each run's values", "their running mean", "each run's mean over the window"]);
+    // a's lines in the group's colour (the total group's, the first), b's in the page's ink, dashed; each thin and
+    // light under its running mean, and each run's mean over the window dotted across it
+    const drag = screen.getByRole("img", { name: "Drag of forceCoeffs in both runs, in N" });
+    expect([...drag.querySelectorAll("path[data-faint]")].map((x) => x.getAttribute("class"))).toEqual(["stroke-chart-1", "stroke-foreground"]);
+    expect([...drag.querySelectorAll("line[data-level]")].map((x) => x.getAttribute("data-level")))
+      .toEqual(["a's mean over the window", "b's mean over the window"]);
+    expect(runs.querySelector("line")).toHaveClass("stroke-chart-1");
     expect(screen.getAllByRole("slider", { name: "Start of the averaged part" })[0]).toHaveAttribute("aria-valuenow", "1600");
     // the other group's charts
     await userEvent.selectOptions(screen.getByLabelText("Force group"), "forcesTotal");
     expect(await screen.findByRole("img", { name: "Drag of forcesTotal in both runs, in N" })).toBeVisible();
+    // in its own colour, the second's, on the charts, in their key and on a's side above them
+    expect(screen.getByRole("img", { name: "Drag of forcesTotal in both runs, in N" }).querySelector("path[data-faint]"))
+      .toHaveClass("stroke-chart-2");
+    expect(screen.getByRole("list", { name: "Runs" }).querySelector("line")).toHaveClass("stroke-chart-2");
     // the same picture of each: the demo's coarse case has no set, so the medium one's pictures show alone
     expect(screen.getByRole("heading", { name: "The same picture of each" })).toBeVisible();
     expect(screen.getByText("No pictures of ahmed-25-coarse yet.")).toBeVisible();
@@ -240,7 +253,7 @@ describe("the Compare screen", () => {
     // both runs' forces on one chart each, read from the A/B test (API 1.26), not as two cases: and no pictures
     expect(await screen.findByRole("img", { name: "Drag of forceCoeffs in both runs, in N" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Lift of forceCoeffs in both runs, in N" })).toBeVisible();
-    expect(screen.getByRole("list", { name: "Lines" })).toHaveTextContent("a: wing-fix (original mesh)b: wing-fix (repaired mesh)");
+    expect(screen.getByRole("list", { name: "Runs" })).toHaveTextContent("a: wing-fix (original mesh)b: wing-fix (repaired mesh)");
     expect(new Set(e.asked)).toEqual(new Set([
       "/compare?abtest=wing-fix", "/abtests/wing-fix/forces?side=base", "/abtests/wing-fix/forces?side=fixed",
     ]));

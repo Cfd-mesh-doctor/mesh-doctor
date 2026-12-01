@@ -3,9 +3,14 @@
 // downforce or lift over the whole run, a chart each with one axis, and the averaging window shaded on both. Its
 // edges can be dragged, or moved with the arrow keys, to average over another, which the page keeps in its address
 // as From and To do. Each chart's scale fits the forces after the run's first tenth, as a run starts far from where
-// it settles. The total group's by default; a picker gives another's where there are more.
+// it settles. The total group's by default; a picker gives another's where there are more. Each force is drawn in
+// its group's colour (palette.ts), thin and light under its running mean, with its mean over the window the numbers
+// were averaged over dotted across it, over a band of ± how sure it is, as the page's tables give it.
 import { useEffect, useId, useState } from "react";
-import { LineChart, type Band } from "@/components/charts/LineChart";
+import { ChartKey, KeyItem } from "@/components/charts/ChartKey";
+import { LineChart, type Band, type Level } from "@/components/charts/LineChart";
+import { groupHues, hueOf } from "@/components/charts/palette";
+import { meanWidth } from "@/components/charts/scale";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { asEngineError } from "@/engine/errors";
@@ -21,10 +26,26 @@ export interface ChartWindow {
   to: number | null;
 }
 
-export function ForceCharts({ name, window: w, onWindow, onDrawn, className }: {
+/** A force's mean over a window, ± how sure it is. */
+export interface ForceMean {
+  mean: number;
+  u?: number | null;
+}
+
+/** The means the page's numbers are, each group's by its name, and the window they are over. */
+export interface WindowMeans extends ChartWindow {
+  groups: ReadonlyMap<string, { drag?: ForceMean | null; vertical?: ForceMean | null }>;
+}
+
+/** What the read-out and the key call a mean over the window. */
+export const WINDOW_MEAN = "mean over the window";
+
+export function ForceCharts({ name, window: w, means, onWindow, onDrawn, className }: {
   name: string;
   /** the window to shade, or null where it isn't known */
   window: ChartWindow | null;
+  /** the means over the window the page's numbers are for, drawn on the charts */
+  means?: WindowMeans | null;
   /** asks for the window where its edges were let go */
   onWindow?: (from: number, to: number | null) => void;
   /** told once its charts are drawn: they're taller than the line that stood for them while their history was read,
@@ -72,16 +93,21 @@ export function ForceCharts({ name, window: w, onWindow, onDrawn, className }: {
   const g = doc.groups.find((x) => x.name === picked) ?? doc.groups[0];
   if (!g) return null;
   const word = doc.vertical === "downforce" ? "Downforce" : "Lift";
+  const hue = hueOf(groupHues(doc.groups), g.name);
   const band: Band | undefined = w ? { from: w.from, to: w.to, label: "averaged", onChange: onWindow } : undefined;
   const [t0, t1] = [g.t[0], g.t.at(-1)];
   const yFrom = t0 != null && t1 != null && t1 > t0 ? t0 + (t1 - t0) / 10 : undefined;
-  const chart = (what: string, y: readonly (number | null)[]) => (
+  const m = means?.groups.get(g.name);
+  const levelOf = (f: ForceMean | null | undefined): Level[] => (f && means ? [{
+    name: WINDOW_MEAN, y: f.mean, u: f.u, from: means.from, to: means.to, stroke: hue.stroke, fill: hue.fill,
+  }] : []);
+  const chart = (what: string, y: readonly (number | null)[], mean: ForceMean | null | undefined) => (
     <figure className="min-w-0">
       <figcaption className="mb-1 text-sm font-medium">{what} (N)</figcaption>
       <LineChart height={220} label={`${what} of ${g.name} over the run, in N`} band={band} yFrom={yFrom}
         xLabel={doc.transient ? "time (s)" : "iteration"} xFormat={doc.transient ? timeNumber : formatInt}
-        empty={`No ${what.toLowerCase()} written`}
-        series={[{ name: what, stroke: "stroke-primary", swatch: "bg-primary", x: g.t, y }]} />
+        empty={`No ${what.toLowerCase()} written`} levels={levelOf(mean)}
+        series={[{ name: what, stroke: hue.stroke, swatch: hue.swatch, smooth: true, x: g.t, y }]} />
     </figure>
   );
   return (
@@ -97,23 +123,30 @@ export function ForceCharts({ name, window: w, onWindow, onDrawn, className }: {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {doc.groups.length > 1 && (
-          <div className="mb-4 max-w-xs space-y-1.5">
-            <label htmlFor={`${id}-group`} className="block text-sm font-medium">Force group</label>
-            <select id={`${id}-group`} className={FIELD} value={g.name} onChange={(e) => setPicked(e.target.value)}>
-              {doc.groups.map((x) => (
-                <option key={x.name} value={x.name}>{x.total ? `${x.name} (total)` : x.name}</option>
-              ))}
-            </select>
-          </div>
-        )}
+        <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">
+          {doc.groups.length > 1 && (
+            <div className="w-full max-w-xs space-y-1.5">
+              <label htmlFor={`${id}-group`} className="block text-sm font-medium">Force group</label>
+              <select id={`${id}-group`} className={FIELD} value={g.name} onChange={(e) => setPicked(e.target.value)}>
+                {doc.groups.map((x) => (
+                  <option key={x.name} value={x.name}>{x.total ? `${x.name} (total)` : x.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <ChartKey label="Lines">
+            <KeyItem kind="faint" stroke={hue.stroke}>its values</KeyItem>
+            <KeyItem stroke={hue.stroke}>their running mean</KeyItem>
+            {m && <KeyItem kind="level" stroke={hue.stroke} fill={hue.fill}>{WINDOW_MEAN}, ± how sure it is</KeyItem>}
+          </ChartKey>
+        </div>
         <div className="grid gap-6 lg:grid-cols-2">
-          {chart("Drag", g.drag)}
-          {chart(word, g.vertical)}
+          {chart("Drag", g.drag, m?.drag)}
+          {chart(word, g.vertical, m?.vertical)}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Each chart&apos;s scale fits its forces after the run&apos;s first tenth: larger ones before it run off its
-          edges.
+          Each running mean is of {formatInt(meanWidth(g.t.length))} values in a row. Each chart&apos;s scale fits its
+          forces after the run&apos;s first tenth: larger ones before it run off its edges.
           {g.n > g.t.length && ` Drawn from ${formatInt(g.t.length)} of its ${formatInt(g.n)} values: each stretch's `
             + "lowest and highest, so a swing or a spike still shows."}
         </p>

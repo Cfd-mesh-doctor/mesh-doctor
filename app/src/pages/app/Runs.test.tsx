@@ -40,7 +40,10 @@ function liveOf(r: Run) {
     residuals: { cols: ["Time", "p", "Ux"], rows: ts.map((t) => [t, 0.3 / t, 0.1 / t]) },
     forces: { body: ts.map((t) => [t, 40 + 10 / t, 150 - 50 / t]) },
     forceInfo: { total: "body", groups: ["body"], vertical: "downforce", flow: "+x", up: "z", source: {} },
-    judge: { window: 50, level: "warn", verdict: "not converged yet", average: { drag: { mean: 42.1, u: 0.4 } } },
+    judge: {
+      window: 50, level: "warn", verdict: "not converged yet", avgFrom: 70,
+      average: { drag: { mean: 42.1, u: 0.4 }, downforce: { mean: 149.6, u: 0.3 } },
+    },
     now: Date.now() / 1000,
   };
 }
@@ -150,7 +153,10 @@ function engine(o: {
       }
       if (route === "/judge") {
         judged.push(path);
-        return { verdict: "converged", window: 200, group: "body", average: { drag: { mean: 41.8, u: 0.2 } } } as T;
+        return {
+          verdict: "converged", window: 200, group: "body",
+          average: { drag: { mean: 41.8, u: 0.2, from: 50, to: 150 }, downforce: { mean: 149.7, u: 0.1, from: 50, to: 150 } },
+        } as T;
       }
       const val = /^\/runs\/([^/]+)\/validation$/.exec(route);
       if (val) {
@@ -388,10 +394,22 @@ describe("a run's page", () => {
     expect(screen.getByRole("img", { name: "Initial residual of p per iteration, log scale" })).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "Ux" }));
     expect(screen.getByRole("img", { name: "Initial residual of Ux per iteration, log scale" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Downforce from body per iteration" })).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Drag" }));
-    expect(screen.getByRole("img", { name: "Drag from body per iteration" })).toBeInTheDocument();
+    // Its drag and downforce side by side, each thin and light under its running mean, in the total group's colour,
+    // with the live judge's window shaded from where its means start and each mean dotted across it
+    for (const name of ["Downforce from body per iteration", "Drag from body per iteration"]) {
+      const chart = screen.getByRole("img", { name });
+      expect(within(chart).getByText("averaged")).toBeInTheDocument();
+      expect(chart.querySelector("path[data-faint]")).toHaveClass("stroke-chart-1");
+      expect(chart.querySelector('line[data-level="mean over the window"]')).toHaveClass("stroke-chart-1");
+      expect(chart.querySelector('rect[data-level="mean over the window"]')).toHaveClass("fill-chart-1");
+    }
+    expect(screen.getByRole("list", { name: "Lines" })).toHaveTextContent(
+      "its valuestheir running meanthe judge's mean over the window, ± how sure it is");
+    expect(screen.getByText(/^Each running mean is of 5 values in a row\./)).toBeInTheDocument();
     expect(screen.getByText("The live judge, so far")).toBeInTheDocument();
+    // The judge's table gives its means' unit
+    expect(screen.getByRole("columnheader", { name: "Mean (N)" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Uncertainty (N)" })).toBeInTheDocument();
     expect(screen.getByText("Not converged yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Job details" })).toHaveAttribute("href", `/app/jobs?job=${job("a", "running").id}`);
     expect(screen.queryByText(/solving in a terminal/)).toBeNull();
@@ -563,7 +581,7 @@ describe("a run's page", () => {
     // its means from when its forces settled, shaded on the forces chart
     expect(screen.getByText("The means are from 0.0001 s on, when its forces settled.")).toBeInTheDocument();
     expect(screen.getByText(/The shaded part, from when they settled, is what it averages\.$/)).toBeInTheDocument();
-    expect(screen.getByText("averaged")).toBeInTheDocument();
+    expect(screen.getAllByText("averaged")).toHaveLength(2);                 // on both its charts
     // and what it averages, from when it switched averaging on
     expect(screen.getByText(/^Its flow is averaged from/)).toHaveTextContent("Its flow is averaged from 0.00012 s, once its "
       + "forces had settled (at 0.0001 s): each time it has written since holds its mean flow and how much it swings "

@@ -59,12 +59,42 @@ export function decade(k: number): string {
 
 /** The point whose x is closest to x, in points sorted by x. */
 export function nearest(pts: Pt[], x: number): Pt | null {
-  if (!pts.length) return null;
+  const i = nearestIndex(pts, x);
+  return i < 0 ? null : pts[i]!;
+}
+
+/** The index of the point whose x is closest to x, in points sorted by x; -1 in none. */
+export function nearestIndex(pts: Pt[], x: number): number {
+  if (!pts.length) return -1;
   let lo = 0, hi = pts.length - 1;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
     if (pts[mid]![0] < x) lo = mid;
     else hi = mid;
   }
-  return Math.abs(pts[lo]![0] - x) <= Math.abs(pts[hi]![0] - x) ? pts[lo]! : pts[hi]!;
+  return Math.abs(pts[lo]![0] - x) <= Math.abs(pts[hi]![0] - x) ? lo : hi;
+}
+
+/** The running mean of `pts`, sorted by x: each point's y the mean of the `width` points centred on it, or, near the
+ * ends, of the first or last `width` (all of them, where there are fewer): each is of as many values, so a swing
+ * doesn't hook its ends, which stay level for half a window. Sums from the first value, so a large force keeps its
+ * digits. */
+export function runningMean(pts: Pt[], width: number): Pt[] {
+  const n = pts.length, w = Math.min(n, Math.max(1, Math.floor(width)));
+  if (w <= 1) return pts.slice();
+  const h = Math.floor(w / 2);
+  const ref = pts[0]![1];
+  const sum = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) sum[i + 1] = sum[i]! + (pts[i]![1] - ref);
+  return pts.map(([x], i) => {
+    const a = Math.min(n - w, Math.max(0, i - h));
+    return [x, ref + (sum[a + w]! - sum[a]!) / w] as Pt;
+  });
+}
+
+/** How many values a running mean of n averages: a 25th of them, odd, and 5 or more, so a force that swings every
+ * few iterations goes into each mean several times over. */
+export function meanWidth(n: number): number {
+  const w = Math.max(5, Math.round(n / 25));
+  return w % 2 ? w : w + 1;
 }

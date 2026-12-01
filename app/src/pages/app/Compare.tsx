@@ -13,7 +13,10 @@ import { ArrowLeft, ArrowLeftRight, Hourglass, RotateCcw, TriangleAlert } from "
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { LineChart, type Band } from "@/components/charts/LineChart";
+import { ChartKey, GroupSwatch, KeyItem, MarkSample } from "@/components/charts/ChartKey";
+import { LineChart, type Band, type Level } from "@/components/charts/LineChart";
+import { NEUTRAL, groupHues, hueOf, type Hue } from "@/components/charts/palette";
+import { meanWidth } from "@/components/charts/scale";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, PageHeader } from "@/components/shared/page";
 import { JudgeBadge } from "@/components/shared/badges";
@@ -36,19 +39,15 @@ import {
 } from "./compareView";
 import { ComparePicturesCard } from "./ComparePictures";
 import { FIELD } from "./dialogParts";
+import { WINDOW_MEAN } from "./ForceCharts";
 import { resultsPagePath, windowNumber, windowProblem } from "./resultsView";
 import { timeNumber } from "./solveStart";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
 /** A line as each run's is drawn on the charts: a's solid, b's dashed. */
-function LineSwatch({ dashed = false }: { dashed?: boolean }) {
-  return (
-    <svg width="24" height="6" viewBox="0 0 24 6" aria-hidden className="shrink-0">
-      <line x1="0" x2="24" y1="3" y2="3" strokeWidth="2" strokeDasharray={dashed ? "5 4" : undefined}
-        className={dashed ? "stroke-foreground" : "stroke-primary"} />
-    </svg>
-  );
+function LineSwatch({ tag, hue }: { tag: "a" | "b"; hue: Hue }) {
+  return tag === "a" ? <MarkSample stroke={hue.stroke} /> : <MarkSample kind="dashed" stroke={NEUTRAL.stroke} />;
 }
 
 /** Its plain warnings: meshes of different sizes in a design comparison, a half model against a whole one, vertical
@@ -203,14 +202,18 @@ function CompareWindow({ ask, doc }: { ask: CompareAsk; doc: Comparison | undefi
 
 /** One side: its name (a link to its results, for a case), whether it is steady, its cells, what it was made from,
  *  its values in the window and the judge's verdict; its own window where they share none. */
-function Side({ tag, s, link, own }: { tag: "a" | "b"; s: ComparedSide; link: boolean; own: boolean }) {
+function Side({ tag, s, link, own, hue }: {
+  tag: "a" | "b"; s: ComparedSide; link: boolean; own: boolean;
+  /** the colour of the group its charts show: a's lines are in it */
+  hue: Hue;
+}) {
   const to = useAppPath();
   // The engine's templates, for the settings a side made from one was made with: asked for only then.
   const templates = useTemplates(s.made != null);
   return (
     <div className="min-w-0 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <LineSwatch dashed={tag === "b"} />
+        <LineSwatch tag={tag} hue={hue} />
         <span className="text-xs font-semibold text-muted-foreground">{tag}</span>
         {link ? <Link to={to(resultsPagePath(s.case))} className={cn(LINK, "wrap-anywhere")}>{s.case}</Link>
           : <span className="font-medium wrap-anywhere">{s.case}</span>}
@@ -224,7 +227,7 @@ function Side({ tag, s, link, own }: { tag: "a" | "b"; s: ComparedSide; link: bo
   );
 }
 
-function SidesCard({ doc, links }: { doc: Comparison; links: boolean }) {
+function SidesCard({ doc, links, hue }: { doc: Comparison; links: boolean; hue: Hue }) {
   return (
     <Card className="mb-4">
       <CardHeader className="block">
@@ -232,16 +235,17 @@ function SidesCard({ doc, links }: { doc: Comparison; links: boolean }) {
         <CardDescription>{KIND_TEXT[doc.kind]}: each difference below is b&apos;s less a&apos;s.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3 sm:grid-cols-2">
-        <Side tag="a" s={doc.a} link={links} own={doc.window == null} />
-        <Side tag="b" s={doc.b} link={links} own={doc.window == null} />
+        <Side tag="a" s={doc.a} link={links} own={doc.window == null} hue={hue} />
+        <Side tag="b" s={doc.b} link={links} own={doc.window == null} hue={hue} />
       </CardContent>
     </Card>
   );
 }
 
-function GroupCell({ g, span }: { g: ComparedGroup; span: number }) {
+function GroupCell({ g, span, hue }: { g: ComparedGroup; span: number; hue: Hue }) {
   return (
     <TD rowSpan={span} className="align-top">
+      <GroupSwatch hue={hue} className="mr-2" />
       <span className="font-medium wrap-anywhere"><CamelCaseName name={g.name} /></span>
       {g.total && <Badge tone="primary" className="ml-2">Total</Badge>}
       {g.nameB !== g.name && <div className="text-xs text-muted-foreground wrap-anywhere">in b: {g.nameB}</div>}
@@ -251,7 +255,7 @@ function GroupCell({ g, span }: { g: ComparedGroup; span: number }) {
 
 /** Each force of each group in both: a's and b's means, b's difference in N and %, its noise and its verdict; and in a
  *  mesh study whether it moves less between the meshes than it swings. */
-function DifferencesCard({ doc }: { doc: Comparison }) {
+function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue> }) {
   const mesh = doc.kind === "mesh";
   const word = doc.vertical === "downforce" ? "Downforce" : "Lift";
   const rows = doc.groups.flatMap((g) => {
@@ -292,7 +296,7 @@ function DifferencesCard({ doc }: { doc: Comparison }) {
             const m = meshCheck(x);
             return (
               <TR key={`${g.name}:${key}`}>
-                {first && <GroupCell g={g} span={span} />}
+                {first && <GroupCell g={g} span={span} hue={hueOf(hues, g.name)} />}
                 <TD className="whitespace-nowrap">
                   {label}{x.small && <Badge className="ml-2">small</Badge>}
                 </TD>
@@ -314,15 +318,20 @@ function DifferencesCard({ doc }: { doc: Comparison }) {
   );
 }
 
-type ChartsProps = { doc: Comparison; onWindow: (from: number, to: number | null) => void };
+type ChartsProps = {
+  doc: Comparison;
+  onWindow: (from: number, to: number | null) => void;
+  /** the group its charts show, by its place in doc.groups, and asks for another */
+  picked: number;
+  onPick: (i: number) => void;
+};
 
 /** Both runs' forces over their runs (`ha` a's force history, `hb` b's): one chart for each force, a's line solid and
  *  b's dashed, the window shaded; its edges ask for another. The total group's first; a picker gives the others. */
-function CompareCharts({ doc, onWindow, ha, hb }: ChartsProps & {
+function CompareCharts({ doc, onWindow, picked, onPick, ha, hb }: ChartsProps & {
   ha: UseQueryResult<ForceHistory>; hb: UseQueryResult<ForceHistory>;
 }) {
   const id = useId();
-  const [picked, setPicked] = useState(0);
   const g = doc.groups[picked] ?? doc.groups[0];
   if (!g) return null;
   if (ha.isPending || hb.isPending) {
@@ -341,16 +350,23 @@ function CompareCharts({ doc, onWindow, ha, hb }: ChartsProps & {
   const t0 = Math.min(ga.t[0] ?? 0, gb.t[0] ?? 0);
   const t1 = Math.max(ga.t.at(-1) ?? 0, gb.t.at(-1) ?? 0);
   const transient = doc.a.transient;
+  const hue = hueOf(groupHues(doc.groups), g.name);
+  // Each run's mean over the window, dotted across it: b's difference from a, drawn.
+  const levels = (key: "drag" | "vertical"): Level[] => (w?.from == null ? [] : ([
+    ["a", g[key]?.a, hue], ["b", g[key]?.b, NEUTRAL],
+  ] as const).flatMap(([tag, y, h]) => (y == null ? [] : [{
+    name: `${tag}'s ${WINDOW_MEAN}`, y, from: w.from!, to: w.to, stroke: h.stroke, fill: h.fill,
+  }])));
   const chart = (what: string, key: "drag" | "vertical") => (
     <figure className="min-w-0">
       <figcaption className="mb-1 text-sm font-medium">{what} (N)</figcaption>
       <LineChart height={220} label={`${what} of ${g.name} in both runs, in N`} band={band}
         yFrom={t1 > t0 ? t0 + (t1 - t0) / 10 : undefined}
         xLabel={transient ? "time (s)" : "iteration"} xFormat={transient ? timeNumber : formatInt}
-        empty={`No ${what.toLowerCase()} written`}
+        empty={`No ${what.toLowerCase()} written`} levels={levels(key)}
         series={[
-          { name: doc.a.case, stroke: "stroke-primary", swatch: "bg-primary", x: ga.t, y: ga[key] },
-          { name: doc.b.case, stroke: "stroke-foreground", swatch: "bg-foreground", dashed: true, x: gb.t, y: gb[key] },
+          { name: doc.a.case, stroke: hue.stroke, swatch: hue.swatch, smooth: true, x: ga.t, y: ga[key] },
+          { name: doc.b.case, stroke: NEUTRAL.stroke, swatch: NEUTRAL.swatch, dashed: true, smooth: true, x: gb.t, y: gb[key] },
         ]} />
     </figure>
   );
@@ -370,23 +386,31 @@ function CompareCharts({ doc, onWindow, ha, hb }: ChartsProps & {
             <div className="w-full max-w-xs space-y-1.5">
               <label htmlFor={`${id}-group`} className="block text-sm font-medium">Force group</label>
               <select id={`${id}-group`} className={FIELD} value={doc.groups.indexOf(g)}
-                onChange={(e) => setPicked(Number(e.target.value))}>
+                onChange={(e) => onPick(Number(e.target.value))}>
                 {doc.groups.map((x, i) => <option key={x.name} value={i}>{x.total ? `${x.name} (total)` : x.name}</option>)}
               </select>
             </div>
           )}
-          <ul aria-label="Lines" className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem]">
-            <li className="flex min-w-0 items-center gap-2"><LineSwatch /><span className="wrap-anywhere">a: {doc.a.case}</span></li>
-            <li className="flex min-w-0 items-center gap-2"><LineSwatch dashed /><span className="wrap-anywhere">b: {doc.b.case}</span></li>
-          </ul>
+          <div className="min-w-0 space-y-1.5">
+            <ul aria-label="Runs" className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem]">
+              <li className="flex min-w-0 items-center gap-2"><LineSwatch tag="a" hue={hue} /><span className="wrap-anywhere">a: {doc.a.case}</span></li>
+              <li className="flex min-w-0 items-center gap-2"><LineSwatch tag="b" hue={hue} /><span className="wrap-anywhere">b: {doc.b.case}</span></li>
+            </ul>
+            <ChartKey label="Lines">
+              <KeyItem kind="faint" stroke={hue.stroke}>each run&apos;s values</KeyItem>
+              <KeyItem stroke={hue.stroke}>their running mean</KeyItem>
+              {band && <KeyItem kind="level" stroke={hue.stroke}>each run&apos;s {WINDOW_MEAN}</KeyItem>}
+            </ChartKey>
+          </div>
         </div>
         <div className="grid gap-6 lg:grid-cols-2">
           {chart("Drag", "drag")}
           {doc.vertical && chart(word, "vertical")}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          Each chart&apos;s scale fits the forces after the longer run&apos;s first tenth: larger ones before it run off
-          its edges.
+          Each running mean is of {formatInt(meanWidth(Math.max(ga.t.length, gb.t.length)))} values in a row, or fewer
+          for the shorter run. Each chart&apos;s scale fits the forces after the longer run&apos;s first tenth: larger
+          ones before it run off its edges.
         </p>
       </CardContent>
     </Card>
@@ -458,6 +482,8 @@ export function ComparePage() {
   const doc = q.data;
   const e = q.isError ? asEngineError(q.error) : null;
   useTitle(doc ? `Compare ${doc.a.case} and ${doc.b.case}` : "Compare");
+  // The group its charts show, by its place: a's lines, and its swatches on the sides, are in its colour.
+  const [picked, setPicked] = useState(0);
 
   const sub = [
     doc ? KIND_TEXT[doc.kind] : "Two runs' results over the same window",
@@ -532,6 +558,9 @@ export function ComparePage() {
   const onWindow = (from: number, upTo: number | null) => void navigate(to(comparePagePath({
     ...ask, from, to: upTo != null && upTo < Math.min(doc.a.end, doc.b.end) ? upTo : null,
   })));
+  const shown = doc.groups[picked] ?? doc.groups[0];
+  const hues = groupHues(doc.groups);
+  const charts = { doc, onWindow, picked: shown ? doc.groups.indexOf(shown) : 0, onPick: setPicked };
   return (
     <>
       {header}
@@ -539,15 +568,15 @@ export function ComparePage() {
         <ErrorPanel compact className="mb-4" error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} />
       )}
       {doc.warnings.length > 0 && <Warnings warnings={doc.warnings} />}
-      <SidesCard doc={doc} links={ask.abtest == null} />
+      <SidesCard doc={doc} links={ask.abtest == null} hue={hueOf(hues, shown?.name)} />
       {doc.window && windowCard}
-      <Dim busy={q.isPlaceholderData}><DifferencesCard doc={doc} /></Dim>
+      <Dim busy={q.isPlaceholderData}><DifferencesCard doc={doc} hues={hues} /></Dim>
       {ask.abtest == null ? (
         <>
-          <CaseCharts doc={doc} onWindow={onWindow} />
+          <CaseCharts {...charts} />
           <ComparePicturesCard a={doc.a.case} b={doc.b.case} />
         </>
-      ) : <AbtestCharts abtest={ask.abtest} doc={doc} onWindow={onWindow} />}
+      ) : <AbtestCharts abtest={ask.abtest} {...charts} />}
       {pick}
     </>
   );

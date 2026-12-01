@@ -17,7 +17,10 @@
 import { ArrowLeft, ChartLine, CircleStop, FastForward, FolderOpen, ListChecks, Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
+import { ChartKey, KeyItem } from "@/components/charts/ChartKey";
 import { LineChart, type LineSeries } from "@/components/charts/LineChart";
+import { HUES } from "@/components/charts/palette";
+import { meanWidth } from "@/components/charts/scale";
 import { RunStateBadge } from "@/components/shared/badges";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode } from "@/components/shared/InlineCode";
@@ -37,8 +40,9 @@ import { useTitle } from "@/lib/useTitle";
 import { JudgeCard, LegendLine } from "@/pages/report/AbCards";
 import { Section } from "@/pages/report/Section";
 import { tableRun } from "@/report/abtest";
-import { judgeOf } from "@/report/summary";
+import { judgeOf, type JudgeSummary } from "@/report/summary";
 import { casePath } from "./caseView";
+import { WINDOW_MEAN, type ForceMean } from "./ForceCharts";
 import { RunPicturesCard } from "./Pictures";
 import { SolveDialog } from "./SolveDialog";
 import { TransientPlanCard } from "./TransientPlan";
@@ -224,44 +228,82 @@ function ResidualsCard({ residuals, transient }: { residuals: RunLive["residuals
   );
 }
 
-/** The total force group's drag or vertical force per iteration (a transient run's: over time), one at a time: they
- * differ too much to share an axis. */
-function ForcesCard({ live, transient, averagedFrom }: {
+/** The judge's window and its means of the total group's drag and vertical force, to draw on its charts: a steady
+ * run's over its means' own window (GET /judge's from and to, or the live monitor's avgFrom on), a transient run's
+ * from when its forces settled; none while they haven't (the judge's card says its means are over the last two
+ * windows then). */
+function judgeWindow(judge: JudgeSummary | null | undefined, vertical: string, transient: boolean): {
+  from: number; to: number | null; drag: ForceMean | null; vertical: ForceMean | null;
+} | null {
+  if (!judge) return null;
+  const find = (name: string) => judge.averages.find((a) => a.name.toLowerCase() === name) ?? null;
+  const drag = find("drag"), vert = find(vertical);
+  const from = transient ? judge.settled : (drag?.from ?? vert?.from ?? judge.avgFrom);
+  if (from == null) return null;
+  return { from, to: transient ? null : (drag?.to ?? vert?.to ?? null), drag, vertical: vert };
+}
+
+/** The total force group's drag and vertical force per iteration (a transient run's: over time), side by side, a
+ * chart each, as a case's results give them: each thin and light under its running mean, in the total group's
+ * colour, the judge's window shaded with its means dotted across it, and each chart's scale fit after the run's
+ * first tenth. */
+function ForcesCard({ live, transient, judge }: {
   live: RunLive;
   transient: boolean;
-  /** a transient run's: when its forces settled, where the judge's means start */
-  averagedFrom?: number | null;
+  /** the judge shown on the page, whose window and means are drawn */
+  judge: JudgeSummary | null;
 }) {
   const { group, rows, vertical } = useMemo(() => totalForces(live), [live]);
-  const [which, setWhich] = useState<"vertical" | "drag">("vertical");
-  const name = which === "drag" ? "Drag" : vertical.charAt(0).toUpperCase() + vertical.slice(1);
-  const series = useMemo((): LineSeries[] => [{
-    name, stroke: "stroke-primary", swatch: "bg-primary",
-    x: rows.map((r) => r[0]), y: rows.map((r) => (which === "drag" ? r[1] : r[2])),
-  }], [rows, which, name]);
+  const word = vertical === "lift" ? "Lift" : "Downforce";
+  const hue = HUES[0]!;                    // the total group's, as on its results (palette.ts)
+  const w = judgeWindow(judge, vertical, transient);
+  const x = useMemo(() => rows.map((r) => r[0]), [rows]);
+  const [t0, t1] = [x[0], x.at(-1)];
+  const yFrom = t0 != null && t1 != null && t1 > t0 ? t0 + (t1 - t0) / 10 : undefined;
+  const per = transient ? "over time" : "per iteration";
+  const chart = (what: string, col: 1 | 2, mean: ForceMean | null | undefined) => (
+    <figure className="min-w-0">
+      <figcaption className="mb-1 text-sm font-medium">{what} (N)</figcaption>
+      <LineChart height={220} xLabel={transient ? "time (s)" : "iteration"} empty="No forces written yet"
+        xFormat={transient ? timeNumber : formatInt} yFrom={yFrom}
+        band={w ? { from: w.from, to: w.to, label: "averaged" } : undefined}
+        levels={w && mean ? [{ name: WINDOW_MEAN, y: mean.mean, u: mean.u, from: w.from, to: w.to, stroke: hue.stroke,
+          fill: hue.fill }] : undefined}
+        series={[{ name: what, stroke: hue.stroke, swatch: hue.swatch, smooth: true, x, y: rows.map((r) => r[col]) }]}
+        label={`${what}${group ? ` from ${group}` : ""} ${per}`} />
+    </figure>
+  );
   return (
     <Card>
-      <CardHeader className="flex-wrap">
-        <div>
-          <CardTitle>Forces</CardTitle>
-          <CardDescription>
-            {group ? <>From the case's <span className="font-mono">{group}</span> output, {transient ? "over time" : "per iteration"}: </>
-              : transient ? "Over time: " : "Per iteration: "}
-            {transient
-              ? "a transient run's forces swing with the flow; their means settling is the sign of a run that is "
-                + "statistically stationary, which the judge checks."
-                + (averagedFrom != null ? " The shaded part, from when they settled, is what it averages." : "")
-              : "a force that settles to a steady value is a sign of a converged run."}
-          </CardDescription>
-        </div>
-        <Segmented label="Force" value={which} onChange={setWhich}
-          options={[{ value: "vertical", label: vertical === "lift" ? "Lift" : "Downforce" }, { value: "drag", label: "Drag" }]} />
+      <CardHeader className="block">
+        <CardTitle>Forces</CardTitle>
+        <CardDescription>
+          {group ? <>From the case's <span className="font-mono">{group}</span> output, {per}: </>
+            : transient ? "Over time: " : "Per iteration: "}
+          {transient
+            ? "a transient run's forces swing with the flow; their means settling is the sign of a run that is "
+              + "statistically stationary, which the judge checks."
+              + (w ? " The shaded part, from when they settled, is what it averages." : "")
+            : "a force that settles to a steady value is a sign of a converged run."
+              + (w ? " The shaded part is what the judge averages." : "")}
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        <LineChart series={series} xLabel={transient ? "time (s)" : "iteration"} empty="No forces written yet"
-          xFormat={transient ? timeNumber : undefined}
-          band={transient && averagedFrom != null ? { from: averagedFrom, label: "averaged" } : undefined}
-          label={`${name}${group ? ` from ${group}` : ""} ${transient ? "over time" : "per iteration"}`} />
+        <ChartKey label="Lines" className="mb-4">
+          <KeyItem kind="faint" stroke={hue.stroke}>its values</KeyItem>
+          <KeyItem stroke={hue.stroke}>their running mean</KeyItem>
+          {w && (w.drag || w.vertical) && (
+            <KeyItem kind="level" stroke={hue.stroke} fill={hue.fill}>the judge&apos;s {WINDOW_MEAN}, ± how sure it is</KeyItem>
+          )}
+        </ChartKey>
+        <div className="grid gap-6 lg:grid-cols-2">
+          {chart("Drag", 1, w?.drag)}
+          {chart(word, 2, w?.vertical)}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Each running mean is of {formatInt(meanWidth(rows.length))} values in a row. Each chart&apos;s scale fits its
+          forces after the run&apos;s first tenth: larger ones before it run off its edges.
+        </p>
       </CardContent>
     </Card>
   );
@@ -488,7 +530,7 @@ export function RunPage() {
 
       {doc && hasForces && (
         <Section title="Forces">
-          <div className="mt-4"><ForcesCard live={doc} transient={transient} averagedFrom={shownJudge?.settled} /></div>
+          <div className="mt-4"><ForcesCard live={doc} transient={transient} judge={shownJudge} /></div>
         </Section>
       )}
 

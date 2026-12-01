@@ -8,11 +8,15 @@
 // the end as null: up to the end). With `yFrom`, the y axis fits the lines from that x on, and anything before it
 // past the plot's edges is cut there: a run's first iterations don't squash where it settled. Long histories
 // are thinned to two points per pixel column (each column's lowest and highest), so a run of 100k iterations draws
-// as fast as a short one and keeps its spikes.
+// as fast as a short one and keeps its spikes. A `smooth` series, a force that swings every few iterations, is drawn
+// thin and light under its running mean, which the read-out gives too; `levels` are means over a part of the chart
+// (the averaging window's), each a dotted line over a light band of ± its uncertainty. Its marks are palette.ts's
+// MARK, the same on every chart.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { decade, nearest, niceTicks, thin, type Pt } from "./scale";
+import { MARK } from "./palette";
+import { decade, meanWidth, nearest, nearestIndex, niceTicks, runningMean, thin, type Pt } from "./scale";
 
 export interface LineSeries {
   name: string;
@@ -20,8 +24,22 @@ export interface LineSeries {
   stroke: string;
   swatch: string;
   dashed?: boolean;
+  /** drawn thin and light under its running mean: a force that swings every few iterations */
+  smooth?: boolean;
   x: readonly number[];
   y: readonly (number | null | undefined)[];
+}
+
+/** A mean over a part of the chart, from `from` to `to` (to the end without one): a dotted line at `y` over a light
+ *  band of ± `u`, in a colour's stroke and fill classes. `name` is what the read-out calls it inside that part. */
+export interface Level {
+  name: string;
+  y: number;
+  u?: number | null;
+  from: number;
+  to?: number | null;
+  stroke: string;
+  fill: string;
 }
 
 const M = { top: 10, right: 14, bottom: 36, left: 50 };
@@ -60,7 +78,8 @@ function points(s: LineSeries, log: boolean): Pt[] {
 }
 
 export function LineChart({
-  series, log = false, height = 260, xLabel = "x", xFormat = formatNumber, band, yFrom, label, empty = "Nothing to draw",
+  series, log = false, height = 260, xLabel = "x", xFormat = formatNumber, band, levels, yFrom, label,
+  empty = "Nothing to draw",
 }: {
   series: LineSeries[];
   log?: boolean;
@@ -71,6 +90,8 @@ export function LineChart({
   /** a shaded part, from an x to the end or to its `to`, with its name above it (the plot is 14 px shorter for it);
    * with `onChange`, edges to move */
   band?: Band;
+  /** means over a part of it, each a dotted line over a light band of ± its uncertainty */
+  levels?: readonly Level[];
   /** fit the y axis to the lines from this x on, cutting them before it at the plot's edges */
   yFrom?: number;
   /** what the chart shows, for screen readers */
@@ -100,7 +121,11 @@ export function LineChart({
   // A band's name sits above the plot, where no line can cross it.
   const top = band ? M.top + 14 : M.top;
   const plotW = w - M.left - M.right, plotH = height - top - M.bottom;
-  const data = useMemo(() => series.map((s) => ({ s, pts: points(s, log) })), [series, log]);
+  const data = useMemo(() => series.map((s) => {
+    const pts = points(s, log);
+    return { s, pts, mean: s.smooth ? runningMean(pts, meanWidth(pts.length)) : null };
+  }), [series, log]);
+  const shown = useMemo(() => (levels ?? []).filter((l) => Number.isFinite(l.y)), [levels]);
   const geo = useMemo(() => {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     const fit = (from: number) => {
@@ -116,6 +141,13 @@ export function LineChart({
     fit(yFrom ?? -Infinity);
     if (!Number.isFinite(y0)) fit(-Infinity);                          // no line reaches yFrom: fit them all
     if (!Number.isFinite(x0)) return null;
+    for (const l of shown) {                                           // and each mean with its band, whole
+      const u = l.u != null && Number.isFinite(l.u) ? Math.abs(l.u) : 0;
+      if (!log || l.y - u > 0) {
+        y0 = Math.min(y0, l.y - u);
+        y1 = Math.max(y1, l.y + u);
+      }
+    }
     if (x1 === x0) { x0 -= 1; x1 += 1; }
     let yTicks: { v: number; text: string }[];
     let Y: (y: number) => number;
@@ -134,20 +166,33 @@ export function LineChart({
     }
     const X = (x: number) => M.left + ((x - x0) / (x1 - x0)) * plotW;
     const columns = Math.max(50, Math.round(plotW));
-    const paths = data.map(({ s, pts }) => ({
-      s,
-      d: thin(pts, columns).map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join(""),
-    }));
+    const path = (pts: Pt[]) =>
+      thin(pts, columns).map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`).join("");
+    // A smooth series' values as a faint line, and its running mean as its line.
+    const paths = data.map(({ s, pts, mean }) => ({ s, d: path(mean ?? pts), faint: mean ? path(pts) : null }));
+    const bands = shown.map((l) => {
+      const a = X(Math.max(x0, Math.min(x1, l.from))), b = X(Math.max(x0, Math.min(x1, l.to ?? x1)));
+      const u = l.u != null && Number.isFinite(l.u) ? Math.abs(l.u) : 0;
+      const yHi = Y(log ? Math.max(l.y + u, 1e-300) : l.y + u), yLo = Y(log ? Math.max(l.y - u, 1e-300) : l.y - u);
+      return { l, a, b, y: Y(l.y), top: Math.min(yHi, yLo), h: Math.abs(yLo - yHi) };
+    });
     const xTicks = niceTicks(x0, x1, Math.max(2, Math.floor(plotW / 90)));
-    return { x0, x1, X, Y, yTicks, xTicks, paths };
-  }, [data, log, plotW, plotH, top, yFrom]);
+    return { x0, x1, X, Y, yTicks, xTicks, paths, bands };
+  }, [data, shown, log, plotW, plotH, top, yFrom]);
 
   const hover = useMemo(() => {
     if (!geo || hoverX == null) return null;
-    const at = data.map(({ s, pts }) => ({ s, p: nearest(pts, hoverX) }));
+    const at = data.map(({ s, pts, mean }) => {
+      const i = nearestIndex(pts, hoverX);
+      return { s, p: i < 0 ? null : pts[i]!, m: i < 0 || !mean ? null : mean[i]! };
+    });
     const first = at.find((a) => a.p)?.p;
-    return first ? { x: first[0], at } : null;
-  }, [geo, data, hoverX]);
+    if (!first) return null;
+    const x = first[0];
+    // the means whose part it is in
+    const means = shown.filter((l) => x >= l.from && (l.to == null || x <= l.to));
+    return { x, at, means };
+  }, [geo, data, shown, hoverX]);
 
   const onPointer = (e: PointerEvent<SVGRectElement>) => {
     if (!geo) return;
@@ -244,16 +289,39 @@ export function LineChart({
             </defs>
           )}
           <g clipPath={yFrom != null ? `url(#${clip})` : undefined}>
+            {/* Each mean's band of ± its uncertainty, under the lines. */}
+            {geo.bands.map(({ l, a, b, top: y, h }) => (
+              <rect key={`band-${l.name}`} data-level={l.name} x={a} y={y} width={Math.max(0, b - a)} height={h}
+                className={l.fill} fillOpacity={MARK.bandOpacity} />
+            ))}
+            {/* A swinging force's values, thin and light under its running mean. */}
+            {geo.paths.map(({ s, faint }) => faint && (
+              <path key={`faint-${s.name}`} data-faint d={faint} fill="none" className={s.stroke}
+                strokeWidth={MARK.faintWidth} strokeOpacity={MARK.faintOpacity} strokeLinejoin="round" />
+            ))}
             {/* Dashed lines on top: where two runs are the same, both stay visible. */}
             {[...geo.paths].sort((a, b) => Number(Boolean(a.s.dashed)) - Number(Boolean(b.s.dashed))).map(({ s, d }) => (
-              <path key={s.name} d={d} fill="none" className={s.stroke} strokeWidth={1.75} strokeLinejoin="round"
-                strokeDasharray={s.dashed ? "5 4" : undefined} />
+              <path key={s.name} d={d} fill="none" className={s.stroke} strokeWidth={MARK.width} strokeLinejoin="round"
+                strokeDasharray={s.dashed ? MARK.dash : undefined} />
+            ))}
+            {/* Each mean, a row of dots over the lines, each ringed in the surface's colour. */}
+            {geo.bands.map(({ l, a, b, y }) => (
+              <g key={`level-${l.name}`}>
+                <line x1={a} x2={b} y1={y} y2={y} className="stroke-surface" strokeWidth={MARK.levelRing}
+                  strokeLinecap="round" strokeDasharray={MARK.levelDash} />
+                <line data-level={l.name} x1={a} x2={b} y1={y} y2={y} className={l.stroke}
+                  strokeWidth={MARK.levelWidth} strokeLinecap="round" strokeDasharray={MARK.levelDash} />
+              </g>
             ))}
             {hover && (
               <g aria-hidden>
                 <line x1={geo.X(hover.x)} x2={geo.X(hover.x)} y1={top} y2={height - M.bottom} className="stroke-border-strong" />
-                {hover.at.map(({ s, p }) => p && (
-                  <circle key={s.name} cx={geo.X(p[0])} cy={geo.Y(p[1])} r={3.5} className={cn(s.stroke, "fill-surface")} strokeWidth={2} />
+                {hover.at.map(({ s, p, m }) => p && (
+                  <g key={s.name}>
+                    {m && <circle cx={geo.X(m[0])} cy={geo.Y(m[1])} r={3.5} className={cn(s.stroke, "fill-surface")} strokeWidth={2} />}
+                    <circle cx={geo.X(p[0])} cy={geo.Y(p[1])} r={m ? 2.5 : 3.5} className={cn(s.stroke, "fill-surface")}
+                      strokeWidth={m ? 1.5 : 2} />
+                  </g>
                 ))}
               </g>
             )}
@@ -302,12 +370,28 @@ export function LineChart({
           style={tipLeft > w - 180 ? { right: w - tipLeft + 10 } : { left: tipLeft + 10 }}
         >
           <p className="font-medium">{xLabel} {xFormat(hover.x)}</p>
-          {hover.at.map(({ s, p }) => (
-            <p key={s.name} className="mt-1 flex items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                <span className={cn("size-2 rounded-full", s.swatch)} /> {s.name}
+          {hover.at.map(({ s, p, m }) => (
+            <div key={s.name}>
+              <p className="mt-1 flex items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <span className={cn("size-2 rounded-full", s.swatch)} /> {s.name}
+                </span>
+                <span className="tabular-nums">{p ? formatNumber(p[1], 3) : "–"}</span>
+              </p>
+              {m && (
+                <p className="flex items-center justify-between gap-3 pl-3.5">
+                  <span className="text-muted-foreground">running mean</span>
+                  <span className="tabular-nums">{formatNumber(m[1], 3)}</span>
+                </p>
+              )}
+            </div>
+          ))}
+          {hover.means.map((l) => (
+            <p key={l.name} className="mt-1 flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">{l.name}</span>
+              <span className="tabular-nums whitespace-nowrap">
+                {formatNumber(l.y)}{l.u != null && Number.isFinite(l.u) ? ` ± ${formatNumber(Math.abs(l.u), 2)}` : ""}
               </span>
-              <span className="tabular-nums">{p ? formatNumber(p[1], 3) : "–"}</span>
             </p>
           ))}
         </div>

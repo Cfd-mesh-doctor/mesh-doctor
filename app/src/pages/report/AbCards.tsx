@@ -3,6 +3,7 @@
 // settings, help the solver (each field's residuals in both runs), both runs' residuals per iteration, and the
 // judge's verdict on a run. A test of solver settings names its runs by their settings, both on the original mesh.
 import { useMemo, useState, type ReactNode } from "react";
+import { MarkSample } from "@/components/charts/ChartKey";
 import { LineChart, type LineSeries } from "@/components/charts/LineChart";
 import { JudgeBadge } from "@/components/shared/badges";
 import { withVariant } from "@/components/shared/withVariant";
@@ -97,9 +98,7 @@ export function AbCard({ ab }: { ab: AbSummary }) {
 export function LegendLine({ dashed, className, children }: { dashed?: boolean; className: string; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <svg width="18" height="4" aria-hidden className="shrink-0">
-        <line x1="0" y1="2" x2="18" y2="2" strokeWidth="2" className={className} strokeDasharray={dashed ? "4 3" : undefined} />
-      </svg>
+      <MarkSample kind={dashed ? "dashed" : "line"} stroke={className} />
       {children}
     </span>
   );
@@ -184,8 +183,8 @@ export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?"
           <THead>
             <TR className="hover:bg-transparent">
               <TH>Average ({judge.group})</TH>
-              <TH className="text-right">Mean</TH>
-              <TH className="text-right">Uncertainty</TH>
+              <TH className="text-right">Mean (N)</TH>
+              <TH className="text-right">Uncertainty (N)</TH>
             </TR>
           </THead>
           <TBody>

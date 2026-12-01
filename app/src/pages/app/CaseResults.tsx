@@ -17,6 +17,8 @@
 import { ArrowLeft, ArrowLeftRight, ChartLine, FolderOpen, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { GroupSwatch } from "@/components/charts/ChartKey";
+import { groupHues, hueOf, type Hue } from "@/components/charts/palette";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, Field, PageHeader, StatTile } from "@/components/shared/page";
 import { JudgeBadge } from "@/components/shared/badges";
@@ -38,7 +40,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { casePath } from "./caseView";
 import { comparePagePath } from "./compareView";
-import { ForceCharts } from "./ForceCharts";
+import { ForceCharts, type WindowMeans } from "./ForceCharts";
 import {
   DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, carBalance, copText, halfModel, lead, parseSpeeds, percentText, powerText,
   uText, type SpeedRow, type Sure,
@@ -405,9 +407,20 @@ const patchesText = (p: string[] | null) => (p ? p.join(", ") : "its patches are
 
 type Group = CaseResults["groups"][number];
 
-function GroupName({ g }: { g: Group }) {
+/** The means its numbers are, for its force charts: each group's drag and vertical force over its window. */
+function windowMeans(doc: CaseResults | undefined): WindowMeans | null {
+  if (doc?.window.from == null) return null;
+  return {
+    from: doc.window.from, to: doc.window.to,
+    groups: new Map(doc.groups.map((g) => [g.name, { drag: g.drag, vertical: g.vertical }])),
+  };
+}
+
+/** A group's name, after its colour on the charts, with its patches under it. */
+function GroupName({ g, hues }: { g: Group; hues: Map<string, Hue> }) {
   return (
     <TD>
+      <GroupSwatch hue={hueOf(hues, g.name)} className="mr-2" />
       <span className="font-medium wrap-anywhere"><CamelCaseName name={g.name} /></span>
       {g.total && <Badge tone="primary" className="ml-2">Total</Badge>}
       <div className="text-xs text-muted-foreground wrap-anywhere">{patchesText(g.patches)}</div>
@@ -421,11 +434,13 @@ function GroupName({ g }: { g: Group }) {
  * mid-word ("ahmedGrou", "p"), and scrolled sideways by 90 px at 412 px and 182 at 320, with L/D and Cl out of sight.
  */
 function GroupCards({ doc, fields }: { doc: CaseResults; fields: (g: Group) => ReactNode }) {
+  const hues = groupHues(doc.groups);
   return (
     <ul className="divide-y divide-border border-t border-border">
       {doc.groups.map((g) => (
         <li key={g.name} className="px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <GroupSwatch hue={hueOf(hues, g.name)} />
             <span className="min-w-0 text-sm font-medium wrap-break-word"><CamelCaseName name={g.name} /></span>
             {g.total && <Badge tone="primary">Total</Badge>}
           </div>
@@ -451,6 +466,7 @@ const num = (x: number | null) => <span className="tabular-nums">{formatNumber(x
 
 function ForcesCard({ doc }: { doc: CaseResults }) {
   const word = verticalWord(doc);
+  const hues = groupHues(doc.groups);
   const phone = usePhone();
   return (
     <Card className="mb-4">
@@ -493,7 +509,7 @@ function ForcesCard({ doc }: { doc: CaseResults }) {
           <TBody>
             {doc.groups.map((g) => (
               <TR key={g.name}>
-                <GroupName g={g} />
+                <GroupName g={g} hues={hues} />
                 <ForceCells f={g.drag} doc={doc} />
                 <ForceCells f={g.vertical} doc={doc} />
                 <TD className="text-right tabular-nums">{formatNumber(g.LD, 3)}</TD>
@@ -508,6 +524,7 @@ function ForcesCard({ doc }: { doc: CaseResults }) {
 
 function CoefficientsCard({ doc }: { doc: CaseResults }) {
   const word = verticalWord(doc);
+  const hues = groupHues(doc.groups);
   const phone = usePhone();
   const q = doc.q == null
     ? "Without its freestream speed (0/U) and density (rhoInf), CdA and ClA can't be worked out."
@@ -550,7 +567,7 @@ function CoefficientsCard({ doc }: { doc: CaseResults }) {
           <TBody>
             {doc.groups.map((g) => (
               <TR key={g.name}>
-                <GroupName g={g} />
+                <GroupName g={g} hues={hues} />
                 <TD className="text-right tabular-nums">{formatNumber(g.CdA)}</TD>
                 <TD className="text-right tabular-nums">{formatNumber(g.ClA)}</TD>
                 <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(g.Aref)}</TD>
@@ -705,7 +722,7 @@ export function CaseResultsPage() {
   const windowCard = <WindowCard key={`${w.from}:${w.to}`} id={formId} name={name} doc={doc} w={w} />;
   // The charts' window is the address's as soon as it changes, while the numbers for it are still being averaged.
   const charts = (
-    <ForceCharts name={name} window={chartWindow(w, doc)} onDrawn={chartsDrawn}
+    <ForceCharts name={name} window={chartWindow(w, doc)} means={windowMeans(doc)} onDrawn={chartsDrawn}
       onWindow={(from, upTo) => void navigate(to(resultsPagePath(name, { from, to: upTo })))} />
   );
 
