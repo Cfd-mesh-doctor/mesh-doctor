@@ -7,8 +7,8 @@
 // 1.4.4: 200 %), every word growing with it, nothing reaching past the window's edge or cut off, and no icon squeezed;
 // and with a reader's own wider spacing of lines, letters and words (WCAG 1.4.12), nothing past the edge or cut off.
 // Where the app's menu and the site's show in place of the sidebar and the site's links, the last three look at them
-// open too.
-import { expect, test, type Page } from "@playwright/test";
+// open too. The contrast sweep opens every dialog as well, which no screen shows until it opens.
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockEngine, pairingLink } from "./engine";
 import { whollyInSight } from "./sight";
 
@@ -49,6 +49,73 @@ async function everyScreen(page: Page, look: (where: string) => Promise<void>): 
     menus++;
   }
   return menus;
+}
+
+/** The dialogs the demo opens, as [its screen, the button that opens it]: each job's, the confirms, Verify install and a
+ *  cluster in 3D; with no button, the screen opens with one, a job's details. */
+const DIALOGS: [string, string | null][] = [
+  ["/demo/solve", "New case…"], ["/demo/solve", "Solve a case you made…"], ["/demo/solve", "Verify install…"],
+  ["/demo/solve/ahmed-25-coarse", "Continue…"], ["/demo/solve/ahmed-25-coarse", "Make pictures…"],
+  ["/demo/solve/ahmed-25-coarse", "Start a transient run…"], ["/demo/cases", "Repair pitzDaily…"],
+  ["/demo/repairs", "Start a repair…"], ["/demo/abtests", "Start an A/B test…"],
+  ["/demo/abtests/ahmed25-coarse-fix", "Run longer…"], ["/demo/pictures", "Make pictures…"],
+  ["/demo/pictures/ahmed-25-medium/2000", "Delete…"], ["/demo/jobs?show=active", "Cancel…"],
+  ["/demo/repairs/ahmed35-medium-fix/report", "View cluster 1 in 3D"],
+  ["/demo/jobs?job=20261121-130610-abtest-ahmed25-medium-fix-13c2", null],
+];
+
+/** The open dialog, once it has popped in, and its name. */
+async function shown(page: Page): Promise<[Locator, string]> {
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await page.waitForTimeout(300);
+  return [dialog, await dialog.evaluate((d) => document.getElementById(d.getAttribute("aria-labelledby") ?? "")?.textContent ?? "")];
+}
+
+/** With an engine paired (the mock), Solve's New case given a name that's taken: the words under its field show, and
+ *  under its Make case, greyed, why. */
+async function newCaseTaken(page: Page): Promise<Locator> {
+  await page.goto("/app/solve");
+  await page.getByRole("button", { name: "New case…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New case" });
+  await dialog.getByRole("textbox", { name: "Name of the new case" }).fill("wing");
+  await expect(dialog.getByText("A case with this name exists already. Pick another name.")).toBeVisible();
+  await expect(dialog.getByText("Fix what's marked above first.")).toBeVisible();
+  return dialog;
+}
+
+async function pairMock(page: Page) {
+  await mockEngine(page, { noJobs: true });
+  await page.goto(pairingLink());
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
+}
+
+/** Hands `look` each dialog open, with the page behind it hidden, as from a screen reader: the demo's (DIALOGS) and its
+ *  tour's first step; then, with an engine paired, New case with a name that's taken and Forget this engine's confirm.
+ *  Says each one's name. */
+async function everyDialog(page: Page, look: (where: string) => Promise<void>): Promise<string[]> {
+  const names: string[] = [];
+  const each = async (where: string) => {
+    const [, name] = await shown(page);
+    names.push(name);
+    await look(`${where}, ${name}`);
+  };
+  for (const [path, button] of DIALOGS) {
+    await open(page, path);
+    if (button) await page.getByRole("main").getByRole("button", { name: button, exact: true }).first().click();
+    await each(path);
+  }
+  await open(page, "/demo/jobs");
+  await page.getByText(/^Demo: recorded from/).locator("..").getByRole("button", { name: "Take the tour" }).click();
+  await each("/demo/jobs");
+  await pairMock(page);
+  await newCaseTaken(page);
+  await each("/app/solve");
+  await page.goto("/app/settings");
+  await page.getByRole("button", { name: "Forget this engine…" }).click();
+  await each("/app/settings");
+  return names;
 }
 
 /** A line of the ARIA snapshot for a control or picture with no name: `- button`, `- img`, `- link [disabled]:`. */
@@ -142,6 +209,31 @@ async function lowContrast(page: Page): Promise<string[]> {
       if (ratio < need) out.push(`"${n.textContent.trim().replace(/\s+/g, " ").slice(0, 40)}" ${ratio.toFixed(2)}:1, needs ${need}`);
     }
     return out;
+  });
+}
+
+/** The colour a box shows: its background over its ancestors', down to the first solid one, as "r,g,b". In high
+ *  contrast a highlight painted over is a solid box of the menu's own colour, unlike the rest only in its alpha. */
+async function shownBackground(at: Locator): Promise<string> {
+  return at.evaluate((el) => {
+    const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+    const rgba = (c: string): number[] => {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "rgba(0,0,0,0)";
+      ctx.fillStyle = c;
+      ctx.fillRect(0, 0, 1, 1);
+      const d = ctx.getImageData(0, 0, 1, 1).data;
+      return [d[0]!, d[1]!, d[2]!, d[3]! / 255];
+    };
+    const layers: number[][] = [];
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const c = rgba(getComputedStyle(e).backgroundColor);
+      if (c[3]! > 0) layers.push(c);
+      if (c[3]! >= 1) break;
+    }
+    let bg = [255, 255, 255];
+    for (const l of layers.reverse()) bg = [0, 1, 2].map((i) => l[i]! * l[3]! + bg[i]! * (1 - l[3]!));
+    return bg.map(Math.round).join(",");
   });
 }
 
@@ -320,6 +412,32 @@ for (const width of [1280, 390] as const) {
   }
 }
 
+// The same in each dialog, which no screen shows until it opens: a dialog sits on its own colour, and some words show
+// only there (a field's mistake, why a greyed start button can't start yet). On a phone, the Cases rows' line under a
+// case's name too (which numbers its latest repair changed), so the screens' sweep is known to look at it.
+for (const width of [1280, 390] as const) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`in ${theme} mode in a ${width} px window, every piece of text in every dialog reads at 4.5:1 or more (3:1 when large), but a disabled control's`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.addInitScript((t) => window.localStorage.setItem("md-theme", t), theme);
+      await page.emulateMedia({ reducedMotion: "reduce" }); // no pop-in while measuring
+      await page.setViewportSize({ width, height: 900 });
+      const found: string[] = [];
+      if (width < 768) {
+        await open(page, "/demo/cases");
+        await expect(page.getByRole("main").getByText(/^(Better|Worse): /).first()).toBeVisible();
+        for (const p of await lowContrast(page)) found.push(`/demo/cases: ${p}`);
+      }
+      const names = await everyDialog(page, async (where) => {
+        for (const p of await lowContrast(page)) found.push(`${where}: ${p}`);
+      });
+      expect(found).toEqual([]);
+      expect(names).toHaveLength(DIALOGS.length + 3);
+      expect(names).toContain("New case");
+    });
+  }
+}
+
 test("the contrast sweep finds text under 4.5:1, and leaves out large text over 3:1 and a disabled control's", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("md-theme", "light"));
   await page.goto("/docs");
@@ -372,6 +490,44 @@ test("in Windows' high contrast, a switch's chosen option, the sidebar's current
     }, path)));
   }
   expect(found).toEqual([]);
+});
+
+// The same in what pops up, which the test above doesn't open. The theme menu's item under the keys showed by its
+// background alone, which high contrast painted over, so the arrow keys moved through the menu unseen. New case's
+// chosen mesh size, and its Make case greyed beside Cancel, with why under it, for a name that's taken. And on a
+// phone, the line under a Cases row's name.
+test("in Windows' high contrast, the theme menu's item under the keys, New case's chosen size and greyed Make case, and a phone's Cases line still show", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "forced colours are emulated in Chromium");
+  test.setTimeout(60_000);
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, "/");
+  await page.getByRole("button", { name: "Colour theme" }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  const lit = menu.locator("[data-highlighted]");
+  await expect(lit).toHaveCount(1);
+  expect(await shownBackground(lit), "the item under the keys looks like the rest")
+    .not.toBe(await shownBackground(menu.locator("[role=menuitemradio]:not([data-highlighted])").first()));
+  expect(await lowContrast(page), "the menu, open").toEqual([]);
+  await page.keyboard.press("Escape");
+
+  await pairMock(page);
+  const dialog = await newCaseTaken(page);
+  const sizes = dialog.getByRole("radiogroup", { name: "Mesh" });
+  expect(await shownBackground(sizes.getByRole("radio", { checked: true })), "the chosen size looks like the rest")
+    .not.toBe(await shownBackground(sizes.getByRole("radio", { checked: false }).first()));
+  const opacity = (l: Locator) => l.evaluate((el) => Number(getComputedStyle(el).opacity));
+  expect(await opacity(dialog.getByRole("button", { name: "Make case" })), "Make case doesn't look greyed").toBeLessThan(1);
+  expect(await opacity(dialog.getByRole("button", { name: "Cancel", exact: true }))).toBe(1);
+  expect(await lowContrast(page), "New case, open").toEqual([]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "/demo/cases");
+  const line = page.getByRole("main").getByText(/^(Better|Worse): /).first();
+  await expect(line).toBeVisible();
+  expect(await lowContrast(page), "a phone's Cases").toEqual([]);
 });
 
 test("on a short screen the sidebar scrolls as one, its foot after its list, and the Tab brings each item into sight, clear of its top", async ({ page }) => {

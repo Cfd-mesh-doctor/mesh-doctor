@@ -20,9 +20,15 @@ export function MenuContent({ className, sideOffset = 6, ...props }: ComponentPr
   );
 }
 
+/** An item. The one under the keys or the pointer showed by its background alone, which Windows' high contrast paints
+ *  over, so the arrow keys moved through the menu unseen: there it takes the system's highlight colours, as a
+ *  switch's chosen option does (CHOSEN_IN_HIGH_CONTRAST). */
 const item =
   "relative flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none select-none " +
-  "data-[highlighted]:bg-surface-2 data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground";
+  "data-[highlighted]:bg-surface-2 data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:text-muted-foreground " +
+  "data-[highlighted]:forced-colors:bg-[color:Highlight] data-[highlighted]:forced-colors:text-[color:HighlightText] " +
+  "data-[highlighted]:forced-colors:forced-color-adjust-none " +
+  "data-[highlighted]:forced-colors:[&_svg]:text-[color:HighlightText]";
 
 export function MenuItem({ className, ...props }: ComponentProps<typeof M.Item>) {
   return <M.Item className={cn(item, className)} {...props} />;

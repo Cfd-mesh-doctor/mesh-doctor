@@ -26,6 +26,8 @@
   --warning: oklch(0.62 0.14 65);
   --warning-soft: oklch(0.962 0.045 85);
   --danger: oklch(0.56 0.19 25);
+  /* Words on a danger fill (a confirm's Delete): white here, dark on the dark theme's lighter red, as on primary. */
+  --danger-foreground: oklch(0.99 0.004 25);
   --danger-soft: oklch(0.962 0.025 25);
   --info: oklch(0.54 0.13 255);
   --info-soft: oklch(0.955 0.025 255);
@@ -67,6 +69,7 @@
     --warning: oklch(0.82 0.13 80);
     --warning-soft: oklch(0.3 0.05 80);
     --danger: oklch(0.72 0.16 25);
+    --danger-foreground: oklch(0.18 0.025 25);
     --danger-soft: oklch(0.3 0.06 25);
     --info: oklch(0.74 0.12 255);
     --info-soft: oklch(0.29 0.05 255);
@@ -105,6 +108,7 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
   --color-danger-soft: var(--danger-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
