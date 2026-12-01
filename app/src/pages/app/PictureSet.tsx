@@ -19,6 +19,7 @@ import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { JobStateBadge } from "@/components/shared/badges";
 import { EmptyState, PageHeader } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogActions, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Progress, Skeleton } from "@/components/ui/misc";
@@ -562,10 +563,12 @@ export function PictureSetPage() {
               <CardHeader className="block">
                 <CardTitle>Mean, swing and instant</CardTitle>
                 <CardDescription>
-                  Each cut&apos;s mean speed, how much the speed swings about it (its rms over the free-stream speed)
-                  and the speed at written time {s.time}, the latest instant it averages: where it swings most, the flow
-                  at any moment is furthest from its mean.
+                  Each cut&apos;s mean speed, how much it swings, and the speed at written time {s.time}.
                 </CardDescription>
+                <CardMore>
+                  The swing is the speed&apos;s rms about its mean over the free-stream speed; written time {s.time} is
+                  the latest instant it averages. Where it swings most, the flow at any moment is furthest from its mean.
+                </CardMore>
               </CardHeader>
               <CardContent className="space-y-4">
                 {rows.map((r) => (

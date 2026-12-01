@@ -14,6 +14,7 @@ import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
 import { Progress, Skeleton } from "@/components/ui/misc";
 import { useAppPath } from "@/engine/context";
@@ -152,10 +153,12 @@ export function RunComparison({ run, className }: { run: RunDetail; className?: 
           {verdict && <VerdictBadge verdict={verdict} />}
         </CardTitleRow>
         <CardDescription>
-          {verify ? "Verify install's answer" : "Made from the Ahmed body template, it compares as Verify install does"}:
-          its drag against the accuracy check&apos;s run of the same mesh, solved to iteration {formatInt(VERIFY.to)},
-          and against the wind tunnel&apos;s.
+          Its drag against the accuracy check&apos;s run of the same mesh, and against the wind tunnel&apos;s.
         </CardDescription>
+        <CardMore>
+          {verify ? "Verify install's answer" : "Made from the Ahmed body template, it compares as Verify install does"},
+          against the accuracy check&apos;s run solved to iteration {formatInt(VERIFY.to)}.
+        </CardMore>
       </CardHeader>
       <CardContent>
         {v.data ? (
@@ -229,10 +232,12 @@ export function VerifyInstall() {
           ) : null}
         </CardTitleRow>
         <CardDescription>
-          Whether your install gives the answer the accuracy check got: the coarse Ahmed body, made from its template
-          and solved to iteration {formatInt(VERIFY.to)} as in that check, its drag against that check&apos;s run of the
-          same mesh and the wind tunnel&apos;s. About 15 minutes on 6 processes.
+          Whether your install gives the accuracy check&apos;s answer, in about 15 minutes on 6 processes.
         </CardDescription>
+        <CardMore label="How it works">
+          It makes the coarse Ahmed body from its template and solves it to iteration {formatInt(VERIFY.to)}, as in that
+          check, then compares its drag with that check&apos;s run of the same mesh and with the wind tunnel&apos;s.
+        </CardMore>
       </CardHeader>
       {(old || loading || runs.isError || stage !== "none") && (
         <CardContent>

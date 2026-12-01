@@ -27,6 +27,7 @@ import { InlineCode } from "@/components/shared/InlineCode";
 import { PageHeader } from "@/components/shared/page";
 import { Term } from "@/components/shared/Term";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress, Segmented } from "@/components/ui/misc";
 import { useAppPath, useEngine } from "@/engine/context";
@@ -278,15 +279,17 @@ function ForcesCard({ live, transient, judge }: {
       <CardHeader className="block">
         <CardTitle>Forces</CardTitle>
         <CardDescription>
-          {group ? <>From the case's <span className="font-mono">{group}</span> output, {per}: </>
-            : transient ? "Over time: " : "Per iteration: "}
+          {group ? <>From the case&apos;s <span className="font-mono">{group}</span> output, {per}.</>
+            : transient ? "Over time." : "Per iteration."}
+        </CardDescription>
+        <CardMore>
           {transient
-            ? "a transient run's forces swing with the flow; their means settling is the sign of a run that is "
+            ? "A transient run's forces swing with the flow; their means settling is the sign of a run that is "
               + "statistically stationary, which the judge checks."
               + (w ? " The shaded part, from when they settled, is what it averages." : "")
-            : "a force that settles to a steady value is a sign of a converged run."
+            : "A force that settles to a steady value is a sign of a converged run."
               + (w ? " The shaded part is what the judge averages." : "")}
-        </CardDescription>
+        </CardMore>
       </CardHeader>
       <CardContent>
         <ChartKey label="Lines" className="mb-4">
@@ -332,12 +335,12 @@ function StepsCard({ steps, maxCo }: { steps: NonNullable<RunLive["steps"]>; max
         <div>
           <CardTitle>Time step</CardTitle>
           <CardDescription>
-            {which === "step"
-              ? `In µs. OpenFOAM sets each time step so that the largest Courant number stays at ${setting}: it `
-                + "shrinks when the flow through the smallest cells speeds up."
-              : `The largest Courant number, which the time step holds at about ${setting}, and the mean over all `
-                + "the cells: a few small, fast cells set the pace of the whole run."}
+            {which === "step" ? "Each time step, in µs." : "The largest Courant number, and the mean over all the cells."}
           </CardDescription>
+          <CardMore>
+            OpenFOAM sets each time step so that the largest Courant number stays at {setting}: the step shrinks when
+            the flow through the smallest cells speeds up, so a few small, fast cells set the pace of the whole run.
+          </CardMore>
         </div>
         <Segmented label="Show" value={which} onChange={setWhich}
           options={[{ value: "step", label: "Time step" }, { value: "courant", label: "Courant number" }]} />

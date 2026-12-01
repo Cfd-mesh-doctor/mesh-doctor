@@ -14,6 +14,7 @@ import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { PageHeader } from "@/components/shared/page";
 import { withVariant } from "@/components/shared/withVariant";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
@@ -170,9 +171,9 @@ function ModesCard({ modes, secondRun }: { modes: AbtestDetail["modes"]; secondR
         <div>
           <CardTitle>Where the solution swings</CardTitle>
           <CardDescription>
-            Where the solution of {secondRun} moves between two times a few hundred iterations apart: a slow swing that
-            a shorter judge window can mistake for a settled run.
+            Where the solution of {secondRun} moves between two times a few hundred iterations apart.
           </CardDescription>
+          <CardMore>A slow swing there is one a shorter judge window can mistake for a settled run.</CardMore>
         </div>
       </CardHeader>
       <Table>

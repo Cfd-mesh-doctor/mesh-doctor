@@ -25,6 +25,7 @@ import { JudgeBadge } from "@/components/shared/badges";
 import { Term } from "@/components/shared/Term";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
@@ -170,6 +171,7 @@ function Ratio({ text, u, unit }: { text: string; u: number | null; unit: string
  * model's axle loads are the whole car's, doubled, as its tiles are; its share and centre of pressure are the same for
  * both halves. None without the case's axles or moments in its forces (its tile says why). */
 function BalanceCard({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
+  const to = useAppPath();
   const b = carBalance(doc);
   const g = doc.groups.find((x) => x.name === doc.balanceGroup);
   if (!b || !g || !doc.axles) return null;
@@ -184,12 +186,16 @@ function BalanceCard({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
         <div>
           <CardTitle>Aero balance</CardTitle>
           <CardDescription>
-            How its {verticalWord(doc).toLowerCase()} splits between its axles: its front axle at {flow} = {m(front)},
-            its rear at {flow} = {m(rear)} (a wheelbase of {m(wheelbase)}), its ground at {doc.axes.up} = {m(ground)};
-            from the moments of {g.name}, so its drag&apos;s pitching moment counts.
+            How its {verticalWord(doc).toLowerCase()} splits between its axles, from the moments of {g.name}.
+          </CardDescription>
+          <CardMore>
+            Its front axle at {flow} = {m(front)}, its rear at {flow} = {m(rear)} (a wheelbase of {m(wheelbase)}), its
+            ground at {doc.axes.up} = {m(ground)}, as set on its{" "}
+            <Link to={to(`${casePath(doc.case)}#${AXLES_ID}`)} className={LINK}>case&apos;s page</Link>. The moments are
+            about the front tyres&apos; line on the ground, so its drag&apos;s pitching moment counts.
             {doubled && " Its axle loads are the whole car's, doubled; its share and centre of pressure are the same for both halves."}
             {!whole && !doubled && " Half a model has no side force, yaw or roll."}
-          </CardDescription>
+          </CardMore>
         </div>
       </CardHeader>
       <CardContent>
@@ -237,10 +243,14 @@ function SpeedsCard({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
         <div>
           <CardTitle>At other speeds</CardTitle>
           <CardDescription>
-            {rows ? `${what} at each speed, from its run's at ${formatNumber(doc.Uinf)} m/s by the square of the `
-              + "speed: as they are while its coefficients don't change with the speed."
-              : "Without its freestream speed (its 0/U), its forces can't be taken to other speeds."}
+            {rows ? `${what} at each speed.` : "Without its freestream speed (its 0/U), its forces can't be taken to other speeds."}
           </CardDescription>
+          {rows && (
+            <CardMore>
+              From its run&apos;s at {formatNumber(doc.Uinf)} m/s, by the square of the speed (its drag power by the
+              cube): as they are while its coefficients don&apos;t change with the speed.
+            </CardMore>
+          )}
         </div>
       </CardHeader>
       {rows && (
@@ -475,10 +485,13 @@ function ForcesCard({ doc }: { doc: CaseResults }) {
         <div>
           <CardTitle>Forces</CardTitle>
           <CardDescription>
-            Each force group&apos;s mean over the window, in N, ± how sure it is (the 95 % interval of 5 batch means,
-            from 25 values), {phone ? "and" : "its standard deviation, and"} its drift: how far it changed between the
-            window&apos;s two halves.
+            Each force group&apos;s mean over the window, in N, ± how sure it is
+            {phone ? " and its drift." : ", its standard deviation and its drift."}
           </CardDescription>
+          <CardMore>
+            How sure it is: the 95 % interval of 5 batch means, from 25 values. Its drift: how far its mean changed
+            between the window&apos;s two halves.
+          </CardMore>
         </div>
       </CardHeader>
       {/* On a phone, the drag's numbers on the left and the downforce's or lift's on the right; the standard deviation
@@ -536,10 +549,11 @@ function CoefficientsCard({ doc }: { doc: CaseResults }) {
       <CardHeader>
         <div>
           <CardTitle>Coefficients</CardTitle>
-          <CardDescription>
-            {q} Cd and Cl are over ½ ρ U² Aref of the forceCoeffs function object that covers its patches; ClA and Cl
-            are of its {word.toLowerCase()}.
-          </CardDescription>
+          <CardDescription>{doc.q == null ? q : "Each force group's CdA and ClA, and its Cd and Cl."}</CardDescription>
+          <CardMore>
+            {doc.q != null && `${q} `}Cd and Cl are over ½ ρ U² Aref of the forceCoeffs function object that covers its
+            patches; ClA and Cl are of its {word.toLowerCase()}.
+          </CardMore>
         </div>
       </CardHeader>
       {/* On a phone, the drag's on the left and the downforce's or lift's on the right, then the area they are over */}
@@ -591,10 +605,8 @@ function ResidualsCard({ doc }: { doc: CaseResults }) {
       <CardHeader>
         <div>
           <CardTitle>Residuals</CardTitle>
-          <CardDescription>
-            How far each fell up to the window&apos;s end: from the largest of its first 10 values to the median of its
-            last 20.
-          </CardDescription>
+          <CardDescription>How far each fell up to the window&apos;s end.</CardDescription>
+          <CardMore>From the largest of its first 10 values to the median of its last 20.</CardMore>
         </div>
       </CardHeader>
       <Table>

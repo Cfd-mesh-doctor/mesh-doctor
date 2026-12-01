@@ -22,6 +22,7 @@ import { CamelCaseName, EmptyState, PageHeader } from "@/components/shared/page"
 import { JudgeBadge } from "@/components/shared/badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
@@ -267,14 +268,15 @@ function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue
     <Card className="mb-4">
       <CardHeader className="block">
         <CardTitle>Differences</CardTitle>
-        <CardDescription>
-          b&apos;s mean less a&apos;s, for each force group in both, in N and in % of a&apos;s. It is real when it is
-          larger than its noise: each mean&apos;s uncertainty (the 95 % interval of 5 batch means) or its drift between
-          the window&apos;s two halves, whichever is larger, the two added in quadrature; else it is inside the noise. A
-          force under 1 % of the total drag is marked small: judge it by its N, not its %.
+        <CardDescription>b&apos;s mean less a&apos;s, for each force group in both, in N and in % of a&apos;s.</CardDescription>
+        <CardMore>
+          A difference is real when it is larger than its noise: each mean&apos;s uncertainty (the 95 % interval of 5
+          batch means) or its drift between the window&apos;s two halves, whichever is larger, the two added in
+          quadrature; else it is inside the noise. A force under 1 % of the total drag is marked small: judge it by its
+          N, not its %.
           {mesh && " Between the meshes: whether each force moves less than it swings (the larger standard deviation), "
             + "the test of mesh independence."}
-        </CardDescription>
+        </CardMore>
       </CardHeader>
       <Table>
         <THead>
@@ -376,9 +378,13 @@ function CompareCharts({ doc, onWindow, picked, onPick, ha, hb }: ChartsProps & 
         <CardTitle>Both runs&apos; forces</CardTitle>
         <CardDescription>
           {g.total ? "The total group's" : `The ${g.name} group's`} forces over each run, in N.
-          {band && " The shaded part is the window both are averaged over: drag its edges, or move them with the arrow "
-            + "keys, to average over another."}
         </CardDescription>
+        {band && (
+          <CardMore>
+            The shaded part is the window both are averaged over: drag its edges, or move them with the arrow keys, to
+            average over another.
+          </CardMore>
+        )}
       </CardHeader>
       <CardContent>
         <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">

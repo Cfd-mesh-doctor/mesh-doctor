@@ -14,6 +14,7 @@ import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath } from "@/engine/context";
@@ -207,11 +208,11 @@ export function RunPicturesCard({ name }: { name: string }) {
       <CardHeader className="flex-wrap">
         <div>
           <CardTitle>Pictures of its flow</CardTitle>
-          <CardDescription>
-            Plane cuts, the vortices and the spots of unphysical pressure, drawn by ParaView on the engine&apos;s
-            computer at a written time. Every set of every case is on the{" "}
+          <CardDescription>Plane cuts, the vortices and the spots of unphysical pressure, at a written time.</CardDescription>
+          <CardMore label="How it works">
+            ParaView draws them on the engine&apos;s computer. Every set of every case is on the{" "}
             <Link to={to("/pictures")} className={LINK}>Pictures screen</Link>.
-          </CardDescription>
+          </CardMore>
         </div>
         {!old && (
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>

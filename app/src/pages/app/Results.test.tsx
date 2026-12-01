@@ -267,7 +267,9 @@ describe("Results on a phone", () => {
     const forces = await card("Forces");
     expect(within(forces).queryByRole("table")).toBeNull();
     expect(within(forces).getByText(/^Each force group's mean/)).toHaveTextContent(
-      "Each force group's mean over the window, in N, ± how sure it is (the 95 % interval of 5 batch means, from 25 values), and its drift: how far it changed between the window's two halves.");
+      "Each force group's mean over the window, in N, ± how sure it is and its drift.");
+    expect(within(forces).getByText(/^How sure it is: the 95 % interval of 5 batch means, from 25 values\. Its drift:/))
+      .not.toBeVisible(); // under How to read it
     const [total, mirrors] = groups(forces);
     expect(within(total!).getByText("forceCoeffs")).toBeInTheDocument();
     expect(within(total!).getByText("Total")).toBeInTheDocument();
@@ -448,7 +450,9 @@ describe("a case's results", () => {
     page("car", engine({ docs: [results("car")] }));
     expect(await screen.findByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Lift of forceCoeffs over the run, in N" })).toBeInTheDocument();
-    expect(screen.getByText(/The total group's drag and lift over the whole run, in N\. The shaded part is the averaging window/)).toBeInTheDocument();
+    expect(screen.getByText("The total group's drag and lift over the whole run, in N.")).toBeInTheDocument();
+    expect(screen.getByText("The shaded part is the averaging window: drag its edges, or move them with the arrow keys, to average over another."))
+      .not.toBeVisible(); // under How to read it
     for (const start of screen.getAllByRole("slider", { name: "Start of the averaged part" })) {
       expect(start).toHaveAttribute("aria-valuenow", "1600");
     }
@@ -613,8 +617,11 @@ describe("a case's results", () => {
     expect(screen.getByText("Aero balance (front)")).toBeInTheDocument();
     expect(screen.getByText("± 0.40 points · centre of pressure 0.87 m behind the front axle")).toBeInTheDocument();
     // the card: the axles it is about, each axle's load, the share and centre of pressure, and the side force, yaw and roll
-    expect(screen.getByText(/^How its lift splits between its axles: its front axle at x = 0\.2\sm, its rear at x = 1\.73\sm \(a wheelbase of 1\.53\sm\), its ground at z = 0\sm; from the moments of forceCoeffs, so its drag's pitching moment counts\.$/))
-      .toBeInTheDocument();
+    expect(screen.getByText("How its lift splits between its axles, from the moments of forceCoeffs.")).toBeInTheDocument();
+    const caseLink = screen.getByRole("link", { name: "case's page" });
+    expect(caseLink).toHaveAttribute("href", "/app/cases/car#axles");
+    expect(caseLink.parentElement).toHaveTextContent(/^Its front axle at x = 0\.2 m, its rear at x = 1\.73 m \(a wheelbase of 1\.53 m\), its ground at z = 0 m, as set on its case's page\. The moments are about the front tyres' line on the ground, so its drag's pitching moment counts\.$/);
+    expect(caseLink.parentElement).not.toBeVisible(); // under How to read it
     expect(screen.getByText("6.75")).toBeInTheDocument();
     expect(screen.getByText("9.32")).toBeInTheDocument();
     expect(screen.getByText("0.87 m behind the front axle")).toBeInTheDocument();
@@ -643,8 +650,9 @@ describe("a case's results", () => {
     // its aero balance, from the real run's moments about the body's nose and tail: its axle loads doubled, its share not
     expect(screen.getAllByText("24.6 %")).toHaveLength(2);
     expect(screen.getByText("± 0.027 points · centre of pressure 0.787 m behind the front axle")).toBeInTheDocument();
-    expect(screen.getByText(/^How its lift splits between its axles: its front axle at x = 0\sm, its rear at x = −1\.044\sm \(a wheelbase of 1\.044\sm\)/))
-      .toHaveTextContent("Its axle loads are the whole car's, doubled");
+    expect(screen.getByText("How its lift splits between its axles, from the moments of forcesTotal.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "case's page" }).parentElement).toHaveTextContent(
+      /^Its front axle at x = 0 m, its rear at x = −1\.044 m \(a wheelbase of 1\.044 m\), its ground at z = 0 m, as set on its case's page\. .+ Its axle loads are the whole car's, doubled/);
     expect(screen.getByText("7.902")).toBeInTheDocument();
     expect(screen.getByText("24.23")).toBeInTheDocument();
     expect(screen.queryByText("Side force (N)")).not.toBeInTheDocument(); // half a model

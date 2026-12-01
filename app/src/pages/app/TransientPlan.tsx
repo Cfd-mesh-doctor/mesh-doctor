@@ -17,6 +17,7 @@ import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { TextWithCode } from "@/components/shared/InlineCode";
 import { Term } from "@/components/shared/Term";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogActions, DialogClose, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/misc";
@@ -183,14 +184,15 @@ export function TransientPlanCard({ run }: { run: RunDetail }) {
     <Card>
       <CardHeader className="block">
         <CardTitle>Plan a transient run</CardTitle>
-        <CardDescription>
+        <CardDescription>The time step a transient run of it would need, and how long it would take.</CardDescription>
+        <CardMore label="How it works">
           A steady run that won&apos;t settle (the judge&apos;s
           &ldquo;<Term name="plateau">plateau / oscillation</Term>&rdquo;) can be a flow that is
           unsteady in fact, such as a wing-tip vortex or a wake. A transient run with averaged forces is then the way on,
           and it costs far more: this works out from the run&apos;s result the time step it would need, which cells set
           it, and how long it would take. It only reads the case. With a plan, Start a transient run starts one, as
           a new case.
-        </CardDescription>
+        </CardMore>
       </CardHeader>
       {body && (
         <CardContent className="space-y-4">

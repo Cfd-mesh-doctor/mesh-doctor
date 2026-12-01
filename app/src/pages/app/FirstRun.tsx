@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/shared/page";
 import { Term } from "@/components/shared/Term";
 import { StepList, type Step } from "@/components/shared/Steps";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardDescription, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
 import { useAppPath } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
@@ -191,10 +192,10 @@ export function FirstRun() {
                 {done} of {steps.length} done
               </span>
             </CardTitleRow>
-            <CardDescription>
-              Each starts here, and ticks itself off once the engine lists it. One big job runs at a time: the next
-              step's button waits for the one before.
-            </CardDescription>
+            <CardDescription>Each starts here, and ticks itself off once the engine lists it.</CardDescription>
+            <CardMore label="How it works">
+              One big job runs at a time: the next step&apos;s button waits for the one before.
+            </CardMore>
           </CardHeader>
           <StepList steps={shown} />
         </Card>

@@ -9,6 +9,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/misc";
 import { useAppPath } from "@/engine/context";
@@ -213,10 +214,12 @@ export function ComparePicturesCard({ a, b }: { a: string; b: string }) {
       <CardHeader className="block">
         <CardTitle>The same picture of each</CardTitle>
         <CardDescription>
-          A picture both have, drawn by ParaView from a set of each, a&apos;s beside b&apos;s: the same cut of each shows
-          where their flows part. A set of the same written time of each comes first. Every set is on the{" "}
-          <Link to={to("/pictures")} className={LINK}>Pictures screen</Link>.
+          Each picture both have, a&apos;s beside b&apos;s: the same cut of each shows where their flows part.
         </CardDescription>
+        <CardMore>
+          Drawn by ParaView from a set of each; a set of the same written time of each comes first. Every set is on
+          the <Link to={to("/pictures")} className={LINK}>Pictures screen</Link>.
+        </CardMore>
       </CardHeader>
       <CardContent>{body}</CardContent>
       <MakePicturesDialog open={make.open} onOpenChange={(open) => setMake((m) => ({ ...m, open }))} name={make.name} />

@@ -623,7 +623,8 @@ describe("a set of pictures", () => {
     const instant: PictureSet = { ...SET, set: "0.0006", time: "0.0006", kinds: ["cuts"], notes: [], pictures: [cut("U", TITLE[2]!)] };
     const view = setPage("ahmed", "0.0006_mean", { sets: [mean, instant] });
     const card = within((await screen.findByRole("heading", { name: "Mean, swing and instant" })).closest("section")!);
-    expect(card.getByText(/and the speed at written time 0\.0006, the latest instant it averages/)).toBeInTheDocument();
+    expect(card.getByText("Each cut's mean speed, how much it swings, and the speed at written time 0.0006.")).toBeInTheDocument();
+    expect(card.getByText(/written time 0\.0006 is the latest instant it averages\./)).not.toBeVisible(); // under How to read it
     await waitFor(() => expect(card.getAllByRole("button").map((b) => b.textContent)).toEqual(TITLE));
     await user.click(card.getByRole("button", { name: TITLE[2] }));
     expect(await screen.findByRole("dialog", { name: TITLE[2] })).toHaveTextContent("Cuts · picture 1 of 1 · ahmed, written time 0.0006");

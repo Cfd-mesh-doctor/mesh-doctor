@@ -82,7 +82,8 @@ describe("Verify install", () => {
   it("before one: says what it does, and starts it as the accuracy check's coarse run under a free name", async () => {
     const user = userEvent.setup();
     const { posted, card } = show({ runs: [run("verify-install", { state: "cancelled", written: 0 })], freeMb: 402_339 });
-    expect(card().getByText(/^Whether your install gives the answer the accuracy check got/)).toBeInTheDocument();
+    expect(card().getByText("Whether your install gives the accuracy check's answer, in about 15 minutes on 6 processes."))
+      .toBeInTheDocument();
     await user.click(await card().findByRole("button", { name: "Verify install again…" }));
     expect(dialog().getByRole("heading", { name: "Verify install" })).toBeInTheDocument();
     const name = dialog().getByRole("textbox", { name: "Name" });

@@ -20,6 +20,7 @@ import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
 import { EmptyState, PageHeader } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
 import { Progress, Skeleton } from "@/components/ui/misc";
 import { useAppPath, useEngine } from "@/engine/context";
@@ -347,10 +348,11 @@ function Runs() {
     <Card className="mt-6">
       <CardHeader className="block">
         <CardTitle>Runs</CardTitle>
-        <CardDescription>
-          Each case Mesh Doctor made, with its solve. A run&apos;s page draws its residuals and forces as it solves,
-          says when it has converged, and stops, continues or plans a transient run of it.
-        </CardDescription>
+        <CardDescription>Each case Mesh Doctor made, with its solve.</CardDescription>
+        <CardMore label="How it works">
+          A run&apos;s page draws its residuals and forces as it solves, says when it has converged, and stops,
+          continues or plans a transient run of it.
+        </CardMore>
         {rows.length > 0 && (
           <SearchInput
             icon={Search}

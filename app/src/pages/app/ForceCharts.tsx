@@ -12,6 +12,7 @@ import { LineChart, type Band, type Level } from "@/components/charts/LineChart"
 import { groupHues, hueOf } from "@/components/charts/palette";
 import { meanWidth } from "@/components/charts/scale";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
+import { CardMore } from "@/components/shared/More";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { asEngineError } from "@/engine/errors";
 import { useForceHistory } from "@/engine/hooks";
@@ -116,11 +117,14 @@ export function ForceCharts({ name, window: w, means, onWindow, onDrawn, classNa
         <CardTitle>Forces over the run</CardTitle>
         <CardDescription>
           {g.total ? "The total group's" : `The ${g.name} group's`} drag and {word.toLowerCase()} over the whole run, in
-          N.{w && (onWindow
-            ? " The shaded part is the averaging window: drag its edges, or move them with the arrow keys, to average "
-              + "over another."
-            : " The shaded part is the averaging window.")}
+          N.
         </CardDescription>
+        {w && (
+          <CardMore>
+            The shaded part is the averaging window{onWindow
+              ? ": drag its edges, or move them with the arrow keys, to average over another." : "."}
+          </CardMore>
+        )}
       </CardHeader>
       <CardContent>
         <div className="mb-4 flex flex-wrap items-end gap-x-6 gap-y-3">

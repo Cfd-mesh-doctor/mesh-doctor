@@ -546,7 +546,7 @@ describe("a run's page", () => {
     expect(residual).toHaveAttribute("href", "/glossary#residuals");
     expect(residual.parentElement).toHaveTextContent(/^Initial residual at each time step, log scale/);
     expect(screen.getByRole("img", { name: "Downforce from body over time" })).toBeInTheDocument();
-    expect(screen.getByText(/a transient run's forces swing with the flow/)).toBeInTheDocument();
+    expect(screen.getByText(/^A transient run's forces swing with the flow/)).not.toBeVisible(); // under How to read it
     // The live page's judge is the transient judge, in time steps
     expect(screen.getByText("The live judge, so far")).toBeInTheDocument();
     expect(screen.getByText("Judged over the last 15 time steps, flow along +x, z up")).toBeInTheDocument();
@@ -558,12 +558,12 @@ describe("a run's page", () => {
     // Its time step and Courant number at each time step
     expect(screen.getByRole("heading", { name: "Time step", level: 2 })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Time step over time, in µs" })).toBeInTheDocument();
-    expect(screen.getByText(/^In µs\. OpenFOAM sets each time step so that the largest Courant number stays at 1, the run's setting:/))
-      .toBeInTheDocument();
+    expect(screen.getByText("Each time step, in µs.")).toBeInTheDocument();
+    expect(screen.getByText(/^OpenFOAM sets each time step so that the largest Courant number stays at 1, the run's setting:/))
+      .not.toBeVisible(); // under How to read it
     await user.click(screen.getByRole("radio", { name: "Courant number" }));
     expect(screen.getByRole("img", { name: "Largest and mean Courant number over time" })).toBeInTheDocument();
-    expect(screen.getByText(/^The largest Courant number, which the time step holds at about 1, the run's setting, and the mean/))
-      .toBeInTheDocument();
+    expect(screen.getByText("The largest Courant number, and the mean over all the cells.")).toBeInTheDocument();
   });
 
   it("judges a transient run that has ended in time steps, plans none of it, and continues it by time", async () => {
@@ -646,8 +646,10 @@ describe("a run's page", () => {
       validations: { "verify-install": MATCHING },
     });
     expect(await screen.findByRole("heading", { name: COMPARED })).toBeInTheDocument();
-    expect(compared().getByText(/^Verify install's answer: its drag against the accuracy check's run of the same mesh, solved to iteration 2,000, and against the wind tunnel's\.$/))
+    expect(compared().getByText("Its drag against the accuracy check's run of the same mesh, and against the wind tunnel's."))
       .toBeInTheDocument();
+    expect(compared().getByText("Verify install's answer, against the accuracy check's run solved to iteration 2,000."))
+      .not.toBeVisible(); // under How to read it
     expect(await compared().findByText("Same answer")).toBeInTheDocument();
     expect(compared().getByText(/^Its drag is within 2 % of the accuracy check's run of the same mesh \(Cd 0\.299\): your install gives/))
       .toBeInTheDocument();
@@ -664,8 +666,8 @@ describe("a run's page", () => {
     runPage("ahmed", { made: { ahmed: { template: "ahmed-body" } }, runs: [solved("ahmed", 1000)],
       validations: { ahmed: SHORT } });
     expect(await screen.findByText("Not comparable yet")).toBeInTheDocument();
-    expect(compared().getByText(/^Made from the Ahmed body template, it compares as Verify install does: its drag/))
-      .toBeInTheDocument();
+    expect(compared().getByText("Made from the Ahmed body template, it compares as Verify install does, against the "
+      + "accuracy check's run solved to iteration 2,000.")).not.toBeVisible(); // under How to read it
     expect(compared().getByText("Solved to iteration 1,000, and the accuracy check's run of the same mesh (Cd 0.299) "
       + "went to 2,000: continue it there to compare.")).toBeInTheDocument();
     expect(compared().getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAccessibleName(

@@ -88,7 +88,8 @@ test("a Verify install solved to 2,000 gives the accuracy check's answer, drawn 
   await expect(page).toHaveURL(/\/app\/solve\/verify-install$/);
   const there = page.locator("section").filter({ has: page.getByRole("heading", { name: "Against the accuracy check", exact: true }) });
   await expect(there.getByText("Same answer", { exact: true })).toBeVisible();
-  await expect(there.getByText(/^Verify install's answer: its drag against the accuracy check's run of the same mesh/)).toBeVisible();
+  await expect(there.getByText("Its drag against the accuracy check's run of the same mesh, and against the wind tunnel's."))
+    .toBeVisible();
   await expect(there.getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAttribute("aria-label",
     /Accuracy check, coarse mesh, 0\.299 against 0\.285 \(\+4\.8 %\); Your install, coarse mesh, 0\.299 against 0\.285/);
   await there.locator('[data-row="1"]').hover();
