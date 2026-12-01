@@ -308,7 +308,7 @@ describe("a case's results", () => {
   it("shows its headline numbers, its forces and coefficients by group, its residuals and its window", async () => {
     const doc = results("car");
     page("car", engine({ docs: [doc] }));
-    expect(await screen.findByText("16.12 N")).toBeInTheDocument();
+    expect(await screen.findByText("0.01672 m²")).toBeInTheDocument(); // its CdA
     expect(screen.getByRole("heading", { name: "car" })).toBeInTheDocument();
     // when its forces were written, and the exact time: a touch screen can't hover for it
     expect(screen.getByText(/^Results · Steady, iterations 0 to 2,000 · 0\.48 M cells · forces written 1 hour ago \(.+\)$/))
@@ -317,12 +317,23 @@ describe("a case's results", () => {
     expect(screen.getByRole("link", { name: "Compare…" })).toHaveAttribute("href", "/app/compare?a=car");
     expect(screen.getByRole("link", { name: "judge's verdict" })).toHaveAttribute("href", "/glossary#the-judges-verdict");
     expect(screen.queryByRole("link", { name: "Its run" })).toBeNull();    // a case you made, with no run listed
-    expect(screen.getByText("± 0.0097 N · drift 0.2 %")).toBeInTheDocument();
-    expect(screen.getByText("Lift")).toBeInTheDocument();
-    expect(screen.getByText("16.07 N")).toBeInTheDocument();
-    expect(screen.getByText("Lift over drag")).toBeInTheDocument();
-    expect(screen.getByText("0.01672 m²")).toBeInTheDocument();
-    expect(screen.getByText("Cd 0.2986, over its forceCoeffs's 0.056 m²")).toBeInTheDocument();
+    // its race-car numbers: ClA, CdA and ClA/CdA, each ± how sure it is, with its force's drift
+    expect(screen.getByText("ClA (lift)")).toBeInTheDocument();
+    expect(screen.getByText("0.01667 m²")).toBeInTheDocument();
+    expect(screen.getByText("± 0.00010 m² · drift 0.8 %")).toBeInTheDocument();
+    expect(screen.getByText("± 0.000010 m² · drift 0.2 %")).toBeInTheDocument();
+    expect(screen.getByText("± 0.0063 · its lift over its drag")).toBeInTheDocument();
+    // no aero balance from an engine before API 1.28
+    expect(screen.getByText("Your engine is older than the balance (API 1.28): update Mesh Doctor for it")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument(); // a whole model: nothing to double
+    // its forces at other speeds, from its run's at 40 m/s (144 km/h) by the square of the speed
+    const speeds = within(screen.getByRole("table", { name: "Its lift, drag and drag power at each speed" }));
+    expect(speeds.getAllByRole("row")).toHaveLength(6); // its header; 40, 60, 80 and 100 km/h; its run's 144
+    expect(speeds.getByText("Its run")).toBeInTheDocument();
+    expect(speeds.getByText("16.07 N")).toBeInTheDocument();
+    expect(speeds.getByText("7.773 N")).toBeInTheDocument(); // its drag at 100 km/h: 16.12 N x (27.8 / 40)²
+    expect(speeds.getByText("216 W")).toBeInTheDocument();
+    expect(speeds.getByText("645 W")).toBeInTheDocument(); // its run's: 16.12 N x 40 m/s
     expect(screen.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)")).toBeInTheDocument();
     expect(screen.getByText("Converged")).toBeInTheDocument();
     expect(screen.getByText("steady")).toBeInTheDocument(); // why, after it
@@ -349,13 +360,14 @@ describe("a case's results", () => {
     });
     try {
       page("car", engine({ docs: [results("car", { warnings: ["Its mesh has a symmetry plane (symmetry): if it is half a model, double its forces."] })] }));
-      const drag = await screen.findByText("16.12 N");
+      const cda = await screen.findByText("0.01672 m²");
       const chart = await screen.findByRole("img", { name: "Drag of forceCoeffs over the run, in N" });
       const order = [
         screen.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)"),
         screen.getByText("Converged"),
-        drag,
+        cda,
         screen.getByRole("note"),
+        screen.getByRole("table", { name: "Its lift, drag and drag power at each speed" }),
         screen.getByRole("columnheader", { name: "Drag (N)" }), // every group's forces
         chart,
         screen.getByRole("form", { name: "Averaging window" }),
@@ -409,7 +421,7 @@ describe("a case's results", () => {
     doc.groups[0]!.drag = force(16.1, { drift: 0.02 });
     page("car", engine({ docs: [doc] }));
     expect(await screen.findByRole("note")).toHaveTextContent(/Before you compare it.*forceCoeffs drag 2\.0 %/);
-    expect(screen.getByText("± 0.0097 N · drift 2.0 %")).toBeInTheDocument();
+    expect(screen.getByText("± 0.000010 m² · drift 2.0 %")).toBeInTheDocument();
     expect(screen.getByText("2.0 %").closest("[title]")).toHaveAttribute("title", expect.stringMatching(/run it longer/));
   });
 
@@ -524,12 +536,82 @@ describe("a case's results", () => {
     expect(screen.getByLabelText("From (s)")).toBeInTheDocument();
   });
 
+  it("doubles a half model's numbers for the whole car, says so instead of the engine's warning, and not once you say it isn't half a car", async () => {
+    const user = userEvent.setup();
+    const warning = "Its mesh has a symmetry plane (symmetryPlane): if it is half a model, its forces, CdA and ClA are for the half, so double them for the whole; Cd and Cl are as its forceCoeffs takes them.";
+    page("car", engine({ docs: [results("car", { symmetry: ["symmetryPlane"], warnings: [warning] })] }));
+    const doubled = await screen.findByRole("checkbox", { name: /^Double it for the whole car/ });
+    expect(doubled).toBeChecked();
+    expect(screen.getByText(/^Its mesh has a symmetry plane \(symmetryPlane\), so it may be half a car/)).toBeInTheDocument();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    // ClA and CdA doubled, and how sure they are; ClA/CdA the same for both halves
+    expect(screen.getByText("0.03333 m²")).toBeInTheDocument();
+    expect(screen.getByText("0.03344 m²")).toBeInTheDocument();
+    expect(screen.getByText("± 0.00021 m² · drift 0.8 %")).toBeInTheDocument();
+    expect(screen.getByText("± 0.0063 · its lift over its drag")).toBeInTheDocument();
+    // its forces at other speeds, the whole car's; its forces by group, the half's, as its run gives them
+    const whole = within(screen.getByRole("table", { name: "The whole car's lift, drag and drag power at each speed" }));
+    expect(whole.getByText("32.24 N")).toBeInTheDocument();
+    expect(screen.getByText("16.12")).toBeInTheDocument();
+
+    await user.click(doubled);
+    expect(doubled).not.toBeChecked();
+    expect(screen.getByText("0.01667 m²")).toBeInTheDocument();
+    expect(screen.getByText("0.01672 m²")).toBeInTheDocument();
+    const half = within(screen.getByRole("table", { name: "Its lift, drag and drag power at each speed" }));
+    expect(half.getByText("16.12 N")).toBeInTheDocument();
+  });
+
+  it("takes its forces to the speeds you type, and says what is wrong with them, keeping the last speeds' table", async () => {
+    const user = userEvent.setup();
+    page("car", engine({ docs: [results("car")] }));
+    const field = await screen.findByLabelText("Speeds (km/h)");
+    expect(field).toHaveValue("40, 60, 80, 100");
+    const table = () => within(screen.getByRole("table", { name: "Its lift, drag and drag power at each speed" }));
+    await user.clear(field);
+    await user.type(field, "200 72");
+    expect(table().getAllByRole("row")).toHaveLength(4); // its header; 72 km/h, its run's 144 and 200 km/h
+    expect(table().getByText("4.03 N")).toBeInTheDocument(); // its drag at 20 m/s: 16.12 N x (20 / 40)²
+    expect(table().getByText("80.6 W")).toBeInTheDocument();
+    expect(table().getByText("31.09 N")).toBeInTheDocument();
+    expect(table().getByText("1.73 kW")).toBeInTheDocument();
+    expect(field).not.toHaveAttribute("aria-invalid");
+
+    await user.type(field, " fast");
+    expect(screen.getByText("fast isn't a speed: type numbers in km/h, with commas or spaces between.")).toBeInTheDocument();
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAccessibleDescription("fast isn't a speed: type numbers in km/h, with commas or spaces between.");
+    expect(table().getAllByRole("row")).toHaveLength(4); // the last speeds' table stays
+  });
+
+  it("leads with the whole car's aero balance once its axles are set: the share on the front axle and its centre of pressure", async () => {
+    const doc = results("car", {
+      schemaVersion: "1.2", axles: { front: 0.2, ground: 0, rear: 1.73, wheelbase: 1.53 }, moments: true, balanceGroup: "forceCoeffs",
+    });
+    doc.groups[0]!.balance = {
+      front: force(6.75, { u: 0.03 }), rear: force(9.32, { u: 0.03 }), share: force(0.42, { u: 0.004 }), cop: force(0.87, { u: 0.006 }),
+    };
+    page("car", engine({ docs: [doc] }));
+    expect(await screen.findByText("42.0 %")).toBeInTheDocument();
+    expect(screen.getByText("Aero balance (front)")).toBeInTheDocument();
+    expect(screen.getByText("± 0.40 points · centre of pressure 0.87 m behind the front axle")).toBeInTheDocument();
+  });
+
+  it("says how to set its axles, for its aero balance", async () => {
+    page("car", engine({ docs: [results("car", { schemaVersion: "1.2", axles: null, moments: false, balanceGroup: null })] }));
+    const hint = await screen.findByText(/^Set its axles for it:/);
+    expect(within(hint).getByText("meshdoctor axles")).toBeInTheDocument();
+  });
+
   it("in the demo, shows its recorded results and says it can't average over another window", async () => {
     const user = userEvent.setup();
     renderScreen(<CaseResultsPage />, { path: "/demo/results/:name", at: "/demo/results/ahmed-25-coarse", transport: demoTransport(undefined, 0) });
-    expect(await screen.findByText("16.12 N")).toBeInTheDocument();
+    expect(await screen.findByText("0.03344 m²")).toBeInTheDocument(); // its CdA, doubled for the whole body
     expect(screen.getByText(/recorded demo/)).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent(/symmetry plane/);
+    // half a model: doubled, as its line says instead of the engine's warning of its symmetry plane
+    expect(screen.getByRole("checkbox", { name: /^Double it for the whole car/ })).toBeChecked();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.getByText("Not in the demo yet")).toBeInTheDocument();
     // its recorded solve's page
     expect(await screen.findByRole("link", { name: "Its run" })).toHaveAttribute("href", "/demo/solve/ahmed-25-coarse");
     // its recorded forces, every 4th iteration's

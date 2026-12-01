@@ -27,8 +27,10 @@ test("the demo's results: the sidebar opens them, its case's page has its number
   await expect(page).toHaveURL(/\/demo\/results\/ahmed-25-coarse$/);
   await expect(page.getByRole("heading", { level: 1, name: "ahmed-25-coarse" })).toBeVisible();
   await expect(page.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)")).toBeVisible();
-  await expect(page.getByRole("note")).toContainText("symmetry plane");
-  await expect(page.getByText("16.12 N")).toBeVisible();
+  // half a model: doubled for the whole, as its line says instead of the engine's warning of its symmetry plane
+  await expect(page.getByRole("checkbox", { name: /^Double it for the whole car/ })).toBeChecked();
+  await expect(page.getByText("0.03344 m²")).toBeVisible();
+  await expect(page.getByRole("table", { name: "The whole car's lift, drag and drag power at each speed" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Lift of forceCoeffs over the run, in N" })).toBeVisible();
   await expect(page.getByRole("slider", { name: "Start of the averaged part" }).first()).toHaveAttribute("aria-valuenow", "1600");
@@ -39,7 +41,7 @@ test("the demo's results: the sidebar opens them, its case's page has its number
   await expect(page.getByText("Not in the demo")).toBeVisible();
   await page.getByRole("button", { name: "The judge's window" }).click();
   await expect(page).toHaveURL(/\/demo\/results\/ahmed-25-coarse$/);
-  await expect(page.getByText("16.12 N")).toBeVisible();
+  await expect(page.getByText("0.03344 m²")).toBeVisible();
 });
 
 test("with your own engine, the results come with the key, and another window is averaged and undone with Back", async ({ page }) => {

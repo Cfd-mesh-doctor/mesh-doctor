@@ -51,7 +51,7 @@ test("the demo's mesh study: Compare… on a case's results, the finer mesh pick
   // each run a link to its own results
   await page.getByRole("link", { name: "ahmed-25-medium", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\/results\/ahmed-25-medium$/);
-  await expect(page.getByText("15.13 N")).toBeVisible();
+  await expect(page.getByText("0.03138 m²")).toBeVisible(); // its CdA, doubled for the whole body
 });
 
 test("the demo's finished A/B test: Compare forces on its page compares its two runs", async ({ page }) => {

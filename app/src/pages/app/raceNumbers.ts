@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The race-car numbers a case's results lead with: ClA, CdA and ClA/CdA, each ± how sure it is; the share of its
+// downforce or lift on the front axle, with its centre of pressure (results 1.2: the balance of the group its
+// balanceGroup names); and its downforce or lift, drag and drag power at the speeds you pick, from its run's by the
+// square of the speed. A mesh with a single symmetry plane may be half a car: doubled, its ClA, CdA and forces are the
+// whole car's, while its ClA/CdA, front axle's share and centre of pressure are the same for both halves.
+import type { CaseResults, ResultForce, ResultGroup } from "@/engine/types";
+import { formatNumber } from "@/lib/format";
+import { totalGroup } from "./resultsView";
+
+/** A number and how sure it is: the uncertainty of its mean, null where its forces have too few values for one. */
+export interface Sure { value: number; u: number | null }
+
+/** Its mesh has a single symmetry plane, so it may be half a car (the engine gives it no side force, yaw or roll). */
+export const halfModel = (doc: CaseResults) => doc.symmetry.length === 1;
+
+/** A force over q, in m², times factor (2: a half model's, for the whole car); null without q or the force. */
+export function overQ(f: ResultForce | null | undefined, q: number | null, factor = 1): Sure | null {
+  if (!f || !q) return null;
+  return { value: (factor * f.mean) / q, u: f.u == null ? null : (factor * f.u) / q };
+}
+
+/** One force over another (its downforce or lift over its drag), with the uncertainty their two give it, taken as
+ *  independent; null without either, or over a mean of 0. */
+export function ratio(top: ResultForce | null | undefined, bottom: ResultForce | null | undefined): Sure | null {
+  if (!top || !bottom || bottom.mean === 0) return null;
+  const b = bottom.mean;
+  const u = top.u == null || bottom.u == null ? null : Math.hypot(top.u / b, (top.mean * bottom.u) / (b * b));
+  return { value: top.mean / b, u };
+}
+
+type Balance = NonNullable<ResultGroup["balance"]>;
+
+/** The whole car's balance: that of the group its balanceGroup names (the total group, or a forces function object's
+ *  over the same patches). Null without the case's axles, moments in its forces, or an engine of API 1.28. */
+export function carBalance(doc: CaseResults): Balance | null {
+  const g = doc.balanceGroup == null ? undefined : doc.groups.find((x) => x.name === doc.balanceGroup);
+  return g?.balance ?? null;
+}
+
+/** What its results lead with. */
+export interface Lead {
+  /** its downforce or lift over q, in m², in its own direction */
+  cla: Sure | null;
+  /** its drag over q, in m² */
+  cda: Sure | null;
+  /** ClA/CdA: its downforce or lift over its drag, the same for the whole car as for a half */
+  eff: Sure | null;
+  /** the share of its downforce or lift on the front axle, a fraction (0.4 is 40 %) */
+  front: Sure | null;
+  /** its centre of pressure: how far behind the front axle its downforce or lift acts, in m (ahead of it: negative) */
+  cop: number | null;
+}
+
+/** Its total group's ClA, CdA and ClA/CdA, and the whole car's balance; doubled: a half model's, for the whole car. */
+export function lead(doc: CaseResults, doubled: boolean): Lead {
+  const g = totalGroup(doc);
+  const factor = doubled ? 2 : 1;
+  const b = carBalance(doc);
+  return {
+    cla: overQ(g?.vertical, doc.q, factor),
+    cda: overQ(g?.drag, doc.q, factor),
+    eff: ratio(g?.vertical, g?.drag),
+    front: b?.share ? { value: b.share.mean, u: b.share.u } : null,
+    cop: b?.cop?.mean ?? null,
+  };
+}
+
+/** How sure a number is, to two significant figures, written out (0.000020, not 2.0e-5), as small areas' are. */
+export function uText(u: number): string {
+  if (u === 0 || !Number.isFinite(u)) return formatNumber(u);
+  const decimals = Math.max(0, 1 - Math.floor(Math.log10(Math.abs(u))));
+  return u.toFixed(Math.min(decimals, 12));
+}
+
+/** A share as a percentage, to a tenth: "25.4 %". */
+export const percentText = (x: number) => `${(x * 100).toFixed(1)}\u00a0%`;
+
+/** Where its centre of pressure is: "0.849 m behind the front axle", or ahead of it. */
+export const copText = (m: number) => `${formatNumber(Math.abs(m), 3)}\u00a0m ${m < 0 ? "ahead of" : "behind"} the front axle`;
+
+/** A power in W, or in kW from 1,000 W once rounded: "27.6 W", "1.29 kW", "1 kW" (not "1,000 W"). */
+export const powerText = (w: number) =>
+  Math.abs(Number(w.toPrecision(3))) < 1000 ? `${formatNumber(w, 3)}\u00a0W` : `${formatNumber(w / 1000, 3)}\u00a0kW`;
+
+/** The speeds the table starts with, in km/h: a small race car's, from a hairpin to its top speed. */
+export const DEFAULT_SPEEDS = [40, 60, 80, 100];
+export const SPEEDS_TEXT = DEFAULT_SPEEDS.join(", ");
+export const MAX_SPEEDS = 8;
+/** The fastest speed it takes, in km/h. */
+export const TOP_SPEED = 400;
+/** km/h in a m/s. */
+export const KMH = 3.6;
+
+/** The speeds typed, in km/h, between commas, semicolons or spaces: smallest first, each once; or what's wrong. */
+export function parseSpeeds(text: string): { speeds: number[] } | { problem: string } {
+  const parts = text.split(/[\s,;]+/).filter(Boolean);
+  if (!parts.length) return { problem: `Type a speed or more, in km/h: ${SPEEDS_TEXT}, say.` };
+  const speeds: number[] = [];
+  for (const p of parts) {
+    const v = /^\d*\.?\d+$/.test(p) ? Number(p) : NaN;
+    if (!Number.isFinite(v)) return { problem: `${p} isn't a speed: type numbers in km/h, with commas or spaces between.` };
+    if (v <= 0 || v > TOP_SPEED) return { problem: `A speed is over 0 and up to ${TOP_SPEED} km/h: ${p} isn't.` };
+    if (!speeds.includes(v)) speeds.push(v);
+  }
+  if (speeds.length > MAX_SPEEDS) return { problem: `Up to ${MAX_SPEEDS} speeds: that's ${speeds.length}.` };
+  return { speeds: speeds.sort((a, b) => a - b) };
+}
+
+/** Its forces at one speed. */
+export interface SpeedRow {
+  kmh: number;
+  ms: number;
+  /** its downforce or lift there, in N, in its own direction; null where it has none */
+  vertical: number | null;
+  /** its drag there, in N */
+  drag: number;
+  /** the power its drag takes there, in W */
+  power: number;
+  /** its run's own speed */
+  own: boolean;
+}
+
+/** Its total group's forces at each speed (km/h) and at its run's own, smallest first: its run's means by the square
+ *  of the speed (as they are while its coefficients don't change with it), times factor (2: a half model's, for the
+ *  whole car). Null without its freestream speed or its drag. */
+export function atSpeeds(doc: CaseResults, kmh: number[], factor = 1): SpeedRow[] | null {
+  const g = totalGroup(doc);
+  const U = doc.Uinf == null ? 0 : Math.abs(doc.Uinf);
+  if (!g?.drag || !U) return null;
+  const { drag, vertical } = g;
+  const own = U * KMH;
+  const near = (v: number) => Math.abs(v - own) < 0.05; // a speed typed as its own, to a tenth of a km/h
+  const all = kmh.some(near) ? kmh : [...kmh, own].sort((a, b) => a - b);
+  return all.map((v) => {
+    const isOwn = near(v);
+    const ms = isOwn ? U : v / KMH;
+    const s = factor * (ms / U) ** 2;
+    const d = drag.mean * s;
+    return { kmh: isOwn ? own : v, ms, vertical: vertical ? vertical.mean * s : null, drag: d, power: d * ms, own: isOwn };
+  });
+}

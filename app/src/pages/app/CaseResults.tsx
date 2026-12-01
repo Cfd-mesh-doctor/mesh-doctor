@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A solved case's results (GET /results/{case}, API 1.23), its numbers first: the window they are averaged over (the
-// judge's, unless the address asks for another: ?from=&to=) and the judge's verdict; its total group's drag, downforce
-// or lift, L/D and CdA, with how sure each mean is and how far it still drifts; its plain warnings, under the numbers
-// they concern; every force group's forces. Then its force charts (ForceCharts.tsx, API 1.24), a group's forces over
+// judge's, unless the address asks for another: ?from=&to=) and the judge's verdict; the race-car numbers
+// (raceNumbers.ts): its total group's ClA, CdA and ClA/CdA, each ± how sure it is, with how far the force it is of still
+// drifts, and the whole car's aero balance (API 1.28, once its axles are set), a half model's (a mesh with a single
+// symmetry plane) doubled for the whole car unless you say it isn't half a car; its plain warnings, under the numbers
+// they concern; its forces and drag power at the speeds you pick; every force group's forces, as its run gives them.
+// Then its force charts (ForceCharts.tsx, API 1.24), a group's forces over
 // the whole run with the window shaded: dragging its edges, or moving them with the arrow keys, asks for another, as
 // the Averaging window's From and To under them do (Change the window, by the numbers, goes there); then every group's
 // coefficients, and how far its residuals fell. While another window is being averaged, the last one's numbers stay,
@@ -16,6 +19,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, Field, PageHeader, StatTile } from "@/components/shared/page";
 import { JudgeBadge } from "@/components/shared/badges";
+import { InlineCode } from "@/components/shared/InlineCode";
 import { Term } from "@/components/shared/Term";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +38,10 @@ import { cn } from "@/lib/utils";
 import { casePath } from "./caseView";
 import { comparePagePath } from "./compareView";
 import { ForceCharts } from "./ForceCharts";
+import {
+  DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, copText, halfModel, lead, parseSpeeds, percentText, powerText,
+  uText, type SpeedRow, type Sure,
+} from "./raceNumbers";
 import { DriftBadge } from "./Results";
 import {
   chartWindow, driftText, driftWarns, newtons, ordersText, plusMinus, resultsPagePath, spanText, totalGroup,
@@ -43,8 +51,10 @@ import { madeFrom } from "./solveStart";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
-const N = (f: ResultForce | null | undefined) => (f ? `${newtons(f)} N` : "–");
 const m2 = (x: number | null | undefined) => (x == null ? "–" : `${formatNumber(x)} m²`);
+
+/** The engine's own warning of a single symmetry plane, which the half model's line under the numbers says instead. */
+const SYMMETRY_WARNING = "Its mesh has a symmetry plane (";
 
 /** Its plain warnings: a drift over 1 %, a symmetry plane, no q. */
 function Warnings({ warnings }: { warnings: string[] }) {
@@ -79,27 +89,161 @@ function Over({ doc, onChange }: { doc: CaseResults; onChange: () => void }) {
   );
 }
 
-/** The total group's numbers: its drag and vertical force with how sure each is and its drift, L/D and CdA; two by
- * two on a phone, as the Overview's, so all four are on its first screen. */
-function Headline({ doc }: { doc: CaseResults }) {
+/** The race-car numbers: its total group's ClA, CdA and ClA/CdA, each ± how sure it is, with the drift of the force
+ * each is of (a warning when that counts); and the whole car's aero balance, the share of its downforce or lift on the
+ * front axle, with its centre of pressure. Doubled: a half model's, for the whole car. Two by two on a phone, as the
+ * Overview's, so all four are on its first screen. */
+function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
+  const { mode } = useEngine();
   const g = totalGroup(doc);
-  const word = verticalWord(doc);
-  // each part whole on a line, so a narrow tile breaks between them: "± 0.0097 N ·", "drift 0.1 %"
+  const word = verticalWord(doc).toLowerCase();
+  const n = lead(doc, doubled);
+  // each part whole on a line, so a narrow tile breaks between them: "± 0.00021 m² ·", "drift 0.8 %"
   const whole = (s: string) => s.replace(/ /g, "\u00a0");
-  const sure = (f: ResultForce | null | undefined) =>
-    [plusMinus(f) && whole(`${plusMinus(f)} N`), f?.drift != null && whole(`drift ${driftText(f.drift)}`)]
-      .filter((x): x is string => typeof x === "string" && x !== "").join(" · ") || undefined;
-  const warn = (f: ResultForce | null | undefined) => driftWarns(f, doc);
+  const parts = (...xs: (string | false | null | undefined)[]) =>
+    xs.filter((x): x is string => typeof x === "string" && x !== "").join(" · ") || undefined;
+  const pm = (s: Sure | null, unit = "") => s?.u != null && whole(`± ${uText(s.u)}${unit}`);
+  const drift = (f: ResultForce | null | undefined) => f?.drift != null && whole(`drift ${driftText(f.drift)}`);
+  const noQ = doc.q == null ? "Without q, ½ ρ U²: the note below says why" : undefined;
+  const [lifts, drags] = [driftWarns(g?.vertical, doc), driftWarns(g?.drag, doc)];
+  const balance = n.front
+    ? parts(n.front.u != null && whole(`± ${uText(n.front.u * 100)} points`),
+      n.cop != null && `centre of pressure ${copText(n.cop)}`)
+    : doc.axles === undefined
+      ? mode === "demo" ? "Not in the demo yet"
+        : "Your engine is older than the balance (API 1.28): update Mesh Doctor for it"
+      : doc.axles === null
+        ? <>Set its axles for it: <InlineCode text="meshdoctor axles" /></>
+        : "Not worked out: the note below says why";
   return (
     <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <StatTile label="Drag" value={N(g?.drag)} hint={sure(g?.drag)}
-        tone={warn(g?.drag) ? "warning" : undefined} icon={warn(g?.drag) ? TriangleAlert : undefined} />
-      <StatTile label={word} value={N(g?.vertical)} hint={sure(g?.vertical)}
-        tone={warn(g?.vertical) ? "warning" : undefined} icon={warn(g?.vertical) ? TriangleAlert : undefined} />
-      <StatTile label="L/D" value={formatNumber(g?.LD, 3)} hint={`${word} over drag`} />
-      <StatTile label="CdA" value={m2(g?.CdA)}
-        hint={g?.Cd != null ? `Cd ${formatNumber(g.Cd)}, over its forceCoeffs's ${m2(g.Aref)}` : "Its drag over q"} />
+      <StatTile label={`ClA (${word})`} value={m2(n.cla?.value)}
+        hint={n.cla ? parts(pm(n.cla, " m²"), drift(g?.vertical)) : noQ}
+        tone={lifts ? "warning" : undefined} icon={lifts ? TriangleAlert : undefined} />
+      <StatTile label="CdA" value={m2(n.cda?.value)} hint={n.cda ? parts(pm(n.cda, " m²"), drift(g?.drag)) : noQ}
+        tone={drags ? "warning" : undefined} icon={drags ? TriangleAlert : undefined} />
+      <StatTile label="ClA/CdA" value={formatNumber(n.eff?.value, 3)} hint={parts(pm(n.eff), `its ${word} over its drag`)}
+        tone={lifts || drags ? "warning" : undefined} icon={lifts || drags ? TriangleAlert : undefined} />
+      <StatTile label="Aero balance (front)" value={n.front ? percentText(n.front.value) : "–"} hint={balance} />
     </div>
+  );
+}
+
+/** A half model's line, under the numbers it doubles: a mesh with a single symmetry plane may be half a car, so they
+ * are the whole car's, doubled, unless you say it isn't half a car. The forces and coefficients by group stay its
+ * run's own. */
+function HalfCar({ doc, doubled, onDoubled }: { doc: CaseResults; doubled: boolean; onDoubled: (v: boolean) => void }) {
+  return (
+    <label className="mb-4 flex items-start gap-2 text-[0.8125rem]">
+      <input type="checkbox" checked={doubled} onChange={(e) => onDoubled(e.target.checked)}
+        className="mt-0.5 size-4 shrink-0 accent-primary" />
+      <span className="min-w-0">
+        <span className="font-medium">Double it for the whole car</span>
+        <span className="block text-xs wrap-break-word text-muted-foreground">
+          Its mesh has a symmetry plane ({doc.symmetry[0]}), so it may be half a car: doubled, its ClA and CdA above and
+          its forces at other speeds below are the whole car&apos;s. Its ClA/CdA and aero balance are the same either
+          way, and its forces and coefficients by group are the half&apos;s, as its run gives them.
+        </span>
+      </span>
+    </label>
+  );
+}
+
+/** Its downforce or lift, drag and drag power at the speeds you pick, in km/h, and at its run's own: from its run's
+ * means by the square of the speed (its drag power by the cube). The speeds are this page's: nothing keeps them. On a
+ * phone each speed is a row of three, as the force groups' cards are, as four columns didn't fit 320 px. */
+function SpeedsCard({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
+  const id = useId();
+  const phone = usePhone();
+  const [text, setText] = useState(SPEEDS_TEXT);
+  const [speeds, setSpeeds] = useState(DEFAULT_SPEEDS);
+  const parsed = parseSpeeds(text);
+  const problem = "problem" in parsed ? parsed.problem : null;
+  const rows = atSpeeds(doc, speeds, doubled ? 2 : 1);
+  const word = verticalWord(doc);
+  const N = (x: number | null) => (x == null ? "–" : `${formatNumber(x)}\u00a0N`);
+  const speed = (r: SpeedRow) => `${formatNumber(r.kmh, 4)}\u00a0km/h`;
+  const ms = (r: SpeedRow) => `${formatNumber(r.ms, 3)}\u00a0m/s`;
+  const what = `${doubled ? "The whole car's" : "Its"} ${word.toLowerCase()}, drag and drag power`;
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <div>
+          <CardTitle>At other speeds</CardTitle>
+          <CardDescription>
+            {rows ? `${what} at each speed, from its run's at ${formatNumber(doc.Uinf)} m/s by the square of the `
+              + "speed: as they are while its coefficients don't change with the speed."
+              : "Without its freestream speed (its 0/U), its forces can't be taken to other speeds."}
+          </CardDescription>
+        </div>
+      </CardHeader>
+      {rows && (
+        <>
+          <CardContent>
+            <label htmlFor={`${id}-speeds`} className="block text-sm font-medium">Speeds (km/h)</label>
+            <Input
+              id={`${id}-speeds`}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                const p = parseSpeeds(e.target.value);
+                if ("speeds" in p) setSpeeds(p.speeds); // a mistake leaves the last speeds' table, under it
+              }}
+              aria-invalid={problem ? true : undefined}
+              aria-describedby={`${id}-hint`}
+              autoComplete="off"
+              className={cn("mt-1.5 w-full max-w-xs tabular-nums", problem && "border-danger")}
+            />
+            <p id={`${id}-hint`} className={cn("mt-2 text-xs", problem ? "text-danger" : "text-muted-foreground")}>
+              {problem ?? `Up to ${MAX_SPEEDS}, with commas or spaces between. Its run's own speed is there too.`}
+            </p>
+          </CardContent>
+          {phone ? (
+            <ul aria-label={`${what} at each speed`} className="divide-y divide-border border-t border-border">
+              {rows.map((r) => (
+                <li key={r.kmh} className="px-5 py-3.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-sm font-medium tabular-nums">{speed(r)}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{ms(r)}</span>
+                    {r.own && <Badge tone="primary">Its run</Badge>}
+                  </div>
+                  <dl className="mt-2 grid grid-cols-3 gap-x-4">
+                    <Field label={word}><span className="tabular-nums">{N(r.vertical)}</span></Field>
+                    <Field label="Drag"><span className="tabular-nums">{N(r.drag)}</span></Field>
+                    <Field label="Drag power"><span className="tabular-nums">{powerText(r.power)}</span></Field>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Table aria-label={`${what} at each speed`}>
+              <THead>
+                <TR className="hover:bg-transparent">
+                  <TH>Speed</TH>
+                  <TH className="text-right">{word}</TH>
+                  <TH className="text-right">Drag</TH>
+                  <TH className="text-right">Drag power</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {rows.map((r) => (
+                  <TR key={r.kmh}>
+                    <TD className="whitespace-nowrap">
+                      <span className="tabular-nums">{speed(r)}</span>
+                      {r.own && <Badge tone="primary" className="ml-2">Its run</Badge>}
+                      <div className="text-xs tabular-nums text-muted-foreground">{ms(r)}</div>
+                    </TD>
+                    <TD className="text-right tabular-nums whitespace-nowrap">{N(r.vertical)}</TD>
+                    <TD className="text-right tabular-nums whitespace-nowrap">{N(r.drag)}</TD>
+                    <TD className="text-right tabular-nums whitespace-nowrap">{powerText(r.power)}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -438,6 +582,8 @@ export function CaseResultsPage() {
   const templates = useTemplates(made != null);
   const from = madeFrom(made, templates.data?.items);
   const formId = useId();
+  // A half model's numbers are the whole car's, doubled, unless you say it isn't half a car.
+  const [doubled, setDoubled] = useState(true);
   // The force charts stand above the window's form, and until their history is read they're a line high: drawn, they
   // push the form down, out of sight. So Change the window, pressed before then, brings From back once they are.
   const drawnFor = useRef<string | null>(null);
@@ -539,19 +685,27 @@ export function CaseResultsPage() {
     );
   }
 
+  // A half model's line says what the engine's warning of its symmetry plane does, with the choice: not both.
+  const half = halfModel(doc);
+  const warnings = half ? doc.warnings.filter((x) => !x.startsWith(SYMMETRY_WARNING)) : doc.warnings;
   return (
     <>
       {header}
       {q.isError && (
         <ErrorPanel compact className="mb-4" error={q.error} onRetry={() => void q.refetch()} retrying={q.isFetching} />
       )}
-      {/* its numbers first, and what they are over; the warnings under them; the window's form under the charts */}
+      {/* its numbers first, and what they are over; the warnings under them; its forces at other speeds; the window's
+          form under the charts */}
       <Dim busy={q.isPlaceholderData}>
         <Over doc={doc} onChange={changeWindow} />
-        <Headline doc={doc} />
+        <Headline doc={doc} doubled={half && doubled} />
+        {half && <HalfCar doc={doc} doubled={doubled} onDoubled={setDoubled} />}
       </Dim>
-      {doc.warnings.length > 0 && <Warnings warnings={doc.warnings} />}
-      <Dim busy={q.isPlaceholderData}><ForcesCard doc={doc} /></Dim>
+      {warnings.length > 0 && <Warnings warnings={warnings} />}
+      <Dim busy={q.isPlaceholderData}>
+        <SpeedsCard doc={doc} doubled={half && doubled} />
+        <ForcesCard doc={doc} />
+      </Dim>
       {charts}
       {windowCard}
       <Dim busy={q.isPlaceholderData}>
