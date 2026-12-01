@@ -18,6 +18,7 @@ same table (GET /api/v1/openapi.json), so it cannot drift from the code.
 """
 import json, math, os, re, threading, time
 
+import balance
 import jobs
 import md_api
 import pictures
@@ -29,7 +30,7 @@ import tplan
 import validate
 import version
 
-API_VERSION = "1.27"
+API_VERSION = "1.28"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -150,6 +151,21 @@ def result_schema(p, q, b):
     return schema.schema(p["kind"])
 
 
+_COORD = {"type": "number", "minimum": -balance.LIMIT, "maximum": balance.LIMIT}
+AXLES = {
+    "type": "object", "required": ["front", "wheelbase", "ground"], "additionalProperties": False,
+    "description": "a case's axles, in metres in its own axes: what its aero balance is about",
+    "properties": {
+        "front": dict(_COORD, description="the front axle's coordinate along the flow axis, where its tyres touch the "
+                                          "ground"),
+        "wheelbase": {"type": "number", "exclusiveMinimum": 0, "maximum": balance.WHEELBASE_MAX,
+                      "description": "the distance between the axles: the rear axle is this far downstream"},
+        "ground": dict(_COORD, description="the ground's coordinate along the up axis")}}
+AXLES_BODY = dict(AXLES, required=["front", "wheelbase"], properties=dict(
+    AXLES["properties"], ground=dict(_COORD, default=0, description="the ground's coordinate along the up axis "
+                                                                    "(default 0)")))
+
+
 @route("GET", "/cases", "Source cases this worker may read (never changed: a new case from a template goes in a "
        "new folder, listed once its mesh is made), with their sizes and which ones Mesh Doctor made",
        ok={"type": "object", "required": ["items", "cells"], "properties": {
@@ -170,13 +186,37 @@ def result_schema(p, q, b):
                                    "(a copy of it, to solve); the cases a solve job takes (API 1.6)"},
            "results": {"type": "object", "additionalProperties": {"type": ["string", "null"]},
                        "description": "each case's latest written time with its face flux (phi), the result a "
-                                      "transient plan starts from (a tplan job); null before one (API 1.8)"}}})
+                                      "transient plan starts from (a tplan job); null before one (API 1.8)"},
+           "axles": {"type": "object", "additionalProperties": AXLES,
+                     "description": "each case's axles, where they are set (POST /cases/{case}/axles): its results "
+                                    "then give its aero balance (API 1.28)"}}})
 def cases(p, q, b):
     names = md_api.sources()
     root = md_api.run_dir()
     made = {n: m for n, m in ((n, md_api.made(os.path.join(root, n))) for n in names) if m is not None}
     return {"items": names, "cells": {n: ramguard.mesh_cells(os.path.join(root, n)) for n in names}, "made": made,
-            "results": {n: _result(os.path.join(root, n)) for n in names}}
+            "results": {n: _result(os.path.join(root, n)) for n in names}, "axles": balance.listing(names)}
+
+
+@route("POST", "/cases/{case}/axles", "Set a case's axles: where its front axle is along the flow axis (where its "
+       "tyres touch the ground), its wheelbase and where its ground is, in metres in its own axes, so its results give "
+       "its aero balance (the front and rear axles' shares of its vertical force, the share on the front axle and its "
+       "centre of pressure, from the moments its forces function objects write) and a whole model's yaw and roll "
+       "moments. They are kept in the workspace, never in the case, and replace any set before. Needs the token or "
+       "pairing key (API 1.28)",
+       body=AXLES_BODY,
+       ok={"type": "object", "required": ["case", "front", "wheelbase", "ground"], "additionalProperties": False,
+           "properties": {"case": NAME, **AXLES["properties"]}})
+def set_axles(p, q, b):
+    return _answer(balance.put(_name(p["case"]), b))
+
+
+@route("POST", "/cases/{case}/axles/delete", "Clear a case's axles: its results then give no balance. Needs the token "
+       "or pairing key (API 1.28)",
+       ok={"type": "object", "required": ["case", "deleted"], "properties": {
+           "case": NAME, "deleted": {"type": "boolean", "description": "whether it had axles set"}}})
+def clear_axles(p, q, b):
+    return _answer(balance.clear(_name(p["case"])))
 
 
 def _result(case):
@@ -529,7 +569,10 @@ def results_list(p, q, b):
 @route("GET", "/results/{case}", "A solved case's results: each force group's drag and vertical force over an "
        "averaging window (the judge's by default), how sure they are, its coefficients, how far its residuals fell, "
        "and plain warnings; `case` is a case in the cases folder with a force history: a run (GET /runs), or a case "
-       "you solved yourself (GET /cases) (API 1.23)",
+       "you solved yourself (GET /cases) (API 1.23). With its axles (POST /cases/{case}/axles), each group whose "
+       "forces function object writes moments has its balance: its front and rear axles' shares of its vertical "
+       "force, the share on the front axle and its centre of pressure; a whole model, each group's side force and "
+       "yaw and roll moments (API 1.28)",
        query={"from": {"schema": {"type": "number", "minimum": 0},
                        "description": "average the forces after this iteration (a transient run's: this second of "
                                       "flow) (default: the judge's window)"},
@@ -558,12 +601,17 @@ FORCE_HISTORY = {
                                  "drag": dict(_SERIES, description="its drag then, in N"),
                                  "vertical": {"type": "array", "items": {"type": ["number", "null"]},
                                               "description": "its downforce or lift then, in N; null where it has "
-                                                             "none"}}}}}}
+                                                             "none"},
+                                 "front": {"type": ["array", "null"], "items": {"type": ["number", "null"]},
+                                           "description": "the front axle's share of its vertical force then, in N "
+                                                          "and in its direction, with the case's axles and its "
+                                                          "moments; else null (API 1.28)"}}}}}}
 
 
 @route("GET", "/results/{case}/forces", "A case's force history for charts: each force group's drag and vertical force "
        "over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each "
-       "kept by its lowest and highest, so a swing or a spike still shows (API 1.24)", ok=FORCE_HISTORY)
+       "kept by its lowest and highest, so a swing or a spike still shows (API 1.24), and with its axles the front "
+       "axle's share of each one's vertical force (API 1.28)", ok=FORCE_HISTORY)
 def results_forces(p, q, b):
     import results                         # only reads the case's force files
     return _answer(results.forces_of(_name(p["case"])))
@@ -617,7 +665,34 @@ COMPARE_SIDE = {
                                                                        "for a template that has some (API 1.27)")},
                  "description": "the template, mesh size and settings it was made from, back through the cases it "
                                 "is a copy or a transient run of; null for a case you made"},
+        "axles": {"type": ["object", "null"], "required": ["front", "wheelbase", "ground", "rear"],
+                  "description": "the axles its balance is about, as its results give them; null without (API 1.28)",
+                  "properties": {**AXLES["properties"],
+                                 "rear": {"type": "number", "description": "the rear axle's coordinate along the "
+                                                                           "flow axis"}}},
+        "balanceGroup": {"type": ["string", "null"],
+                         "description": "the force group whose balance is its whole car's, as its results say "
+                                        "(API 1.28)"},
         "warnings": {"type": "array", "items": {"type": "string"}, "description": "its own results' warnings"}}}
+_SHARE = {"type": "number", "description": "the share on the front axle over the window: a fraction of the vertical "
+                                           "force (0.4 is 40 %)"}
+SHARE_COMPARED = dict(COMPARED, description="the share on the front axle of both, as fractions of the vertical force: "
+                                            "its diff (0.01 is a point) and noise are fractions too; null where one "
+                                            "of them has none", properties=dict(
+    COMPARED["properties"], a=_SHARE, b=_SHARE,
+    diff={"type": "number", "description": "b's share less a's"},
+    pct={"type": "null", "description": "none for a share: its diff is in points already"},
+    noise={"type": ["number", "null"], "description": "what diff is judged against: both sides' noise added in "
+                                                      "quadrature, in fractions; null with under 25 values"},
+    swing={"type": "number", "description": "the larger of the two standard deviations, in fractions"},
+    small={"type": "boolean", "description": "always false: a share isn't a force"}))
+BALANCE_COMPARED = {
+    "type": ["object", "null"], "required": ["front", "rear", "share"],
+    "description": "the balance of both (API 1.28): null unless both have one (each case's axles set, and moments in "
+                   "its forces), or for vertical forces that point opposite ways",
+    "properties": {"front": dict(COMPARED, description="the front axle's share of the vertical force, in N"),
+                   "rear": dict(COMPARED, description="the rear axle's share of the vertical force, in N"),
+                   "share": SHARE_COMPARED}}
 COMPARE = {
     "type": "object", "required": ["a", "b", "kind", "window", "vertical", "cells", "groups", "warnings"],
     "properties": {
@@ -647,7 +722,7 @@ COMPARE = {
                                            "description": "a's total group: the one its results take for the "
                                                           "whole model"},
                                  "patches": {"type": ["array", "null"], "items": {"type": "string"}},
-                                 "drag": COMPARED, "vertical": COMPARED}}},
+                                 "drag": COMPARED, "vertical": COMPARED, "balance": BALANCE_COMPARED}}},
         "warnings": {"type": "array", "items": {"type": "string"}}}}
 
 
@@ -655,7 +730,9 @@ COMPARE = {
        "later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's "
        "difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); "
        "a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves "
-       "less between the meshes than it swings; and plain warnings (API 1.25)",
+       "less between the meshes than it swings; and plain warnings (API 1.25). With both cases' axles, each "
+       "group's balance too: its front and rear axles' shares of the vertical force and the share on the front axle "
+       "(an A/B test's runs take its source case's axles) (API 1.28)",
        query={"a": {"schema": NAME, "description": "a case in the cases folder with a force history (GET /results)"},
               "b": {"schema": NAME, "description": "the case to compare with a: each difference is b's less a's"},
               "abtest": {"schema": NAME, "description": "instead of a and b: an A/B test (GET /abtests), its original "

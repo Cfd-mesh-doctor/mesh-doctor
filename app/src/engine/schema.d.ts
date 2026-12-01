@@ -120,6 +120,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cases/{case}/axles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a case's axles: where its front axle is along the flow axis (where its tyres touch the ground), its wheelbase and where its ground is, in metres in its own axes, so its results give its aero balance (the front and rear axles' shares of its vertical force, the share on the front axle and its centre of pressure, from the moments its forces function objects write) and a whole model's yaw and roll moments. They are kept in the workspace, never in the case, and replace any set before. Needs the token or pairing key (API 1.28) */
+        post: operations["set_axles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cases/{case}/axles/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear a case's axles: its results then give no balance. Needs the token or pairing key (API 1.28) */
+        post: operations["clear_axles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/check": {
         parameters: {
             query?: never;
@@ -144,7 +178,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25) */
+        /** Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25). With both cases' axles, each group's balance too: its front and rear axles' shares of the vertical force and the share on the front axle (an A/B test's runs take its source case's axles) (API 1.28) */
         get: operations["compare_runs"];
         put?: never;
         post?: never;
@@ -621,7 +655,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A solved case's results: each force group's drag and vertical force over an averaging window (the judge's by default), how sure they are, its coefficients, how far its residuals fell, and plain warnings; `case` is a case in the cases folder with a force history: a run (GET /runs), or a case you solved yourself (GET /cases) (API 1.23) */
+        /** A solved case's results: each force group's drag and vertical force over an averaging window (the judge's by default), how sure they are, its coefficients, how far its residuals fell, and plain warnings; `case` is a case in the cases folder with a force history: a run (GET /runs), or a case you solved yourself (GET /cases) (API 1.23). With its axles (POST /cases/{case}/axles), each group whose forces function object writes moments has its balance: its front and rear axles' shares of its vertical force, the share on the front axle and its centre of pressure; a whole model, each group's side force and yaw and roll moments (API 1.28) */
         get: operations["results_of"];
         put?: never;
         post?: never;
@@ -638,7 +672,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A case's force history for charts: each force group's drag and vertical force over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each kept by its lowest and highest, so a swing or a spike still shows (API 1.24) */
+        /** A case's force history for charts: each force group's drag and vertical force over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each kept by its lowest and highest, so a swing or a spike still shows (API 1.24), and with its axles the front axle's share of each one's vertical force (API 1.28) */
         get: operations["results_forces"];
         put?: never;
         post?: never;
@@ -1203,6 +1237,19 @@ export interface components {
                  */
                 vertical: "downforce" | "lift";
             };
+            /** @description the axles its balance is about (set per case, kept in the workspace), in m in its own axes; null while it has none (results 1.2) */
+            axles?: {
+                /** @description the front axle's coordinate along the flow axis, where its tyres touch the ground */
+                front: number;
+                /** @description the ground's coordinate along the up axis */
+                ground: number;
+                /** @description the rear axle's coordinate along the flow axis: a wheelbase downstream of the front */
+                rear: number;
+                /** @description the distance between the axles */
+                wheelbase: number;
+            } | null;
+            /** @description the group whose balance is the whole car's: the total group, or one over the same patches when the total's function object writes no moments; null without one (results 1.2) */
+            balanceGroup?: string | null;
             /** @description the case's name */
             case: string;
             /** @description its mesh's cells, from the owner header (summed over its processors when it is split); null where it doesn't say */
@@ -1211,6 +1258,8 @@ export interface components {
             end: number;
             /** @description each force group with forces in the window: the total group first, then by drag */
             groups: components["schemas"]["Results_group"][];
+            /** @description a force group's history has moments, as a forces function object writes them (a forceCoeffs one doesn't): what a balance needs (results 1.2) */
+            moments?: boolean;
             /** @description the dynamic pressure 1/2 rho Uinf^2 in Pa, which CdA and ClA divide by; null without rho or Uinf */
             q: number | null;
             /** @description by field: how far each residual fell up to the window's end */
@@ -1256,6 +1305,17 @@ export interface components {
                 to: number | null;
             };
         };
+        /** @description how its vertical force splits between the axles over the window, from its moments about the front tyres' contact line on the ground, so its drag's pitching moment counts; null without the case's axles or moments in its forces (results 1.2) */
+        Results_balance: {
+            /** @description its centre of pressure: how far behind the front axle its vertical force acts, in m; null as share is */
+            cop: components["schemas"]["Results_force"];
+            /** @description the front axle's share of its vertical force, in N, in its direction (axes.vertical) */
+            front: components["schemas"]["Results_force"];
+            /** @description the rear axle's share, in N */
+            rear: components["schemas"]["Results_force"];
+            /** @description the share on the front axle, a fraction of its vertical force (0.4 is 40 %); null where its vertical force is under 5 % of its drag or changes direction in the window */
+            share: components["schemas"]["Results_force"];
+        } | null;
         /** @description a force over the window, in N; null with fewer than 2 values */
         Results_force: {
             /** @description the change between the means of the window's two halves, over the mean (0.01 = 1 %); null for a mean of 0 */
@@ -1271,6 +1331,7 @@ export interface components {
         Results_group: {
             /** @description the reference area of the forceCoeffs function object that covers its patches; null where none does */
             Aref: number | null;
+            balance?: components["schemas"]["Results_balance"];
             /** @description drag over that forceCoeffs's own 1/2 rhoInf magUInf^2 Aref */
             Cd: number | null;
             /** @description drag over q, in m2 */
@@ -1286,9 +1347,15 @@ export interface components {
             name: string;
             /** @description its function object's patches; null where it isn't found in system/ */
             patches: string[] | null;
+            /** @description a whole model's roll moment about the line along the car on the ground below the middle of the wheelbase, positive leaning it to its right, in N m; null as yaw is (results 1.2) */
+            roll?: components["schemas"]["Results_force"];
+            /** @description a whole model's side force, positive to the car's left, in N; null for a model with a single symmetry plane, which may be half a car (results 1.2) */
+            side?: components["schemas"]["Results_force"];
             /** @description the total group: the one with the most drag */
             total: boolean;
             vertical: components["schemas"]["Results_force"];
+            /** @description a whole model's yaw moment about the vertical line through the middle of the wheelbase, positive turning its nose to the left, in N m; null without its axles, moments or a whole model (results 1.2) */
+            yaw?: components["schemas"]["Results_force"];
         };
         /**
          * Mesh Doctor transient plan
@@ -1576,6 +1643,8 @@ export interface operations {
                         groups: {
                             /** @description its drag then, in N */
                             drag: number[];
+                            /** @description the front axle's share of its vertical force then, in N and in its direction, with the case's axles and its moments; else null (API 1.28) */
+                            front?: (number | null)[] | null;
                             /** @description its values before thinning */
                             n: number;
                             name: string;
@@ -1778,6 +1847,17 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description each case's axles, where they are set (POST /cases/{case}/axles): its results then give its aero balance (API 1.28) */
+                        axles?: {
+                            [key: string]: {
+                                /** @description the front axle's coordinate along the flow axis, where its tyres touch the ground */
+                                front: number;
+                                /** @description the ground's coordinate along the up axis */
+                                ground: number;
+                                /** @description the distance between the axles: the rear axle is this far downstream */
+                                wheelbase: number;
+                            };
+                        };
                         /** @description each case's cell count, from its mesh's owner header (summed over processors for a decomposed case); null when the header doesn't say (API 1.2) */
                         cells: {
                             [key: string]: number | null;
@@ -1802,6 +1882,96 @@ export interface operations {
                         results?: {
                             [key: string]: string | null;
                         };
+                    };
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    set_axles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description the front axle's coordinate along the flow axis, where its tyres touch the ground */
+                    front: number;
+                    /**
+                     * @description the ground's coordinate along the up axis (default 0)
+                     * @default 0
+                     */
+                    ground?: number;
+                    /** @description the distance between the axles: the rear axle is this far downstream */
+                    wheelbase: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters */
+                        case: string;
+                        /** @description the front axle's coordinate along the flow axis, where its tyres touch the ground */
+                        front: number;
+                        /** @description the ground's coordinate along the up axis */
+                        ground: number;
+                        /** @description the distance between the axles: the rear axle is this far downstream */
+                        wheelbase: number;
+                    };
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clear_axles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters */
+                        case: string;
+                        /** @description whether it had axles set */
+                        deleted: boolean;
                     };
                 };
             };
@@ -1909,6 +2079,19 @@ export interface operations {
                 content: {
                     "application/json": {
                         a: {
+                            /** @description the axles its balance is about, as its results give them; null without (API 1.28) */
+                            axles?: {
+                                /** @description the front axle's coordinate along the flow axis, where its tyres touch the ground */
+                                front: number;
+                                /** @description the ground's coordinate along the up axis */
+                                ground: number;
+                                /** @description the rear axle's coordinate along the flow axis */
+                                rear: number;
+                                /** @description the distance between the axles: the rear axle is this far downstream */
+                                wheelbase: number;
+                            } | null;
+                            /** @description the force group whose balance is its whole car's, as its results say (API 1.28) */
+                            balanceGroup?: string | null;
                             case: string;
                             cells: number | null;
                             end: number;
@@ -1939,6 +2122,19 @@ export interface operations {
                             };
                         };
                         b: {
+                            /** @description the axles its balance is about, as its results give them; null without (API 1.28) */
+                            axles?: {
+                                /** @description the front axle's coordinate along the flow axis, where its tyres touch the ground */
+                                front: number;
+                                /** @description the ground's coordinate along the up axis */
+                                ground: number;
+                                /** @description the rear axle's coordinate along the flow axis */
+                                rear: number;
+                                /** @description the distance between the axles: the rear axle is this far downstream */
+                                wheelbase: number;
+                            } | null;
+                            /** @description the force group whose balance is its whole car's, as its results say (API 1.28) */
+                            balanceGroup?: string | null;
                             case: string;
                             cells: number | null;
                             end: number;
@@ -1972,6 +2168,72 @@ export interface operations {
                         cells: number | null;
                         /** @description each force group in both, by name, a's total group first (with b's total when their names differ) */
                         groups: {
+                            /** @description the balance of both (API 1.28): null unless both have one (each case's axles set, and moments in its forces), or for vertical forces that point opposite ways */
+                            balance?: {
+                                /** @description the front axle's share of the vertical force, in N */
+                                front: {
+                                    /** @description its mean over the window, in N */
+                                    a: number;
+                                    /** @description its mean over the window, in N */
+                                    b: number;
+                                    /** @description b's mean less a's, in N */
+                                    diff: number;
+                                    /** @description a mesh study only: it moves no more between the two meshes than it swings */
+                                    meshOk: boolean | null;
+                                    /** @description what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values */
+                                    noise: number | null;
+                                    /** @description diff in % of a's mean; null when a's is 0 */
+                                    pct: number | null;
+                                    /** @description diff is larger than its noise; false: inside the noise; null: too few values to say */
+                                    real: boolean | null;
+                                    /** @description under 1 % of the total drag: too small to judge by its % */
+                                    small: boolean;
+                                    /** @description the larger of the two standard deviations, in N */
+                                    swing: number;
+                                } | null;
+                                /** @description the rear axle's share of the vertical force, in N */
+                                rear: {
+                                    /** @description its mean over the window, in N */
+                                    a: number;
+                                    /** @description its mean over the window, in N */
+                                    b: number;
+                                    /** @description b's mean less a's, in N */
+                                    diff: number;
+                                    /** @description a mesh study only: it moves no more between the two meshes than it swings */
+                                    meshOk: boolean | null;
+                                    /** @description what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values */
+                                    noise: number | null;
+                                    /** @description diff in % of a's mean; null when a's is 0 */
+                                    pct: number | null;
+                                    /** @description diff is larger than its noise; false: inside the noise; null: too few values to say */
+                                    real: boolean | null;
+                                    /** @description under 1 % of the total drag: too small to judge by its % */
+                                    small: boolean;
+                                    /** @description the larger of the two standard deviations, in N */
+                                    swing: number;
+                                } | null;
+                                /** @description the share on the front axle of both, as fractions of the vertical force: its diff (0.01 is a point) and noise are fractions too; null where one of them has none */
+                                share: {
+                                    /** @description the share on the front axle over the window: a fraction of the vertical force (0.4 is 40 %) */
+                                    a: number;
+                                    /** @description the share on the front axle over the window: a fraction of the vertical force (0.4 is 40 %) */
+                                    b: number;
+                                    /** @description b's share less a's */
+                                    diff: number;
+                                    /** @description a mesh study only: it moves no more between the two meshes than it swings */
+                                    meshOk: boolean | null;
+                                    /** @description what diff is judged against: both sides' noise added in quadrature, in fractions; null with under 25 values */
+                                    noise: number | null;
+                                    /** @description none for a share: its diff is in points already */
+                                    pct: null;
+                                    /** @description diff is larger than its noise; false: inside the noise; null: too few values to say */
+                                    real: boolean | null;
+                                    /** @description always false: a share isn't a force */
+                                    small: boolean;
+                                    /** @description the larger of the two standard deviations, in fractions */
+                                    swing: number;
+                                } | null;
+                            } | null;
                             /** @description one force of both: null where one of them has none, or for vertical forces that point opposite ways */
                             drag: {
                                 /** @description its mean over the window, in N */
@@ -3497,6 +3759,8 @@ export interface operations {
                         groups: {
                             /** @description its drag then, in N */
                             drag: number[];
+                            /** @description the front axle's share of its vertical force then, in N and in its direction, with the case's axles and its moments; else null (API 1.28) */
+                            front?: (number | null)[] | null;
                             /** @description its values before thinning */
                             n: number;
                             name: string;

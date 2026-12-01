@@ -20,15 +20,24 @@ the drag.  Cd and Cl are given only for a group whose patches a forceCoeffs func
 with its own magUInf and rhoInf, as OpenFOAM's forceCoeffs takes them; like ClA, Cl is in the vertical force's own
 direction (positive downforce, for a car with downforce).  Each residual's first level (the largest of its first
 values), its final level (the median of its last values up to the window's end) and how many orders it fell; and the
-judge's verdict on the run.  Plain warnings: a drift over DRIFT_WARN says to run longer before comparing; a single
-symmetry plane in the mesh's boundary says the forces may be for half a model.  GET /api/v1/results/{case} answers the
-same, and GET /api/v1/results (listing) gives every case's in the cases folder that has a force history, newest first.
+judge's verdict on the run.  With the case's axles (balance.py: set per case, kept in the workspace), each group
+whose forces function object writes its moments has its balance too: the front and rear axles' shares of its
+vertical force (N), the share on the front axle and its centre of pressure (m behind the front axle), each over the
+window as its forces are; balanceGroup names the group whose balance is the whole car's (the total group, or one
+over the same patches when the total's function object writes no moments).  A whole model (no single symmetry
+plane) has each group's side force too (N), and with its axles its yaw and roll moments (N m).  Plain warnings: a
+drift over DRIFT_WARN says to run longer before comparing; a single symmetry plane in the mesh's boundary says the
+forces may be for half a model; axles that can't be used, as its forces have no moments, and a vertical force too
+small for a share on the front axle.  GET /api/v1/results/{case} answers the same, and GET /api/v1/results (listing)
+gives every case's in the cases folder that has a force history, newest first.
 GET /api/v1/results/{case}/forces (history) gives each group's drag and vertical force over the whole run, thinned to
-about POINTS runs of values, each kept by its lowest and highest, for charts.
+about POINTS runs of values, each kept by its lowest and highest, for charts, and with its axles the front axle's
+share of the vertical force.
 """
 import argparse, json, math, os, re, statistics, sys, time
 
 import abtest
+import balance
 import caseinfo
 import pictures
 import prog
@@ -45,6 +54,7 @@ LAST = 20            # its final level: the median of its last LAST values up to
 SYMMETRY = ("symmetryPlane", "symmetry")
 WORDS = {"drag": "drag", "downforce": "downforce", "lift": "lift"}
 NAMED = re.compile(r"(?<![\w.:#$-])([A-Za-z_][\w.:-]*)\s*\{")    # a dictionary's name and its opening brace
+ASK = object()      # of_case and history: the axles of the case of that name in the cases folder (balance.get)
 
 
 def _own(body):
@@ -202,13 +212,25 @@ def updated(case):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(max(stamps))) if stamps else None
 
 
-def of_case(case, t_from=None, t_to=None, name=None):
+def axles_of(case, name):
+    """The axles of case folder `case` (balance.get): those of the case of that name in the cases folder, when that
+    is this folder; else None."""
+    import md_api
+    if not md_api.SAFE.match(name or ""):
+        return None
+    found = tplan._case(name)
+    return balance.get(name) if found and os.path.realpath(found) == os.path.realpath(case) else None
+
+
+def of_case(case, t_from=None, t_to=None, name=None, axles=ASK):
     """The results document of case folder `case` (results schema), or raises ValueError(code, message), the message
-    naming no folders."""
+    naming no folders.  Its balance takes `axles` ({"front", "wheelbase", "ground"}, or None for none), by default
+    the case's own (axles_of)."""
     name = name or os.path.basename(os.path.normpath(case))
     if t_from is not None and t_to is not None and t_from >= t_to:
         raise ValueError("bad-request", f"the window's from ({t_from:g}) must come before its to ({t_to:g})")
-    frc = caseinfo.parse_forces(case)
+    axles = axles_of(case, name) if axles is ASK else axles
+    frc = caseinfo.parse_forces(case, moments=True)
     if not frc:
         raise ValueError("not-ready", f"{name} has no force history yet: its forces or forceCoeffs function objects "
                                       "write one, in postProcessing, as it solves")
@@ -230,6 +252,8 @@ def of_case(case, t_from=None, t_to=None, name=None):
     q = 0.5 * rho * uinf * uinf if rho and uinf else None
     objects = function_objects(case)
     vert = d["vertical"]
+    sym = symmetry_planes(case)
+    whole = len(sym) != 1                   # a single symmetry plane may be half a model: no side force, yaw or roll
     groups, drift = [], []
     ref = None
     for g in d["groups"]:
@@ -249,7 +273,8 @@ def of_case(case, t_from=None, t_to=None, name=None):
             "CdA": dm / q if q else None, "ClA": vm / q if q and vm is not None else None,
             "LD": vm / dm if vm is not None and dm else None,
             "Aref": area, "Cd": dm / (qc * area) if area else None,
-            "Cl": vm / (qc * area) if area and vm is not None else None})
+            "Cl": vm / (qc * area) if area and vm is not None else None,
+            **group_balance(frc_to[g], d, axles, whole, t0, t1, dm)})
     if not groups:
         raise ValueError("not-ready", f"{name} has no forces to average between {t0:g} and {t1:g}: pick a wider "
                                       "window, or let it solve longer")
@@ -263,7 +288,17 @@ def of_case(case, t_from=None, t_to=None, name=None):
     if drift:
         warnings.append("Still drifting over the window (over 1 % between its two halves): " + ", ".join(drift)
                         + ". Run longer before comparing these with another run.")
-    sym = symmetry_planes(case)
+    moments = any("Mx" in F for F in frc_to.values())
+    whose = balance_group(groups, objects)
+    if axles and not moments:
+        warnings.append("No balance: its force history has no moments (a forces function object writes them with "
+                        "its forces, about its CofR; a forceCoeffs one doesn't), so its axles can't be used.")
+    elif axles and whose is None:
+        warnings.append(f"No balance for the whole: its total group ({groups[0]['name']}) has no moments, and no "
+                        "group over the same patches has; each group with moments has its own.")
+    elif axles and next(r for r in groups if r["name"] == whose)["balance"]["share"] is None:
+        warnings.append(f"No share on the front axle or centre of pressure: its {WORDS[vert]} is under "
+                        f"{balance.SHARE_MIN * 100:g} % of its drag, or changes direction in the window.")
     if len(sym) == 1:
         warnings.append(f"Its mesh has a symmetry plane ({sym[0]}): if it is half a model, its forces, CdA and ClA "
                         "are for the half, so double them for the whole; Cd and Cl are as its forceCoeffs takes them.")
@@ -276,11 +311,48 @@ def of_case(case, t_from=None, t_to=None, name=None):
            "axes": {"flow": ("-" if d["flowSign"] < 0 else "+") + "xyz"[d["flowAxis"]], "up": "xyz"[d["upAxis"]],
                     "vertical": vert, "source": d["source"]},
            "Uinf": uinf, "rho": rho, "q": q, "cells": ramguard.mesh_cells(case), "updated": updated(case),
+           "axles": {**axles, "rear": balance.rear(d, axles)} if axles else None, "moments": moments,
+           "balanceGroup": whose,
            "start": times[0], "end": times[-1],
            "window": {"from": t0, "to": t1, "how": how, "n": groups[0]["drag"]["n"]},
            "groups": groups, "residuals": residual_levels(abtest.upto(res, t1) if res.get("Time") else res),
            "verdict": judged.get("verdict"), "symmetry": sym, "warnings": warnings}
     return schema.stamp(doc, "results")
+
+
+def balance_group(groups, objects):
+    """The group whose balance is the case's: the total group (groups[0]) when it has one, else a group with one over
+    the same patches (a forces function object beside a forceCoeffs one); None without."""
+    total = groups[0]
+    if total["balance"]:
+        return total["name"]
+    same = sorted((objects.get(total["name"]) or {}).get("patches") or [])
+    for r in groups[1:]:
+        if r["balance"] and same and sorted((objects.get(r["name"]) or {}).get("patches") or []) == same:
+            return r["name"]
+    return None
+
+
+def group_balance(F, d, axles, whole, t0, t1, drag_mean):
+    """One force group's {"balance", "side", "yaw", "roll"} over the window (t0, t1] (results schema), from its table
+    F (caseinfo.parse_forces(moments=True)'s): its balance with axles and moments, else None; a whole model's side
+    force, and its yaw and roll moments with axles and moments, else None."""
+    cols = balance.columns(F, d, axles)
+    keys = ("Fx", "Fy", "Fz")
+    inw = [i for i, t in enumerate(F["Time"]) if t0 < t <= t1]
+    out = {"balance": None, "side": quantity([cols["side"][i] for i in inw]) if whole else None, "yaw": None,
+           "roll": None}
+    if cols["rear"] is None:
+        return out
+    rows = [(d["upSign"] * F[keys[d["upAxis"]]][i], cols["rear"][i]) for i in inw]
+    rows = [(v, r) for v, r in rows if math.isfinite(v) and math.isfinite(r)]     # a diverged run's left out
+    vertical, back = [v for v, _ in rows], [r for _, r in rows]
+    share, cop = balance.shares(vertical, back, drag_mean, axles["wheelbase"])
+    out["balance"] = {"front": quantity([v - r for v, r in zip(vertical, back)]), "rear": quantity(back),
+                      "share": quantity(share) if share else None, "cop": quantity(cop) if cop else None}
+    if whole:
+        out["yaw"], out["roll"] = (quantity([cols[k][i] for i in inw]) for k in ("yaw", "roll"))
+    return out
 
 
 def thin(n, columns, runs=POINTS):
@@ -298,13 +370,15 @@ def thin(n, columns, runs=POINTS):
     return sorted(keep)
 
 
-def history(case, name=None):
+def history(case, name=None, axles=ASK):
     """Each force group's drag and vertical force over the case's whole force history, in N and in the directions its
     results use (axes.vertical: positive downforce for a car with downforce), thinned for a chart (thin(): `n` says how
-    many values there were); the total group first, then by drag.  Raises ValueError(code, message) as of_case does,
-    the message naming no folders."""
+    many values there were); the total group first, then by drag.  With axles (as of_case takes them) and its
+    moments, each group's front axle's share of its vertical force too (`front`, in N; else null).  Raises
+    ValueError(code, message) as of_case does, the message naming no folders."""
     name = name or os.path.basename(os.path.normpath(case))
-    frc = {g: F for g, F in caseinfo.parse_forces(case).items() if F.get("Time")}
+    axles = axles_of(case, name) if axles is ASK else axles
+    frc = {g: F for g, F in caseinfo.parse_forces(case, moments=True).items() if F.get("Time")}
     if not frc:
         raise ValueError("not-ready", f"{name} has no force history yet: its forces or forceCoeffs function objects "
                                       "write one, in postProcessing, as it solves")
@@ -312,16 +386,22 @@ def history(case, name=None):
     groups = []
     for g in d["groups"]:
         vert = dict(caseinfo.series(frc, d, g, "vertical"))
-        rows = [(t, v, vert.get(t)) for t, v in caseinfo.series(frc, d, g, "drag")
+        back = balance.columns(frc[g], d, axles)["rear"]
+        back = dict(zip(frc[g]["Time"], back)) if back is not None else {}
+        rows = [(t, v, vert.get(t), back.get(t)) for t, v in caseinfo.series(frc, d, g, "drag")
                 if math.isfinite(t) and math.isfinite(v)]
-        rows = [(t, v, w if w is not None and math.isfinite(w) else None) for t, v, w in rows]
+        rows = [(t, v, w if w is not None and math.isfinite(w) else None,
+                 w - r if w is not None and r is not None and math.isfinite(w - r) else None) for t, v, w, r in rows]
         if not rows:
             continue
         drag = [r[1] for r in rows]
         whole = all(r[2] is not None for r in rows)
-        keep = thin(len(rows), [drag] + ([[r[2] for r in rows]] if whole else []))
+        front = bool(back) and all(r[3] is not None for r in rows)
+        keep = thin(len(rows), [drag] + ([[r[2] for r in rows]] if whole else [])
+                    + ([[r[3] for r in rows]] if front else []))
         groups.append({"name": g, "total": g == d["total"], "n": len(rows), "t": [rows[i][0] for i in keep],
-                       "drag": [rows[i][1] for i in keep], "vertical": [rows[i][2] for i in keep]})
+                       "drag": [rows[i][1] for i in keep], "vertical": [rows[i][2] for i in keep],
+                       "front": [rows[i][3] for i in keep] if front else None})
     groups.sort(key=lambda r: (not r["total"], -abs(statistics.fmean(r["drag"]))))
     return {"case": name, "transient": caseinfo.transient(case), "vertical": d["vertical"], "groups": groups}
 
@@ -403,6 +483,27 @@ def text(doc):
                      f"{pct(vt):>7} {_n(vt.get('u'), 2):>8} {_n(r['CdA'], 3):>7} {_n(r['ClA'], 3):>7} "
                      f"{_n(r['LD'], 3):>6} {_n(r['Cd'], 3):>6} {_n(r['Cl'], 3):>6}")
     lines.append("(* the total group: the one with the most drag)")
+    ax = doc.get("axles")
+    if ax:
+        lines.append("")
+        lines.append(f"balance (front axle at {ax['front']:g} m, rear at {ax['rear']:g} m, wheelbase "
+                     f"{ax['wheelbase']:g} m, ground at {ax['ground']:g} m):")
+        for r in doc["groups"]:
+            b = r.get("balance")
+            if not b:
+                continue
+            share = f", {b['share']['mean'] * 100:.1f} % on the front axle" if b["share"] else ""
+            cop = f", centre of pressure {b['cop']['mean']:.3f} m behind it" if b["cop"] else ""
+            lines.append(f"  {r['name']}: front {_n(b['front']['mean'] if b['front'] else None, 4)} N, rear "
+                         f"{_n(b['rear']['mean'] if b['rear'] else None, 4)} N{share}{cop}")
+    if any(r.get("side") for r in doc["groups"]):
+        lines.append("")
+        lines.append("whole model (side force positive to the left, yaw turning its nose left, roll leaning it "
+                     "right):")
+        for r in doc["groups"]:
+            if r.get("side"):
+                more = "".join(f", {k} {_n(r[k]['mean'], 3)} N m" for k in ("yaw", "roll") if r.get(k))
+                lines.append(f"  {r['name']}: side force {_n(r['side']['mean'], 3)} N{more}")
     if doc["residuals"]:
         lines.append("")
         lines.append("residuals: " + ", ".join(

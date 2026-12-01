@@ -38,6 +38,7 @@ meshdoctor transient-plan <case> [--co 1,5,20]       a transient run's time step
 meshdoctor results <case> [--from T] [--to T]        its forces averaged, how sure each mean is, still drifting?
 meshdoctor compare <a> <b> [--mesh]                  b's forces against a's: is each difference real or noise?
 meshdoctor compare --abtest <name>                   an A/B test's two runs, compared the same way
+meshdoctor axles  <case> --front X --wheelbase W     where its axles are, for its results' aero balance
 meshdoctor pictures <case> [--time T] [--mean]       ParaView pictures of its flow: cuts, vortices, pressure spots
 meshdoctor serve  [--port 8765] [--case <live>]      local dashboard at http://localhost:8765
 meshdoctor experimental ratchet <src> <name>         push max non-ortho below the 65 deg target, pass by pass
@@ -128,6 +129,14 @@ their spread, not just "it improved".
   It warns when a force still drifts by more than 1 % (run longer before comparing it) and when the mesh has a single
   symmetry plane (the forces may be for half a model). Report the means with their uncertainty and drift, never a
   last value; `--json` gives the whole document.
+- **Where is the load? The balance.** With a case's axles set once (`meshdoctor axles <case> --front X
+  --wheelbase W [--ground Z]`: where its front tyres touch the ground along the flow axis, its wheelbase and
+  its ground, in its own axes; kept in the workspace, never in the case), `results` gives each force group
+  whose `forces` function object writes moments its balance: the front and rear axles' shares of its vertical
+  force, from its moments about the front contact line on the ground (so the drag's pitching moment counts),
+  the share on the front axle and its centre of pressure; a whole model also gets its side force and its yaw
+  and roll moments. `compare` says whether the share on the front axle moved by more than its noise. A
+  `forceCoeffs` function object writes no moments: a balance needs a `forces` one.
 - **Is a difference real? `compare`.** `meshdoctor compare <a> <b>` averages both over the same window (up to the
   shorter run's end, from the later of their judges' starts) and gives, for each force group in both, b's difference
   from a in N and in %, and whether it is real: larger than its noise (each side's uncertainty of the mean or its

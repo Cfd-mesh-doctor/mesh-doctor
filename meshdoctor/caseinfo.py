@@ -6,6 +6,8 @@ Nothing here knows any particular model.  Everything comes from the case
 (postProcessing/, 0*/U, system/) or from config.py:
 
   force groups   every postProcessing/<name>/<time>/forces.dat (or force.dat)
+  moments        on each forces.dat line after its forces, or in moment.dat or moments.dat
+                 beside a force.dat; about the CofR its header gives, moved to the origin
   total group    the group with the largest mean |drag| (it contains the others)
   flow           the freestream vector in 0*/U (inlet patch first; binary fields and
                  `$variables` are handled), else the config `flow_axis` (+x)
@@ -22,7 +24,10 @@ import os, re
 import config
 
 NUM = r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?"
-VEC = re.compile(r"^(\S+)\s+\(\(([^)]*)\)\s+\(([^)]*)\)\)")      # t ((px py pz) (vx vy vz))
+LINE = re.compile(r"^(\S+)\s+(\(.*)$")      # t ((px py pz) (vx vy vz)) [((mpx mpy mpz) (mvx mvy mvz))]
+INNER = re.compile(r"\(([^()]*)\)")         # each (x y z) in it
+COFR = re.compile(r"^#\s*CofR\s*:\s*\(([^)]*)\)")
+MOMENT_FILES = ("moment.dat", "moments.dat")  # beside a force.dat whose lines are columns (total_x ...)
 AXES = "xyz"
 
 
@@ -92,50 +97,126 @@ def _coeff_rows(lines, rho):
     return rows
 
 
-def _rows(path, rho=1.0):
-    """[(t, Fx, Fy, Fz)] from one forces file; handles both OpenFOAM forces
-    layouts and forceCoeffs.dat (converted with rho = rhoInf)."""
-    rows, idx = [], None
-    try:
-        lines = read_text(path).splitlines()
-    except OSError:
-        return rows
-    if os.path.basename(path) == "forceCoeffs.dat":
-        return _coeff_rows(lines, rho)
+def _cofr(lines):
+    """The CofR a forces file's header gives, (x, y, z), or None."""
+    for line in lines:
+        if not line.startswith("#"):
+            break
+        m = COFR.match(line)
+        if m:
+            try:
+                v = tuple(float(x) for x in m.group(1).split())
+            except ValueError:
+                return None
+            return v if len(v) == 3 else None
+    return None
+
+
+def _columns(lines):
+    """{t: (x, y, z)} of the total_x, total_y and total_z columns of a force.dat or moment.dat, and its header's
+    CofR."""
+    idx, out = None, {}
     for line in lines:
         if line.startswith("#"):
             h = line[1:].split()
             if "total_x" in h:
                 idx = h.index("total_x")
             continue
-        m = VEC.match(line)
+        if idx is None:
+            continue
+        t = line.split()
         try:
-            if m:
-                p = [float(x) for x in m.group(2).split()]
-                v = [float(x) for x in m.group(3).split()]
-                rows.append((float(m.group(1)), p[0] + v[0], p[1] + v[1], p[2] + v[2]))
-            elif idx is not None:
-                t = line.split()
-                rows.append((float(t[0]), float(t[idx]), float(t[idx + 1]), float(t[idx + 2])))
+            out[float(t[0])] = (float(t[idx]), float(t[idx + 1]), float(t[idx + 2]))
         except (ValueError, IndexError):
             pass
+    return out, _cofr(lines)
+
+
+def _about_origin(m, c, f):
+    """A moment m about point c moved to the origin: m + c x f."""
+    return (m[0] + c[1] * f[2] - c[2] * f[1], m[1] + c[2] * f[0] - c[0] * f[2], m[2] + c[0] * f[1] - c[1] * f[0])
+
+
+def _rows(path, rho=1.0, moments=False):
+    """[(t, Fx, Fy, Fz)] from one forces file; handles both OpenFOAM forces
+    layouts and forceCoeffs.dat (converted with rho = rhoInf).  Each line's
+    vectors are added up: pressure, viscous and porous.  With `moments`,
+    [(t, Fx, Fy, Fz, Mx, My, Mz)]: the moment about the origin, from the one the
+    file gives about the CofR in its header (on each line after the forces, or
+    in a moment.dat or moments.dat beside a force.dat); Mx, My and Mz are None
+    where it gives none, or no CofR (a forceCoeffs.dat)."""
+    rows = []
+    try:
+        lines = read_text(path).splitlines()
+    except OSError:
+        return rows
+    if os.path.basename(path) == "forceCoeffs.dat":
+        return [r + (None, None, None) for r in _coeff_rows(lines, rho)] if moments else _coeff_rows(lines, rho)
+    cofr = _cofr(lines) if moments else None
+    columns = {}
+    for line in lines:
+        if line.startswith("#"):
+            if "total_x" in line[1:].split():
+                columns = None              # a force.dat of columns: read whole below
+            continue
+        if columns is None:
+            break
+        m = LINE.match(line)
+        if not m:
+            continue
+        try:
+            vs = [[float(x) for x in v.split()] for v in INNER.findall(m.group(2))]
+            if not vs or any(len(v) != 3 for v in vs):
+                continue
+            half = len(vs) // 2 if len(vs) in (4, 6) else len(vs)       # forces, then moments: 2 or 3 vectors each
+            f = tuple(sum(v[i] for v in vs[:half]) for i in range(3))
+            row = (float(m.group(1)), *f)
+            if moments:
+                mo = tuple(sum(v[i] for v in vs[half:]) for i in range(3)) if half < len(vs) and cofr else None
+                row += _about_origin(mo, cofr, f) if mo else (None, None, None)
+            rows.append(row)
+        except ValueError:
+            pass
+    if columns is None:                     # force.dat in columns (total_x ...), its moments beside it
+        forces, cofr = _columns(lines)
+        mom, mc = {}, None
+        if moments:
+            for name in MOMENT_FILES:
+                try:
+                    mom, mc = _columns(read_text(os.path.join(os.path.dirname(path), name)).splitlines())
+                except OSError:
+                    continue
+                break
+        c = mc or cofr
+        rows = []
+        for t in sorted(forces):
+            f = forces[t]
+            if not moments:
+                rows.append((t, *f))
+            else:
+                mo = mom.get(t)
+                rows.append((t, *f, *(_about_origin(mo, c, f) if mo and c else (None, None, None))))
     return rows
 
 
-def parse_forces(case, pp_dir="postProcessing"):
-    """{group: {"Time": [...], "Fx": [...], "Fy": [...], "Fz": [...]}}; a restart's later file wins."""
+def parse_forces(case, pp_dir="postProcessing", moments=False):
+    """{group: {"Time": [...], "Fx": [...], "Fy": [...], "Fz": [...]}}; a restart's later file wins.  With
+    `moments`, a group whose every row has a moment has its "Mx", "My" and "Mz" about the origin too (_rows)."""
     out = {}
     ff = force_files(case, pp_dir)
     rho = (rho_inf(case) or 1.0) if any(f.endswith("forceCoeffs.dat") for fs in ff.values() for f in fs) else 1.0
     for g, files in ff.items():
         byt = {}
         for f in files:
-            for t, fx, fy, fz in _rows(f, rho):
-                byt[t] = (fx, fy, fz)
+            for row in _rows(f, rho, moments):
+                byt[row[0]] = row[1:]
         if byt:
             ts = sorted(byt)
             out[g] = {"Time": ts, "Fx": [byt[t][0] for t in ts], "Fy": [byt[t][1] for t in ts],
                       "Fz": [byt[t][2] for t in ts]}
+            if moments and all(byt[t][3] is not None for t in ts):
+                out[g].update({"Mx": [byt[t][3] for t in ts], "My": [byt[t][4] for t in ts],
+                               "Mz": [byt[t][5] for t in ts]})
     return out
 
 

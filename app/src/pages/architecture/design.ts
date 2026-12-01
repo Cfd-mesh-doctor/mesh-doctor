@@ -66,12 +66,17 @@ export const DESIGN: DocSection[] = [
             [
               "`results.py`",
               "core + CLI",
-              "a solved case's results: `of_case()` returns a `results` document: each force group's drag and vertical force over an averaging window (the judge's by default: a steady run's last two judge windows, a transient run's from when its forces settled), with the mean, sd, drift between the window's two halves and the uncertainty of the mean (batch means), in N; CdA and ClA over q = ½ρU² from the case's rhoInf and freestream, L/D, and Cd and Cl only for a group that a forceCoeffs function object covers with its own Aref; each residual's first and final level and the orders it fell, the judge's verdict, and plain warnings (a drift over 1 %, a single symmetry plane: maybe half a model). `listing()` gives the results of every case with a force history, newest first, and `history()` each group's forces over the whole run, thinned for charts. `meshdoctor results` prints a case's; it only reads the case (API 1.23)"
+              "a solved case's results: `of_case()` returns a `results` document: each force group's drag and vertical force over an averaging window (the judge's by default: a steady run's last two judge windows, a transient run's from when its forces settled), with the mean, sd, drift between the window's two halves and the uncertainty of the mean (batch means), in N; CdA and ClA over q = ½ρU² from the case's rhoInf and freestream, L/D, and Cd and Cl only for a group that a forceCoeffs function object covers with its own Aref; each residual's first and final level and the orders it fell, the judge's verdict, and plain warnings (a drift over 1 %, a single symmetry plane: maybe half a model). With the case's axles (`balance.py`), each group whose forces function object writes moments has its balance too: its front and rear axles' shares of its vertical force, the share on the front axle and its centre of pressure; a whole model, each group's side force and yaw and roll moments (results 1.2, API 1.28). `listing()` gives the results of every case with a force history, newest first, and `history()` each group's forces over the whole run, thinned for charts. `meshdoctor results` prints a case's; it only reads the case (API 1.23)"
             ],
             [
               "`compare.py`",
               "core + CLI",
-              "two runs' results over the same window (up to the shorter run's end, from the later of their judges' starts): each force group's difference in N and %, real or inside the noise (both means' uncertainty and drift, added in quadrature); a mesh study (one template at two sizes with the same settings, found back through copies and transient runs, or any two with `--mesh`) also says whether each force moves less between the meshes than it swings; plain warnings (meshes over 2 % apart in cells, a half model against a whole one, a run still drifting). `meshdoctor compare` prints it; it only reads the two runs (API 1.25). It also gives each run of an A/B test its force history for charts, a test made with `--base-from` taking the run it reused (API 1.26)"
+              "two runs' results over the same window (up to the shorter run's end, from the later of their judges' starts): each force group's difference in N and %, real or inside the noise (both means' uncertainty and drift, added in quadrature); a mesh study (one template at two sizes with the same settings, found back through copies and transient runs, or any two with `--mesh`) also says whether each force moves less between the meshes than it swings; plain warnings (meshes over 2 % apart in cells, a half model against a whole one, a run still drifting). `meshdoctor compare` prints it; it only reads the two runs (API 1.25). It also gives each run of an A/B test its force history for charts, a test made with `--base-from` taking the run it reused (API 1.26). With both cases' axles, each group's balance too: its front and rear axles' shares and the share on the front axle, each real or inside the noise, an A/B test's runs taking its source case's axles (API 1.28)"
+            ],
+            [
+              "`balance.py`",
+              "core + CLI",
+              "a car's aero balance: a case's axles (its front axle along the flow axis, its wheelbase and its ground, in its own axes), kept in the workspace, never in the case (`meshdoctor axles`, `POST /cases/{case}/axles`); `columns()` moves a force group's moments to the front tyres' contact line on the ground, so its drag's pitching moment counts, for the rear axle's share of its vertical force, and to the middle of the wheelbase for a whole model's yaw and roll; `shares()` gives the share on the front axle and the centre of pressure (API 1.28)"
             ],
             [
               "`repair.py`, `abtest.py`",
@@ -295,7 +300,12 @@ export const DESIGN: DocSection[] = [
             [
               "`GET /cases`",
               "`/api/md/sources`",
-              "source cases the worker may read, with each one's cell count from its mesh's owner header (null when the header doesn't say; API 1.2); a new case from a template is listed once its mesh is made, and `made` names the cases Mesh Doctor made, with what each was made from: a template (`template`, with the `settings` it was made with, for a template that has some: API 1.27), a case you made (`copyOf`: a solve job's copy of it), or a steady run (`transientOf`: a transient run of it): the ones a solve takes (API 1.6); `results` gives each one's latest written time with its face flux (`phi`), the result a transient plan starts from, or null before one (API 1.8)"
+              "source cases the worker may read, with each one's cell count from its mesh's owner header (null when the header doesn't say; API 1.2); a new case from a template is listed once its mesh is made, and `made` names the cases Mesh Doctor made, with what each was made from: a template (`template`, with the `settings` it was made with, for a template that has some: API 1.27), a case you made (`copyOf`: a solve job's copy of it), or a steady run (`transientOf`: a transient run of it): the ones a solve takes (API 1.6); `results` gives each one's latest written time with its face flux (`phi`), the result a transient plan starts from, or null before one (API 1.8); `axles` gives each case's axles where they are set, for its aero balance (API 1.28)"
+            ],
+            [
+              "`POST /cases/{case}/axles`, `POST /cases/{case}/axles/delete`",
+              "(new)",
+              "set a case's axles (`front`, `wheelbase` and `ground`, in metres in its own axes; `ground` is 0 unless given), kept in the workspace, never in the case, so its results give its aero balance; `400` for axles out of range, `404` for no such case; `…/delete` clears them (`deleted` says whether it had some). Each needs the token or pairing key (API 1.28)"
             ],
             [
               "`GET /repairs`, `GET /repairs/{name}`",
@@ -450,17 +460,17 @@ export const DESIGN: DocSection[] = [
             [
               "`GET /results/{case}?from=&to=`",
               "(new)",
-              "a solved case's results (`results` schema): each force group's drag and vertical force (mean, sd, drift and the uncertainty of the mean, in N), CdA, ClA and L/D, Cd and Cl where a forceCoeffs gives its area, each residual's levels and the orders it fell, the judge's verdict and plain warnings. `from` and `to` set the averaging window (iterations, or a transient run's seconds), the judge's by default; `to` alone takes the run as it was then; `409 not-ready` without a force history (API 1.23)"
+              "a solved case's results (`results` schema): each force group's drag and vertical force (mean, sd, drift and the uncertainty of the mean, in N), CdA, ClA and L/D, Cd and Cl where a forceCoeffs gives its area, each residual's levels and the orders it fell, the judge's verdict and plain warnings. `from` and `to` set the averaging window (iterations, or a transient run's seconds), the judge's by default; `to` alone takes the run as it was then; `409 not-ready` without a force history (API 1.23). With its axles, each group whose forces function object writes moments has its `balance` (the front and rear axles' shares of its vertical force, the share on the front axle and its centre of pressure), and `balanceGroup` names the group whose balance is the whole car's; a whole model has each group's `side` force and its `yaw` and `roll` moments (results 1.2, API 1.28)"
             ],
             [
               "`GET /results/{case}/forces`",
               "(new)",
-              "a case's force history for charts: each force group's drag and vertical force over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each kept by its lowest and highest so a swing or a spike still shows (`n` says how many there were); the total group first (API 1.24)"
+              "a case's force history for charts: each force group's drag and vertical force over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each kept by its lowest and highest so a swing or a spike still shows (`n` says how many there were); the total group first (API 1.24); with its axles, each group's `front`: the front axle's share of its vertical force (API 1.28)"
             ],
             [
               "`GET /compare?a=&b=&from=&to=&mesh=`",
               "(new)",
-              "two runs' results over the same window (`?abtest=`: an A/B test's original and repaired runs): each force group's drag and vertical force in both, b's difference in N and %, its noise and whether it is real; a mesh study's mesh check; each side's cells, window, verdict and what it was made from; a mesh study with `mesh=true`; plain warnings; `400` for a bad pair or window, `404` for a missing case, `409 not-ready` without forces to average (API 1.25)"
+              "two runs' results over the same window (`?abtest=`: an A/B test's original and repaired runs): each force group's drag and vertical force in both, b's difference in N and %, its noise and whether it is real; a mesh study's mesh check; each side's cells, window, verdict and what it was made from; a mesh study with `mesh=true`; plain warnings; `400` for a bad pair or window, `404` for a missing case, `409 not-ready` without forces to average (API 1.25); with both cases' axles, each group's `balance`: its front and rear axles' shares and the share on the front axle, each real or inside the noise, an A/B test's runs taking its source case's axles (API 1.28)"
             ],
             [
               "`GET /abtests/{name}/forces?side=base|fixed`",

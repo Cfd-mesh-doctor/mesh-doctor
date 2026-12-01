@@ -911,7 +911,7 @@ class ResultsTest(unittest.TestCase):
         self.assertEqual(st, 200, doc)
         self.assertEqual(doc, self.r.of_case(self.case))
         self.assertEqual(self.schema.validate(doc, "results"), [])
-        self.assertEqual((doc["schemaVersion"], doc["updated"]), ("1.1", self.r.updated(self.case)))
+        self.assertEqual((doc["schemaVersion"], doc["updated"]), ("1.2", self.r.updated(self.case)))
         self.assertRegex(doc["updated"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         st, doc, _ = api_v1.handle("GET", "/api/v1/results/car", {"from": "100", "to": "200"})
         self.assertEqual((st, doc["window"]["how"], doc["window"]["n"]), (200, "given", 100))
@@ -945,6 +945,342 @@ class ResultsTest(unittest.TestCase):
             self.r.main(["empty"])
         self.assertEqual(e.exception.code, "results: empty has no force history yet: its forces or forceCoeffs "
                                            "function objects write one, in postProcessing, as it solves")
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def write_moment_run(case, n, loads, cofr=(0.0, 0.0, 0.0), group="body"):
+    """A synthetic steady run in folder `case`, as write_steady_run makes one, whose forces function object `group`
+    writes its moments too, about `cofr`, as OpenFOAM 14 does: loads is a list of (point, force) on the car, each force
+    acting at its point, the same at every iteration."""
+    os.makedirs(os.path.join(case, "system"), exist_ok=True)
+    with open(os.path.join(case, "system", "controlDict"), "w") as f:
+        f.write(RESULTS_CONTROL)
+    write_steady_run(case, n, lambda t: 1e-4, lambda t: 0.0)          # its log and 0/U; its forces written below
+    F = tuple(sum(fv[i] for _, fv in loads) for i in range(3))
+    M0 = tuple(sum(_cross(p, fv)[i] for p, fv in loads) for i in range(3))
+    Mc = tuple(M0[i] - _cross(cofr, F)[i] for i in range(3))            # about the CofR, as the file gives it
+    d = os.path.join(case, "postProcessing", group, "0")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "forces.dat"), "w") as f:
+        f.write(f"# Forces\n# CofR                : ({cofr[0]} {cofr[1]} {cofr[2]})\n"
+                "# Time                forces(pressure viscous)    moments(pressure viscous)\n")
+        f.write("".join(f"{t}\t(({F[0]} {F[1]} {F[2]}) (0 0 0)) (({Mc[0]} {Mc[1]} {Mc[2]}) (0 0 0))\n"
+                        for t in range(1, n + 1)))
+    return case
+
+
+class BalanceTest(unittest.TestCase):
+    """A car's aero balance (balance.py, item 325): the moments a forces function object writes, read in each file
+    format and moved to the origin; the front and rear axles' shares of the vertical force from the moment about the
+    front tyres' contact line on the ground, the share on the front axle and the centre of pressure; a whole model's
+    side force, yaw and roll; the axles kept in the workspace (POST /cases/{case}/axles, meshdoctor axles); in a
+    case's results, its force history and a comparison."""
+
+    FRONT, WB = -0.5, 1.5           # the car's nose faces the flow (-x): its front axle at x -0.5, its rear at 1
+    REAR = FRONT + WB
+    BACK = 180 + 0.25 * 120 / WB    # the rear axle's share of the car's 300 N: its own 180 N and the drag's moment
+
+    def setUp(self):
+        import api_v1, balance, compare, results, schema
+        self.api, self.b, self.c, self.r, self.schema = api_v1, balance, compare, results, schema
+        self.d = tempfile.mkdtemp(prefix="balance_test_")
+        self.env = {k: os.environ.get(k) for k in ("MESHDOCTOR_CASES", "MESHDOCTOR_WORKSPACE")}
+        os.environ["MESHDOCTOR_CASES"] = os.path.join(self.d, "cases")
+        os.environ["MESHDOCTOR_WORKSPACE"] = os.path.join(self.d, "work")
+
+    def tearDown(self):
+        for k, v in self.env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def car(self, name="car", front=120.0, rear=180.0, drag=120.0, h=0.25, side=0.0, side_at=(None, 0.5), n=300,
+            folder=None):
+        """A run of a car with `front` N of downforce on its front axle and `rear` on its rear (at their contact points,
+        on the ground at z 0), `drag` N at height h, and `side` N to its left (-y) at side_at: (x, height), x the front
+        axle's when None."""
+        sx = self.FRONT if side_at[0] is None else side_at[0]
+        loads = [((self.FRONT, 0.0, 0.0), (0.0, 0.0, -front)), ((self.REAR, 0.0, 0.0), (0.0, 0.0, -rear)),
+                 ((0.0, 0.0, h), (drag, 0.0, 0.0)), ((sx, 0.0, side_at[1]), (0.0, -side, 0.0))]
+        return write_moment_run(folder or os.path.join(self.d, "cases", name), n, loads)
+
+    @staticmethod
+    def symmetry(case):
+        os.makedirs(os.path.join(case, "constant", "polyMesh"), exist_ok=True)
+        with open(os.path.join(case, "constant", "polyMesh", "boundary"), "w") as f:
+            f.write("FoamFile\n{\n    class polyBoundaryMesh;\n}\n2\n(\n    mid\n    {\n        type symmetryPlane;\n"
+                    "    }\n    car\n    {\n        type wall;\n    }\n)\n")
+
+    def axles(self, name="car", **body):
+        return self.api.handle("POST", f"/api/v1/cases/{name}/axles", {}, json.dumps(body).encode(), "application/json")
+
+    @staticmethod
+    def write(case, group, name, text):
+        d = os.path.join(case, "postProcessing", group, "0")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, name), "w") as f:
+            f.write(text)
+
+    def test_moments_in_each_file_format_are_moved_to_the_origin(self):
+        case = os.path.join(self.d, "cases", "car")
+        c, F, Mc = (1.0, 0.0, 0.5), (1.5, 2.0, 3.0), (0.1, 0.2, 0.4)
+        want = tuple(Mc[i] + _cross(c, F)[i] for i in range(3))         # the moment about the origin: Mc + c x F
+        # OpenFOAM 14: each line's pressure, viscous (and porous) forces, then their moments about its CofR
+        self.write(case, "of14", "forces.dat", "# Forces\n# CofR                : (1 0 0.5)\n"
+                   "# Time  forces(pressure viscous porous)  moments(pressure viscous porous)\n"
+                   "1\t((1 2 3) (0.5 0 0) (0 0 0)) ((0.1 0.2 0.3) (0 0 0.1) (0 0 0))\n"
+                   "2\t((1 2 3) (0.5 0 0)) ((0.1 0.2 0.3) (0 0 0.1))\n")
+        # ESI's force.dat in columns, its moments in a moment.dat beside it about that file's own CofR
+        self.write(case, "esi", "force.dat", "# Force\n# CofR : (9 9 9)\n"
+                   "# Time total_x total_y total_z pressure_x pressure_y pressure_z\n1 1.5 2 3 1.5 2 3\n2 1.5 2 3 1.5 2 3\n")
+        self.write(case, "esi", "moment.dat", "# Moment\n# CofR : (1 0 0.5)\n# Time total_x total_y total_z\n"
+                   "1 0.1 0.2 0.4\n2 0.1 0.2 0.4\n")
+        # no CofR in its header, or forces alone: no moments, its forces as before
+        self.write(case, "noCofR", "forces.dat", "# Time forces moments\n1 ((1 2 3) (0 0 0)) ((1 1 1) (0 0 0))\n"
+                   "2 ((1 2 3) (0 0 0)) ((1 1 1) (0 0 0))\n")
+        self.write(case, "forcesOnly", "forces.dat", "# CofR : (0 0 0)\n1 ((1 2 3) (0 0 0))\n2 ((1 2 3) (0 0 0))\n")
+        frc = caseinfo.parse_forces(case, moments=True)
+        for g in ("of14", "esi"):
+            with self.subTest(g):
+                self.assertEqual((frc[g]["Time"], frc[g]["Fx"], frc[g]["Fy"], frc[g]["Fz"]),
+                                 ([1, 2], [1.5, 1.5], [2.0, 2.0], [3.0, 3.0]))
+                for i in range(2):
+                    for k, w in zip(("Mx", "My", "Mz"), want):
+                        self.assertAlmostEqual(frc[g][k][i], w)
+        for g in ("noCofR", "forcesOnly"):
+            self.assertEqual(frc[g], {"Time": [1, 2], "Fx": [1.0, 1.0], "Fy": [2.0, 2.0], "Fz": [3.0, 3.0]})
+        # without moments, as before: the forces alone
+        self.assertEqual(caseinfo.parse_forces(case)["of14"],
+                         {"Time": [1, 2], "Fx": [1.5, 1.5], "Fy": [2.0, 2.0], "Fz": [3.0, 3.0]})
+
+    def test_the_split_between_the_axles_the_front_share_and_the_centre_of_pressure(self):
+        case = self.car(side=10.0)
+        self.b.put("car", {"front": self.FRONT, "wheelbase": self.WB})
+        doc = self.r.of_case(case)
+        self.assertEqual(self.schema.validate(doc, "results"), [])
+        self.assertEqual((doc["axes"]["flow"], doc["axes"]["vertical"], doc["moments"], doc["balanceGroup"]),
+                         ("+x", "downforce", True, "body"))
+        self.assertEqual(doc["axles"], {"front": self.FRONT, "wheelbase": self.WB, "ground": 0.0, "rear": self.REAR})
+        b = doc["groups"][0]["balance"]
+        # the drag, 0.25 m above the ground, loads the rear axle by its moment about the front contact line
+        self.assertAlmostEqual(b["rear"]["mean"], self.BACK)
+        self.assertAlmostEqual(b["front"]["mean"], 300 - self.BACK)
+        self.assertAlmostEqual(b["share"]["mean"], (300 - self.BACK) / 300)
+        self.assertAlmostEqual(b["cop"]["mean"], self.BACK / 300 * self.WB)
+        self.assertEqual((b["front"]["n"], b["front"]["sd"]), (doc["window"]["n"], 0.0))
+        # a whole model: 10 N to its left at its front axle, 0.5 m up, turns its nose left and leans it left
+        g = doc["groups"][0]
+        self.assertAlmostEqual(g["side"]["mean"], 10.0)
+        self.assertAlmostEqual(g["yaw"]["mean"], 10.0 * self.WB / 2)
+        self.assertAlmostEqual(g["roll"]["mean"], -10.0 * 0.5)
+        self.assertEqual(doc["warnings"], [])
+        # the ground lower than z 0: the drag stands higher above it
+        self.b.put("car", {"front": self.FRONT, "wheelbase": self.WB, "ground": -0.1})
+        self.assertAlmostEqual(self.r.of_case(case)["groups"][0]["balance"]["rear"]["mean"], 180 + 0.35 * 120 / self.WB)
+        # downforce all on the rear axle, no drag: none on the front, its centre of pressure on the rear axle
+        case2 = self.car("rear", front=0.0, rear=200.0, drag=0.0)
+        self.b.put("rear", {"front": self.FRONT, "wheelbase": self.WB})
+        b = self.r.of_case(case2)["groups"][0]["balance"]
+        self.assertAlmostEqual(b["share"]["mean"], 0.0)
+        self.assertAlmostEqual(b["cop"]["mean"], self.WB)
+        # the words
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.r.main(["rear"])
+        self.assertIn("\nbalance (front axle at -0.5 m, rear at 1 m, wheelbase 1.5 m, ground at 0 m):\n  body: front 0 "
+                      "N, rear 200 N, 0.0 % on the front axle, centre of pressure 1.500 m behind it\n", out.getvalue())
+
+    def test_a_half_model_has_no_side_force_yaw_or_roll_and_a_small_vertical_force_no_share(self):
+        case = self.car(side=10.0)
+        self.symmetry(case)
+        self.b.put("car", {"front": self.FRONT, "wheelbase": self.WB})
+        g = self.r.of_case(case)["groups"][0]
+        self.assertEqual((g["side"], g["yaw"], g["roll"]), (None, None, None))
+        self.assertIsNotNone(g["balance"])
+        # 4 N of downforce against 120 N of drag: under 5 %, so no share on the front axle or centre of pressure
+        case = self.car("low", front=2.0, rear=2.0)
+        self.b.put("low", {"front": self.FRONT, "wheelbase": self.WB})
+        doc = self.r.of_case(case)
+        b = doc["groups"][0]["balance"]
+        self.assertEqual((b["share"], b["cop"]), (None, None))
+        self.assertAlmostEqual(b["rear"]["mean"], 2 + 0.25 * 120 / self.WB)
+        self.assertEqual(doc["warnings"], ["No share on the front axle or centre of pressure: its downforce is under "
+                                           "5 % of its drag, or changes direction in the window."])
+        self.assertEqual(self.schema.validate(doc, "results"), [])
+        # without axles: no balance, no word of one; the side force of a whole model all the same
+        self.b.clear("low")
+        doc = self.r.of_case(case)
+        self.assertEqual((doc["axles"], doc["groups"][0]["balance"], doc["groups"][0]["yaw"], doc["warnings"]),
+                         (None, None, None, []))
+        self.assertAlmostEqual(doc["groups"][0]["side"]["mean"], 0.0)
+
+    def test_the_balance_of_a_forces_object_beside_a_force_coefficients_one(self):
+        case = self.car()
+        self.b.put("car", {"front": self.FRONT, "wheelbase": self.WB})
+        # its forceCoeffs (over the same patches, no moments) has the most drag: the total group, the body's balance
+        self.write(case, "coeffs", "forceCoeffs.dat", "# Force coefficients\n# dragDir : (1 0 0)\n# liftDir : (0 0 1)\n"
+                   "# magUInf : 20\n# Aref    : 2\n# Time    Cm  Cd  Cl  Cl(f)   Cl(r)\n"
+                   + "".join(f"{t}\t0\t0.3\t-0.7\t0\t0\n" for t in range(1, 301)))
+        doc = self.r.of_case(case)
+        self.assertEqual([(g["name"], g["total"], bool(g["balance"])) for g in doc["groups"]],
+                         [("coeffs", True, False), ("body", False, True)])
+        self.assertEqual((doc["moments"], doc["balanceGroup"], doc["warnings"]), (True, "body", []))
+        # a group with moments over other patches isn't the whole car's
+        os.rename(os.path.join(case, "postProcessing", "body"), os.path.join(case, "postProcessing", "wing"))
+        doc = self.r.of_case(case)
+        self.assertEqual((doc["moments"], doc["balanceGroup"]), (True, None))
+        self.assertEqual(doc["warnings"], ["No balance for the whole: its total group (coeffs) has no moments, and no "
+                                           "group over the same patches has; each group with moments has its own."])
+        # no moments at all: its axles can't be used
+        shutil.rmtree(os.path.join(case, "postProcessing", "wing"))
+        doc = self.r.of_case(case)
+        self.assertEqual((doc["moments"], doc["balanceGroup"]), (False, None))
+        self.assertEqual(doc["warnings"], ["No balance: its force history has no moments (a forces function object "
+                                           "writes them with its forces, about its CofR; a forceCoeffs one doesn't), "
+                                           "so its axles can't be used."])
+
+    def test_the_axles_are_set_in_the_workspace_never_in_the_case(self):
+        case = self.car()
+        os.makedirs(os.path.join(case, "constant", "polyMesh"))            # a mesh: GET /cases lists it
+        open(os.path.join(case, "constant", "polyMesh", "owner"), "w").close()
+        before = sorted(os.listdir(case))
+        st, doc, _ = self.axles(front=self.FRONT, wheelbase=self.WB)
+        self.assertEqual((st, doc), (200, {"case": "car", "front": self.FRONT, "wheelbase": self.WB, "ground": 0.0}))
+        self.assertEqual(sorted(os.listdir(case)), before)
+        with open(os.path.join(self.d, "work", ".axles", "car.json")) as f:
+            self.assertEqual(json.load(f), {"front": self.FRONT, "wheelbase": self.WB, "ground": 0.0})
+        self.assertEqual(self.api.handle("GET", "/api/v1/cases", {})[1]["axles"],
+                         {"car": {"front": self.FRONT, "wheelbase": self.WB, "ground": 0.0}})
+        self.assertEqual(self.api.handle("GET", "/api/v1/results/car", {})[1]["axles"]["rear"], self.REAR)
+        # set again: replaced, the ground given
+        self.assertEqual(self.axles(front=1, wheelbase=2, ground=-0.05)[1]["ground"], -0.05)
+        # refusals, naming no folders
+        for body, words in [
+                ([1, 2], "a JSON object"), ({"front": 1}, "give the wheelbase"), ({"wheelbase": 1}, "give the front"),
+                ({"front": 1, "wheelbase": 1, "rear": 2}, "no setting rear"),
+                ({"front": 1, "wheelbase": 0}, "more than 0 m"), ({"front": 1, "wheelbase": 101}, "at most 100 m"),
+                ({"front": 1e4, "wheelbase": 1}, "the front is within 1000 m"),
+                ({"front": 10 ** 400, "wheelbase": 1}, "the front is within 1000 m"),
+                ({"front": True, "wheelbase": 1}, "a number of metres"),
+                ({"front": "1", "wheelbase": 1}, "a number of metres")]:
+            with self.subTest(body):
+                st, err, _ = self.api.handle("POST", "/api/v1/cases/car/axles", {}, json.dumps(body).encode(),
+                                             "application/json")
+                self.assertEqual((st, err["error"]["code"]), (400, "bad-request"), err)
+                self.assertIn(words, err["error"]["message"])
+        for name, body, ctype, code in [("car", b'{"front": NaN, "wheelbase": 1}', "application/json", 400),
+                                        ("car", b'{"front": 1, "wheelbase": 1}', "text/plain", 415),
+                                        ("nope", b'{"front": 1, "wheelbase": 1}', "application/json", 404),
+                                        (".x", b'{"front": 1, "wheelbase": 1}', "application/json", 400)]:
+            st, err, _ = self.api.handle("POST", f"/api/v1/cases/{name}/axles", {}, body, ctype)
+            self.assertEqual(st, code, err)
+            self.assertNotIn(self.d, err["error"]["message"])
+        self.assertEqual(self.api.handle("GET", "/api/v1/cases/car/axles", {})[0], 405)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "work", ".axles", "nope.json")))
+        # cleared, once
+        st, doc, _ = self.api.handle("POST", "/api/v1/cases/car/axles/delete", {}, b"", "")
+        self.assertEqual((st, doc), (200, {"case": "car", "deleted": True}))
+        self.assertEqual(self.api.handle("POST", "/api/v1/cases/car/axles/delete", {}, b"", "")[1]["deleted"], False)
+        self.assertEqual(self.api.handle("GET", "/api/v1/cases", {})[1]["axles"], {})
+        self.assertEqual(self.api.handle("POST", "/api/v1/cases/.x/axles/delete", {}, b"", "")[0], 400)
+        # a file that isn't a set of axles counts as none
+        with open(os.path.join(self.d, "work", ".axles", "car.json"), "w") as f:
+            f.write('{"front": 1, "wheelbase": -1}')
+        self.assertIsNone(self.b.get("car"))
+        # the OpenAPI document: their operations, the body, and GET /cases' axles
+        paths = self.api.openapi()["paths"]
+        self.assertEqual((paths["/cases/{case}/axles"]["post"]["operationId"],
+                          paths["/cases/{case}/axles/delete"]["post"]["operationId"]), ("set_axles", "clear_axles"))
+        body = paths["/cases/{case}/axles"]["post"]["requestBody"]["content"]["application/json"]["schema"]
+        self.assertEqual((body["required"], body["properties"]["ground"]["default"]), (["front", "wheelbase"], 0))
+
+    def test_the_command_sets_shows_and_clears_them(self):
+        self.car()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.b.main(["car"])
+            self.b.main(["car", "--front", "-0.5", "--wheelbase", "1.5"])
+            self.b.main(["car"])
+            self.b.main(["car", "--clear"])
+            self.b.main(["car", "--clear"])
+        self.assertEqual(out.getvalue().splitlines(), [
+            "car: no axles set (meshdoctor axles car --front X --wheelbase W)",
+            "car: front axle at -0.5 m along the flow axis, wheelbase 1.5 m, ground at 0 m",
+            "car: front axle at -0.5 m along the flow axis, wheelbase 1.5 m, ground at 0 m",
+            "car: axles cleared", "car: axles were not set"])
+        for argv, words in [(["nope"], "axles: no case nope in the cases folder"),
+                            (["nope", "--front", "1", "--wheelbase", "1"], "axles: no case nope in the cases folder"),
+                            (["car", "--front", "1", "--wheelbase", "0"], "axles: the wheelbase is more than 0 m")]:
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as e:
+                self.b.main(argv)
+            self.assertIn(words, str(e.exception.code))
+
+    def test_its_force_history_gives_the_front_axles_share(self):
+        case = self.car()
+        self.assertIsNone(self.r.history(case)["groups"][0]["front"])
+        self.b.put("car", {"front": self.FRONT, "wheelbase": self.WB})
+        st, doc, _ = self.api.handle("GET", "/api/v1/results/car/forces", {})
+        self.assertEqual(st, 200, doc)
+        g = doc["groups"][0]
+        self.assertEqual(len(g["front"]), len(g["t"]))
+        for v in g["front"]:
+            self.assertAlmostEqual(v, 300 - self.BACK)
+
+    def test_two_runs_balance_compared_and_an_ab_tests_runs_take_its_source_cases_axles(self):
+        self.car()
+        self.car("car2", front=140.0)                               # 20 N more on the front axle
+        ax = {"front": self.FRONT, "wheelbase": self.WB}
+        self.b.put("car", ax)
+        doc, why = self.c.of("car", "car2")
+        self.assertIsNone(why)
+        self.assertIsNone(doc["groups"][0]["balance"])
+        self.assertEqual(doc["warnings"], ["Only car has its axles set, so their balance isn't compared: set car2's "
+                                           "too."])
+        self.b.put("car2", ax)
+        doc, _ = self.c.of("car", "car2")
+        A, B = (self.r.of_case(os.path.join(self.d, "cases", n)) for n in ("car", "car2"))
+        b = doc["groups"][0]["balance"]
+        self.assertAlmostEqual(b["front"]["diff"], 20.0)
+        self.assertAlmostEqual(b["rear"]["diff"], 0.0)
+        share = B["groups"][0]["balance"]["share"]["mean"] - A["groups"][0]["balance"]["share"]["mean"]
+        self.assertAlmostEqual(b["share"]["diff"], share)
+        self.assertEqual((b["share"]["pct"], b["share"]["small"], b["share"]["real"], b["front"]["real"]),
+                         (None, False, True, True))
+        self.assertEqual((doc["a"]["axles"]["rear"], doc["a"]["balanceGroup"], doc["warnings"]), (self.REAR, "body", []))
+        st, api_doc, _ = self.api.handle("GET", "/api/v1/compare", {"a": "car", "b": "car2"})
+        self.assertEqual((st, api_doc), (200, json.loads(json.dumps(doc))))
+        ok = next(r.ok for r in self.api.ROUTES if r.template == "/compare")
+        self.assertEqual(self.schema.check(api_doc, ok), [])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.c.main(["car", "car2"])
+        self.assertRegex(out.getvalue(), r"\nbody \*\s+front axle\s+100\s+120\s+20\s+")
+        self.assertIn("front %", out.getvalue())
+        # their axles differ: said, each balance about its own
+        self.b.put("car2", {"front": self.FRONT, "wheelbase": 1.4})
+        self.assertEqual(self.c.of("car", "car2")[0]["warnings"], [
+            "Their axles differ (car's front axle at -0.5 m, wheelbase 1.5 m, ground at 0 m; car2's front axle at -0.5 "
+            "m, wheelbase 1.4 m, ground at 0 m): each balance is about its own."])
+        # an A/B test's runs are one car: both take the axles of the case it was made from
+        top = os.path.join(self.d, "work", "wing-fix_ab")
+        self.car(folder=os.path.join(top, "base"))
+        self.car(folder=os.path.join(top, "fixed"), front=130.0)
+        with open(os.path.join(top, "ab_result.json"), "w") as f:
+            json.dump({"source": os.path.join(self.d, "cases", "car")}, f)
+        doc, _ = self.c.of(abtest="wing-fix")
+        self.assertAlmostEqual(doc["groups"][0]["balance"]["front"]["diff"], 10.0)
+        self.assertEqual((doc["a"]["axles"], doc["b"]["axles"]), (A["axles"], A["axles"]))
+        st, hist, _ = self.api.handle("GET", "/api/v1/abtests/wing-fix/forces", {"side": "fixed"})
+        self.assertAlmostEqual(hist["groups"][0]["front"][0], 310 - self.BACK)
+        # a source that isn't the case of its name in the cases folder: no axles
+        with open(os.path.join(top, "ab_result.json"), "w") as f:
+            json.dump({"source": os.path.join(self.d, "elsewhere", "car")}, f)
+        self.assertIsNone(self.c.of(abtest="wing-fix")[0]["groups"][0]["balance"])
 
 
 class TransientJudgeTest(unittest.TestCase):
@@ -1781,7 +2117,7 @@ class ApiV1Test(unittest.TestCase):
 
     def test_reads(self):
         self.assertEqual(self.get("/cases")[:2], (200, {"items": ["c1"], "cells": {"c1": None}, "made": {},
-                                                        "results": {"c1": None}}))
+                                                        "results": {"c1": None}, "axles": {}}))
         with open(os.path.join(self.src, "constant", "polyMesh", "owner"), "w") as f:
             f.write("FoamFile\n{\n    note \"nPoints:1200 nCells:1000 nFaces:3400 nInternalFaces:2600\";\n}\n")
         self.assertEqual(self.get("/cases")[1]["cells"], {"c1": 1000})

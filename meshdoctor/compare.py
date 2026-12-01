@@ -23,7 +23,10 @@ same template at two mesh sizes are a mesh study (any two are with --mesh: one d
 also says whether it moves less between the two meshes than it swings (the larger standard deviation), the skill's
 test of mesh independence.  Plain warnings: a design comparison's meshes more than CELLS_SAME apart in cells, a half
 model against a whole one, vertical forces that point opposite ways, a run still drifting, too few values to judge,
-and groups only one of them has.
+and groups only one of them has.  With both cases' axles (balance.py), each group with a balance in both
+compares that too: its front and rear axles' shares of the vertical force, as each force, and its share on the front
+axle, its difference in points of the vertical force; an A/B test's two runs take the axles of the case it was made
+from, as they are one car.  A plain warning says when only one of them has its axles set, or when theirs differ.
 GET /api/v1/compare?a=&b= (or ?abtest=) answers the same, and GET /api/v1/abtests/{name}/forces?side=base|fixed
 gives each run of an A/B test its force history for charts, as GET /api/v1/results/{case}/forces gives a case's.
 """
@@ -85,6 +88,24 @@ def differ(a, b, ref, mesh):
             "small": max(abs(a["mean"]), abs(b["mean"])) < results.SMALL * ref}
 
 
+def balance_of(g, h, ref, mesh):
+    """Group g's balance against group h's (results' groups), or None unless both have one: the front and rear axles'
+    shares of the vertical force as differ gives a force, and the share on the front axle as a fraction of it (its
+    diff in fractions too; pct and small, for a force, are None and False)."""
+    ba, bb = g.get("balance"), h.get("balance")
+    if not ba or not bb:
+        return None
+    share = differ(ba["share"], bb["share"], ref, mesh)
+    if share:
+        share.update(pct=None, small=False)
+    return {"front": differ(ba["front"], bb["front"], ref, mesh), "rear": differ(ba["rear"], bb["rear"], ref, mesh),
+            "share": share}
+
+
+def _axles(name, ax):
+    return f"{name}'s front axle at {ax['front']:g} m, wheelbase {ax['wheelbase']:g} m, ground at {ax['ground']:g} m"
+
+
 def _end(case, name):
     """When case's total force group ends (results.of_case's `end`); raises its not-ready without a force history."""
     frc = {g: F for g, F in caseinfo.parse_forces(case).items() if F.get("Time")}
@@ -103,12 +124,15 @@ def _side(doc, made):
     return {"case": doc["case"], "transient": doc["transient"], "cells": doc["cells"], "start": doc["start"],
             "end": doc["end"], "window": doc["window"], "verdict": doc["verdict"],
             "vertical": doc["axes"]["vertical"], "symmetry": doc["symmetry"], "made": made,
-            "warnings": doc["warnings"]}
+            "axles": doc["axles"], "balanceGroup": doc["balanceGroup"], "warnings": doc["warnings"]}
 
 
-def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=False, study=False):
-    """The comparison of case folders case_a and case_b (see the module's help), a mesh study if `study`; raises
-    ValueError(code, message), the message naming no folders."""
+def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=False, study=False,
+            axles=(results.ASK, results.ASK)):
+    """The comparison of case folders case_a and case_b (see the module's help), a mesh study if `study`, each with its
+    `axles` as results.of_case takes them (by default each case's own); raises ValueError(code, message), the message
+    naming no folders."""
+    xa, xb = axles
     na, nb = (n or os.path.basename(os.path.normpath(c)) for n, c in zip(names, (case_a, case_b)))
     if t_from is not None and t_to is not None and t_from >= t_to:
         raise ValueError("bad-request", f"the window's from ({t_from:g}) must come before its to ({t_to:g})")
@@ -117,7 +141,7 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
             raise ValueError("bad-request", f"{na} and {nb} aren't both steady or both transient, so their windows "
                                             "are in different units (iterations and seconds of flow): leave from and "
                                             "to out, and each is averaged over its own judge's window")
-        A, B, shared = results.of_case(case_a, name=na), results.of_case(case_b, name=nb), None
+        A, B, shared = results.of_case(case_a, name=na, axles=xa), results.of_case(case_b, name=nb, axles=xb), None
     else:
         ends = _end(case_a, na), _end(case_b, nb)
         to = min(ends)                                                  # up to the shorter run's end
@@ -127,14 +151,14 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
         to = to if t_to is None else min(to, t_to)
         if t_from is not None:
             frm, how = t_from, "given"
-            A, B = results.of_case(case_a, frm, to, na), results.of_case(case_b, frm, to, nb)
+            A, B = results.of_case(case_a, frm, to, na, xa), results.of_case(case_b, frm, to, nb, xb)
         else:                                                           # the later of their judges' starts
-            A, B = results.of_case(case_a, None, to, na), results.of_case(case_b, None, to, nb)
+            A, B = results.of_case(case_a, None, to, na, xa), results.of_case(case_b, None, to, nb, xb)
             starts = [A["window"]["from"], B["window"]["from"]]
             frm, how = (None if None in starts else max(starts)), "judges"
             if frm is not None:
-                A = A if starts[0] == frm else results.of_case(case_a, frm, to, na)
-                B = B if starts[1] == frm else results.of_case(case_b, frm, to, nb)
+                A = A if starts[0] == frm else results.of_case(case_a, frm, to, na, xa)
+                B = B if starts[1] == frm else results.of_case(case_b, frm, to, nb, xb)
         shared = {"from": frm, "to": to, "how": how}
     oa, ob = (None, None) if abtest else (origin(case_a), origin(case_b))
     # one design at two mesh sizes: the same template with the same settings (API 1.27), else two designs
@@ -151,7 +175,8 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
     pairs.sort(key=lambda p: p[0] is not ta)                            # a's total first
     groups = [{"name": g["name"], "nameB": h["name"], "total": g is ta, "patches": g["patches"],
                "drag": differ(g["drag"], h["drag"], ref, mesh),
-               "vertical": differ(g["vertical"], h["vertical"], ref, mesh) if same_up else None} for g, h in pairs]
+               "vertical": differ(g["vertical"], h["vertical"], ref, mesh) if same_up else None,
+               "balance": balance_of(g, h, ref, mesh) if same_up else None} for g, h in pairs]
     only = [(n, [g["name"] for g in d["groups"] if all(g is not p[i] for p in pairs)])
             for i, (n, d) in enumerate(((na, A), (nb, B)))]
 
@@ -177,6 +202,12 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
         one = len(drifting) == 1
         warnings.append(f"{' and '.join(drifting)} {'is' if one else 'are'} still drifting over the window (over 1 % "
                         f"between {'its' if one else 'their'} halves): run longer before trusting a small difference.")
+    pa, pb = (_ax(d) for d in (A, B))
+    if (pa is None) != (pb is None):
+        has, lacks = (na, nb) if pa else (nb, na)
+        warnings.append(f"Only {has} has its axles set, so their balance isn't compared: set {lacks}'s too.")
+    elif pa and pa != pb:
+        warnings.append(f"Their axles differ ({_axles(na, pa)}; {_axles(nb, pb)}): each balance is about its own.")
     if any(x and x["real"] is None for r in groups for x in (r["drag"], r["vertical"])):
         warnings.append("Too few values in the window (under 25) to say how sure each mean is, so no difference is "
                         "judged: pick a longer window, or let them solve longer.")
@@ -186,6 +217,19 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
     return {"a": _side(A, oa), "b": _side(B, ob), "kind": kind, "window": shared,
             "vertical": A["axes"]["vertical"] if same_up else None, "cells": cells, "groups": groups,
             "warnings": warnings}
+
+
+def _ax(doc):
+    """A results document's axles as set (its rear axle's coordinate left out), or None."""
+    ax = doc.get("axles")
+    return {k: ax[k] for k in ("front", "wheelbase", "ground")} if ax else None
+
+
+def ab_axles(result):
+    """The axles of the case an A/B test was made from (its ab_result.json's source, when that is the case of its name
+    in the cases folder: results.axles_of), for both its runs, as they are one car; None without."""
+    src = str(result.get("source") or "").rstrip("/") if isinstance(result, dict) else ""
+    return results.axles_of(src, os.path.basename(src)) if src else None
 
 
 def ab_names(abtest, result):
@@ -236,9 +280,9 @@ def ab_forces(abtest, side):
     case = ab_run(abtest, side)
     if not case:
         return None, ("not-found", f"no {side} run in A/B test {abtest}")
-    names = ab_names(abtest, md_api._read_json(os.path.join(md_api.md_dir(), abtest + "_ab", "ab_result.json")))
+    result = md_api._read_json(os.path.join(md_api.md_dir(), abtest + "_ab", "ab_result.json"))
     try:
-        return results.history(case, names[side == "fixed"]), None
+        return results.history(case, ab_names(abtest, result)[side == "fixed"], ab_axles(result)), None
     except ValueError as e:
         return None, (e.args[0], e.args[1])
 
@@ -257,7 +301,9 @@ def of(a=None, b=None, abtest=None, t_from=None, t_to=None, mesh=None):
         cases = [ab_run(abtest, t) for t in ("base", "fixed")]      # a test made with --base-from: the run it reused
         if not all(cases):
             return None, ("not-found", f"no A/B test {abtest} with both its runs")
-        names = ab_names(abtest, md_api._read_json(os.path.join(md_api.md_dir(), abtest + "_ab", "ab_result.json")))
+        result = md_api._read_json(os.path.join(md_api.md_dir(), abtest + "_ab", "ab_result.json"))
+        names, ax = ab_names(abtest, result), ab_axles(result)
+        axles = ax, ax
     else:
         if a is None or b is None:
             return None, ("bad-request", "give a and b (two cases to compare), or abtest (an A/B test's two runs)")
@@ -269,9 +315,9 @@ def of(a=None, b=None, abtest=None, t_from=None, t_to=None, mesh=None):
         for n, c in zip((a, b), cases):
             if not c:
                 return None, ("not-found", f"no case {n} in the cases folder")
-        names = (a, b)
+        names, axles = (a, b), (results.ASK, results.ASK)
     try:
-        return compare(cases[0], cases[1], t_from, t_to, names, abtest is not None, bool(mesh)), None
+        return compare(cases[0], cases[1], t_from, t_to, names, abtest is not None, bool(mesh), axles), None
     except ValueError as e:
         return None, (e.args[0], e.args[1])
 
@@ -319,7 +365,20 @@ def text(doc):
             pct = "-" if x["pct"] is None else f"{x['pct']:+.1f}"
             lines.append(f"{label:<24} {word:<10} {_n(x['a'], 5):>10} "
                          f"{_n(x['b'], 5):>10} {_n(x['diff'], 3):>10} {pct:>7} {_n(x['noise'], 2):>9}  {verdict(x)}")
-    lines.append("(* a's total group; noise: both means' uncertainty and drift)")
+        b = r.get("balance") or {}
+        for key, word in (("front", "front axle"), ("rear", "rear axle")):
+            x = b.get(key)
+            if x:
+                pct = "-" if x["pct"] is None else f"{x['pct']:+.1f}"
+                lines.append(f"{label:<24} {word:<10} {_n(x['a'], 5):>10} {_n(x['b'], 5):>10} {_n(x['diff'], 3):>10} "
+                             f"{pct:>7} {_n(x['noise'], 2):>9}  {verdict(x)}")
+        x = b.get("share")
+        if x:
+            noise = "-" if x["noise"] is None else f"{x['noise'] * 100:.2g}"
+            lines.append(f"{label:<24} {'front %':<10} {x['a'] * 100:>10.2f} {x['b'] * 100:>10.2f} "
+                         f"{x['diff'] * 100:>+10.2f} {'-':>7} {noise:>9}  {verdict(x)}")
+    lines.append("(* a's total group; noise: both means' uncertainty and drift; front %: the share on the front axle, "
+                 "its difference and noise in points)")
     for w_ in doc["warnings"]:
         lines.append("")
         lines.append("warning: " + w_)

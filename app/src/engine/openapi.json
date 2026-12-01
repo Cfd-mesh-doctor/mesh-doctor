@@ -1561,6 +1561,52 @@
               "null"
             ],
             "description": "the vertical force over the same, in its own direction (axes.vertical)"
+          },
+          "balance": {
+            "$ref": "#/components/schemas/Results_balance"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Results_force",
+            "description": "a whole model's side force, positive to the car's left, in N; null for a model with a single symmetry plane, which may be half a car (results 1.2)"
+          },
+          "yaw": {
+            "$ref": "#/components/schemas/Results_force",
+            "description": "a whole model's yaw moment about the vertical line through the middle of the wheelbase, positive turning its nose to the left, in N m; null without its axles, moments or a whole model (results 1.2)"
+          },
+          "roll": {
+            "$ref": "#/components/schemas/Results_force",
+            "description": "a whole model's roll moment about the line along the car on the ground below the middle of the wheelbase, positive leaning it to its right, in N m; null as yaw is (results 1.2)"
+          }
+        }
+      },
+      "Results_balance": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "front",
+          "rear",
+          "share",
+          "cop"
+        ],
+        "description": "how its vertical force splits between the axles over the window, from its moments about the front tyres' contact line on the ground, so its drag's pitching moment counts; null without the case's axles or moments in its forces (results 1.2)",
+        "properties": {
+          "front": {
+            "$ref": "#/components/schemas/Results_force",
+            "description": "the front axle's share of its vertical force, in N, in its direction (axes.vertical)"
+          },
+          "rear": {
+            "$ref": "#/components/schemas/Results_force",
+            "description": "the rear axle's share, in N"
+          },
+          "share": {
+            "$ref": "#/components/schemas/Results_force",
+            "description": "the share on the front axle, a fraction of its vertical force (0.4 is 40 %); null where its vertical force is under 5 % of its drag or changes direction in the window"
+          },
+          "cop": {
+            "$ref": "#/components/schemas/Results_force",
+            "description": "its centre of pressure: how far behind the front axle its vertical force acts, in m; null as share is"
           }
         }
       },
@@ -1667,6 +1713,49 @@
               "null"
             ],
             "description": "when its force history was last written (UTC, ISO 8601): a run that solves writes it as it goes (results 1.1)"
+          },
+          "axles": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "front",
+              "wheelbase",
+              "ground",
+              "rear"
+            ],
+            "description": "the axles its balance is about (set per case, kept in the workspace), in m in its own axes; null while it has none (results 1.2)",
+            "properties": {
+              "front": {
+                "type": "number",
+                "description": "the front axle's coordinate along the flow axis, where its tyres touch the ground"
+              },
+              "wheelbase": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "the distance between the axles"
+              },
+              "ground": {
+                "type": "number",
+                "description": "the ground's coordinate along the up axis"
+              },
+              "rear": {
+                "type": "number",
+                "description": "the rear axle's coordinate along the flow axis: a wheelbase downstream of the front"
+              }
+            }
+          },
+          "moments": {
+            "type": "boolean",
+            "description": "a force group's history has moments, as a forces function object writes them (a forceCoeffs one doesn't): what a balance needs (results 1.2)"
+          },
+          "balanceGroup": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the group whose balance is the whole car's: the total group, or one over the same patches when the total's function object writes no moments; null without one (results 1.2)"
           },
           "start": {
             "type": "number",
@@ -2093,7 +2182,7 @@
       "name": "GPL-3.0-or-later"
     },
     "title": "Mesh Doctor API",
-    "version": "1.27"
+    "version": "1.28"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2528,6 +2617,19 @@
                               "type": "number"
                             },
                             "type": "array"
+                          },
+                          "front": {
+                            "description": "the front axle's share of its vertical force then, in N and in its direction, with the case's axles and its moments; else null (API 1.28)",
+                            "items": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "type": [
+                              "array",
+                              "null"
+                            ]
                           },
                           "n": {
                             "description": "its values before thinning",
@@ -2988,6 +3090,40 @@
               "application/json": {
                 "schema": {
                   "properties": {
+                    "axles": {
+                      "additionalProperties": {
+                        "additionalProperties": false,
+                        "description": "a case's axles, in metres in its own axes: what its aero balance is about",
+                        "properties": {
+                          "front": {
+                            "description": "the front axle's coordinate along the flow axis, where its tyres touch the ground",
+                            "maximum": 1000,
+                            "minimum": -1000,
+                            "type": "number"
+                          },
+                          "ground": {
+                            "description": "the ground's coordinate along the up axis",
+                            "maximum": 1000,
+                            "minimum": -1000,
+                            "type": "number"
+                          },
+                          "wheelbase": {
+                            "description": "the distance between the axles: the rear axle is this far downstream",
+                            "exclusiveMinimum": 0,
+                            "maximum": 100,
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "front",
+                          "wheelbase",
+                          "ground"
+                        ],
+                        "type": "object"
+                      },
+                      "description": "each case's axles, where they are set (POST /cases/{case}/axles): its results then give its aero balance (API 1.28)",
+                      "type": "object"
+                    },
                     "cells": {
                       "additionalProperties": {
                         "type": [
@@ -3066,6 +3202,178 @@
           }
         },
         "summary": "Source cases this worker may read (never changed: a new case from a template goes in a new folder, listed once its mesh is made), with their sizes and which ones Mesh Doctor made"
+      }
+    },
+    "/cases/{case}/axles": {
+      "post": {
+        "operationId": "set_axles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "a case's axles, in metres in its own axes: what its aero balance is about",
+                "properties": {
+                  "front": {
+                    "description": "the front axle's coordinate along the flow axis, where its tyres touch the ground",
+                    "maximum": 1000,
+                    "minimum": -1000,
+                    "type": "number"
+                  },
+                  "ground": {
+                    "default": 0,
+                    "description": "the ground's coordinate along the up axis (default 0)",
+                    "maximum": 1000,
+                    "minimum": -1000,
+                    "type": "number"
+                  },
+                  "wheelbase": {
+                    "description": "the distance between the axles: the rear axle is this far downstream",
+                    "exclusiveMinimum": 0,
+                    "maximum": 100,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "front",
+                  "wheelbase"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "case": {
+                      "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+                      "type": "string"
+                    },
+                    "front": {
+                      "description": "the front axle's coordinate along the flow axis, where its tyres touch the ground",
+                      "maximum": 1000,
+                      "minimum": -1000,
+                      "type": "number"
+                    },
+                    "ground": {
+                      "description": "the ground's coordinate along the up axis",
+                      "maximum": 1000,
+                      "minimum": -1000,
+                      "type": "number"
+                    },
+                    "wheelbase": {
+                      "description": "the distance between the axles: the rear axle is this far downstream",
+                      "exclusiveMinimum": 0,
+                      "maximum": 100,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "case",
+                    "front",
+                    "wheelbase",
+                    "ground"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error (the code says which; see STATUS in api_v1.py)"
+          }
+        },
+        "security": [
+          {
+            "launchToken": []
+          },
+          {
+            "pairingKey": []
+          }
+        ],
+        "summary": "Set a case's axles: where its front axle is along the flow axis (where its tyres touch the ground), its wheelbase and where its ground is, in metres in its own axes, so its results give its aero balance (the front and rear axles' shares of its vertical force, the share on the front axle and its centre of pressure, from the moments its forces function objects write) and a whole model's yaw and roll moments. They are kept in the workspace, never in the case, and replace any set before. Needs the token or pairing key (API 1.28)"
+      }
+    },
+    "/cases/{case}/axles/delete": {
+      "post": {
+        "operationId": "clear_axles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "case": {
+                      "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+                      "type": "string"
+                    },
+                    "deleted": {
+                      "description": "whether it had axles set",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "case",
+                    "deleted"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error (the code says which; see STATUS in api_v1.py)"
+          }
+        },
+        "summary": "Clear a case's axles: its results then give no balance. Needs the token or pairing key (API 1.28)"
       }
     },
     "/check": {
@@ -3295,6 +3603,50 @@
                   "properties": {
                     "a": {
                       "properties": {
+                        "axles": {
+                          "description": "the axles its balance is about, as its results give them; null without (API 1.28)",
+                          "properties": {
+                            "front": {
+                              "description": "the front axle's coordinate along the flow axis, where its tyres touch the ground",
+                              "maximum": 1000,
+                              "minimum": -1000,
+                              "type": "number"
+                            },
+                            "ground": {
+                              "description": "the ground's coordinate along the up axis",
+                              "maximum": 1000,
+                              "minimum": -1000,
+                              "type": "number"
+                            },
+                            "rear": {
+                              "description": "the rear axle's coordinate along the flow axis",
+                              "type": "number"
+                            },
+                            "wheelbase": {
+                              "description": "the distance between the axles: the rear axle is this far downstream",
+                              "exclusiveMinimum": 0,
+                              "maximum": 100,
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "front",
+                            "wheelbase",
+                            "ground",
+                            "rear"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "balanceGroup": {
+                          "description": "the force group whose balance is its whole car's, as its results say (API 1.28)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "case": {
                           "type": "string"
                         },
@@ -3416,6 +3768,50 @@
                     },
                     "b": {
                       "properties": {
+                        "axles": {
+                          "description": "the axles its balance is about, as its results give them; null without (API 1.28)",
+                          "properties": {
+                            "front": {
+                              "description": "the front axle's coordinate along the flow axis, where its tyres touch the ground",
+                              "maximum": 1000,
+                              "minimum": -1000,
+                              "type": "number"
+                            },
+                            "ground": {
+                              "description": "the ground's coordinate along the up axis",
+                              "maximum": 1000,
+                              "minimum": -1000,
+                              "type": "number"
+                            },
+                            "rear": {
+                              "description": "the rear axle's coordinate along the flow axis",
+                              "type": "number"
+                            },
+                            "wheelbase": {
+                              "description": "the distance between the axles: the rear axle is this far downstream",
+                              "exclusiveMinimum": 0,
+                              "maximum": 100,
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "front",
+                            "wheelbase",
+                            "ground",
+                            "rear"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "balanceGroup": {
+                          "description": "the force group whose balance is its whole car's, as its results say (API 1.28)",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "case": {
                           "type": "string"
                         },
@@ -3546,6 +3942,221 @@
                       "description": "each force group in both, by name, a's total group first (with b's total when their names differ)",
                       "items": {
                         "properties": {
+                          "balance": {
+                            "description": "the balance of both (API 1.28): null unless both have one (each case's axles set, and moments in its forces), or for vertical forces that point opposite ways",
+                            "properties": {
+                              "front": {
+                                "description": "the front axle's share of the vertical force, in N",
+                                "properties": {
+                                  "a": {
+                                    "description": "its mean over the window, in N",
+                                    "type": "number"
+                                  },
+                                  "b": {
+                                    "description": "its mean over the window, in N",
+                                    "type": "number"
+                                  },
+                                  "diff": {
+                                    "description": "b's mean less a's, in N",
+                                    "type": "number"
+                                  },
+                                  "meshOk": {
+                                    "description": "a mesh study only: it moves no more between the two meshes than it swings",
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "noise": {
+                                    "description": "what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "pct": {
+                                    "description": "diff in % of a's mean; null when a's is 0",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "real": {
+                                    "description": "diff is larger than its noise; false: inside the noise; null: too few values to say",
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "small": {
+                                    "description": "under 1 % of the total drag: too small to judge by its %",
+                                    "type": "boolean"
+                                  },
+                                  "swing": {
+                                    "description": "the larger of the two standard deviations, in N",
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "a",
+                                  "b",
+                                  "diff",
+                                  "pct",
+                                  "noise",
+                                  "real",
+                                  "swing",
+                                  "meshOk",
+                                  "small"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "rear": {
+                                "description": "the rear axle's share of the vertical force, in N",
+                                "properties": {
+                                  "a": {
+                                    "description": "its mean over the window, in N",
+                                    "type": "number"
+                                  },
+                                  "b": {
+                                    "description": "its mean over the window, in N",
+                                    "type": "number"
+                                  },
+                                  "diff": {
+                                    "description": "b's mean less a's, in N",
+                                    "type": "number"
+                                  },
+                                  "meshOk": {
+                                    "description": "a mesh study only: it moves no more between the two meshes than it swings",
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "noise": {
+                                    "description": "what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "pct": {
+                                    "description": "diff in % of a's mean; null when a's is 0",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "real": {
+                                    "description": "diff is larger than its noise; false: inside the noise; null: too few values to say",
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "small": {
+                                    "description": "under 1 % of the total drag: too small to judge by its %",
+                                    "type": "boolean"
+                                  },
+                                  "swing": {
+                                    "description": "the larger of the two standard deviations, in N",
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "a",
+                                  "b",
+                                  "diff",
+                                  "pct",
+                                  "noise",
+                                  "real",
+                                  "swing",
+                                  "meshOk",
+                                  "small"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "share": {
+                                "description": "the share on the front axle of both, as fractions of the vertical force: its diff (0.01 is a point) and noise are fractions too; null where one of them has none",
+                                "properties": {
+                                  "a": {
+                                    "description": "the share on the front axle over the window: a fraction of the vertical force (0.4 is 40 %)",
+                                    "type": "number"
+                                  },
+                                  "b": {
+                                    "description": "the share on the front axle over the window: a fraction of the vertical force (0.4 is 40 %)",
+                                    "type": "number"
+                                  },
+                                  "diff": {
+                                    "description": "b's share less a's",
+                                    "type": "number"
+                                  },
+                                  "meshOk": {
+                                    "description": "a mesh study only: it moves no more between the two meshes than it swings",
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "noise": {
+                                    "description": "what diff is judged against: both sides' noise added in quadrature, in fractions; null with under 25 values",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "pct": {
+                                    "description": "none for a share: its diff is in points already",
+                                    "type": "null"
+                                  },
+                                  "real": {
+                                    "description": "diff is larger than its noise; false: inside the noise; null: too few values to say",
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "small": {
+                                    "description": "always false: a share isn't a force",
+                                    "type": "boolean"
+                                  },
+                                  "swing": {
+                                    "description": "the larger of the two standard deviations, in fractions",
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "a",
+                                  "b",
+                                  "diff",
+                                  "pct",
+                                  "noise",
+                                  "real",
+                                  "swing",
+                                  "meshOk",
+                                  "small"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "front",
+                              "rear",
+                              "share"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
                           "drag": {
                             "description": "one force of both: null where one of them has none, or for vertical forces that point opposite ways",
                             "properties": {
@@ -3799,7 +4410,7 @@
             "description": "Error (the code says which; see STATUS in api_v1.py)"
           }
         },
-        "summary": "Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25)"
+        "summary": "Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25). With both cases' axles, each group's balance too: its front and rear axles' shares of the vertical force and the share on the front axle (an A/B test's runs take its source case's axles) (API 1.28)"
       }
     },
     "/disk": {
@@ -6679,7 +7290,7 @@
             "description": "Error (the code says which; see STATUS in api_v1.py)"
           }
         },
-        "summary": "A solved case's results: each force group's drag and vertical force over an averaging window (the judge's by default), how sure they are, its coefficients, how far its residuals fell, and plain warnings; `case` is a case in the cases folder with a force history: a run (GET /runs), or a case you solved yourself (GET /cases) (API 1.23)"
+        "summary": "A solved case's results: each force group's drag and vertical force over an averaging window (the judge's by default), how sure they are, its coefficients, how far its residuals fell, and plain warnings; `case` is a case in the cases folder with a force history: a run (GET /runs), or a case you solved yourself (GET /cases) (API 1.23). With its axles (POST /cases/{case}/axles), each group whose forces function object writes moments has its balance: its front and rear axles' shares of its vertical force, the share on the front axle and its centre of pressure; a whole model, each group's side force and yaw and roll moments (API 1.28)"
       }
     },
     "/results/{case}/forces": {
@@ -6716,6 +7327,19 @@
                               "type": "number"
                             },
                             "type": "array"
+                          },
+                          "front": {
+                            "description": "the front axle's share of its vertical force then, in N and in its direction, with the case's axles and its moments; else null (API 1.28)",
+                            "items": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "type": [
+                              "array",
+                              "null"
+                            ]
                           },
                           "n": {
                             "description": "its values before thinning",
@@ -6792,7 +7416,7 @@
             "description": "Error (the code says which; see STATUS in api_v1.py)"
           }
         },
-        "summary": "A case's force history for charts: each force group's drag and vertical force over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each kept by its lowest and highest, so a swing or a spike still shows (API 1.24)"
+        "summary": "A case's force history for charts: each force group's drag and vertical force over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each kept by its lowest and highest, so a swing or a spike still shows (API 1.24), and with its axles the front axle's share of each one's vertical force (API 1.28)"
       }
     },
     "/runs": {

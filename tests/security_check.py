@@ -103,6 +103,7 @@ PICTURESTIME = b'{"kind": "pictures", "params": {"name": "ahmed", "time": "../0"
 PICTURESMEAN = b'{"kind": "pictures", "params": {"name": "ahmed", "mean": "yes"}}'
 TRANSIENTJOB = b'{"kind": "solve", "params": {"name": "transient", "steady": ".."}}'
 NANJOB = b'{"kind": "solve", "params": {"name": "transient", "steady": "steady", "to": NaN}}'
+AXLES = b'{"front": -0.5, "wheelbase": 1.5}'
 JSON = "application/json"
 PAGES = ("/", "/run", "/meshdoctor", "/meshmap", "/report")
 APP_KEY = ""
@@ -263,6 +264,22 @@ CHECKS = [
      TRANSIENTJOB),
     ("v1 a body's NaN is no JSON number", "POST", "/api/v1/jobs",
      {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, "not valid JSON", NANJOB),
+    # a case's axles (API 1.28): written in the workspace only, so set and cleared like a job, with the token
+    ("v1 setting axles without token refused", "POST", "/api/v1/cases/ahmed/axles", {"Content-Type": JSON}, 403,
+     "token", AXLES),
+    ("v1 setting axles from another site refused, even with token", "POST", "/api/v1/cases/ahmed/axles",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": "http://evil.example"}, 403, "cross-site", AXLES),
+    ("v1 setting axles takes no bad case name", "POST", "/api/v1/cases/../axles",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"', AXLES),
+    ("v1 setting axles takes POST only", "GET", "/api/v1/cases/ahmed/axles", {}, 405,
+     '"code": "method-not-allowed"'),
+    ("v1 setting axles with token reaches the API: no such case", "POST", "/api/v1/cases/nope/axles",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 404, '"code": "not-found"', AXLES),
+    ("v1 clearing axles without token refused", "POST", "/api/v1/cases/ahmed/axles/delete", {}, 403, "token"),
+    ("v1 clearing axles from another site refused, even with token", "POST", "/api/v1/cases/ahmed/axles/delete",
+     {"X-MD-Token": TOKEN, "Origin": "http://evil.example"}, 403, "cross-site"),
+    ("v1 clearing axles takes no bad case name", "POST", "/api/v1/cases/../axles/delete",
+     {"X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"'),
     # page scripts: only plain names from web/js/
     ("shared page script is served", "GET", "/js/md.js", {}, 200, "MD.render"),
     ("unknown script is not served", "GET", "/js/nope.js", {}, 404, ""),

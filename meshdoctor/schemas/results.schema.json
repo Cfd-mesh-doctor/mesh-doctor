@@ -18,6 +18,13 @@
   "q": {"type": ["number", "null"], "description": "the dynamic pressure 1/2 rho Uinf^2 in Pa, which CdA and ClA divide by; null without rho or Uinf"},
   "cells": {"type": ["integer", "null"], "description": "its mesh's cells, from the owner header (summed over its processors when it is split); null where it doesn't say"},
   "updated": {"type": ["string", "null"], "description": "when its force history was last written (UTC, ISO 8601): a run that solves writes it as it goes (results 1.1)"},
+  "axles": {"type": ["object", "null"], "required": ["front", "wheelbase", "ground", "rear"], "description": "the axles its balance is about (set per case, kept in the workspace), in m in its own axes; null while it has none (results 1.2)",
+            "properties": {"front": {"type": "number", "description": "the front axle's coordinate along the flow axis, where its tyres touch the ground"},
+                           "wheelbase": {"type": "number", "exclusiveMinimum": 0, "description": "the distance between the axles"},
+                           "ground": {"type": "number", "description": "the ground's coordinate along the up axis"},
+                           "rear": {"type": "number", "description": "the rear axle's coordinate along the flow axis: a wheelbase downstream of the front"}}},
+  "moments": {"type": "boolean", "description": "a force group's history has moments, as a forces function object writes them (a forceCoeffs one doesn't): what a balance needs (results 1.2)"},
+  "balanceGroup": {"type": ["string", "null"], "description": "the group whose balance is the whole car's: the total group, or one over the same patches when the total's function object writes no moments; null without one (results 1.2)"},
   "start": {"type": "number", "description": "the first iteration or time of the total group's force history"},
   "end": {"type": "number", "description": "its last, up to the window's to"},
   "window": {"type": "object", "required": ["from", "to", "how", "n"], "description": "the averaging window: the forces after from, up to and with to",
@@ -53,6 +60,15 @@
                            "LD": {"type": ["number", "null"], "description": "the vertical force over the drag"},
                            "Aref": {"type": ["number", "null"], "description": "the reference area of the forceCoeffs function object that covers its patches; null where none does"},
                            "Cd": {"type": ["number", "null"], "description": "drag over that forceCoeffs's own 1/2 rhoInf magUInf^2 Aref"},
-                           "Cl": {"type": ["number", "null"], "description": "the vertical force over the same, in its own direction (axes.vertical)"}}}
+                           "Cl": {"type": ["number", "null"], "description": "the vertical force over the same, in its own direction (axes.vertical)"},
+                           "balance": {"$ref": "#/$defs/balance"},
+                           "side": {"$ref": "#/$defs/force", "description": "a whole model's side force, positive to the car's left, in N; null for a model with a single symmetry plane, which may be half a car (results 1.2)"},
+                           "yaw": {"$ref": "#/$defs/force", "description": "a whole model's yaw moment about the vertical line through the middle of the wheelbase, positive turning its nose to the left, in N m; null without its axles, moments or a whole model (results 1.2)"},
+                           "roll": {"$ref": "#/$defs/force", "description": "a whole model's roll moment about the line along the car on the ground below the middle of the wheelbase, positive leaning it to its right, in N m; null as yaw is (results 1.2)"}}},
+  "balance": {"type": ["object", "null"], "required": ["front", "rear", "share", "cop"], "description": "how its vertical force splits between the axles over the window, from its moments about the front tyres' contact line on the ground, so its drag's pitching moment counts; null without the case's axles or moments in its forces (results 1.2)",
+              "properties": {"front": {"$ref": "#/$defs/force", "description": "the front axle's share of its vertical force, in N, in its direction (axes.vertical)"},
+                             "rear": {"$ref": "#/$defs/force", "description": "the rear axle's share, in N"},
+                             "share": {"$ref": "#/$defs/force", "description": "the share on the front axle, a fraction of its vertical force (0.4 is 40 %); null where its vertical force is under 5 % of its drag or changes direction in the window"},
+                             "cop": {"$ref": "#/$defs/force", "description": "its centre of pressure: how far behind the front axle its vertical force acts, in m; null as share is"}}}
  }
 }
