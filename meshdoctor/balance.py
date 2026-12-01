@@ -20,7 +20,9 @@ drag's pitching moment counts: a drag high above the ground loads the rear axle,
 take it.  The front axle's share is the rest.  Both are in the vertical force's own direction (positive downforce,
 for a car with downforce).  The share on the front axle (the front's over the vertical force) and the centre of
 pressure (how far behind the front axle the vertical force acts: the rear's share over it, times the wheelbase) are
-given only where the vertical force is at least SHARE_MIN of the drag and keeps its direction over the window.
+ratios of the window's means, not the mean of each value's ratio, which a swinging vertical force skews
+(results.ratio_quantity); they are given wherever the vertical force's mean is at least SHARE_MIN of the drag's
+(share_given), even where some of its values point the other way.
 
 A whole model's side force is positive to the car's left; its yaw moment is about the vertical line through the
 middle of the wheelbase at the lateral coordinate 0, positive turning its nose to the left; its roll moment is about
@@ -192,16 +194,14 @@ def columns(F, d, axles):
     return out
 
 
-def shares(vertical, back, drag_mean, wheelbase):
-    """(the share on the front axle, the centre of pressure behind the front axle in m) per value, from the vertical
-    force and its rear share; (None, None) where the vertical force is under SHARE_MIN of the drag's mean or changes
-    direction."""
+def share_given(vertical, drag_mean):
+    """Whether a vertical force over the window has a share on the front axle and a centre of pressure: its mean is
+    at least SHARE_MIN of the drag's mean (and isn't 0). Their values are ratios of the window's means
+    (results.ratio_quantity)."""
     if not vertical:
-        return None, None
+        return False
     mean = sum(vertical) / len(vertical)
-    if abs(mean) < SHARE_MIN * abs(drag_mean) or not mean or any(v * mean <= 0 for v in vertical):
-        return None, None
-    return [(v - r) / v for v, r in zip(vertical, back)], [r / v * wheelbase for v, r in zip(vertical, back)]
+    return bool(mean) and abs(mean) >= SHARE_MIN * abs(drag_mean)
 
 
 def text(name, axles, d=None):

@@ -1110,7 +1110,7 @@ class BalanceTest(unittest.TestCase):
         self.assertEqual((b["share"], b["cop"]), (None, None))
         self.assertAlmostEqual(b["rear"]["mean"], 2 + 0.25 * 120 / self.WB)
         self.assertEqual(doc["warnings"], ["No share on the front axle or centre of pressure: its downforce is under "
-                                           "5 % of its drag, or changes direction in the window."])
+                                           "5 % of its drag."])
         self.assertEqual(self.schema.validate(doc, "results"), [])
         # without axles: no balance, no word of one; the side force of a whole model all the same
         self.b.clear("low")
@@ -1118,6 +1118,27 @@ class BalanceTest(unittest.TestCase):
         self.assertEqual((doc["axles"], doc["groups"][0]["balance"], doc["groups"][0]["yaw"], doc["warnings"]),
                          (None, None, None, []))
         self.assertAlmostEqual(doc["groups"][0]["side"]["mean"], 0.0)
+
+    def test_the_share_and_the_centre_of_pressure_are_ratios_of_the_means(self):
+        # a front share of 1 N and 3 N under a vertical force of 2 N and 10 N, in turn: their means' ratio is 1/3,
+        # where the mean of each value's ratio, (0.5 + 0.3) / 2, would be 0.4
+        q = self.r.ratio_quantity([1.0, 3.0] * 20, [2.0, 10.0] * 20)
+        self.assertAlmostEqual(q["mean"], 1 / 3)
+        self.assertEqual(q["n"], 40)
+        self.assertAlmostEqual(q["drift"], 0.0)
+        self.assertAlmostEqual(q["u"], 0.0)                 # each batch of 8 alternates the same way: 1/3 each
+        self.assertAlmostEqual(q["sd"], 1 / 18)             # (a - 1/3 b) / 6: 1/18 and -1/18 in turn
+        self.assertAlmostEqual(self.r.ratio_quantity([1.0, 3.0] * 20, [2.0, 10.0] * 20, 1.5)["mean"], 0.5)
+        self.assertIsNone(self.r.ratio_quantity([1.0, 3.0] * 10, [2.0, 10.0] * 10)["u"])     # fewer than 25 values
+        self.assertIsNone(self.r.ratio_quantity([1.0, 2.0], [1.0, -1.0]))                   # a bottom whose mean is 0
+        self.assertIsNone(self.r.ratio_quantity([1.0], [2.0]))
+        # a drift: the second half's ratio 0.5 against the first's 0.25, over their whole ratio of 1.5 / 4
+        self.assertAlmostEqual(self.r.ratio_quantity([1.0] * 10 + [2.0] * 10, [4.0] * 20)["drift"], 0.25 / 0.375)
+        # given wherever the vertical force's mean is 5 % of the drag's, even with values that point the other way
+        self.assertTrue(self.b.share_given([10.0, -2.0, 10.0], 100.0))
+        self.assertFalse(self.b.share_given([4.0, 4.0], 100.0))
+        self.assertFalse(self.b.share_given([], 100.0))
+        self.assertFalse(self.b.share_given([1.0, -1.0], 0.0))
 
     def test_the_balance_of_a_forces_object_beside_a_force_coefficients_one(self):
         case = self.car()

@@ -76,7 +76,7 @@ export const DESIGN: DocSection[] = [
             [
               "`balance.py`",
               "core + CLI",
-              "a car's aero balance: a case's axles (its front axle along the flow axis, its wheelbase and its ground, in its own axes), kept in the workspace, never in the case (`meshdoctor axles`, `POST /cases/{case}/axles`); `columns()` moves a force group's moments to the front tyres' contact line on the ground, so its drag's pitching moment counts, for the rear axle's share of its vertical force, and to the middle of the wheelbase for a whole model's yaw and roll; `shares()` gives the share on the front axle and the centre of pressure (API 1.28)"
+              "a car's aero balance: a case's axles (its front axle along the flow axis, its wheelbase and its ground, in its own axes), kept in the workspace, never in the case (`meshdoctor axles`, `POST /cases/{case}/axles`); `columns()` moves a force group's moments to the front tyres' contact line on the ground, so its drag's pitching moment counts, for the rear axle's share of its vertical force, and to the middle of the wheelbase for a whole model's yaw and roll; `share_given()` says whether its vertical force is large enough for the share on the front axle and the centre of pressure, which results.py's `ratio_quantity()` gives as ratios of the window's means (API 1.28)"
             ],
             [
               "`repair.py`, `abtest.py`",

@@ -91,9 +91,25 @@ export function withMadeCases(answers: Answers): Answers {
   return { ...answers, "/cases": { ...cases, made } };
 }
 
+/** Where the demo's two Ahmed bodies' axles are: at the body's nose and tail, 1.044 m apart on the ground, as
+ *  OpenFOAM's own front and rear lift split it (its forceCoeffs's CofR and lRef). An Ahmed body has no wheels. */
+export const DEMO_AXLES = { front: 0, wheelbase: 1.044, ground: 0 };
+
+/**
+ * The axles of the cases the demo has results of, which the recording's engine predates (API 1.28 added `axles` to GET
+ * /cases): so their results give their aero balance, worked out from the real runs' moments with these axles
+ * (results.json and results-medium.json). Answers that already say stay as they are.
+ */
+export function withAxles(answers: Answers): Answers {
+  const cases = answers["/cases"] as CaseList | undefined;
+  if (!cases || cases.axles) return answers;
+  const axles = Object.fromEntries(RECORDED_CASES.filter((n) => cases.items.includes(n)).map((n) => [n, { ...DEMO_AXLES }]));
+  return { ...answers, "/cases": { ...cases, axles } };
+}
+
 /** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
  *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
-export const DEMO_API_VERSION = "1.27";
+export const DEMO_API_VERSION = "1.28";
 
 /** The kinds of job an engine of that version runs, as GET / lists them. */
 export const DEMO_JOB_KINDS = ["abextend", "abtest", "case", "pictures", "repair", "solve", "tplan"];
@@ -111,7 +127,8 @@ export function withInfo(answers: Answers): Answers {
 
 /** The demo's answers: the recording, with the cases' sizes and the ones Mesh Doctor made added, and its engine's
  *  version brought up to date. */
-export const DEMO_ANSWERS: Answers = withInfo(withMadeCases(withCaseSizes((recorded as { answers: Answers }).answers)));
+export const DEMO_ANSWERS: Answers =
+  withInfo(withAxles(withMadeCases(withCaseSizes((recorded as { answers: Answers }).answers))));
 
 const DELAY_MS = 220;
 

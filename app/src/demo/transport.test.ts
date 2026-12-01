@@ -18,7 +18,7 @@ import runCoarse from "./run-coarse.json";
 import runMedium from "./run-medium.json";
 import { DEMO_CASE_JUDGE_NOTE } from "./runs";
 import runs from "./runs.json";
-import { demoTransport, shiftTimes, withCaseSizes, withMadeCases } from "./transport";
+import { DEMO_AXLES, demoTransport, shiftTimes, withAxles, withCaseSizes, withMadeCases } from "./transport";
 
 const job = (id: string, state: Job["state"], at: string): Job => ({
   schemaVersion: "1.0", id, kind: "repair", params: {}, name: id, state, runner: "local", created: at, started: at, log: "x.log",
@@ -161,7 +161,7 @@ describe("demo transport", () => {
     const list = await api.resultsList(t);
     expect(list).toMatchObject({ items: [{ case: RECORDED_RESULTS }, { case: "ahmed-25-medium" }], waiting: [] });
     const doc = await api.caseResults(t, RECORDED_RESULTS, { from: null, to: null });
-    expect(doc).toMatchObject({ schemaVersion: "1.1", transient: false, window: { from: 1600, to: 2000, how: "judge", n: 400 } });
+    expect(doc).toMatchObject({ schemaVersion: "1.2", balanceGroup: "forcesTotal", transient: false, window: { from: 1600, to: 2000, how: "judge", n: 400 } });
     const hours = (Date.now() - Date.parse(doc.updated!)) / 3_600_000;
     expect(hours).toBeGreaterThan(3.99);
     expect(hours).toBeLessThan(4.01);
@@ -276,6 +276,15 @@ describe("demo transport", () => {
     expect(withMadeCases(told)).toBe(told);
     const none = { "/jobs": { items: [] } };
     expect(withMadeCases(none)).toBe(none);
+  });
+
+  it("lists the axles of the cases it has results of, and leaves an answer that says alone", () => {
+    expect(withAxles({ "/cases": { items: ["ahmed-25-coarse", "wing"] } })["/cases"])
+      .toEqual({ items: ["ahmed-25-coarse", "wing"], axles: { "ahmed-25-coarse": DEMO_AXLES } });
+    const told = { "/cases": { items: ["ahmed-25-coarse"], axles: {} } };
+    expect(withAxles(told)).toBe(told);
+    const none = { "/jobs": { items: [] } };
+    expect(withAxles(none)).toBe(none);
   });
 
   it("compares the coarse and medium meshes, as a mesh study or two designs, and its finished A/B test's two runs", async () => {

@@ -4,7 +4,8 @@
 // (raceNumbers.ts): its total group's ClA, CdA and ClA/CdA, each ± how sure it is, with how far the force it is of still
 // drifts, and the whole car's aero balance (API 1.28, once its axles are set), a half model's (a mesh with a single
 // symmetry plane) doubled for the whole car unless you say it isn't half a car; its plain warnings, under the numbers
-// they concern; its forces and drag power at the speeds you pick; every force group's forces, as its run gives them.
+// they concern; its aero balance's axle loads, share, centre of pressure (and a whole model's side force, yaw and
+// roll); its forces and drag power at the speeds you pick; every force group's forces, as its run gives them.
 // Then its force charts (ForceCharts.tsx, API 1.24), a group's forces over
 // the whole run with the window shaded: dragging its edges, or moving them with the arrow keys, asks for another, as
 // the Averaging window's From and To under them do (Change the window, by the numbers, goes there); then every group's
@@ -39,7 +40,7 @@ import { casePath } from "./caseView";
 import { comparePagePath } from "./compareView";
 import { ForceCharts } from "./ForceCharts";
 import {
-  DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, copText, halfModel, lead, parseSpeeds, percentText, powerText,
+  DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, carBalance, copText, halfModel, lead, parseSpeeds, percentText, powerText,
   uText, type SpeedRow, type Sure,
 } from "./raceNumbers";
 import { DriftBadge } from "./Results";
@@ -94,7 +95,6 @@ function Over({ doc, onChange }: { doc: CaseResults; onChange: () => void }) {
  * front axle, with its centre of pressure. Doubled: a half model's, for the whole car. Two by two on a phone, as the
  * Overview's, so all four are on its first screen. */
 function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
-  const { mode } = useEngine();
   const g = totalGroup(doc);
   const word = verticalWord(doc).toLowerCase();
   const n = lead(doc, doubled);
@@ -110,8 +110,7 @@ function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
     ? parts(n.front.u != null && whole(`± ${uText(n.front.u * 100)} points`),
       n.cop != null && `centre of pressure ${copText(n.cop)}`)
     : doc.axles === undefined
-      ? mode === "demo" ? "Not in the demo yet"
-        : "Your engine is older than the balance (API 1.28): update Mesh Doctor for it"
+      ? "Your engine is older than the balance (API 1.28): update Mesh Doctor for it"
       : doc.axles === null
         ? <>Set its axles for it: <InlineCode text="meshdoctor axles" /></>
         : "Not worked out: the note below says why";
@@ -146,6 +145,70 @@ function HalfCar({ doc, doubled, onDoubled }: { doc: CaseResults; doubled: boole
         </span>
       </span>
     </label>
+  );
+}
+
+/** A force times k (2: a half model's, for the whole car), with how sure it is. */
+const times = (f: ResultForce | null | undefined, k: number): ResultForce | null =>
+  f ? { ...f, mean: k * f.mean, sd: k * f.sd, u: f.u == null ? null : k * f.u } : null;
+
+/** A share, ± its uncertainty in points, or a length in m, ± its own, as the Mean of a force is written. */
+function Ratio({ text, u, unit }: { text: string; u: number | null; unit: string }) {
+  return (
+    <>
+      <span className="tabular-nums">{text}</span>{" "}
+      {u != null && <span className="text-xs whitespace-nowrap text-muted-foreground">± {uText(u)} {unit}</span>}
+    </>
+  );
+}
+
+/** The whole car's aero balance (API 1.28): how its downforce or lift splits between the axles it is about, from the
+ * moments of the group balanceGroup names, each ± how sure it is; a whole model's side force, yaw and roll too. A half
+ * model's axle loads are the whole car's, doubled, as its tiles are; its share and centre of pressure are the same for
+ * both halves. None without the case's axles or moments in its forces (its tile says why). */
+function BalanceCard({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
+  const b = carBalance(doc);
+  const g = doc.groups.find((x) => x.name === doc.balanceGroup);
+  if (!b || !g || !doc.axles) return null;
+  const k = doubled ? 2 : 1;
+  const flow = doc.axes.flow.slice(-1);
+  const m = (x: number) => `${formatNumber(x)} m`;
+  const { front, rear, wheelbase, ground } = doc.axles;
+  const whole = g.side != null || g.yaw != null || g.roll != null;
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <div>
+          <CardTitle>Aero balance</CardTitle>
+          <CardDescription>
+            How its {verticalWord(doc).toLowerCase()} splits between its axles: its front axle at {flow} = {m(front)},
+            its rear at {flow} = {m(rear)} (a wheelbase of {m(wheelbase)}), its ground at {doc.axes.up} = {m(ground)};
+            from the moments of {g.name}, so its drag&apos;s pitching moment counts.
+            {doubled && " Its axle loads are the whole car's, doubled; its share and centre of pressure are the same for both halves."}
+            {!whole && !doubled && " Half a model has no side force, yaw or roll."}
+          </CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
+          <Field label="Front axle (N)"><Mean f={times(b.front, k)} /></Field>
+          <Field label="Rear axle (N)"><Mean f={times(b.rear, k)} /></Field>
+          <Field label="On the front axle">
+            {b.share ? <Ratio text={percentText(b.share.mean)} u={b.share.u == null ? null : b.share.u * 100} unit="points" /> : "–"}
+          </Field>
+          <Field label="Centre of pressure">
+            {b.cop ? <Ratio text={copText(b.cop.mean)} u={b.cop.u} unit="m" /> : "–"}
+          </Field>
+          {whole && (
+            <>
+              <Field label="Side force (N)"><Mean f={g.side ?? null} /></Field>
+              <Field label="Yaw (N m)"><Mean f={g.yaw ?? null} /></Field>
+              <Field label="Roll (N m)"><Mean f={g.roll ?? null} /></Field>
+            </>
+          )}
+        </dl>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -703,6 +766,7 @@ export function CaseResultsPage() {
       </Dim>
       {warnings.length > 0 && <Warnings warnings={warnings} />}
       <Dim busy={q.isPlaceholderData}>
+        <BalanceCard doc={doc} doubled={half && doubled} />
         <SpeedsCard doc={doc} doubled={half && doubled} />
         <ForcesCard doc={doc} />
       </Dim>

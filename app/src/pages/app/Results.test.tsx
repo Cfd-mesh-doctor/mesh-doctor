@@ -591,10 +591,23 @@ describe("a case's results", () => {
     doc.groups[0]!.balance = {
       front: force(6.75, { u: 0.03 }), rear: force(9.32, { u: 0.03 }), share: force(0.42, { u: 0.004 }), cop: force(0.87, { u: 0.006 }),
     };
+    // a whole model: its side force, yaw and roll too
+    Object.assign(doc.groups[0]!, { side: force(0.5, { u: 0.01 }), yaw: force(-1.2, { u: 0.02 }), roll: force(0.31, { u: 0.01 }) });
     page("car", engine({ docs: [doc] }));
-    expect(await screen.findByText("42.0 %")).toBeInTheDocument();
+    expect(await screen.findAllByText("42.0 %")).toHaveLength(2); // its tile, and its Aero balance card
     expect(screen.getByText("Aero balance (front)")).toBeInTheDocument();
     expect(screen.getByText("± 0.40 points · centre of pressure 0.87 m behind the front axle")).toBeInTheDocument();
+    // the card: the axles it is about, each axle's load, the share and centre of pressure, and the side force, yaw and roll
+    expect(screen.getByText(/^How its lift splits between its axles: its front axle at x = 0\.2 m, its rear at x = 1\.73 m \(a wheelbase of 1\.53 m\), its ground at z = 0 m; from the moments of forceCoeffs, so its drag's pitching moment counts\.$/))
+      .toBeInTheDocument();
+    expect(screen.getByText("6.75")).toBeInTheDocument();
+    expect(screen.getByText("9.32")).toBeInTheDocument();
+    expect(screen.getByText("0.87 m behind the front axle")).toBeInTheDocument();
+    expect(screen.getByText("± 0.0060 m")).toBeInTheDocument();
+    for (const label of ["Front axle (N)", "Rear axle (N)", "On the front axle", "Centre of pressure", "Side force (N)", "Yaw (N m)", "Roll (N m)"]) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByText("-1.2")).toBeInTheDocument();
   });
 
   it("says how to set its axles, for its aero balance", async () => {
@@ -611,7 +624,14 @@ describe("a case's results", () => {
     // half a model: doubled, as its line says instead of the engine's warning of its symmetry plane
     expect(screen.getByRole("checkbox", { name: /^Double it for the whole car/ })).toBeChecked();
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
-    expect(screen.getByText("Not in the demo yet")).toBeInTheDocument();
+    // its aero balance, from the real run's moments about the body's nose and tail: its axle loads doubled, its share not
+    expect(screen.getAllByText("24.6 %")).toHaveLength(2);
+    expect(screen.getByText("± 0.027 points · centre of pressure 0.787 m behind the front axle")).toBeInTheDocument();
+    expect(screen.getByText(/^How its lift splits between its axles: its front axle at x = 0 m, its rear at x = -1\.044 m \(a wheelbase of 1\.044 m\)/))
+      .toHaveTextContent("Its axle loads are the whole car's, doubled");
+    expect(screen.getByText("7.902")).toBeInTheDocument();
+    expect(screen.getByText("24.23")).toBeInTheDocument();
+    expect(screen.queryByText("Side force (N)")).not.toBeInTheDocument(); // half a model
     // its recorded solve's page
     expect(await screen.findByRole("link", { name: "Its run" })).toHaveAttribute("href", "/demo/solve/ahmed-25-coarse");
     // its recorded forces, every 4th iteration's

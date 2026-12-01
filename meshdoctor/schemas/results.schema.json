@@ -68,7 +68,7 @@
   "balance": {"type": ["object", "null"], "required": ["front", "rear", "share", "cop"], "description": "how its vertical force splits between the axles over the window, from its moments about the front tyres' contact line on the ground, so its drag's pitching moment counts; null without the case's axles or moments in its forces (results 1.2)",
               "properties": {"front": {"$ref": "#/$defs/force", "description": "the front axle's share of its vertical force, in N, in its direction (axes.vertical)"},
                              "rear": {"$ref": "#/$defs/force", "description": "the rear axle's share, in N"},
-                             "share": {"$ref": "#/$defs/force", "description": "the share on the front axle, a fraction of its vertical force (0.4 is 40 %); null where its vertical force is under 5 % of its drag or changes direction in the window"},
+                             "share": {"$ref": "#/$defs/force", "description": "the share on the front axle, a fraction of its vertical force (0.4 is 40 %): the ratio of the window's means of the front axle's share and the vertical force, not the mean of each value's ratio; null where the vertical force's mean is under 5 % of its drag's"},
                              "cop": {"$ref": "#/$defs/force", "description": "its centre of pressure: how far behind the front axle its vertical force acts, in m; null as share is"}}}
  }
 }

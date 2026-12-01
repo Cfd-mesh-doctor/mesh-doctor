@@ -1313,7 +1313,7 @@ export interface components {
             front: components["schemas"]["Results_force"];
             /** @description the rear axle's share, in N */
             rear: components["schemas"]["Results_force"];
-            /** @description the share on the front axle, a fraction of its vertical force (0.4 is 40 %); null where its vertical force is under 5 % of its drag or changes direction in the window */
+            /** @description the share on the front axle, a fraction of its vertical force (0.4 is 40 %): the ratio of the window's means of the front axle's share and the vertical force, not the mean of each value's ratio; null where the vertical force's mean is under 5 % of its drag's */
             share: components["schemas"]["Results_force"];
         } | null;
         /** @description a force over the window, in N; null with fewer than 2 values */

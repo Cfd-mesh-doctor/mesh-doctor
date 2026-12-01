@@ -23,7 +23,7 @@ values), its final level (the median of its last values up to the window's end) 
 judge's verdict on the run.  With the case's axles (balance.py: set per case, kept in the workspace), each group
 whose forces function object writes its moments has its balance too: the front and rear axles' shares of its
 vertical force (N), the share on the front axle and its centre of pressure (m behind the front axle), each over the
-window as its forces are; balanceGroup names the group whose balance is the whole car's (the total group, or one
+window as its forces are (the share and the centre of pressure as ratios of its means: ratio_quantity); balanceGroup names the group whose balance is the whole car's (the total group, or one
 over the same patches when the total's function object writes no moments).  A whole model (no single symmetry
 plane) has each group's side force too (N), and with its axles its yaw and roll moments (N m).  Plain warnings: a
 drift over DRIFT_WARN says to run longer before comparing; a single symmetry plane in the mesh's boundary says the
@@ -158,6 +158,39 @@ def quantity(values):
     return {"mean": mean, "sd": statistics.pstdev(values),
             "drift": abs(b - a) / abs(mean) if mean else (0.0 if a == b else None),
             "u": bm["u"] if bm else None, "n": len(values)}
+
+
+def ratio_quantity(top, bottom, scale=1.0):
+    """A ratio of two forces over the window, as quantity() gives a force: scale times the ratio of their means (not
+    the mean of each value's ratio, which a swinging bottom skews: one of 2 N and one of 10 N under a top of 1 N and
+    3 N average 0.4, against the 0.333 of their means), its standard deviation by the delta method, its drift between
+    the ratios of the window's two halves and its uncertainty from the ratios of 5 batch means, as abtest.batch_means
+    gives a force's (None with fewer than 25 values); None with fewer than 2 values or a bottom whose mean is 0.
+    Pairs that aren't finite (a diverged run's) are left out."""
+    rows = [(a, b) for a, b in zip(top, bottom) if math.isfinite(a) and math.isfinite(b)]
+
+    def ratio(part):
+        mb = statistics.fmean(b for _, b in part)
+        return scale * statistics.fmean(a for a, _ in part) / mb if mb else None
+
+    mean = ratio(rows) if len(rows) >= 2 else None
+    if mean is None:
+        return None
+    mb = statistics.fmean(b for _, b in rows)
+    half = len(rows) // 2
+    ra, rb = ratio(rows[:half]), ratio(rows[half:])
+    if ra is None or rb is None:
+        drift = None
+    else:
+        drift = abs(rb - ra) / abs(mean) if mean else (0.0 if ra == rb else None)
+    sd = statistics.pstdev([(scale * a - mean * b) / mb for a, b in rows])
+    nb, u = 5, None
+    n = len(rows) // nb
+    if n >= 5:
+        bm = [ratio(rows[i * n:(i + 1) * n]) for i in range(nb)]
+        if None not in bm:
+            u = max(abtest.T95.get(nb - 1, 2.0) * statistics.stdev(bm) / nb ** 0.5, (max(bm) - min(bm)) / 2)
+    return {"mean": mean, "sd": sd, "drift": drift, "u": u, "n": len(rows)}
 
 
 def _upto(table, to):
@@ -298,7 +331,7 @@ def of_case(case, t_from=None, t_to=None, name=None, axles=ASK):
                         "group over the same patches has; each group with moments has its own.")
     elif axles and next(r for r in groups if r["name"] == whose)["balance"]["share"] is None:
         warnings.append(f"No share on the front axle or centre of pressure: its {WORDS[vert]} is under "
-                        f"{balance.SHARE_MIN * 100:g} % of its drag, or changes direction in the window.")
+                        f"{balance.SHARE_MIN * 100:g} % of its drag.")
     if len(sym) == 1:
         warnings.append(f"Its mesh has a symmetry plane ({sym[0]}): if it is half a model, its forces, CdA and ClA "
                         "are for the half, so double them for the whole; Cd and Cl are as its forceCoeffs takes them.")
@@ -347,9 +380,11 @@ def group_balance(F, d, axles, whole, t0, t1, drag_mean):
     rows = [(d["upSign"] * F[keys[d["upAxis"]]][i], cols["rear"][i]) for i in inw]
     rows = [(v, r) for v, r in rows if math.isfinite(v) and math.isfinite(r)]     # a diverged run's left out
     vertical, back = [v for v, _ in rows], [r for _, r in rows]
-    share, cop = balance.shares(vertical, back, drag_mean, axles["wheelbase"])
-    out["balance"] = {"front": quantity([v - r for v, r in zip(vertical, back)]), "rear": quantity(back),
-                      "share": quantity(share) if share else None, "cop": quantity(cop) if cop else None}
+    front = [v - r for v, r in zip(vertical, back)]
+    given = balance.share_given(vertical, drag_mean)
+    out["balance"] = {"front": quantity(front), "rear": quantity(back),
+                      "share": ratio_quantity(front, vertical) if given else None,
+                      "cop": ratio_quantity(back, vertical, axles["wheelbase"]) if given else None}
     if whole:
         out["yaw"], out["roll"] = (quantity([cols[k][i] for i in inw]) for k in ("yaw", "roll"))
     return out
