@@ -29,7 +29,7 @@ import tplan
 import validate
 import version
 
-API_VERSION = "1.26"
+API_VERSION = "1.27"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -44,6 +44,8 @@ STATUS = {
 }
 NAME = {"type": "string", "pattern": md_api.SAFE.pattern,
         "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters"}
+# a template's settings, each a number by its name (GET /templates says which ones a template has, and their ranges)
+SETTINGS = {"type": "object", "additionalProperties": {"type": "number"}}
 
 # Routes that need the live monitor in server.py, which registers them with provide().
 _live = {}
@@ -158,6 +160,8 @@ def result_schema(p, q, b):
            "made": {"type": "object", "additionalProperties": {
                         "type": "object", "additionalProperties": False, "properties": {
                             "template": {"type": "string", "description": "the template a case job made it from"},
+                            "settings": dict(SETTINGS, description="with a template that has settings: the ones it "
+                                                                   "was made with, each one (API 1.27)"),
                             "copyOf": {"type": "string",
                                        "description": "the case you made that a solve job copied it from, to solve"},
                             "transientOf": {"type": "string",
@@ -608,9 +612,11 @@ COMPARE_SIDE = {
         "verdict": {"type": ["string", "null"]}, "vertical": {"enum": ["downforce", "lift"]},
         "symmetry": {"type": "array", "items": {"type": "string"}},
         "made": {"type": ["object", "null"], "required": ["template", "size"],
-                 "properties": {"template": {"type": "string"}, "size": {"type": "string"}},
-                 "description": "the template and mesh size it was made from, back through the cases it is a copy "
-                                "or a transient run of; null for a case you made"},
+                 "properties": {"template": {"type": "string"}, "size": {"type": "string"},
+                                "settings": dict(SETTINGS, description="the template's settings it was made with, "
+                                                                       "for a template that has some (API 1.27)")},
+                 "description": "the template, mesh size and settings it was made from, back through the cases it "
+                                "is a copy or a transient run of; null for a case you made"},
         "warnings": {"type": "array", "items": {"type": "string"}, "description": "its own results' warnings"}}}
 COMPARE = {
     "type": "object", "required": ["a", "b", "kind", "window", "vertical", "cells", "groups", "warnings"],
@@ -679,8 +685,20 @@ def live(p, q, b):
 
 
 @route("GET", "/templates", "Cases the engine can make (a `case` job): the templates in examples/, each with its "
-       "mesh sizes and about how many cells each one makes (API 1.5)",
-       ok=_items({"type": "object", "required": ["name", "label", "about", "size", "sizes"], "properties": {
+       "mesh sizes and about how many cells each one makes (API 1.5), and the settings a case of it can be made with "
+       "(API 1.27)",
+       ok=_items({"type": "object", "required": ["name", "label", "about", "size", "sizes", "settings"], "properties": {
+           "settings": {"type": "array", "description": "what a case of it can be made with (a case or solve job's "
+                                                         "settings), each a number in its unit; none for a template "
+                                                         "whose case is made only as it is", "items": {
+               "type": "object", "required": ["name", "label", "unit", "default", "min", "max", "about"],
+               "properties": {
+                   "name": {"type": "string", "description": "the setting's name in a job's settings, and the "
+                                                             "command line's --name"},
+                   "label": {"type": "string"}, "unit": {"type": "string"},
+                   "default": {"type": "number", "description": "the template's own value"},
+                   "min": {"type": "number"}, "max": {"type": "number"},
+                   "about": {"type": "string", "description": "what it sets, in a sentence"}}}},
            "name": {"type": "string", "description": "the template's folder in examples/, as a case job names it"},
            "label": {"type": "string"},
            "about": {"type": "string", "description": "what the case is, in a sentence or two"},
@@ -1029,11 +1047,16 @@ JOBS = {
                                     "description": "one of the template's mesh sizes"},
                            "name": dict(NAME, description="the new case's folder in the cases folder: a name not "
                                                           "taken there"),
+                           "settings": dict(SETTINGS, description="the template's settings (GET /templates) to make "
+                                                                  "it with, each a number in its unit within its "
+                                                                  "range; the template's own value for any not given "
+                                                                  "(API 1.27)"),
                            "replace": {"type": "boolean", "default": False,
                                        "description": "make again a case of the same name that an earlier case job "
                                                       "made (deleted first, with everything in it); a case Mesh "
                                                       "Doctor didn't make is never replaced"}}, ["template", "name"]),
-        "start": lambda a: templates.start(a["template"], a["size"], a["name"], replace=a["replace"]),
+        "start": lambda a: templates.start(a["template"], a["size"], a["name"], replace=a["replace"],
+                                           settings=a.get("settings")),
         "links": lambda n, p: {"cases": f"{PREFIX}/cases"},
     },
     "solve": {
@@ -1055,6 +1078,8 @@ JOBS = {
                                                               "body's coarse mesh, solved to 2000)"),
                            "size": {"enum": templates.SIZES, "description": "with a template: one of its mesh sizes "
                                                                             "(default: the template's own)"},
+                           "settings": dict(SETTINGS, description="with a template: its settings to make the case "
+                                                                  "with, as a case job's (API 1.27)"),
                            "steady": dict(NAME, description="a solved steady run (GET /runs) to start a "
                                                             "transient run of: the new case name takes its mesh, "
                                                             "settings and latest result, and is solved in time "
@@ -1080,7 +1105,7 @@ JOBS = {
                                                  "continuation keeps the run's own"}}, ["name"]),
         "start": lambda a: solve.start(a["name"], a.get("to"), a["np"], a.get("source"), a.get("template"),
                                        a.get("size"), a.get("steady"), a.get("maxCo"), a.get("model"),
-                                       a.get("writes")),
+                                       a.get("writes"), a.get("settings")),
         "links": lambda n, p: {"run": f"{PREFIX}/runs/{n}"},
     },
     "tplan": {

@@ -757,7 +757,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Cases the engine can make (a `case` job): the templates in examples/, each with its mesh sizes and about how many cells each one makes (API 1.5) */
+        /** Cases the engine can make (a `case` job): the templates in examples/, each with its mesh sizes and about how many cells each one makes (API 1.5), and the settings a case of it can be made with (API 1.27) */
         get: operations["list_templates"];
         put?: never;
         post?: never;
@@ -1788,6 +1788,10 @@ export interface operations {
                             [key: string]: {
                                 /** @description the case you made that a solve job copied it from, to solve */
                                 copyOf?: string;
+                                /** @description with a template that has settings: the ones it was made with, each one (API 1.27) */
+                                settings?: {
+                                    [key: string]: number;
+                                };
                                 /** @description the template a case job made it from */
                                 template?: string;
                                 /** @description the steady run a solve job made it a transient run of */
@@ -1908,8 +1912,12 @@ export interface operations {
                             case: string;
                             cells: number | null;
                             end: number;
-                            /** @description the template and mesh size it was made from, back through the cases it is a copy or a transient run of; null for a case you made */
+                            /** @description the template, mesh size and settings it was made from, back through the cases it is a copy or a transient run of; null for a case you made */
                             made: {
+                                /** @description the template's settings it was made with, for a template that has some (API 1.27) */
+                                settings?: {
+                                    [key: string]: number;
+                                };
                                 size: string;
                                 template: string;
                             } | null;
@@ -1934,8 +1942,12 @@ export interface operations {
                             case: string;
                             cells: number | null;
                             end: number;
-                            /** @description the template and mesh size it was made from, back through the cases it is a copy or a transient run of; null for a case you made */
+                            /** @description the template, mesh size and settings it was made from, back through the cases it is a copy or a transient run of; null for a case you made */
                             made: {
+                                /** @description the template's settings it was made with, for a template that has some (API 1.27) */
+                                settings?: {
+                                    [key: string]: number;
+                                };
                                 size: string;
                                 template: string;
                             } | null;
@@ -2493,6 +2505,10 @@ export interface operations {
                          * @default false
                          */
                         replace?: boolean;
+                        /** @description the template's settings (GET /templates) to make it with, each a number in its unit within its range; the template's own value for any not given (API 1.27) */
+                        settings?: {
+                            [key: string]: number;
+                        };
                         /**
                          * @description one of the template's mesh sizes
                          * @default medium
@@ -2520,6 +2536,10 @@ export interface operations {
                          * @default 4
                          */
                         np?: number;
+                        /** @description with a template: its settings to make the case with, as a case job's (API 1.27) */
+                        settings?: {
+                            [key: string]: number;
+                        };
                         /**
                          * @description with a template: one of its mesh sizes (default: the template's own)
                          * @enum {unknown}
@@ -4062,6 +4082,19 @@ export interface operations {
                             label: string;
                             /** @description the template's folder in examples/, as a case job names it */
                             name: string;
+                            /** @description what a case of it can be made with (a case or solve job's settings), each a number in its unit; none for a template whose case is made only as it is */
+                            settings: {
+                                /** @description what it sets, in a sentence */
+                                about: string;
+                                /** @description the template's own value */
+                                default: number;
+                                label: string;
+                                max: number;
+                                min: number;
+                                /** @description the setting's name in a job's settings, and the command line's --name */
+                                name: string;
+                                unit: string;
+                            }[];
                             /**
                              * @description the size a case job makes when it names none
                              * @enum {unknown}

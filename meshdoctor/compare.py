@@ -42,8 +42,9 @@ KINDS = {"design": "two designs", "mesh": "a mesh study: one design at two mesh 
 
 
 def origin(case):
-    """The template and mesh size case folder `case` was made from, {"template", "size"}, following a run back
-    through the case it is a copy or a transient run of (md_api.made); None for a case you made yourself."""
+    """The template, mesh size and settings case folder `case` was made from, {"template", "size", "settings"} (the
+    settings only for a template that has some, API 1.27), following a run back through the case it is a copy or a
+    transient run of (md_api.made); None for a case you made yourself."""
     import jobs, md_api
     for _ in range(CHAIN):
         doc = md_api._read_json(os.path.join(case, jobs.CASE_MARKER))
@@ -51,8 +52,8 @@ def origin(case):
             return None
         back = doc.get("copyOf") or doc.get("transientOf")
         if not back:
-            t, s = doc.get("template"), doc.get("size")
-            return {"template": str(t), "size": str(s)} if t and s else None
+            t, s, v = doc.get("template"), doc.get("size"), md_api.settings_of(doc)
+            return {"template": str(t), "size": str(s), **({"settings": v} if v else {})} if t and s else None
         if not md_api.SAFE.match(str(back)):
             return None
         case = os.path.join(md_api.run_dir(), str(back))
@@ -136,7 +137,9 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
                 B = B if starts[1] == frm else results.of_case(case_b, frm, to, nb)
         shared = {"from": frm, "to": to, "how": how}
     oa, ob = (None, None) if abtest else (origin(case_a), origin(case_b))
-    mesh = study or bool(oa and ob and oa["template"] == ob["template"] and oa["size"] != ob["size"])
+    # one design at two mesh sizes: the same template with the same settings (API 1.27), else two designs
+    mesh = study or bool(oa and ob and oa["template"] == ob["template"] and oa["size"] != ob["size"]
+                         and oa.get("settings") == ob.get("settings"))
     kind = "abtest" if abtest else "mesh" if mesh else "design"
     ta, tb = _total(A), _total(B)
     ref = max(abs(t["drag"]["mean"]) for t in (ta, tb) if t) if ta or tb else 0.0

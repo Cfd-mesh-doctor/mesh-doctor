@@ -2093,7 +2093,7 @@
       "name": "GPL-3.0-or-later"
     },
     "title": "Mesh Doctor API",
-    "version": "1.26"
+    "version": "1.27"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3012,6 +3012,13 @@
                             "description": "the case you made that a solve job copied it from, to solve",
                             "type": "string"
                           },
+                          "settings": {
+                            "additionalProperties": {
+                              "type": "number"
+                            },
+                            "description": "with a template that has settings: the ones it was made with, each one (API 1.27)",
+                            "type": "object"
+                          },
                           "template": {
                             "description": "the template a case job made it from",
                             "type": "string"
@@ -3301,8 +3308,15 @@
                           "type": "number"
                         },
                         "made": {
-                          "description": "the template and mesh size it was made from, back through the cases it is a copy or a transient run of; null for a case you made",
+                          "description": "the template, mesh size and settings it was made from, back through the cases it is a copy or a transient run of; null for a case you made",
                           "properties": {
+                            "settings": {
+                              "additionalProperties": {
+                                "type": "number"
+                              },
+                              "description": "the template's settings it was made with, for a template that has some (API 1.27)",
+                              "type": "object"
+                            },
                             "size": {
                               "type": "string"
                             },
@@ -3415,8 +3429,15 @@
                           "type": "number"
                         },
                         "made": {
-                          "description": "the template and mesh size it was made from, back through the cases it is a copy or a transient run of; null for a case you made",
+                          "description": "the template, mesh size and settings it was made from, back through the cases it is a copy or a transient run of; null for a case you made",
                           "properties": {
+                            "settings": {
+                              "additionalProperties": {
+                                "type": "number"
+                              },
+                              "description": "the template's settings it was made with, for a template that has some (API 1.27)",
+                              "type": "object"
+                            },
                             "size": {
                               "type": "string"
                             },
@@ -4803,6 +4824,13 @@
                             "description": "make again a case of the same name that an earlier case job made (deleted first, with everything in it); a case Mesh Doctor didn't make is never replaced",
                             "type": "boolean"
                           },
+                          "settings": {
+                            "additionalProperties": {
+                              "type": "number"
+                            },
+                            "description": "the template's settings (GET /templates) to make it with, each a number in its unit within its range; the template's own value for any not given (API 1.27)",
+                            "type": "object"
+                          },
                           "size": {
                             "default": "medium",
                             "description": "one of the template's mesh sizes",
@@ -4867,6 +4895,13 @@
                             "maximum": 64,
                             "minimum": 1,
                             "type": "integer"
+                          },
+                          "settings": {
+                            "additionalProperties": {
+                              "type": "number"
+                            },
+                            "description": "with a template: its settings to make the case with, as a case job's (API 1.27)",
+                            "type": "object"
                           },
                           "size": {
                             "description": "with a template: one of its mesh sizes (default: the template's own)",
@@ -8185,6 +8220,48 @@
                             "description": "the template's folder in examples/, as a case job names it",
                             "type": "string"
                           },
+                          "settings": {
+                            "description": "what a case of it can be made with (a case or solve job's settings), each a number in its unit; none for a template whose case is made only as it is",
+                            "items": {
+                              "properties": {
+                                "about": {
+                                  "description": "what it sets, in a sentence",
+                                  "type": "string"
+                                },
+                                "default": {
+                                  "description": "the template's own value",
+                                  "type": "number"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "max": {
+                                  "type": "number"
+                                },
+                                "min": {
+                                  "type": "number"
+                                },
+                                "name": {
+                                  "description": "the setting's name in a job's settings, and the command line's --name",
+                                  "type": "string"
+                                },
+                                "unit": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "label",
+                                "unit",
+                                "default",
+                                "min",
+                                "max",
+                                "about"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
                           "size": {
                             "description": "the size a case job makes when it names none",
                             "enum": [
@@ -8232,7 +8309,8 @@
                           "label",
                           "about",
                           "size",
-                          "sizes"
+                          "sizes",
+                          "settings"
                         ],
                         "type": "object"
                       },
@@ -8259,7 +8337,7 @@
             "description": "Error (the code says which; see STATUS in api_v1.py)"
           }
         },
-        "summary": "Cases the engine can make (a `case` job): the templates in examples/, each with its mesh sizes and about how many cells each one makes (API 1.5)"
+        "summary": "Cases the engine can make (a `case` job): the templates in examples/, each with its mesh sizes and about how many cells each one makes (API 1.5), and the settings a case of it can be made with (API 1.27)"
       }
     },
     "/tplans/{name}": {

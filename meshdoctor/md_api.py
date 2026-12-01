@@ -84,16 +84,26 @@ def _unfinished(case):
 
 def made(case):
     """What Mesh Doctor made this case from, once it is made (its marker says done): {"template": ...} for a case job's
-    new case, {"copyOf": ...} for a solve's copy of a case you made, {"transientOf": ...} for a transient run of a
-    steady one; None for a case you made, or one not made yet.  Only a case made here is solved (solve.py)."""
+    new case (with its "settings", for a template that has some: API 1.27), {"copyOf": ...} for a solve's copy of a
+    case you made, {"transientOf": ...} for a transient run of a steady one; None for a case you made, or one not made
+    yet.  Only a case made here is solved (solve.py)."""
     doc = _read_json(os.path.join(case, jobs.CASE_MARKER))
     if isinstance(doc, dict) and doc.get("state") == "done":
         if doc.get("copyOf"):
             return {"copyOf": str(doc["copyOf"])}
         if doc.get("transientOf"):
             return {"transientOf": str(doc["transientOf"])}
-        return {"template": str(doc.get("template") or "")}
+        v = settings_of(doc)
+        return {"template": str(doc.get("template") or ""), **({"settings": v} if v else {})}
     return None
+
+
+def settings_of(doc):
+    """A case marker's settings (templates.made_with), each a number, or None."""
+    v = doc.get("settings")
+    if not isinstance(v, dict):
+        return None
+    return {str(k): x for k, x in v.items() if isinstance(x, (int, float)) and not isinstance(x, bool)} or None
 
 
 def sources():

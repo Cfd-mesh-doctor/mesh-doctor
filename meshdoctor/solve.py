@@ -5,7 +5,7 @@ later continued from its latest written time, or stopped early at a written time
 
     python3 -m meshdoctor solve <case> [--to N] [--np P]
     python3 -m meshdoctor solve <srcCase> <name> [--to N] [--np P]
-    python3 -m meshdoctor solve <name> --template <template> [--size S] [--to N] [--np P]
+    python3 -m meshdoctor solve <name> --template <template> [--size S] [--<setting> V ...] [--to N] [--np P]
     python3 -m meshdoctor solve <name> --steady <run> [--co C] [--model DDES|URANS] [--to SECONDS] [--writes N]
                                 [--np P]
 
@@ -58,6 +58,10 @@ STEADY_WRITES = "the times a stretch writes go with a transient run; a steady ru
 SKEW_S = 60     # OpenFOAM re-reads a changed controlDict only once its time is past the one it read by more than its
                 # fileModificationSkew (10 s in OpenFOAM 14, 30 s in some), so a Stop moves the file's time on past it
 AVERAGE_CHECK_S = 30            # a transient run's forces are read this often as it solves, until they have settled
+# The command's own options, each with whether it takes a value: with --template, any other is one of the template's
+# settings (templates.parse_settings), or refused
+OPTIONS = {"--to": True, "--np": True, "--template": True, "--size": True, "--steady": True, "--co": True,
+           "--model": True, "--writes": True}
 
 
 def now():
@@ -167,11 +171,12 @@ def default_to(name, to, steady=None):
 
 
 def refusal(name, to, nproc=None, source=None, template=None, size=None, steady=None, co=None, model=None,
-            writes=None):
+            writes=None, settings=None):
     """Why case `name` can't be solved to iteration `to` (a time in s for a transient run) now, as (code, message) with
     no paths, or None.  With a `source`, `name` is the new case a copy of it goes in; with a `template`, the new case
-    made from it; with a `steady` run, the new transient run of it, at a largest Courant number `co` with `model`.
-    `writes`, the times a stretch writes, goes with a transient run, new or continued."""
+    made from it (with its `settings`, templates.py); with a `steady` run, the new transient run of it, at a largest
+    Courant number `co` with `model`.  `writes`, the times a stretch writes, goes with a transient run, new or
+    continued."""
     if not md_api.SAFE.match(name):
         return "bad-request", NAME_RULE
     if to is not None and not math.isfinite(to):
@@ -183,6 +188,8 @@ def refusal(name, to, nproc=None, source=None, template=None, size=None, steady=
         return "bad-request", "a transient run starts from a steady run alone, not from a source case or a template"
     if size is not None and template is None:
         return "bad-request", "a mesh size goes with a template"
+    if settings and template is None:
+        return "bad-request", "settings go with a template"
     if (co is not None or model is not None) and steady is None:
         return "bad-request", "a Courant number and a model go with a steady run, to start a transient run of it"
     if writes is not None and not writes_ok(writes):
@@ -192,7 +199,8 @@ def refusal(name, to, nproc=None, source=None, template=None, size=None, steady=
     if (template is not None or source is not None) and not whole:
         return "bad-request", WHOLE
     if template is not None:
-        return templates.problem(template, size or own_size(template)) or templates.refusal(name) or _procs(nproc)
+        return templates.problem(template, size or own_size(template), settings) or templates.refusal(name) \
+            or _procs(nproc)
     if source is not None:
         return copy_refusal(source) or templates.refusal(name) or _procs(nproc)
     if steady is not None:
@@ -374,7 +382,8 @@ def _plain(path):
     return re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S)
 
 
-def start(name, to, nproc, source=None, template=None, size=None, steady=None, co=None, model=None, writes=None):
+def start(name, to, nproc, source=None, template=None, size=None, steady=None, co=None, model=None, writes=None,
+          settings=None):
     """Start a solve job (POST /jobs, kind "solve"): the job, or a refusal, as md_api's other starts answer.  With a
     `source`, the job first copies that case into the new case `name`, then solves the copy; with a `template`, it
     first makes `name` from the template (at `size`, else the template's own), then solves it; with a `steady` run, it
@@ -384,16 +393,18 @@ def start(name, to, nproc, source=None, template=None, size=None, steady=None, c
     if steady is not None:
         co, model = num(1.0 if co is None else co), model or "DDES"
     to = default_to(name, to, steady)
-    why = refusal(name, to, nproc, source, template, size, steady, co, model, writes)
+    why = refusal(name, to, nproc, source, template, size, steady, co, model, writes, settings)
     if why:
         return md_api._refuse(*why)
     ws = config.settings()["workspace"]
     config.ensure_workspace(ws)
     os.makedirs(os.path.join(ws, LOGS), mode=0o700, exist_ok=True)
-    made = {} if template is None else {"template": template, "size": size or own_size(template)}
+    made = {} if template is None else {"template": template, "size": size or own_size(template),
+                                        **({"settings": dict(settings)} if settings else {})}
     unsteady = {} if steady is None else {"steady": steady, "maxCo": co, "model": model}
     cmd = [sys.executable, os.path.join(PKG, "solve.py"), "run", *([] if source is None else [source]), name,
-           *(["--template", made["template"], "--size", made["size"]] if made else []),
+           *(["--template", made["template"], "--size", made["size"], *templates.setting_args(settings)]
+             if made else []),
            *(["--steady", steady, "--co", str(co), "--model", model] if unsteady else []), "--to", str(to),
            *([] if writes is None else ["--writes", str(writes)]), "--np", str(nproc)]
     params = {"name": name, "to": to, "np": nproc, **({} if source is None else {"source": source}), **made,
@@ -593,7 +604,8 @@ def _fail(status, program, rc):
     return 1
 
 
-def run(name, to, nproc, source=None, template=None, size=None, steady=None, co=None, model=None, writes=None):
+def run(name, to, nproc, source=None, template=None, size=None, steady=None, co=None, model=None, writes=None,
+        settings=None):
     """Solve case `name` to iteration `to` (a time in s for a transient run): from 0 on `nproc` processes, else from
     the latest written one on the run's own split.  With a `source`, `name` is made first, as a copy of it (_copy);
     with a `template`, it is made first from the template, as a case job makes one (templates.build); with a `steady`
@@ -601,7 +613,7 @@ def run(name, to, nproc, source=None, template=None, size=None, steady=None, co=
     asked), which a transient run's continuation can change from then on.  0 when it ran to `to` or was stopped at a
     written time."""
     why = refusal(name, to, source=source, template=template, size=size, steady=steady, co=co, model=model,
-                  writes=writes)
+                  writes=writes, settings=settings)
     if why:
         _say(why[1])
         return 1
@@ -623,7 +635,8 @@ def run(name, to, nproc, source=None, template=None, size=None, steady=None, co=
             made.step("copying")
         else:
             size = size or own_size(template)
-            made = templates.Status(case, template=template, size=size)     # its marker: a case made here, being made
+            made = templates.Status(case, template=template, size=size,     # its marker: a case made here, being made
+                                    **templates.made_with(template, settings))
     if writes is not None and not copied:       # a transient run's continuation: its writes from now on
         _remember_writes(case, writes)
     start_at = latest(case)
@@ -903,12 +916,17 @@ def main(argv):
         return rest[i]
     template, size, steady, model, co = word("--template"), word("--size"), word("--steady"), word("--model"), \
         number("--co")
+    try:                                        # a template's settings (templates.py), with --template only
+        settings = templates.parse_settings(template, rest, OPTIONS) if template and templates.found(template) \
+            else None
+    except ValueError as e:
+        sys.exit(str(e))
     if steady is not None:
         co, model = num(1.0 if co is None else co), model or "DDES"
     to, nproc, writes = default_to(name, number("--to"), steady), opt("--np", 4), opt("--writes", None)
     if (to is not None and not 0 < to <= MAX_ITERS) or not 1 <= nproc <= 64:
         sys.exit(f"--to is 1 to {MAX_ITERS:,} (seconds for a transient run) and --np 1 to 64")
-    why = refusal(name, to, nproc, source, template, size, steady, co, model, writes)
+    why = refusal(name, to, nproc, source, template, size, steady, co, model, writes, settings)
     if why:
         sys.exit(why[1])
     if not job and solving(name):               # a job's own solve is its job, which solving counts
@@ -925,7 +943,7 @@ def main(argv):
         ok, msg = diskguard.check(need[0], case_dir(name), need[1]) if need else (True, "")
         if not ok:
             sys.exit(msg)
-    return run(name, to, nproc, source, template, size, steady, co, model, writes)
+    return run(name, to, nproc, source, template, size, steady, co, model, writes, settings)
 
 
 if __name__ == "__main__":

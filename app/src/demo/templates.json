@@ -24,7 +24,8 @@
           "cells": 1570000,
           "about": "twice the medium mesh's cells, for the same drag"
         }
-      ]
+      ],
+      "settings": []
     },
     {
       "name": "wheel-wing",
@@ -37,6 +38,44 @@
           "label": "Medium",
           "cells": 920000,
           "about": "the template's tested mesh"
+        }
+      ],
+      "settings": [
+        {
+          "name": "speed",
+          "label": "Speed",
+          "unit": "m/s",
+          "default": 15,
+          "min": 5,
+          "max": 40,
+          "about": "the car's speed: the air's and the moving ground's, and the wheel's rolling (the speed over its rolling radius)"
+        },
+        {
+          "name": "aoa",
+          "label": "Wing angle",
+          "unit": "°",
+          "default": 6,
+          "min": 0,
+          "max": 15,
+          "about": "the wing's angle of attack: its trailing edge raised above its leading edge"
+        },
+        {
+          "name": "clearance",
+          "label": "Ground clearance",
+          "unit": "mm",
+          "default": 50,
+          "min": 20,
+          "max": 200,
+          "about": "the wing's lowest point above the ground: its ride height"
+        },
+        {
+          "name": "sink",
+          "label": "Tyre sink",
+          "unit": "mm",
+          "default": 5,
+          "min": 2,
+          "max": 10,
+          "about": "how far the tyre sits in the ground, for a flat contact patch the mesher can fill"
         }
       ]
     }

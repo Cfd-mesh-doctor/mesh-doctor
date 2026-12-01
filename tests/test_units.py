@@ -801,6 +801,26 @@ class ResultsTest(unittest.TestCase):
                                                 "are in different units (iterations and seconds of flow): leave from "
                                                 "and to out, and each is averaged over its own judge's window")))
 
+    def test_two_runs_of_a_template_made_with_other_settings_are_two_designs_not_a_mesh_study(self):
+        import api_v1, compare, schema
+        drag = lambda t: 50 + 0.5 * math.sin(t / 7)                                   # noqa: E731
+        self.run_with_wing(600, drag)
+        own = {"speed": 15, "aoa": 6, "clearance": 50, "sink": 5}
+        with open(os.path.join(self.case, ".meshdoctor-case.json"), "w") as f:
+            json.dump({"state": "done", "template": "wheel-wing", "size": "medium", "settings": own}, f)
+        self.second("fine", 600, lambda t: drag(t) + 0.2,
+                    marker={"template": "wheel-wing", "size": "fine", "settings": own})
+        self.second("lower", 600, lambda t: drag(t) + 0.2,
+                    marker={"template": "wheel-wing", "size": "fine", "settings": dict(own, clearance=35)})
+        # the same settings at two mesh sizes: a mesh study; a lower wing at another size: two designs
+        doc, _ = compare.of("car", "fine")
+        self.assertEqual((doc["kind"], doc["b"]["made"]),
+                         ("mesh", {"template": "wheel-wing", "size": "fine", "settings": own}))
+        st, doc, _ = api_v1.handle("GET", "/api/v1/compare", {"a": "car", "b": "lower"})
+        self.assertEqual((st, doc["kind"], doc["b"]["made"]["settings"]["clearance"]), (200, "design", 35))
+        ok = next(r.ok for r in api_v1.ROUTES if r.template == "/compare")
+        self.assertEqual(schema.check(doc, ok), [])
+
     def test_each_run_of_an_ab_test_has_its_force_history_and_a_reused_run_is_found(self):
         import api_v1, compare
         drag = lambda t: 50 + 0.5 * math.sin(t / 7)                                   # noqa: E731
@@ -2489,6 +2509,154 @@ printf 'FoamFile\\n{\\n    note "nPoints:900 nCells:480 nFaces:2000 nInternalFac
             self.t.main(["nope", "x"])
         self.assertIn("no template nope", str(e.exception.code))
 
+    def wheel_wing(self, conditions=None):
+        """A stand-in wheel and wing template: the real one's files that its settings change (else its conditions
+        given), and the stand-in Allmesh, which keeps the arguments it was given.  The real template's folder."""
+        real = os.path.join(self.t.EXAMPLES, "wheel-wing")
+        src = os.path.join(self.d, "examples", "wheel-wing")
+        for rel in self.SET:
+            os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
+            shutil.copy(os.path.join(real, rel), os.path.join(src, rel))
+        with open(os.path.join(src, "Allmesh"), "w") as f:
+            f.write(self.ALLMESH + 'echo "$*" > allmesh.args\n')
+        if conditions is not None:
+            with open(os.path.join(src, "initial", "conditions"), "w") as f:
+                f.write(conditions)
+        patcher = mock.patch.object(self.t, "EXAMPLES", os.path.dirname(src))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return real
+
+    SET = ("initial/conditions", "initial/U", "system/snappyHexMeshDict")      # the files the settings change
+
+    @staticmethod
+    def text(*path):
+        with open(os.path.join(*path), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_wheel_and_wing_template_has_settings_that_a_case_job_checks_and_passes_on(self):
+        doc = self.api.handle("GET", "/api/v1/templates", {})[1]
+        items = {t["name"]: t for t in doc["items"]}
+        self.assertEqual(items["ahmed-body"]["settings"], [])
+        self.assertEqual([(d["name"], d["unit"], d["default"], d["min"], d["max"])
+                          for d in items["wheel-wing"]["settings"]],
+                         [("speed", "m/s", 15, 5, 40), ("aoa", "°", 6, 0, 15), ("clearance", "mm", 50, 20, 200),
+                          ("sink", "mm", 5, 2, 10)])
+        import diskguard
+        with mock.patch.object(self.t.ramguard, "available_mb", lambda: 10 ** 6), \
+                mock.patch.object(diskguard, "free_mb", lambda folder: 10 ** 7):
+            st, doc, _ = self.post({"template": "wheel-wing", "name": "w", "settings": {"speed": 20, "aoa": 8.5}})
+        self.assertEqual((st, doc["params"]["settings"]), (202, {"speed": 20, "aoa": 8.5}), doc)
+        self.assertEqual(self.schema.validate(doc, "job"), [])
+        argv = self.launched[0]
+        self.assertEqual(argv[argv.index("--") + 1:][2:],
+                         ["make", "wheel-wing", "w", "--size", "medium", "--speed", "20", "--aoa", "8.5"])
+        for settings, text in (({"speed": 50}, "speed is 5 to 40 m/s, not 50 m/s"),
+                               ({"aoa": -1}, "wing angle is 0 to 15°, not -1°"),
+                               ({"clearance": 35, "camber": 2}, "the Wheel and front wing template has no setting "
+                                                                "camber (its settings: speed, aoa, clearance, sink)"),
+                               ({"speed": "fast"}, "params.settings.speed: expected number"),
+                               ({"speed": True}, "params.settings.speed: expected number"),
+                               ([20], "params.settings: expected object")):
+            self.assertRefused(self.post({"template": "wheel-wing", "name": "w2", "settings": settings}), 400,
+                               "bad-request", text)
+        self.assertRefused(self.post({"template": "ahmed-body", "name": "a", "settings": {"speed": 20}}), 400,
+                           "bad-request", "has no setting speed (its settings: none)")
+        self.assertEqual(len(self.launched), 1)
+
+    def test_make_puts_the_settings_into_its_copy_of_the_template_and_gives_the_wing_to_its_geometry(self):
+        real = self.wheel_wing()
+        rc, lines = self.make("wheel-wing", "w1", "medium",
+                              settings={"speed": 20, "aoa": 8, "clearance": 35, "sink": 4})
+        self.assertEqual(rc, 0, lines)
+        self.assertEqual(lines[0], "w1: the Wheel and front wing template, medium mesh (about 920,000 cells); speed "
+                                   "20 m/s, wing angle 8°, ground clearance 35 mm, tyre sink 4 mm")
+        case = os.path.join(self.cases, "w1")
+        self.assertEqual(self.text(case, "allmesh.args").split(), ["--aoa", "8", "--clearance", "0.035", "--sink",
+                                                                   "0.004"])
+        conditions = self.text(case, "initial", "conditions")
+        for line in ("Uinf            (-20 0 0);  // car speed 20 m/s: the air flows toward -x",
+                     "kInf            0.015;      // 0.5 % turbulence intensity: k = 1.5 (0.005 * 20)^2",
+                     "omegaInf        2.2;        // k^0.5 / (Cmu^0.25 * 0.1 m)",
+                     "omegaWheel      89.05;      // wheel rotation, rad/s = 20 / 0.2246 (centre height = rolling "
+                     "radius)"):
+            self.assertIn("\n" + line + "\n", conditions)
+        self.assertIn("\n        origin  (0 0.45 0.2246);   // wheel centre", self.text(case, "initial", "U"))
+        self.assertIn("\n    wingZone   { type box; min (0.30 -0.06 0.015); max (0.72 0.61 0.14); } // L4",
+                      self.text(case, "system", "snappyHexMeshDict"))
+        with open(os.path.join(case, self.t.MARKER)) as f:
+            self.assertEqual(json.load(f)["settings"], {"speed": 20, "aoa": 8, "clearance": 35, "sink": 4})
+        st, doc, _ = self.api.handle("GET", "/api/v1/cases", {})
+        self.assertEqual(doc["made"]["w1"], {"template": "wheel-wing",
+                                             "settings": {"speed": 20, "aoa": 8, "clearance": 35, "sink": 4}})
+        ok = next(r.ok for r in self.api.ROUTES if r.template == "/cases" and r.method == "GET")
+        self.assertEqual(self.schema.check(doc, ok), [])
+        # the template's own values: its files as they are, and its marker keeps them
+        rc, lines = self.make("wheel-wing", "w0", "medium")
+        self.assertEqual((rc, lines[0]), (0, "w0: the Wheel and front wing template, medium mesh (about 920,000 cells)"))
+        for rel in self.SET:
+            self.assertEqual(self.text(self.cases, "w0", rel), self.text(real, rel), rel)
+        self.assertEqual(self.text(self.cases, "w0", "allmesh.args").strip(), "")
+        with open(os.path.join(self.cases, "w0", self.t.MARKER)) as f:
+            self.assertEqual(json.load(f)["settings"], {"speed": 15, "aoa": 6, "clearance": 50, "sink": 5})
+        # which the settings give too, written as any others are: the code and the template's files agree
+        again = os.path.join(self.d, "again")
+        shutil.copytree(os.path.join(self.d, "examples", "wheel-wing"), again)
+        self.assertEqual(self.t.wheel_wing(again, self.t.settled("wheel-wing")),
+                         ["--aoa", "6", "--clearance", "0.05", "--sink", "0.005"])
+        for rel in self.SET:
+            self.assertEqual(self.text(again, rel), self.text(real, rel), rel)
+
+    def test_a_template_whose_files_havent_the_lines_its_settings_change_says_so(self):
+        self.wheel_wing(conditions="Uinf (-15 0 0);\n")
+        rc, lines = self.make("wheel-wing", "w3", "medium", settings={"speed": 20})
+        self.assertEqual((rc, lines[-1]), (1, "the template's files haven't the lines its settings change"))
+        with open(os.path.join(self.cases, "w3", self.t.MARKER)) as f:
+            self.assertEqual(json.load(f)["state"], "failed")
+
+    def test_the_settings_agree_with_the_templates_geometry_script_and_its_mesh_boxes(self):
+        src = os.path.join(self.t.EXAMPLES, "wheel-wing")
+        script = self.text(src, "make_wheel_wing.py")
+        r, yc = re.search(r"^R, WIDTH, YC = ([\d.]+), [\d.]+, ([\d.]+)", script, re.M).groups()
+        chord = re.search(r"^CHORD, Y0, Y1, XLE = ([\d.]+),", script, re.M).group(1)
+        self.assertEqual((float(r), float(yc), float(chord)), (self.t.WHEEL_R, self.t.WHEEL_Y, self.t.WING_CHORD))
+        defs = {d["name"]: d for d in self.t.setting_defs("wheel-wing")}
+        self.assertEqual({k: float(v) for k, v in re.findall(r"opt\('--(\w+)', ([\d.]+)\)", script)},
+                         {"aoa": defs["aoa"]["default"], "clearance": defs["clearance"]["default"] / 1000,
+                          "sink": defs["sink"]["default"] / 1000})                 # its own values are the script's
+        snappy = self.text(src, "system", "snappyHexMeshDict")
+        self.assertEqual(float(re.search(r"close\s*\{[^}]*max \(\S+ \S+ ([\d.]+)\)", snappy).group(1)),
+                         self.t.CLOSE_TOP)
+        # the box around the wing is the template's at its own values, and stays above the ground and inside the
+        # close box at every other
+        self.assertEqual(self.t.wing_box(0.05, 6), (0.02, 0.14))
+        lowest, highest = defs["clearance"]["min"] / 1000, defs["clearance"]["max"] / 1000
+        self.assertEqual(self.t.wing_box(lowest, defs["aoa"]["max"])[0], 0.01)
+        self.assertLessEqual(self.t.wing_box(highest, defs["aoa"]["max"])[1], self.t.CLOSE_TOP)
+
+    def test_the_command_takes_the_settings_and_refuses_one_the_template_hasnt(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.t.main([]), 0)
+        self.assertIn(f"--{'speed':<12} 5 to 40 m/s (its own: 15 m/s): the car's speed", out.getvalue())
+        self.assertIn(f"--{'aoa':<12} 0 to 15° (its own: 6°): the wing's angle of attack", out.getvalue())
+        for argv, said in ((["wheel-wing", "w", "--speed", "fast"], "--speed takes a number from 5 to 40 m/s"),
+                           (["wheel-wing", "w", "--speed"], "--speed takes a number from 5 to 40 m/s"),
+                           (["wheel-wing", "w", "--camber", "2"], "--camber isn't an option here (the Wheel and front "
+                                                                  "wing template's settings: --speed, --aoa, "
+                                                                  "--clearance, --sink)"),
+                           (["ahmed-body", "a", "--speed", "20"], "--speed isn't an option here (the Ahmed body "
+                                                                  "template's settings: none)"),
+                           (["wheel-wing", "w", "--clearance", "10"], "ground clearance is 20 to 200 mm, not 10 mm")):
+            with self.assertRaises(SystemExit) as e:
+                self.t.main(argv)
+            self.assertIn(said, str(e.exception.code))
+        made = []
+        with mock.patch.object(self.t, "make", lambda *a: made.append(a) or 0):
+            self.assertEqual(self.t.main(["make", "wheel-wing", "w", "--size", "medium", "--aoa", "7.5", "--speed",
+                                          "20"]), 0)
+        self.assertEqual(made, [("wheel-wing", "w", "medium", False, {"aoa": 7.5, "speed": 20})])
+
 
 class SolveTest(unittest.TestCase):
     """solve.py: a solve job's checks, and solving, continuing and stopping with stand-in OpenFOAM programs, so
@@ -3059,15 +3227,21 @@ echo End
         self.assertEqual(self.s.write_interval(0, 2000), 500)
         self.assertEqual(self.s.write_interval(2000, 2300), 50)       # 2300's largest divisor <= 75
 
-    def template(self):
-        """A stand-in Ahmed body template: TemplatesTest's Allmesh, which here also makes 0/ from initial/ as the real
-        one does, and the settings a solve needs."""
+    def template(self, name="ahmed-body"):
+        """A stand-in template, the Ahmed body's by default: TemplatesTest's Allmesh, which here also makes 0/ from
+        initial/ as the real one does, and the settings a solve needs; the wheel and wing template's also has the real
+        one's files that its settings change, and its Allmesh keeps the arguments it was given."""
         import templates
-        src = os.path.join(self.d, "examples", "ahmed-body")
+        src = os.path.join(self.d, "examples", name)
         files = {"Allmesh": TemplatesTest.ALLMESH + "rm -rf 0 && cp -r initial 0\n",
                  "system/blockMeshDict": "blocks ( hex (0 1 2 3 4 5 6 7) (130 15 15) simpleGrading (1 1 1) );\n",
                  "system/controlDict": self.CONTROL, "system/decomposeParDict": "numberOfSubdomains 4;\n",
                  "initial/U": "internalField uniform (40 0 0);\n"}
+        if name == "wheel-wing":
+            files["Allmesh"] += 'echo "$*" > allmesh.args\n'
+            for rel in TemplatesTest.SET:
+                with open(os.path.join(templates.EXAMPLES, name, rel), encoding="utf-8") as f:
+                    files[rel] = f.read()
         for rel, text in files.items():
             os.makedirs(os.path.dirname(os.path.join(src, rel)), exist_ok=True)
             with open(os.path.join(src, rel), "w") as f:
@@ -3103,6 +3277,40 @@ echo End
         argv = self.launched[0]
         self.assertEqual(argv[argv.index("--") + 1:][2:], ["run", "fresh", "--template", "ahmed-body", "--size",
                                                             "coarse", "--to", "40", "--np", "2"])
+
+    def test_a_solve_job_with_a_template_takes_its_settings_as_a_case_job_does(self):
+        import diskguard
+        for params, text in (({"name": "fresh", "settings": {"speed": 25}}, "settings go with a template"),
+                             ({"name": "fresh", "template": "wheel-wing", "settings": {"speed": 99}},
+                              "speed is 5 to 40 m/s, not 99 m/s"),
+                             ({"name": "fresh", "template": "ahmed-body", "settings": {"aoa": 3}}, "has no setting aoa")):
+            self.assertRefused(self.post(params), 400, "bad-request", text)
+        self.assertEqual(self.launched, [])
+        with mock.patch.object(self.s.ramguard, "available_mb", lambda: 10 ** 6), \
+                mock.patch.object(diskguard, "free_mb", lambda folder: 10 ** 7):
+            st, doc, _ = self.post({"name": "fresh", "template": "wheel-wing", "settings": {"speed": 25}, "to": 40})
+        self.assertEqual((st, doc["params"]["settings"], doc["params"]["size"]), (202, {"speed": 25}, "medium"), doc)
+        cmd = self.launched[0][self.launched[0].index("--") + 1:]
+        self.assertEqual(cmd[cmd.index("--template"):cmd.index("--to")],
+                         ["--template", "wheel-wing", "--size", "medium", "--speed", "25"])
+
+    def test_a_template_made_with_settings_is_meshed_with_them_then_solved(self):
+        self.template("wheel-wing")
+        rc, lines = self.solve("fresh", 40, 2, None, "wheel-wing", "medium", None, None, None, None,
+                               {"speed": 25, "clearance": 35})
+        self.assertEqual(rc, 0, lines)
+        self.assertIn("fresh: the Wheel and front wing template, medium mesh (about 920,000 cells); speed 25 m/s, "
+                      "ground clearance 35 mm", lines)
+        self.assertEqual(lines[-1], "fresh: solved to iteration 40")
+        case = os.path.join(self.cases, "fresh")
+        with open(os.path.join(case, self.jobs.CASE_MARKER)) as f:
+            self.assertEqual(json.load(f)["settings"], {"speed": 25, "aoa": 6, "clearance": 35, "sink": 5})
+        with open(os.path.join(case, "allmesh.args")) as f:
+            self.assertEqual(f.read().split(), ["--aoa", "6", "--clearance", "0.035", "--sink", "0.005"])
+        with open(os.path.join(case, "0", "conditions")) as f:
+            self.assertIn("\nUinf            (-25 0 0);", f.read())          # its 0/ from initial/, at its speed
+        self.assertEqual(self.api.handle("GET", "/api/v1/cases", {})[1]["made"]["fresh"],
+                         {"template": "wheel-wing", "settings": {"speed": 25, "aoa": 6, "clearance": 35, "sink": 5}})
 
     def test_a_solve_job_with_no_size_makes_the_templates_own(self):
         st, doc, _ = self.post({"name": "fresh", "template": "ahmed-body"})

@@ -116,6 +116,7 @@ meshdoctor serve                               # http://localhost:8765/meshdocto
 ```bash
 meshdoctor help                       # every command; <command> --help for its options
 meshdoctor new <template> <name>      # a new case from a template, meshed (meshdoctor new lists them)
+meshdoctor new wheel-wing low --clearance 35  # with a template's settings: here the wing 35 mm off the ground
 meshdoctor solve <case> [--to N]      # solve a case made here to iteration N, or continue it there
 meshdoctor solve <case> <name>        # solve a copy of a case you made, as the new case <name>
 meshdoctor solve <name> --steady <run> # a transient run (DDES) of a solved steady run, to a time in s

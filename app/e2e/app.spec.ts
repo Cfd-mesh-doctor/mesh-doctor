@@ -543,7 +543,7 @@ test("with the engine stopped after pairing, each screen says it isn't answering
   await page.setViewportSize({ width: 390, height: 844 }); // where it was seen: a phone's layout
   // an up-to-date engine, whose layout has more to re-render while Cases waits to try again
   const engine = await mockEngine(page, { noJobs: true, kinds: ["repair", "abtest", "abextend", "case", "solve", "tplan", "pictures"] });
-  engine.apiVersion = "1.26";
+  engine.apiVersion = "1.27";
   await page.goto(pairingLink());
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });

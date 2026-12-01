@@ -3,8 +3,13 @@
 """New cases from the templates in examples/: a copy in the cases folder under a new name, meshed by its Allmesh.
 A solve of a case you made makes a new case the same way: a copy of its mesh and settings, not its results (copy()).
 
-    python3 -m meshdoctor new                                       the templates and their mesh sizes
-    python3 -m meshdoctor new <template> <name> [--size S] [--replace]
+    python3 -m meshdoctor new                                       the templates, their mesh sizes and settings
+    python3 -m meshdoctor new <template> <name> [--size S] [--replace] [--<setting> V ...]
+
+A template's settings (API 1.27) change the case it makes: the wheel and wing template's --speed (m/s), --aoa (the
+wing's angle, degrees), --clearance (the wing's lowest point above the ground, its ride height, mm) and --sink (how far
+the tyre sits in the ground, mm).  Each is checked against its range, and the case's marker keeps them all, the
+template's own value where none was given; a case made with the template's own values is the template as it is.
 
 A new case always goes in a new folder: Mesh Doctor never changes a case you made.  A name that is taken is
 refused, except a case made here before (it holds a .meshdoctor-case.json), which --replace deletes and makes
@@ -13,7 +18,7 @@ and the disk guard's: the mesh and its sets, from the cells it makes).  The app 
 job (POST /api/v1/jobs), which runs `templates.py make`; a solve job with a template makes its case the same way
 (build()), then solves it (solve.py).
 """
-import json, os, re, shlex, shutil, signal, subprocess, sys, time
+import json, math, os, re, shlex, shutil, signal, subprocess, sys, time
 
 import config
 import diskguard
@@ -39,6 +44,7 @@ TEMPLATES = {
                  "measured in wind tunnels many times. A half model at 40 m/s over a moving ground.",
         "blocks": "(130 15 15)",
         "size": "medium",
+        "settings": [],                 # its speed is the accuracy check's
         "sizes": {
             "coarse": {"label": "Coarse", "cells": 480_000, "blocks": "(104 12 12)",
                        "about": "for a quick look; its drag comes out 7 % above the medium mesh's"},
@@ -54,12 +60,28 @@ TEMPLATES = {
                  "A full model at 15 m/s over a moving ground; your own parts can take the demo geometry's place.",
         "blocks": "(60 26 14)",
         "size": "medium",
+        # What a case of it can be made with (API 1.27), each a number in its unit; the defaults are the template's own.
+        "settings": [
+            {"name": "speed", "label": "Speed", "unit": "m/s", "default": 15, "min": 5, "max": 40,
+             "about": "the car's speed: the air's and the moving ground's, and the wheel's rolling (the speed over its "
+                      "rolling radius)"},
+            {"name": "aoa", "label": "Wing angle", "unit": "°", "default": 6, "min": 0, "max": 15,
+             "about": "the wing's angle of attack: its trailing edge raised above its leading edge"},
+            {"name": "clearance", "label": "Ground clearance", "unit": "mm", "default": 50, "min": 20, "max": 200,
+             "about": "the wing's lowest point above the ground: its ride height"},
+            {"name": "sink", "label": "Tyre sink", "unit": "mm", "default": 5, "min": 2, "max": 10,
+             "about": "how far the tyre sits in the ground, for a flat contact patch the mesher can fill"},
+        ],
         "sizes": {
             "medium": {"label": "Medium", "cells": 920_000, "blocks": None, "about": "the template's tested mesh"},
         },
     },
 }
 SIZES = ["coarse", "medium", "fine"]
+# The wheel and wing template's shapes as make_wheel_wing.py makes them (a test checks its constants): the wheel's
+# radius and its centre's y, and the wing's chord; and the top of its snappyHexMeshDict's close box (level 3), which the
+# box around the wing and its ground gap (level 4) stays under.
+WHEEL_R, WHEEL_Y, WING_CHORD, CLOSE_TOP = 0.2286, 0.45, 0.28, 0.35
 # Allmesh's steps, from the logs runApplication writes in the case (log.<program>), and snappyHexMesh's phases
 # from its own log, latest first.
 SNAPPY = ((b"Shrinking and layer addition phase", "snappyHexMesh: adding layers"),
@@ -81,11 +103,96 @@ def found(name):
 
 
 def listing():
-    """The templates this engine has, for GET /templates: name, label, about, default size, sizes."""
+    """The templates this engine has, for GET /templates: name, label, about, default size, sizes and settings."""
     return [{"name": n, "label": t["label"], "about": t["about"], "size": t["size"],
              "sizes": [{"name": s, "label": v["label"], "cells": v["cells"], "about": v["about"]}
-                       for s, v in t["sizes"].items()]}
+                       for s, v in t["sizes"].items()],
+             "settings": [dict(d) for d in t["settings"]]}
             for n, t in TEMPLATES.items() if found(n)]
+
+
+def setting_defs(template):
+    """A template's settings: name, label, unit, default, min, max, about."""
+    return TEMPLATES.get(template, {}).get("settings", [])
+
+
+def _g(v):
+    return f"{v:g}"
+
+
+def _with(v, unit):
+    """A value with its unit: 15 m/s, 6°."""
+    return f"{_g(v)}{'' if unit == '°' else ' '}{unit}"
+
+
+def _range(d):
+    """A setting's range in words: 5 to 40 m/s."""
+    return f"{_g(d['min'])} to {_with(d['max'], d['unit'])}"
+
+
+def settings_problem(template, given):
+    """What's wrong with settings `given` ({name: number}) for `template`, as (code, message), or None."""
+    if given is None:
+        return None
+    if not isinstance(given, dict):
+        return "bad-request", "settings are names, each with a number"
+    defs = {d["name"]: d for d in setting_defs(template)}
+    for k, v in given.items():
+        d = defs.get(k)
+        if d is None:
+            have = ", ".join(defs) or "none"
+            return "bad-request", f"the {TEMPLATES[template]['label']} template has no setting {str(k)[:20]} (its " \
+                                  f"settings: {have})"
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            return "bad-request", f"{d['label'].lower()} is a number from {_range(d)}"
+        if not d["min"] <= v <= d["max"]:
+            return "bad-request", f"{d['label'].lower()} is {_range(d)}, not {_with(v, d['unit'])}"
+    return None
+
+
+def settled(template, given=None):
+    """Every setting of `template`, with its default where `given` names none: {name: number}."""
+    return {d["name"]: (given or {}).get(d["name"], d["default"]) for d in setting_defs(template)}
+
+
+def made_with(template, settings=None):
+    """What a case's marker keeps of its settings: {"settings": every one} for a template that has some, else {}."""
+    v = settled(template, settings)
+    return {"settings": v} if v else {}
+
+
+def parse_settings(template, rest, options=None):
+    """The settings a command line gives (--name value), as {name: number}; raises ValueError naming the first that
+    isn't a number, or an option that is neither a setting of the template nor one of the command's (`options`, each
+    with whether it takes a value: new's own by default)."""
+    options = OPTIONS if options is None else options
+    given, defs = {}, {"--" + d["name"]: d for d in setting_defs(template)}
+    i = 0
+    while i < len(rest):
+        a = rest[i]
+        if a in defs:
+            try:
+                v = float(rest[i + 1])
+            except (IndexError, ValueError):
+                raise ValueError(f"{a} takes a number from {_range(defs[a])}") from None
+            given[a[2:]] = int(v) if v.is_integer() else v
+            i += 2
+        elif a.startswith("--") and a not in options:
+            have = ", ".join(defs) or "none"
+            raise ValueError(f"{a} isn't an option here (the {TEMPLATES[template]['label']} template's settings: "
+                             f"{have})")
+        else:
+            i += 2 if options.get(a) else 1
+    return given
+
+
+OPTIONS = {"--size": True, "--replace": False}      # the command's own options: whether each takes a value
+
+
+def settings_text(template, values):
+    """The settings that differ from the template's own, in words ("speed 20 m/s, wing angle 8°"), or ""."""
+    return ", ".join(f"{d['label'].lower()} {_with(values[d['name']], d['unit'])}"
+                     for d in setting_defs(template) if d["name"] in values and values[d["name"]] != d["default"])
 
 
 def made_here(case):
@@ -112,26 +219,34 @@ def refusal(name, replace=False):
     return "exists", f"a case named {name} exists already; pick another name (a case you made is never changed)"
 
 
-def problem(template, size):
-    """What's wrong with a template and size, as (code, message), or None."""
+def problem(template, size, settings=None):
+    """What's wrong with a template, size and settings, as (code, message), or None."""
     if not found(template):
         return "not-found", f"no template {template[:40]} here"
     t = TEMPLATES[template]
     if size not in t["sizes"]:
         return "bad-request", f"the {t['label']} template has no {size[:20]} mesh; its sizes: {', '.join(t['sizes'])}"
-    return None
+    return settings_problem(template, settings)
 
 
-def start(template, size, name, replace=False):
+def setting_args(settings):
+    """A command line's settings: --name value for each one given (its value whole: repr, not rounded)."""
+    return [x for k, v in (settings or {}).items() for x in (f"--{k}", repr(v))]
+
+
+def start(template, size, name, replace=False, settings=None):
     """Start a case job (POST /jobs, kind "case"): the job, or a refusal, as md_api's other starts answer."""
-    why = problem(template, size) or refusal(name, replace)
+    why = problem(template, size, settings) or refusal(name, replace)
     if why:
         return md_api._refuse(*why)
     ws = config.settings()["workspace"]
     config.ensure_workspace(ws)
     os.makedirs(os.path.join(ws, LOGS), mode=0o700, exist_ok=True)
-    cmd = [sys.executable, os.path.join(PKG, "templates.py"), "make", template, name, "--size", size]
-    return md_api._submit("case", {"template": template, "size": size, "name": name, "replace": replace}, name,
+    cmd = [sys.executable, os.path.join(PKG, "templates.py"), "make", template, name, "--size", size,
+           *setting_args(settings)]
+    params = {"template": template, "size": size, "name": name, "replace": replace,
+              **({"settings": dict(settings)} if settings else {})}
+    return md_api._submit("case", params, name,
                           cmd + (["--replace"] if replace else []), log=f"{LOGS}/{name}.log",
                           ram=(TEMPLATES[template]["sizes"][size]["cells"], "mesh"),
                           disk=case_disk(template, size, name))
@@ -295,12 +410,79 @@ def _blocks(case, old, new):
     return True
 
 
+def _sub(case, rel, pattern, fn):
+    """Replace the one match of `pattern` (by lines) in the case's file `rel` with fn(match); False if it isn't there
+    once."""
+    path = os.path.join(case, rel)
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    if len(re.findall(pattern, text, re.M)) != 1:
+        return False
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(re.sub(pattern, fn, text, count=1, flags=re.M))
+    return True
+
+
+def _z(v):
+    return f"{v:.3f}".rstrip("0").rstrip(".")
+
+
+def _entry(key, value, comment):
+    """A line of initial/conditions as the template writes it: key, value; and its comment at column 28."""
+    return f"{key:<16}{(value + ';').ljust(11)} // {comment}"
+
+
+def wing_box(clearance, aoa):
+    """The z range of the wheel and wing case's level-4 box around the wing and its ground gap, in m, for a clearance
+    in m and an angle in degrees: from under half the gap (at most 0.02) to 0.06 above the trailing edge's height
+    (the wing's thickness and a margin), 0.02 to 0.14 for the template's own."""
+    zmin = min(0.02, math.floor(clearance / 2 / 0.005 + 1e-9) * 0.005)
+    zmax = math.ceil((clearance + WING_CHORD * math.sin(math.radians(aoa)) + 0.06) / 0.01 - 1e-9) * 0.01
+    return round(zmin, 3), round(zmax, 2)
+
+
+def wheel_wing(case, v):
+    """A wheel and wing case's settings `v` (all of them) into its files: the speed into initial/conditions (the
+    free stream, its turbulence, and the wheel's rotation over its rolling radius), the wheel's centre into initial/U,
+    and the box around the wing and its ground gap into system/snappyHexMeshDict; the template's own values give its
+    files as they are.  Allmesh's arguments for make_wheel_wing.py (in m), or None where a file hasn't the template's
+    line."""
+    u, aoa, clear, sink = v["speed"], v["aoa"], v["clearance"] / 1000, v["sink"] / 1000
+    k = 1.5 * (0.005 * u) ** 2                  # 0.5 % turbulence intensity
+    omega = math.sqrt(k) / (0.09 ** 0.25 * 0.1)  # over a 0.1 m length scale
+    rolling = WHEEL_R - sink
+    zmin, zmax = wing_box(clear, aoa)
+    edits = [
+        ("initial/conditions", r"^Uinf\b.*$",
+         lambda m: _entry("Uinf", f"(-{_g(u)} 0 0)", f"car speed {_g(u)} m/s: the air flows toward -x")),
+        ("initial/conditions", r"^kInf\b.*$",
+         lambda m: _entry("kInf", f"{k:.2g}", f"0.5 % turbulence intensity: k = 1.5 (0.005 * {_g(u)})^2")),
+        ("initial/conditions", r"^omegaInf\b.*$",
+         lambda m: _entry("omegaInf", f"{omega:.2g}", "k^0.5 / (Cmu^0.25 * 0.1 m)")),
+        ("initial/conditions", r"^omegaWheel\b.*$",
+         lambda m: _entry("omegaWheel", f"{u / rolling:.2f}", f"wheel rotation, rad/s = {_g(u)} / {rolling:.6g} "
+                                                               "(centre height = rolling radius)")),
+        ("initial/U", r"^(\s*origin\s+)\([^)]*\)", lambda m: f"{m.group(1)}(0 {_g(WHEEL_Y)} {rolling:.6g})"),
+        ("system/snappyHexMeshDict",
+         r"^(\s*wingZone\s*\{\s*type box;\s*min \(\S+ \S+ )\S+(\);\s*max \(\S+ \S+ )\S+(\);)",
+         lambda m: f"{m.group(1)}{_z(zmin)}{m.group(2)}{_z(zmax)}{m.group(3)}"),
+    ]
+    for rel, pattern, fn in edits:
+        if not _sub(case, rel, pattern, fn):
+            return None
+    return ["--aoa", _g(aoa), "--clearance", _g(clear), "--sink", _g(sink)]
+
+
+APPLY = {"wheel-wing": wheel_wing}      # each template with settings: what puts them into a copy of it
+
+
 def _say(text):
     print(text, flush=True)
 
 
-def make(template, name, size, replace=False):
-    """Copy the template into <cases>/<name>, set its size, and run its Allmesh; 0 when the case has its mesh."""
+def make(template, name, size, replace=False, settings=None):
+    """Copy the template into <cases>/<name>, set its size and settings, and run its Allmesh; 0 when the case has its
+    mesh."""
     t, s = TEMPLATES[template], TEMPLATES[template]["sizes"][size]
     cases = config.settings()["cases"]
     case = os.path.join(cases, name)
@@ -317,7 +499,7 @@ def make(template, name, size, replace=False):
     except FileExistsError:
         _say(f"a case named {name} exists already; pick another name")
         return 1
-    status = Status(case, template=template, size=size)
+    status = Status(case, template=template, size=size, **made_with(template, settings))
 
     def stop(sig, frame):                       # cancelled: say so in the marker, then end as the signal would
         status.end("cancelled")
@@ -342,16 +524,26 @@ def build(case, name, t, s, status):
     which `status` follows (the marker; for a solve, the marker and the run's status file).  None once the case has
     its mesh, else why not, naming no folders."""
     status.step("copying")
-    _say(f"{name}: the {t['label']} template, {s['label'].lower()} mesh (about {s['cells']:,} cells)")
-    src = os.path.join(EXAMPLES, status.doc["template"])
+    template, values = status.doc["template"], status.doc.get("settings") or {}
+    differ = settings_text(template, values)
+    _say(f"{name}: the {t['label']} template, {s['label'].lower()} mesh (about {s['cells']:,} cells)"
+         + (f"; {differ}" if differ else ""))
+    src = os.path.join(EXAMPLES, template)
     shutil.copytree(src, case, ignore=_skip(src), dirs_exist_ok=True)
     if s["blocks"] and not _blocks(case, t["blocks"], s["blocks"]):
         status.end("failed")
         return f"the template's system/blockMeshDict has no {t['blocks']} blocks to resize"
+    args = []
+    if differ:                                  # the template's own values: its files as they are
+        args = APPLY[template](case, values)
+        if args is None:
+            status.end("failed")
+            return "the template's files haven't the lines its settings change"
     status.step("geometry")
     bashrc = shlex.quote(config.settings()["bashrc"])
+    allmesh = " ".join(["exec sh ./Allmesh", *(shlex.quote(a) for a in args)])
     p = subprocess.Popen(["bash", "-c", f"source {bashrc} >/dev/null 2>&1; "
-                          "[ -n \"$WM_PROJECT_DIR\" ] || exit 2; exec sh ./Allmesh"], cwd=case, stdin=subprocess.DEVNULL)
+                          f"[ -n \"$WM_PROJECT_DIR\" ] || exit 2; {allmesh}"], cwd=case, stdin=subprocess.DEVNULL)
     watch = Watch(case)
     while True:
         try:
@@ -376,12 +568,14 @@ def build(case, name, t, s, status):
 
 
 def _print_templates():
-    _say(f"Templates ({prog.name()} new <template> <name> [--size S]):")
+    _say(f"Templates ({prog.name()} new <template> <name> [--size S] [--<setting> V ...]):")
     for t in listing():
         _say(f"\n  {t['name']}: {t['label']}. {t['about']}")
         for s in t["sizes"]:
             mark = " (the default)" if s["name"] == t["size"] else ""
             _say(f"    --size {s['name']:<7} about {s['cells']:,} cells{mark}: {s['about']}")
+        for d in t["settings"]:
+            _say(f"    --{d['name']:<12} {_range(d)} (its own: {_with(d['default'], d['unit'])}): {d['about']}")
 
 
 def main(argv):
@@ -396,7 +590,11 @@ def main(argv):
     template, name, rest = args[0], args[1], args[2:]
     replace = "--replace" in rest
     size = rest[rest.index("--size") + 1] if "--size" in rest[:-1] else TEMPLATES.get(template, {}).get("size", "")
-    why = problem(template, size) or refusal(name, replace)
+    try:
+        settings = parse_settings(template, rest) if found(template) else {}
+    except ValueError as e:
+        sys.exit(str(e))
+    why = problem(template, size, settings) or refusal(name, replace)
     if why:
         sys.exit(why[1])
     if not job:                                 # a job's memory and disk were checked at its admission (jobs.submit)
@@ -405,7 +603,7 @@ def main(argv):
             ok, msg = diskguard.check(*case_disk(template, size, name))
         if not ok:
             sys.exit(msg)
-    return make(template, name, size, replace)
+    return make(template, name, size, replace, settings)
 
 
 if __name__ == "__main__":

@@ -80,8 +80,11 @@ their spread, not just "it improved".
 - **No case at hand, or want a known one: `new`.** `meshdoctor new` lists the templates and their mesh sizes: the
   Ahmed body, the standard test shape for car aerodynamics (coarse 480k, medium 836k, fine 1.57M cells), and a wheel
   with a front wing in ground effect (medium, 920k). `meshdoctor new ahmed-body ahmed --size coarse` copies the
-  template into the cases folder as `ahmed` and meshes it; then repair it, A/B test it or solve it like any case. A
-  name that is taken is refused. `--replace` deletes a case made here and makes it again (after a mesh that failed):
+  template into the cases folder as `ahmed` and meshes it; then repair it, A/B test it or solve it like any case. The
+  wheel and wing takes settings, each within the range `new` lists: `--speed` (m/s), `--aoa` (the wing's angle, °),
+  `--clearance` (its ride height, mm) and `--sink` (the tyre's, mm), so `meshdoctor new wheel-wing low --clearance 35
+  --aoa 8` makes the wing lower and steeper; `solve <name> --template wheel-wing` takes them too. Two runs of a
+  template compare as a mesh study only when they were made with the same settings. A name that is taken is refused. `--replace` deletes a case made here and makes it again (after a mesh that failed):
   ask the user first.
 - **Solving: `solve`.** It runs only in a case Mesh Doctor made (by `new`, or a copy made by `solve`). The first solve
   splits it onto `--np` processes (4 by default; 1 solves it whole), starts the flow with potentialFoam and runs
