@@ -11,7 +11,7 @@
 // here. On a phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are,
 // and its residuals a table without First.
 import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, Field, PageHeader, StatTile } from "@/components/shared/page";
@@ -431,6 +431,17 @@ export function CaseResultsPage() {
   const runs = useRuns(false);
   const solved = runs.data?.items.some((r) => r.name === name) ?? false;
   const formId = useId();
+  // The force charts stand above the window's form, and until their history is read they're a line high: drawn, they
+  // push the form down, out of sight. So Change the window, pressed before then, brings From back once they are.
+  const drawnFor = useRef<string | null>(null);
+  const fromAgain = useRef(false);
+  const chartsDrawn = useCallback(() => {
+    drawnFor.current = name;
+    if (!fromAgain.current) return;
+    fromAgain.current = false;
+    const from = document.getElementById(`${formId}-from`);
+    if (from && document.activeElement === from) from.scrollIntoView({ block: "center" });
+  }, [name, formId]);
 
   // Change the window: the Averaging window's From in sight and focused, to type another start in.
   function changeWindow() {
@@ -438,6 +449,7 @@ export function CaseResultsPage() {
     if (!from) return;
     from.focus({ preventScroll: true });
     from.scrollIntoView({ block: "center" });
+    fromAgain.current = drawnFor.current !== name;
   }
 
   const sub = [
@@ -473,7 +485,7 @@ export function CaseResultsPage() {
   const windowCard = <WindowCard key={`${w.from}:${w.to}`} id={formId} name={name} doc={doc} w={w} />;
   // The charts' window is the address's as soon as it changes, while the numbers for it are still being averaged.
   const charts = (
-    <ForceCharts name={name} window={chartWindow(w, doc)}
+    <ForceCharts name={name} window={chartWindow(w, doc)} onDrawn={chartsDrawn}
       onWindow={(from, upTo) => void navigate(to(resultsPagePath(name, { from, to: upTo })))} />
   );
 

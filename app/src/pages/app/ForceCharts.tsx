@@ -4,7 +4,7 @@
 // edges can be dragged, or moved with the arrow keys, to average over another, which the page keeps in its address
 // as From and To do. Each chart's scale fits the forces after the run's first tenth, as a run starts far from where
 // it settles. The total group's by default; a picker gives another's where there are more.
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { LineChart, type Band } from "@/components/charts/LineChart";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,17 +21,24 @@ export interface ChartWindow {
   to: number | null;
 }
 
-export function ForceCharts({ name, window: w, onWindow, className }: {
+export function ForceCharts({ name, window: w, onWindow, onDrawn, className }: {
   name: string;
   /** the window to shade, or null where it isn't known */
   window: ChartWindow | null;
   /** asks for the window where its edges were let go */
   onWindow?: (from: number, to: number | null) => void;
+  /** told once its charts are drawn: they're taller than the line that stood for them while their history was read,
+   *  so what's under them has moved down */
+  onDrawn?: () => void;
   className?: string;
 }) {
   const id = useId();
   const q = useForceHistory(name);
   const [picked, setPicked] = useState<string | null>(null);
+  const drawn = q.isSuccess;
+  useEffect(() => {
+    if (drawn) onDrawn?.();
+  }, [drawn, onDrawn]);
 
   if (q.isPending) {
     return (

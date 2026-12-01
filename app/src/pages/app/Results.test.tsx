@@ -59,10 +59,12 @@ function history(doc: CaseResults): ForceHistory {
 }
 
 /** Your own engine with these results; `waiting`: the cases it can't average yet; `old`: one before API 1.23, which
- * has no results routes; `oldForces`: one of API 1.23, with no force histories; `refuse`: what it answers for a case.
+ * has no results routes; `oldForces`: one of API 1.23, with no force histories; `refuse`: what it answers for a case;
+ * `holdForces`: a force history is answered only once it settles.
  * A window asked for is averaged as given, with 20 N of drag, unless it starts at or after the forces' end. */
 function engine(o: {
   docs?: CaseResults[]; waiting?: ResultsList["waiting"]; old?: boolean; oldForces?: boolean; refuse?: Record<string, EngineError>;
+  holdForces?: Promise<void>;
 } = {}) {
   const asked: string[] = [];
   const transport: Transport = {
@@ -80,7 +82,10 @@ function engine(o: {
       if (refused) throw refused;
       const doc = (o.docs ?? []).find((d) => d.case === name);
       if (!doc) throw new EngineError("not-found", `no case ${name} in the cases folder`, 404);
-      if (m[2]) return history(doc) as T;
+      if (m[2]) {
+        await o.holdForces;
+        return history(doc) as T;
+      }
       const q = new URLSearchParams(query);
       if (!q.has("from") && !q.has("to")) return structuredClone(doc) as T;
       const from = q.has("from") ? Number(q.get("from")) : doc.window.from!;
@@ -367,6 +372,33 @@ describe("a case's results", () => {
       const from = screen.getByLabelText("From (iteration)");
       expect(from).toHaveFocus();
       expect(scrolled).toEqual([from]);
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("brings the window's From back into sight once the charts above it are drawn, if Change the window came first", async () => {
+    // Read, the force history draws charts much taller than the line that stood for them, which pushed the form down,
+    // out of sight, on a phone (a flaky browser test, pass 329).
+    const user = userEvent.setup();
+    const scrolled: Element[] = [];
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value(this: Element) { scrolled.push(this); },
+    });
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    try {
+      page("car", engine({ docs: [results("car")], holdForces: held }));
+      await screen.findByText("16.12 N");
+      expect(screen.getByText("Reading its force history…")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Change the window" }));
+      const from = screen.getByLabelText("From (iteration)");
+      expect(scrolled).toEqual([from]);
+      release();
+      await screen.findByRole("img", { name: "Drag of forceCoeffs over the run, in N" });
+      await waitFor(() => expect(scrolled).toEqual([from, from]));
+      expect(from).toHaveFocus();
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }
