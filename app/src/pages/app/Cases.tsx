@@ -3,7 +3,8 @@
 // finished repair, the size estimate for its mesh, a Repair button that starts a repair of a copy of it (its dialog
 // is in StartRepair.tsx), and the command that does the same in a terminal; under a case you made that has a result
 // (API 1.8), Plan a transient run (CasePlanDialog in TransientPlan.tsx); under a case Mesh Doctor made, what from: its
-// template, with the settings it was made with that differ from the template's own (API 1.27). What's typed in the filter box stays in the
+// template, with the settings it was made with that differ from the template's own (API 1.27). Each case's name leads
+// to its own page (CasePage.tsx). What's typed in the filter box stays in the
 // address (?q=), as in the site's other search boxes, so a reload or a link keeps it. On a phone, which numbers a
 // case's latest run changed shows under its name, as its verdict's hint doesn't open on a tap.
 import { Check, Copy, FolderOpen, Hourglass, Search, Wrench } from "lucide-react";
@@ -34,6 +35,7 @@ import { useTitle } from "@/lib/useTitle";
 import { When } from "@/components/shared/When";
 import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
+import { casePath } from "./caseView";
 import { useFilterSaid } from "./nameFilter";
 import { sentence } from "./readiness";
 import { madeFrom } from "./solveStart";
@@ -267,7 +269,7 @@ export function Cases() {
                         <FolderOpen className="size-4 text-muted-foreground" />
                       </div>
                       <div className="min-w-0">
-                        <div className="font-medium">{r.name}</div>
+                        <div><Link to={to(casePath(r.name))} className={cn(LINK, ACTION, "wrap-anywhere")}>{r.name}</Link></div>
                         {r.made && <div className="text-xs text-muted-foreground">{r.made}</div>}
                         {/* Phones have only two columns: the runs and the date go under the name; nothing when the
                             runs didn't load, as they are unknown. */}

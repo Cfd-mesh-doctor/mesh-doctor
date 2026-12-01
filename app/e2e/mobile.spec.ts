@@ -30,6 +30,7 @@ test("on a phone nothing scrolls sideways, and the menu works", async ({ page })
       "/", "/connect", "/install", "/report", "/estimate?cells=31.1", "/how-it-works", "/accuracy", "/gallery", "/docs",
       "/troubleshooting", "/limits", "/safety", "/glossary", "/your-own-case", "/claude-code", "/dashboard-tour", "/architecture", "/demo", "/demo/jobs", "/demo/cases", "/demo/repairs", "/demo/settings", "/demo/estimate?cells=31.1",
       "/demo/repairs/ahmed25-medium-fix/report", "/demo/repairs/ahmed35-medium-fix/report", "/demo/solve/ahmed-25-coarse",
+      "/demo/cases/ahmed-25-medium",
     ]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");

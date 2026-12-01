@@ -42,6 +42,7 @@ function screens(home: string): RouteObject[] {
       handle: h("A/B test"),
       lazy: async () => ({ Component: (await import("@/pages/app/AbTest")).AbTest }),
     },
+    { path: "cases/:name", handle: h("Case"), lazy: async () => ({ Component: (await import("@/pages/app/CasePage")).CasePage }) },
     { path: "solve/:name", handle: h("Run"), lazy: async () => ({ Component: (await import("@/pages/app/Run")).RunPage }) },
     {
       path: "pictures/:name/:set",

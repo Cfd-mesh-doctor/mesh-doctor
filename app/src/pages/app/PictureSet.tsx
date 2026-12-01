@@ -10,7 +10,9 @@
 // Delete… deletes the set (POST /pictures/{case}/{set}/delete) after a confirmation. A set being made shows its job;
 // one being made again keeps the pictures made before until its job has finished. While a job makes it the screen
 // asks again every 3 s.
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, Image, ListChecks, Pause, Play, Trash2 } from "lucide-react";
+import {
+  ArrowLeft, ChevronLeft, ChevronRight, Download, FolderOpen, Image, ListChecks, Pause, Play, Trash2,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
@@ -31,6 +33,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { Section } from "@/pages/report/Section";
 import { saveFile } from "@/report/save";
+import { casePath } from "./caseView";
 import { jobOfSet, kindInfo, parseSet, pictureFileName, pictureStep, setTitle, swings } from "./pictureSets";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
@@ -350,6 +353,9 @@ export function PictureSetPage() {
     <div className="flex flex-wrap gap-2">
       <Button variant="secondary" asChild>
         <Link to={to("/pictures")}><ArrowLeft />Pictures</Link>
+      </Button>
+      <Button variant="ghost" asChild>
+        <Link to={to(casePath(name))}><FolderOpen />Its case</Link>
       </Button>
       {job && (
         <Button variant="ghost" asChild>

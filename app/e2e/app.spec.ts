@@ -657,7 +657,7 @@ test("every page runs under the site's Content-Security-Policy", async ({ page }
     "/", "/connect", "/install", "/report", "/estimate", "/how-it-works", "/accuracy", "/gallery", "/docs", "/troubleshooting",
     "/limits", "/safety", "/glossary", "/your-own-case", "/claude-code", "/dashboard-tour", "/architecture", "/demo", "/demo/cases", "/demo/solve", "/demo/repairs", "/demo/jobs", "/demo/settings", "/demo/estimate", "/demo/repairs/ahmed35-medium-fix/report",
     "/demo/pictures", "/demo/pictures/ahmed-25-medium/2000", "/demo/results", "/demo/results/ahmed-25-coarse",
-    "/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true",
+    "/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true", "/demo/cases/ahmed-25-medium",
   ]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");

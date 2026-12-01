@@ -208,8 +208,11 @@ describe("Cases", () => {
     const links = await within(wing).findAllByRole("link", { name: "Report of wing-new" });
     expect(links).toHaveLength(1);
     for (const link of links) expect(link).toHaveAttribute("href", expect.stringMatching(/\/repairs\/wing-new\/report$/));
+    // Each name leads to its case's own page; a case never repaired has that link alone.
+    expect(within(wing).getByRole("link", { name: "wing" })).toHaveAttribute("href", expect.stringMatching(/\/cases\/wing$/));
     const bracket = screen.getByText("bracket").closest("tr") as HTMLElement;
-    expect(within(bracket).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(bracket).getAllByRole("link").map((a) => a.getAttribute("href")))
+      .toEqual([expect.stringMatching(/\/cases\/bracket$/)]);
   });
 
   const row = async (name: string) => (await screen.findByText(name)).closest("tr") as HTMLElement;

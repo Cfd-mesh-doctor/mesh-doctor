@@ -10,7 +10,7 @@
 // the page of its solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads
 // here; the header says what such a case was made from, with the settings that differ from its template's own. On a phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are,
 // and its residuals a table without First.
-import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ChartLine, FolderOpen, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
@@ -31,6 +31,7 @@ import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
+import { casePath } from "./caseView";
 import { comparePagePath } from "./compareView";
 import { ForceCharts } from "./ForceCharts";
 import { DriftBadge } from "./Results";
@@ -475,6 +476,9 @@ export function CaseResultsPage() {
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" asChild>
             <Link to={to("/results")}><ArrowLeft />Results</Link>
+          </Button>
+          <Button variant="ghost" asChild>
+            <Link to={to(casePath(name))}><FolderOpen />Its case</Link>
           </Button>
           <Button variant="secondary" asChild>
             <Link to={to(comparePagePath({ a: name }))}><ArrowLeftRight />Compare…</Link>

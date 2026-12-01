@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What a run's line says under its name, on Solve's list and on its case's page: where it is, or where it ended and
+// when (the exact time said after it, as in the lists); a transient run's, in seconds, and what it is a transient run
+// of.
+import { When } from "@/components/shared/When";
+import type { Template } from "@/engine/types";
+import { formatCellCount } from "@/lib/format";
+import { sentence } from "./readiness";
+import { atText, current, isTransient, madeFrom, ofText, solveStep, type RunRow } from "./solveStart";
+
+export function RunLine({ row, cells, templates, origin = true }: {
+  row: RunRow;
+  cells?: number | null;
+  /** The engine's templates (GET /templates), to name the one a case was made from. */
+  templates?: readonly Template[];
+  /** Whether a case not solved yet says what it was made from, and its cells (Solve's list), rather than that it
+   *  isn't solved (its own page, which says the rest above it). */
+  origin?: boolean;
+}) {
+  const { run, shown } = row;
+  const now = current(run, shown);
+  const from = madeFrom(row.made, templates);
+  const made = origin ? [from && sentence(from), cells != null && formatCellCount(cells)]
+    .filter((x): x is string => typeof x === "string").join(", ") : "";
+  const transient = isTransient(run) || row.made?.transientOf != null;
+  const at = (n: number) => atText(n, transient);
+  const when = run?.finished ? <>, <When iso={run.finished} /></> : null;
+  const of = transient && from ? ` (${from})` : "";
+  switch (shown) {
+    case "unsolved": return <>{made || "Not solved yet"}</>;
+    case "queued": return <>Waiting to start</>;
+    case "running":
+      return (
+        <>
+          {[solveStep(now?.step) ?? "Starting",
+            now?.iteration != null && now.end != null && ofText(now.iteration, now.end, transient)]
+            .filter(Boolean).join(" · ") + of}
+        </>
+      );
+    case "done": return <>Solved to {at(run?.written ?? 0)}{when}{of}</>;
+    case "stopped": return <>Stopped at {at(run?.written ?? 0)}{when}{of}</>;
+    case "cancelled": return <>Cancelled{run?.written ? `, written to ${at(run.written)}`
+      : ` before it wrote ${transient ? "a time" : "an iteration"}`}{when}</>;
+    case "failed": return <>Stopped with an error{run?.written ? `, written to ${at(run.written)}` : ""}{when}</>;
+    case "interrupted": return <>Its solve is gone, written to {at(run?.written ?? 0)}</>;
+  }
+}
