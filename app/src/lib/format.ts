@@ -103,3 +103,16 @@ export function formatDateTime(iso: string | null | undefined): string {
     ? new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
     : "–";
 }
+
+/** A unit the engine writes after a number and a plain space: % or ‰, degrees, a length, an area or a volume (mm,
+ *  m², m³), a speed's or a rate's first part (m/s, rad/s), a time, a force, a pressure, a temperature, a size in
+ *  bytes, a frequency, revolutions, model lengths (L) or millions (M); a whole word only, so "3 mm" but not
+ *  "3 models". */
+const UNIT_AFTER = /(\d) (%|‰|°C?|[kcmµ]?m[²³]?|ms|min|s|h|[kM]?N|k?Pa|K|[kKMGT]i?B|k?Hz|rad|rpm|L|M)(?![\p{L}\d])/gu;
+
+/** The engine's own sentences as the app shows them (its warnings, notes and messages, which it writes with plain
+ *  spaces): each number kept with the % sign or unit after it by a no-break space, as every format here keeps its
+ *  own, so a narrow screen doesn't break "100 %" in two. */
+export function keepUnits(text: string): string {
+  return text.replace(UNIT_AFTER, "$1\u00a0$2");
+}

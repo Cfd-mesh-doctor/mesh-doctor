@@ -45,7 +45,7 @@ test("with your own engine, a wall missing its layers and one with fewer are sai
     .toBeVisible();
   const note = card(page).getByRole("note");
   await expect(note.getByRole("listitem")).toHaveText([/^Most of endplate's layers are missing: /, /^Some of flap's faces /,
-    /^mainplane's first layer, 0\.21 mm, gives a y\+ of about 14 /, /^flap's first layer, /]);
+    /^mainplane's first layer, 0\.21\u00a0mm, gives a y\+ of about 14 /, /^flap's first layer, /]);
   await expect(card(page).getByText(/^Estimated y\+: from a flat plate 0\.28\u00a0m long \(its wing's chord\) at 22\u00a0m\/s/))
     .toBeVisible();
   await expect(card(page).getByText("Asked for: each layer 1.2 times as thick as the one under it; the outermost 0.4 of the "

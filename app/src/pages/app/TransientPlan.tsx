@@ -26,7 +26,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useEngineInfo, useJobs, useStartJob, useTransientPlan } from "@/engine/hooks";
 import { isActive, type RunDetail, type TransientPlan } from "@/engine/types";
-import { formatInt } from "@/lib/format";
+import { formatInt, keepUnits } from "@/lib/format";
 import { JobDialog, StartButton } from "./dialogParts";
 import { TransientDialog } from "./SolveDialog";
 import { WAIT } from "./startWhy";
@@ -86,7 +86,7 @@ function PlanView({ plan, what, since }: { plan: TransientPlan; what: "run" | "c
       </div>
       {plan.notes && plan.notes.length > 0 && (
         <ul className="list-disc space-y-0.5 pl-5 text-[0.8125rem] text-muted-foreground" aria-label="What the plan assumes">
-          {plan.notes.map((n) => <li key={n}>{n}</li>)}
+          {plan.notes.map((n) => <li key={n}>{keepUnits(n)}</li>)}
         </ul>
       )}
       <p className="text-[0.8125rem] text-muted-foreground">
@@ -150,7 +150,7 @@ function PlanStatus({ p, name, what }: { p: ReturnType<typeof usePlanOf>; name: 
       )}
       {failed && (
         <p className="text-sm text-danger">
-          The plan stopped with an error: {failed.error || `exit code ${failed.exitCode ?? "?"}`}. See{" "}
+          The plan stopped with an error: {keepUnits(failed.error || `exit code ${failed.exitCode ?? "?"}`)}. See{" "}
           <Link to={to(`/jobs?job=${encodeURIComponent(failed.id)}`)} className={LINK}>its job</Link> for its log.
         </p>
       )}

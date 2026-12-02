@@ -30,7 +30,7 @@ import { useDeletePictures, useJobs, usePicture, usePictureSet } from "@/engine/
 import { isActive, type Job, type Picture, type PictureSet } from "@/engine/types";
 import { useBlobSrc, useSeen } from "@/lib/blobImage";
 import { useDarkPage } from "@/lib/theme";
-import { formatCount, formatDateTime, formatPercent, formatRelative, toMillis } from "@/lib/format";
+import { formatCount, formatDateTime, formatPercent, formatRelative, keepUnits, toMillis } from "@/lib/format";
 import { useFocusBack } from "@/lib/useFocusBack";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -416,7 +416,7 @@ export function PictureSetPage() {
             <CardContent className="text-sm">
               <p className="text-danger">
                 {job.state === "cancelled" ? "It was cancelled before the set was made."
-                  : job.error || `It stopped with exit code ${job.exitCode ?? "?"}.`} See{" "}
+                  : keepUnits(job.error || `It stopped with exit code ${job.exitCode ?? "?"}.`)} See{" "}
                 <Link to={to(jobPath(job))} className={LINK}>its job</Link> for its log.
               </p>
             </CardContent>
@@ -485,7 +485,7 @@ export function PictureSetPage() {
       </CardHeader>
       <CardContent>
         <ul className="list-disc space-y-1 pl-5 text-sm text-pretty">
-          {s.notes.map((n) => <li key={n}>{n}</li>)}
+          {s.notes.map((n) => <li key={n}>{keepUnits(n)}</li>)}
         </ul>
       </CardContent>
     </Card>

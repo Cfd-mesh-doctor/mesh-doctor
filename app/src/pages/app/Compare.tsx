@@ -33,7 +33,7 @@ import { asEngineError } from "@/engine/errors";
 import { useAbtestForces, useComparison, useForceHistory, useResultsList, useTemplates } from "@/engine/hooks";
 import type { CompareAsk, ComparedGroup, ComparedSide, Comparison, ForceHistory } from "@/engine/types";
 import { focusFirstWrong } from "@/lib/firstWrong";
-import { formatInt, formatNumber } from "@/lib/format";
+import { formatInt, formatNumber, keepUnits } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import {
@@ -65,7 +65,7 @@ function Warnings({ warnings }: { warnings: string[] }) {
         <div className="min-w-0">
           <p className="text-sm font-semibold">Before you trust a difference</p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
-            {warnings.map((w) => <li key={w}>{w}</li>)}
+            {warnings.map((w) => <li key={w}>{keepUnits(w)}</li>)}
           </ul>
         </div>
       </div>
@@ -570,7 +570,7 @@ function Refused({ code, message, demo }: { code: string; message: string; demo:
         <div className="min-w-0">
           <p className="text-sm font-semibold">{title}</p>
           <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">
-            {message.charAt(0).toUpperCase() + message.slice(1)}
+            {keepUnits(message.charAt(0).toUpperCase() + message.slice(1))}
           </p>
         </div>
       </div>

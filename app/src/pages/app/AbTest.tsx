@@ -25,7 +25,9 @@ import {
 } from "@/engine/hooks";
 import { isActive, type AbtestDetail, type AbtestLive, type Job } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
-import { formatCount, formatDateTime, formatDuration, formatInt, formatPercent, formatRelative } from "@/lib/format";
+import {
+  formatCount, formatDateTime, formatDuration, formatInt, formatPercent, formatRelative, keepUnits,
+} from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { AbCard, JudgeCard, ResidualCard } from "@/pages/report/AbCards";
 import { Section } from "@/pages/report/Section";
@@ -146,7 +148,7 @@ function StatusCard({ state, detail, job, live, liveError, settings }: {
         )}
         {state === "failed" && (
           <p className="text-danger">
-            {job?.error || `It stopped with exit code ${job?.exitCode ?? "?"}.`} See {jobLink} for its log.
+            {keepUnits(job?.error || `It stopped with exit code ${job?.exitCode ?? "?"}.`)} See {jobLink} for its log.
           </p>
         )}
         {state === "cancelled" && <p className="text-muted-foreground">Stopped by request. See {jobLink}.</p>}
@@ -309,7 +311,7 @@ export function AbTest() {
               </p>
             ) : (
               <p className="text-danger">
-                {job.error || `It stopped with exit code ${job.exitCode ?? "?"}.`} See{" "}
+                {keepUnits(job.error || `It stopped with exit code ${job.exitCode ?? "?"}.`)} See{" "}
                 <Link to={to(`/jobs?job=${encodeURIComponent(job.id)}`)} className={LINK}>its job</Link> for its log.
               </p>
             )}

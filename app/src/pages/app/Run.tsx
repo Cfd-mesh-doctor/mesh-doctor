@@ -36,7 +36,7 @@ import {
   ACTIVE_POLL_MS, IDLE_POLL_MS, useCaseJudge, useCases, useJobs, useRun, useRunLive, useStopRun, useTemplates,
 } from "@/engine/hooks";
 import { isActive, type Job, type RunDetail, type RunLive, type RunShown } from "@/engine/types";
-import { formatDateTime, formatDuration, formatInt, formatPercent, formatRelative } from "@/lib/format";
+import { formatDateTime, formatDuration, formatInt, formatPercent, formatRelative, keepUnits } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { JudgeCard, LegendLine } from "@/pages/report/AbCards";
 import { Section } from "@/pages/report/Section";
@@ -165,7 +165,7 @@ function StatusCard({ shown, run, job, live, stopping, outside }: {
         {times && <p className="text-muted-foreground">{times}</p>}
         {shown === "failed" && (
           <p className="text-danger">
-            {run.error || job?.error || "The solve stopped with an error."}
+            {keepUnits(run.error || job?.error || "The solve stopped with an error.")}
             {jobLink && <> See {jobLink} for its log.</>}
           </p>
         )}
@@ -457,7 +457,7 @@ export function RunPage() {
             ) : (
               <p className="text-danger">
                 {job.state === "cancelled" ? "It was cancelled before the solve began."
-                  : job.error || `It stopped with exit code ${job.exitCode ?? "?"}.`} See{" "}
+                  : keepUnits(job.error || `It stopped with exit code ${job.exitCode ?? "?"}.`)} See{" "}
                 <Link to={to(`/jobs?job=${encodeURIComponent(job.id)}`)} className={LINK}>its job</Link> for its log.
               </p>
             )}

@@ -28,7 +28,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useJobs, useReadiness, useRuns, useTemplates } from "@/engine/hooks";
 import { isActive, type Readiness, type ReadinessCheck, type Template } from "@/engine/types";
-import { formatCellCount, formatCells, formatCount, formatDateTime } from "@/lib/format";
+import { formatCellCount, formatCells, formatCount, formatDateTime, keepUnits } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -89,8 +89,8 @@ function Row({ state, label, children }: { state: ReadinessCheck["state"]; label
 function CheckRow({ check }: { check: ReadinessCheck }) {
   return (
     <Row state={check.state} label={check.label}>
-      <p className={cn(check.state !== "ok" && "text-foreground")}>{check.found}</p>
-      {check.fix && <p className="mt-1"><TextWithCode text={sentence(check.fix)} /></p>}
+      <p className={cn(check.state !== "ok" && "text-foreground")}>{keepUnits(check.found)}</p>
+      {check.fix && <p className="mt-1"><TextWithCode text={keepUnits(sentence(check.fix))} /></p>}
       {check.command && <CopyCommand command={check.command} className="mt-2 max-w-md" />}
     </Row>
   );
@@ -121,10 +121,10 @@ function MemoryRow({ check, memory }: { check: ReadinessCheck; memory: Readiness
   return (
     <Row state={check.state} label={check.label}>
       <p className={cn(check.state !== "ok" && "text-foreground")}>
-        {check.found}
+        {keepUnits(check.found)}
         {limited && <> (the engine&apos;s RAM limit, <InlineCode text="ram_limit_mb" />)</>}
       </p>
-      {check.fix && <p className="mt-1"><TextWithCode text={sentence(check.fix)} /></p>}
+      {check.fix && <p className="mt-1"><TextWithCode text={keepUnits(sentence(check.fix))} /></p>}
       {repair != null && solve != null && (
         <p className="mt-1">
           Enough to repair a mesh of up to about {cellsAtMost(repair)} cells, or to solve one of up to about{" "}

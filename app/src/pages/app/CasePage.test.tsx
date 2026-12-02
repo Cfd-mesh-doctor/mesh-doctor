@@ -18,7 +18,7 @@ import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import recordedMedium from "@/demo/results-medium.json";
 import type { CaseResults, Domain, Job, Walls, YPlus } from "@/engine/types";
-import { formatDateTime, formatRelative } from "@/lib/format";
+import { formatDateTime, formatRelative, keepUnits } from "@/lib/format";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { CasePage } from "./CasePage";
@@ -291,7 +291,8 @@ describe("a case's wall layers on its own page", () => {
       `3 walls · 71.4\u00a0% of the thickness asked for · From log.snappyHexMesh, ${formatRelative(WING_WALLS.updated!)}`
       + ` (${formatDateTime(WING_WALLS.updated!)})`);
     const note = within(part).getByRole("note");
-    expect(within(note).getAllByRole("listitem").map((li) => li.textContent)).toEqual(WING_WALLS.warnings);
+    expect(within(note).getAllByRole("listitem").map((li) => li.textContent))
+      .toEqual(WING_WALLS.warnings.map(keepUnits));
     expect(within(part).getByText("Asked for: each layer 1.2 times as thick as the one under it; the outermost 0.4 of "
       + "the cell size.")).toBeInTheDocument();
   });
@@ -309,7 +310,7 @@ describe("a case's wall layers on its own page", () => {
     expect(within(part).getByText("Estimated y+: from a flat plate 0.28 m long (its wing's chord) at 25 m/s, with \u03bd "
       + "1.5e-5 m²/s, so u\u03c4 1.18 m/s.")).toBeInTheDocument();
     expect(within(within(part).getByRole("note")).getAllByRole("listitem").map((li) => li.textContent))
-      .toEqual(WING_ESTIMATED.warnings);
+      .toEqual(WING_ESTIMATED.warnings.map(keepUnits));
     await userEvent.click(within(part).getByText("How to read it"));
     expect(within(part).getByText(/Only a still wall has one: a moving ground or a turning wheel has no such shear\./))
       .toBeInTheDocument();
@@ -421,6 +422,15 @@ const yplusJob = (state: Job["state"], more: Partial<Job> = {}) => ({
 describe("a case's y+ on its own page", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
+  it("keeps each number in the engine's warnings with its % sign, as the demo's pitzDaily's (a break there split 100 and %)", async () => {
+    renderScreen(<CasePage />, { path: "/demo/cases/:name", at: "/demo/cases/pitzDaily", transport: demoTransport(undefined, 0) });
+    const part = await screen.findByRole("region", { name: "Wall y+" });
+    const said = (await within(part).findByRole("note")).querySelectorAll("li");
+    expect(Array.from(said, (li) => li.textContent)).toEqual(["upperWall", "lowerWall"].map((wall) => `${wall}: only `
+      + "0\u00a0% of its area has y+ from 30 to 300, where wall functions work. 100\u00a0% is under 30, where the first "
+      + "cells are too thin for wall functions."));
+  });
+
   it("shows the demo's: each wall's y+ against the range its treatment needs, the warnings, and why it can't work it out again", async () => {
     renderScreen(<CasePage />, {
       path: "/demo/cases/:name", at: "/demo/cases/ahmed-25-coarse", transport: demoTransport(undefined, 0),
@@ -437,7 +447,7 @@ describe("a case's y+ on its own page", () => {
     expect(within(part).getByText("1 of 2 partly in range")).toBeInTheDocument();
     expect(lineOf(part)).toBe("2 walls · 77.5\u00a0% of their area in range · written time 2000 · kOmegaSST");
     expect(within(within(part).getByRole("note")).getAllByRole("listitem").map((li) => li.textContent))
-      .toEqual(COARSE_YPLUS.warnings);
+      .toEqual(COARSE_YPLUS.warnings.map(keepUnits));
     const again = within(part).getByRole("button", { name: "Work out again" });
     expect(again).toHaveAttribute("aria-disabled", "true");
     expect(again).toHaveAccessibleDescription("The demo can't work it out again: with your own engine paired, this "
@@ -758,8 +768,11 @@ describe("a case's domain size on its own page", () => {
     const part = screen.getByRole("region", { name: "Domain size" });
     expect(within(part).getByText("Outside limits")).toBeInTheDocument();
     expect(lineOf(part)!.replace(/\u00a0/g, " ")).toBe("Model length L = 3.2 m · frontal area 1.16 m² · clearance 30 mm");
+    // each number kept with its unit: "20 m/s" never breaks at a line's end
     expect(within(within(part).getByRole("note")).getAllByRole("listitem").map((li) => li.textContent))
-      .toEqual(CAR_DOMAIN.warnings);
+      .toEqual(CAR_DOMAIN.warnings.map(keepUnits));
+    expect(within(part).getAllByRole("listitem")[2]!.textContent)
+      .toMatch(/^The wheel wheel_rear turns, but its tread moves at 20\u00a0m\/s where /);
     expect(within(part).getByText(/^The model: car \(car\.stl, 812,400 triangles\)\. The box: the mesh's, from log\.checkMesh\. The air: along \+x at 20\sm\/s, from 0\/U\./))
       .toBeInTheDocument();
   });

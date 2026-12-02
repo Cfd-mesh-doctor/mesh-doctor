@@ -20,7 +20,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError, explain } from "@/engine/errors";
 import { useStartJob } from "@/engine/hooks";
 import { isActive, type Parts, type PartsGroup } from "@/engine/types";
-import { formatCount, formatNumber } from "@/lib/format";
+import { formatCount, formatNumber, keepUnits } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { Go, LINE, LINK, Part, Warnings } from "./casePart";
@@ -266,7 +266,7 @@ export function PartsForces({ name, solved, id, doubled = true, children }: {
       )}
       {failed && (
         <p className="text-[0.8125rem] text-danger">
-          The last try stopped with an error: {failed.error || `exit code ${failed.exitCode ?? "?"}`}. See {jobLink} for
+          The last try stopped with an error: {keepUnits(failed.error || `exit code ${failed.exitCode ?? "?"}`)}. See {jobLink} for
           its log.
         </p>
       )}
@@ -332,7 +332,7 @@ export function PartsForces({ name, solved, id, doubled = true, children }: {
               </p>
             )}
             <Warnings items={partsWarnings(doc, factor)} />
-            {doc.notes.map((n) => <p key={n} className={LINE}><Symbols text={n} /></p>)}
+            {doc.notes.map((n) => <p key={n} className={LINE}><Symbols text={keepUnits(n)} /></p>)}
             <More label="How to read it">
               Worked out by OpenFOAM&apos;s forces on each wall at the written time shown, after the run, in a
               throwaway folder of links to the case. Its model is the walls its run&apos;s total force group covers

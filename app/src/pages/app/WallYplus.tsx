@@ -16,7 +16,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError, explain } from "@/engine/errors";
 import { useStartJob } from "@/engine/hooks";
 import { isActive } from "@/engine/types";
-import { formatCount, formatNumber } from "@/lib/format";
+import { formatCount, formatNumber, keepUnits } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { Go, LINE, LINK, Part, Warnings } from "./casePart";
@@ -90,7 +90,7 @@ export function WallYplus({ name, solved, id, children }: {
       )}
       {failed && (
         <p className="text-[0.8125rem] text-danger">
-          The last try stopped with an error: {failed.error || `exit code ${failed.exitCode ?? "?"}`}. See {jobLink} for
+          The last try stopped with an error: {keepUnits(failed.error || `exit code ${failed.exitCode ?? "?"}`)}. See {jobLink} for
           its log.
         </p>
       )}
@@ -161,7 +161,7 @@ export function WallYplus({ name, solved, id, children }: {
               </div>
             )}
             <Warnings items={doc.warnings} />
-            {doc.notes.map((n) => <p key={n} className={LINE}>{n}</p>)}
+            {doc.notes.map((n) => <p key={n} className={LINE}>{keepUnits(n)}</p>)}
             <More label="How to read it">
               Worked out by OpenFOAM&apos;s yPlus at the written time shown, each face weighted by its area. Needs: the
               y+ the wall&apos;s treatment needs, from nut&apos;s condition on it: 30 to 300 for wall functions, under

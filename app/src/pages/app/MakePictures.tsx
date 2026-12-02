@@ -20,7 +20,7 @@ import {
   useCases, useDiskJob, useEngineInfo, useJobs, useMachine, useReadiness, useRuns, useStartJob,
 } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type DiskPictures, type PictureKind, type Run } from "@/engine/types";
-import { formatCellCount } from "@/lib/format";
+import { formatCellCount, keepUnits } from "@/lib/format";
 import { DiskNote, FIELD, GB, JobDialog, Note, StartButton } from "./dialogParts";
 import { busyWhy, firstWhy, onStart } from "./startWhy";
 import {
@@ -347,8 +347,8 @@ function MakePicturesForm({ name, onDone }: { name: string | null; onDone: () =>
               <PicturesDisk disk={pictureDisk} />
               {paraview && paraview.state !== "ok" && (
                 <Note tone="warn">
-                  ParaView isn&apos;t ready on {computer}: {paraview.found}. Ready to solve? on the Solve screen says how to
-                  install it.
+                  ParaView isn&apos;t ready on {computer}: {keepUnits(paraview.found)}. Ready to solve? on the Solve
+                  screen says how to install it.
                 </Note>
               )}
               {busy && !demo && (

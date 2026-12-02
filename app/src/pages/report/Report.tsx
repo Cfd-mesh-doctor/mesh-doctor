@@ -22,7 +22,7 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { Term, WithTerm } from "@/components/shared/Term";
 import type { TermName } from "@/lib/glossary";
-import { formatCellCount, formatDateTime, formatInt, formatNumber } from "@/lib/format";
+import { formatCellCount, formatDateTime, formatInt, formatNumber, keepUnits } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
 import { cn } from "@/lib/utils";
@@ -468,7 +468,7 @@ function MapCard({ map }: { map: MapSummary }) {
           )}
         </div>
         <RepairMap map={map} view={view} layer={layer} />
-        {map.notes.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{map.notes.join(" ")}</p>}
+        {map.notes.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{keepUnits(map.notes.join(" "))}</p>}
         <MapMarks map={map} />
       </CardContent>
     </Card>

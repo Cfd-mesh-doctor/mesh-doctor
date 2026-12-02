@@ -3,6 +3,7 @@
 import { CircleExclamationPoint, ExternalLink, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { explain } from "@/engine/errors";
+import { keepUnits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { CopyCommand } from "./CopyCommand";
 import { TextWithCode } from "./InlineCode";
@@ -17,7 +18,7 @@ export function ErrorPanel({ error, onRetry, retrying, className, compact }: {
         <CircleExclamationPoint className="mt-0.5 size-5 shrink-0 text-danger" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">{e.title}</p>
-          <p className="mt-1 text-sm text-muted-foreground"><TextWithCode text={e.hint} /></p>
+          <p className="mt-1 text-sm text-muted-foreground"><TextWithCode text={keepUnits(e.hint)} /></p>
           {e.command && <CopyCommand command={e.command} className="mt-3 max-w-md bg-surface" />}
           {(onRetry || e.troubleshooting) && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

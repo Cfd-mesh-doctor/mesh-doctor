@@ -44,7 +44,7 @@ import {
 import { isActive, type CaseResults } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
 import { cellsField } from "@/estimate/estimate";
-import { formatCellCount, formatCount, formatInt, formatNumber } from "@/lib/format";
+import { formatCellCount, formatCount, formatInt, formatNumber, keepUnits } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -226,7 +226,7 @@ function WallsPart({ name }: { name: string }) {
     >
       {walls.isPending ? <p className={LINE}>…</p>
         : walls.isError ? <Unloaded error={walls.error} what="wall layers" since="1.29" />
-          : doc?.state !== "added" ? <p className={LINE}>{doc?.note}</p>
+          : doc?.state !== "added" ? <p className={LINE}>{keepUnits(doc?.note ?? "")}</p>
             : (
               <>
                 {phone ? (

@@ -26,7 +26,7 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { ACTIVE_POLL_MS, useCancelJob, useJobs } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Job, type JobState } from "@/engine/types";
-import { elapsed, formatCount, formatDateTime, formatDuration, formatRelative } from "@/lib/format";
+import { elapsed, formatCount, formatDateTime, formatDuration, formatRelative, keepUnits } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
@@ -148,7 +148,7 @@ function DetailsDialog({ job, jobs, onClose, onCancel, nameOf }: {
             <DialogDescription className="font-mono text-xs wrap-anywhere">{job.id}</DialogDescription>
             {isActive(job.state) && <div className="mt-5"><ProgressCell job={job} jobs={jobs} /></div>}
             {job.state === "failed" && job.error && (
-              <div className="mt-5 rounded-lg border border-danger/25 bg-danger-soft/60 p-3 text-sm">{job.error}</div>
+              <div className="mt-5 rounded-lg border border-danger/25 bg-danger-soft/60 p-3 text-sm">{keepUnits(job.error)}</div>
             )}
             <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
               <Field label="Kind">{JOB_KIND_LABEL[job.kind] ?? job.kind}</Field>

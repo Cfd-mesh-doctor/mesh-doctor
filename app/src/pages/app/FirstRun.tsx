@@ -22,7 +22,7 @@ import {
   ACTIVE_POLL_MS, IDLE_POLL_MS, useAbtests, useCaseJudge, useCases, useJobs, useReadiness, useRepairs, useRuns,
   useTemplates,
 } from "@/engine/hooks";
-import { formatCellCount, formatCount, formatInt } from "@/lib/format";
+import { formatCellCount, formatCount, formatInt, keepUnits } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { OLD_ENGINE_CASES } from "./caseStart";
 import { Note } from "./dialogParts";
@@ -158,7 +158,7 @@ export function FirstRun() {
     <span className="mt-1 flex gap-1.5 text-danger">
       <CircleAlert aria-hidden className="mt-0.5 size-3.5 shrink-0" />
       <span>
-        The last try failed{g.failed.error ? <>: {g.failed.error}</> : ""}. Its log is on the{" "}
+        The last try failed{g.failed.error ? <>: {keepUnits(g.failed.error)}</> : ""}. Its log is on the{" "}
         <Link to={to("/jobs?show=failed")} className={LINK}>Jobs screen</Link>.
       </span>
     </span>

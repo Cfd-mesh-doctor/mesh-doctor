@@ -40,7 +40,7 @@ import { asEngineError } from "@/engine/errors";
 import { useCaseResults, useCases, useEngineInfo, useRuns, useTemplates } from "@/engine/hooks";
 import type { CaseResults, ResultForce, ResultsWindow } from "@/engine/types";
 import { focusFirstWrong } from "@/lib/firstWrong";
-import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
+import { formatCellCount, formatDateTime, formatNumber, formatRelative, keepUnits } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
@@ -81,7 +81,7 @@ function Warnings({ warnings }: { warnings: string[] }) {
         <div className="min-w-0">
           <p className="text-sm font-semibold">Before you compare it</p>
           <ul className="mt-1 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
-            {warnings.map((w) => <li key={w}>{w}</li>)}
+            {warnings.map((w) => <li key={w}>{keepUnits(w)}</li>)}
           </ul>
         </div>
       </div>
@@ -652,7 +652,7 @@ function Refused({ code, message, demo }: { code: string; message: string; demo:
         <Hourglass className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
         <div className="min-w-0">
           <p className="text-sm font-semibold">{title}</p>
-          <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">{message}</p>
+          <p className="mt-1 text-sm wrap-anywhere text-muted-foreground">{keepUnits(message)}</p>
         </div>
       </div>
     </Card>

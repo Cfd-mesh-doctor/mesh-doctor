@@ -8,6 +8,7 @@ import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
 import { asEngineError, explain } from "@/engine/errors";
+import { keepUnits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { sentence } from "./readiness";
 
@@ -72,7 +73,7 @@ export function Go({ to, icon: Icon, children, primary }: { to: string; icon: Lu
   );
 }
 
-/** The engine's plain warnings, in a note. */
+/** The engine's plain warnings, in a note, each number kept with its unit. */
 export function Warnings({ items }: { items: readonly string[] }) {
   if (!items.length) return null;
   return (
@@ -80,7 +81,7 @@ export function Warnings({ items }: { items: readonly string[] }) {
       <div className="flex gap-2.5">
         <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
         <ul className="min-w-0 space-y-1 text-[0.8125rem] text-muted-foreground">
-          {items.map((w) => <li key={w}>{w}</li>)}
+          {items.map((w) => <li key={w}>{keepUnits(w)}</li>)}
         </ul>
       </div>
     </div>

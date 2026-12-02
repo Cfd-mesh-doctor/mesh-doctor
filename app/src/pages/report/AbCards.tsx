@@ -10,7 +10,7 @@ import { withVariant } from "@/components/shared/withVariant";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
-import { formatDateTime, formatInt, formatNumber } from "@/lib/format";
+import { formatDateTime, formatInt, formatNumber, keepUnits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { abWords } from "@/report/abtest";
 import { judgeText, ratioChange, type JudgeSummary, type ReportSummary } from "@/report/summary";
@@ -200,7 +200,7 @@ export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?"
       )}
       {judge.flags.length > 0 && (
         <ul className="list-disc space-y-1 border-t border-border py-3 pr-5 pl-9 text-[0.8125rem] text-muted-foreground">
-          {judge.flags.map((f, i) => <li key={i}>{f}</li>)}
+          {judge.flags.map((f, i) => <li key={i}>{keepUnits(f)}</li>)}
         </ul>
       )}
     </Card>

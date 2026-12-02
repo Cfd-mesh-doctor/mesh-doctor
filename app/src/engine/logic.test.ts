@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from "vitest";
-import { elapsed, formatCellCount, formatCells, formatCount, formatDuration, formatPercent, formatRelative, toMillis } from "@/lib/format";
+import {
+  elapsed, formatCellCount, formatCells, formatCount, formatDuration, formatPercent, formatRelative, keepUnits, toMillis,
+} from "@/lib/format";
 import { EngineError, explain } from "./errors";
 import { ACTIVE_POLL_MS, IDLE_POLL_MS, jobsPollInterval } from "./hooks";
 import { browserCantReachLocal } from "./permission";
@@ -119,6 +121,26 @@ describe("formats", () => {
     expect(formatCellCount(1)).toBe("1 cell");
     expect(formatPercent(0.4)).toBe("40\u00a0%");
     expect(formatPercent(1.7)).toBe("100\u00a0%");
+  });
+
+  it("keeps each number in the engine's sentences with its % sign or unit, and leaves the rest as it is", () => {
+    /** A text with its no-break spaces written as ~. */
+    const nb = (s: string) => s.replaceAll("~", "\u00a0");
+    expect(keepUnits("upperWall: only 0 % of its area has y+ from 30 to 300, where wall functions work. 100 % is "
+      + "under 30, where the first cells are too thin for wall functions."))
+      .toBe(nb("upperWall: only 0~% of its area has y+ from 30 to 300, where wall functions work. 100~% is under 30, "
+        + "where the first cells are too thin for wall functions."));
+    expect(keepUnits("mainplane's first layer, 0.21 mm, gives a y+ of about 14; the ground moves at 20 m/s, a wheel "
+      + "at 72.7 rad/s (1.5 %)."))
+      .toBe(nb("mainplane's first layer, 0.21~mm, gives a y+ of about 14; the ground moves at 20~m/s, a wheel at "
+        + "72.7~rad/s (1.5~%)."));
+    expect(keepUnits("needs 12.5 GB, 3 GB free; 0.002 s, 4 min, 2 h; 3 L, 1.57 M cells, 200 N, 300 K, 101325 Pa, "
+      + "0.056 m\u00b2, 1.1 m\u00b3, 72.3 \u00b0, 50 Hz"))
+      .toBe(nb("needs 12.5~GB, 3~GB free; 0.002~s, 4~min, 2~h; 3~L, 1.57~M cells, 200~N, 300~K, 101325~Pa, 0.056~m\u00b2, "
+        + "1.1~m\u00b3, 72.3~\u00b0, 50~Hz"));
+    // a word that starts as a unit does is no unit; nor is a number's next number, or its noun in words
+    const plain = "3 models, 2 hours, 5 steps, 3 of 3 layers, 1600 x 900, 30 to 300, 1 Mesh, 4.7 model lengths";
+    expect(keepUnits(plain)).toBe(plain);
   });
 
   it("says a count with its noun, singular for one", () => {

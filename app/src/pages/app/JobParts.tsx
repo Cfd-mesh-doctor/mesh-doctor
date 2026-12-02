@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
 import { useAppPath } from "@/engine/context";
 import { JOB_KIND_LABEL, isActive, type Job } from "@/engine/types";
-import { formatPercent } from "@/lib/format";
+import { formatPercent, keepUnits } from "@/lib/format";
 import { settingsOf, stepText } from "@/report/abtest";
 import { CaseName } from "./CaseName";
 import { caseStep } from "./caseStart";
@@ -74,7 +74,7 @@ export function ProgressCell({ job, jobs }: { job: Job; jobs?: readonly Job[] })
       </div>
     );
   }
-  if (job.state === "failed") return <span className="line-clamp-2 text-xs text-danger">{job.error || `Exit code ${job.exitCode ?? "?"}`}</span>;
+  if (job.state === "failed") return <span className="line-clamp-2 text-xs text-danger">{keepUnits(job.error || `Exit code ${job.exitCode ?? "?"}`)}</span>;
   if (job.state === "cancelled") return <span className="text-xs text-muted-foreground">Stopped by request</span>;
   return <span className="text-xs text-muted-foreground">Finished <When iso={job.finished} /></span>;
 }

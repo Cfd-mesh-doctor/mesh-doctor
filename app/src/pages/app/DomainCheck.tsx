@@ -10,7 +10,7 @@ import { NUMBERS, ROW_NAME, RowCard } from "@/components/shared/listRow";
 import { More } from "@/components/shared/More";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useDomain } from "@/engine/hooks";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, keepUnits } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { LINE, Part, Unloaded, Warnings } from "./casePart";
 import { domainBadge, domainLine, domainRows, sourceLine } from "./domainView";
@@ -70,7 +70,7 @@ export function DomainCheck({ name, id }: { name: string; id?: string }) {
                 </div>
               ))}
               <Warnings items={doc.warnings} />
-              {doc.notes.map((n) => <p key={n} className={LINE}>{n}</p>)}
+              {doc.notes.map((n) => <p key={n} className={LINE}>{keepUnits(n)}</p>)}
               {read && <p className={LINE}>{read}</p>}
               {rows.length > 0 && lim && (
                 <More label="How to read it">
