@@ -20,6 +20,6 @@ describe("the tab's title", () => {
 
   it("is the site's own where the page gives none", () => {
     render(<TitleMark.Provider value="Demo"><Screen /></TitleMark.Provider>);
-    expect(document.title).toBe("Mesh Doctor: find and fix bad cells in OpenFOAM meshes");
+    expect(document.title).toBe("Mesh Doctor: race-car aero in OpenFOAM, from mesh to downforce");
   });
 });

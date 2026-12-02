@@ -17,7 +17,7 @@ test("a command longer than its box fades where it is cut off, until it is scrol
   await page.goto("/#start");
   const steps = page.locator("#start ol > li");
   const short = steps.nth(1).locator("code", { hasText: "meshdoctor serve" }); // fits its box
-  const long = steps.nth(2).locator("code", { hasText: "meshdoctor full" }); // doesn't, on a phone this narrow
+  const long = steps.nth(2).locator("code", { hasText: "meshdoctor new" }); // doesn't, on a phone this narrow
   const cut = (code: Locator) => code.evaluate((el) => el.scrollWidth > el.clientWidth);
   const fades = (code: Locator) => code.evaluate((el) =>
     ["--fade-start", "--fade-end"].map((p) => getComputedStyle(el).getPropertyValue(p)));
@@ -33,11 +33,32 @@ test("the home page explains the app and links to the demo", async ({ page }) =>
   const errors = watchErrors(page);
   await page.goto("/");
   await expect(page).toHaveTitle(/Mesh Doctor/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("bad cells");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Race-car aero in OpenFOAM, from mesh to downforce");
+  // Beside it, a case's results as the app shows them: the picture's label says what it shows, and its numbers.
+  const picture = page.getByRole("img", { name: /^A case's results in the Mesh Doctor app: the vortices behind/ });
+  await expect(picture).toBeVisible();
+  await expect(picture).toHaveAttribute("aria-label", /the numbers its results lead with: ClA \(lift\) 0\.0333/);
+  // How it works walks the whole path, each step with a link to it in the demo.
+  await expect(page.getByRole("heading", { name: "Make, repair, solve, read, compare" })).toBeVisible();
+  const how = page.locator("#how ol > li");
+  const demo = [
+    ["/demo/cases", "Cases"],
+    ["/demo/repairs/ahmed35-medium-fix/report", "ahmed35-medium-fix"],
+    ["/demo/solve/ahmed-25-coarse", "ahmed-25-coarse"],
+    ["/demo/results/ahmed-25-coarse", "ahmed-25-coarse"],
+    ["/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true", "ahmed-25-coarse against ahmed-25-medium"],
+  ] as const;
+  await expect(how).toHaveCount(demo.length);
+  for (const [i, [to]] of demo.entries()) await expect(how.nth(i).getByRole("link")).toHaveAttribute("href", to);
   await expect(page.getByRole("heading", { name: "Your meshes never leave your computer" })).toBeVisible();
   await page.getByRole("link", { name: "Explore the demo" }).first().click();
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByText(/Demo: recorded from a real run/)).toBeVisible();
+  // and each of those links leads to its page there
+  for (const [to, heading] of demo) {
+    await page.goto(to);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+  }
   expect(errors).toEqual([]);
 });
 
@@ -60,13 +81,13 @@ test("a newcomer's main button leads to the three steps, which say how often eac
   await expect(steps.nth(0)).toContainText("Linux or WSL, in a terminal");
   await expect(steps.nth(0).getByRole("button", { name: "Copy “bash tools/setup_linux.sh”" })).toBeVisible();
   await expect(steps.nth(0)).toContainText("On Windows it sets up WSL first, then installs them inside it.");
-  await expect(steps.nth(2).getByRole("link", { name: "See a finished report in the demo" }))
-    .toHaveAttribute("href", "/demo/repairs/ahmed35-medium-fix/report");
-  // Step 3 gives both commands, the repair and the A/B test (full only repairs), and says what goes in their blanks.
-  await expect(steps.nth(2).getByRole("button", { name: "Copy “meshdoctor full <case> <name>”" })).toBeVisible();
-  await expect(steps.nth(2).getByRole("button", { name: "Copy “meshdoctor ab <case> <name>”" })).toBeVisible();
-  await expect(steps.nth(2)).toContainText(
-    "putting a case's name in place of <case> and a name for the repaired copy in place of <name>, the same in both.");
+  await expect(steps.nth(2).getByRole("link", { name: "The app's first run, in the demo" }))
+    .toHaveAttribute("href", "/demo/first-run");
+  // Step 3 makes a case from a template and solves it, with both commands, and says what goes in their blank.
+  await expect(steps.nth(2).getByRole("button", { name: "Copy “meshdoctor new ahmed-body <name> --size coarse”" }))
+    .toBeVisible();
+  await expect(steps.nth(2).getByRole("button", { name: "Copy “meshdoctor solve <name>”" })).toBeVisible();
+  await expect(steps.nth(2)).toContainText("putting a name for the case in place of <name>, the same in both.");
   await steps.nth(1).getByRole("link", { name: "Pair this browser" }).click();
   await expect(page).toHaveURL(/\/connect$/);
 });

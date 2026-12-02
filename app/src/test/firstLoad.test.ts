@@ -2,7 +2,8 @@
 // What every visit loads before its first page shows: the modules src/main.tsx imports, and theirs, without the pages
 // and layouts the router loads when first opened (import() is left out, as is `import type`). The home page is the
 // first page of most visits, so this keeps the engine's client, the query library and the demo's recorded data off
-// it: they load with the app, the demo, Connect and the report viewer (engine/QueryLayout.tsx).
+// it: they load with the app, the demo, Connect and the report viewer (engine/QueryLayout.tsx). All but the one run
+// the home page's picture shows the results of: a few kB (landing/HeroPreview.tsx).
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,7 +55,10 @@ describe("what every visit loads first", () => {
 
   it("leaves out the query library, the engine's client and the demo's recorded data", () => {
     expect(packages).not.toContain("@tanstack/react-query");
-    for (const file of ["engine/hooks.ts", "engine/client.ts", "engine/EngineScope.tsx", "demo/transport.ts", "report/samples/index.ts"])
+    for (const file of ["engine/hooks.ts", "engine/client.ts", "engine/EngineScope.tsx", "demo/transport.ts",
+      "demo/fixtures.json", "report/samples/index.ts"])
       expect(files).not.toContain(file);
+    // but the results of the one run the home page's picture shows
+    expect(files.filter((f) => f.startsWith("demo/"))).toEqual(["demo/results.json"]);
   });
 });

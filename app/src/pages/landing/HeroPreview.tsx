@@ -1,76 +1,67 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A picture of the app on the home page, drawn from the same recorded data as the demo.
-import { FolderOpen, LayoutDashboard, ListChecks, Settings, Wrench } from "lucide-react";
-import { JobStateBadge } from "@/components/shared/badges";
-import { Progress } from "@/components/ui/misc";
-import recorded from "@/demo/fixtures.json";
-import type { CaseList, JobList, RepairList } from "@/engine/types";
-import { JOB_KIND_LABEL, isActive } from "@/engine/types";
-import { improvedCleanly } from "@/engine/verdict";
-import { formatPercent } from "@/lib/format";
+// A picture of the app on the home page: a case's results as the app shows them, from the demo's recorded run of the
+// coarse Ahmed body. The vortices behind it, from the gallery (its dark twin on a dark page), over the four numbers its
+// results page leads with (raceNumbers' leadNumbers: a half model's doubled for the whole body), each ± how sure it is.
+import vorticesDark from "../../../../docs/images/ahmed_Q20000_rear34.dark.png";
+import vortices from "../../../../docs/images/ahmed_Q20000_rear34.png";
+import recorded from "@/demo/results.json";
+import type { CaseResults } from "@/engine/types";
+import { useDarkPage } from "@/lib/theme";
+import { halfModel, leadNumbers } from "@/pages/app/raceNumbers";
+import { windowSpan } from "@/pages/app/resultsView";
 
-const answers = (recorded as { answers: Record<string, unknown> }).answers;
-const cases = (answers["/cases"] as CaseList | undefined)?.items ?? [];
-const repairs = (answers["/repairs"] as RepairList | undefined)?.items ?? [];
-const jobs = (answers["/jobs"] as JobList | undefined)?.items ?? [];
+const doc = recorded as unknown as CaseResults;
+const half = halfModel(doc);
+
+/** How sure a number is: its note's first part, its ± (its drift, or what it is, is for its results page). */
+function sure(note: string | undefined): string | undefined {
+  const first = note?.split(" · ")[0];
+  return first?.startsWith("±") ? first : undefined;
+}
+
+/** The numbers its results page leads with, each with how sure it is. */
+const NUMBERS = leadNumbers(doc, half).map((n) => ({ label: n.label, value: n.value, sure: sure(n.note) }));
+
+/** What a screen reader says for the picture: what it shows, and the numbers. */
+const HERO_LABEL = "A case's results in the Mesh Doctor app: the vortices behind the demo's coarse Ahmed body, "
+  + `and the numbers its results lead with: ${NUMBERS.map((n) => `${n.label} ${n.value}`).join(", ")}`;
 
 export function HeroPreview() {
-  const running = jobs.filter((j) => isActive(j.state)).length;
-  const tiles = [
-    ["Source cases", cases.length],
-    ["Repair runs", repairs.length],
-    ["Improved", repairs.filter((r) => improvedCleanly(r.verdict)).length],
-    ["Running", running],
-  ] as const;
+  const dark = useDarkPage();
   return (
-    <div
-      role="img"
-      aria-label="The Mesh Doctor app: source cases, repair runs and jobs with live progress"
-      className="relative overflow-hidden rounded-2xl border border-border bg-surface shadow-pop"
-    >
+    <div role="img" aria-label={HERO_LABEL}
+      className="relative overflow-hidden rounded-2xl border border-border bg-surface shadow-pop">
       <div className="flex h-9 items-center gap-1.5 border-b border-border bg-surface-2 px-3.5" aria-hidden>
         <span className="size-2.5 rounded-full bg-border-strong" />
         <span className="size-2.5 rounded-full bg-border-strong" />
         <span className="size-2.5 rounded-full bg-border-strong" />
         <span className="mx-auto rounded-md bg-surface px-3 py-0.5 font-mono text-[0.6875rem] text-muted-foreground ring-1 ring-border">
-          Mesh Doctor · localhost:8765
+          Results · {doc.case}
         </span>
       </div>
-      <div className="flex" aria-hidden>
-        <div className="hidden w-12 shrink-0 flex-col items-center gap-3 border-r border-border bg-sidebar py-4 sm:flex">
-          {[LayoutDashboard, FolderOpen, ListChecks, Wrench, Settings].map((Icon, i) => (
-            <span key={i} className={i === 2 ? "rounded-md bg-surface p-1.5 text-primary shadow-card ring-1 ring-border" : "p-1.5 text-muted-foreground"}>
-              <Icon className="size-4" />
-            </span>
-          ))}
+      {/* A container: the numbers go four across only when the card is wide enough, wherever the page puts it */}
+      <div className="@container p-4 sm:p-5" aria-hidden>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <span className="text-sm font-semibold wrap-anywhere">{doc.case}</span>
+          <span className="text-[0.6875rem] text-muted-foreground">
+            Averaged over {windowSpan(doc)}{half && " · doubled for the whole body"}
+          </span>
         </div>
-        <div className="min-w-0 flex-1 p-4 sm:p-5">
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {tiles.map(([label, n]) => (
-              <div key={label} className="rounded-lg border border-border bg-surface p-2.5 shadow-card">
-                {/* Wraps rather than being cut off, when the browser's text is made larger. */}
-                <div className="text-[0.65625rem] leading-snug wrap-break-word text-muted-foreground">{label}</div>
-                <div className="mt-0.5 text-lg font-semibold tabular-nums">{n}</div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-3 overflow-hidden rounded-lg border border-border">
-            {jobs.slice(0, 5).map((j) => (
-              <div key={j.id} className="flex items-center gap-3 border-b border-border px-3 py-2 last:border-b-0">
-                <div className="min-w-0 flex-1">
-                  <div className="text-[0.78125rem] font-medium wrap-break-word">{j.name}</div>
-                  <div className="text-[0.65625rem] text-muted-foreground">{JOB_KIND_LABEL[j.kind] ?? j.kind}</div>
-                </div>
-                {isActive(j.state) && (
-                  <div className="hidden w-28 sm:block">
-                    <div className="mb-1 text-right text-[0.65625rem] text-muted-foreground tabular-nums">{formatPercent(j.progress?.fraction)}</div>
-                    <Progress value={j.progress?.fraction} />
-                  </div>
-                )}
-                <JobStateBadge state={j.state} />
-              </div>
-            ))}
-          </div>
+        {/* 2:1 from the picture's bottom, past its title lines, which the line above says better at this size */}
+        <img src={dark ? vorticesDark : vortices} alt="" width={1280} height={720} decoding="async"
+          className="mt-3 aspect-[2/1] w-full rounded-lg border border-border bg-surface object-cover object-bottom" />
+        {/* One strip, its numbers parted by lines (the border's colour through a 1 px gap): a row of four, or two by
+            two. Each number's label, value and ± are rows of the strip's grid (subgrid), so a label on two lines keeps
+            the values beside it in line. */}
+        <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-card @md:grid-cols-4">
+          {NUMBERS.map((n) => (
+            <div key={n.label} className="row-span-3 grid grid-rows-subgrid gap-0 bg-surface p-2.5">
+              {/* Wraps rather than being cut off, when the browser's text is made larger. */}
+              <div className="text-[0.65625rem] leading-snug wrap-break-word text-muted-foreground">{n.label}</div>
+              <div className="mt-0.5 text-base font-semibold tracking-tight tabular-nums">{n.value}</div>
+              <div className="text-[0.625rem] wrap-break-word text-muted-foreground tabular-nums">{n.sure}</div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

@@ -23,7 +23,7 @@ export function useTitle(title?: string, description?: string): void {
   useEffect(() => {
     document.title = title
       ? `${mark ? `${mark}: ` : ""}${title} · ${APP_NAME}`
-      : `${APP_NAME}: find and fix bad cells in OpenFOAM meshes`;
+      : `${APP_NAME}: race-car aero in OpenFOAM, from mesh to downforce`;
     describe(description);
   }, [title, description, mark]);
 }

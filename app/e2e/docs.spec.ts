@@ -11,7 +11,7 @@ test("the docs page: from the header, each of the site's pages opens, the rest a
   await page.goto("/");
   const description = page.locator('meta[name="description"]');
   const site = await description.getAttribute("content");
-  expect(site).toMatch(/^Mesh Doctor finds bad cells in OpenFOAM meshes/);
+  expect(site).toMatch(/^Mesh Doctor makes race-car cases in OpenFOAM/);
   await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Docs" }).click();
   await expect(page).toHaveURL(/\/docs$/);
   await expect(page.getByRole("heading", { level: 1, name: "Docs" })).toBeVisible();
