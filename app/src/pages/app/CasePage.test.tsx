@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A case's own page (/cases/:name): its results, its mesh and repair runs, its solve, its pictures and its A/B tests,
+// A case's own page (/cases/:name): its results (the numbers its results page leads with), its mesh and repair runs, its solve, its pictures and its A/B tests,
 // each leading to the screen that has all of it; a case the engine doesn't have; a case you made, with what Mesh Doctor
 // made from it; and an engine too old for a part's list, or one that fails, which leaves the other parts as they are.
 // Its aero balance: its axles, set in a form (POST /cases/{case}/axles, API 1.28) or cleared, the demo's that can't be.
@@ -14,7 +14,8 @@ import recordedYplus from "@/demo/yplus.json";
 import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
-import type { Job, Walls, YPlus } from "@/engine/types";
+import recordedMedium from "@/demo/results-medium.json";
+import type { CaseResults, Job, Walls, YPlus } from "@/engine/types";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
@@ -86,6 +87,10 @@ const lineOf = (part: HTMLElement) => part.querySelector("h2")!.closest("div")!.
 /** A part's value, by its label. */
 const valueOf = (part: HTMLElement, label: string) => within(part).getByText(label).nextElementSibling;
 
+/** The numbers a part leads with, as its terms read: each one's label, value and note. */
+const leadOf = (part: HTMLElement) => Array.from(part.querySelectorAll("dl > div"))
+  .map((cell) => Array.from(cell.children).map((c) => c.textContent!.replace(/\u00a0/g, " ")));
+
 describe("a case's own page", () => {
   it("shows the demo's medium Ahmed body whole: its results, repair, run, pictures and A/B test, each a link on", async () => {
     renderScreen(<CasePage />, {
@@ -98,8 +103,15 @@ describe("a case's own page", () => {
     // Its results over the judge's window, with its numbers.
     expect(href(await screen.findByRole("link", { name: "Its results" }))).toBe("/demo/results/ahmed-25-medium");
     expect(href(screen.getByRole("link", { name: "Compare…" }))).toBe("/demo/compare?a=ahmed-25-medium");
-    expect(screen.getByText("Drag (N)")).toBeInTheDocument();
-    expect(screen.getByText("L/D")).toBeInTheDocument();
+    // as its results page leads with them: a half model's doubled for the whole car, and said so
+    const results = screen.getByRole("heading", { level: 2, name: "Results" }).closest("section")!;
+    expect(lineOf(results)).toBe("Steady · iterations 0 to 2,000 · over the judge's window · a half model, doubled for the whole car");
+    expect(leadOf(results)).toEqual([
+      ["ClA (lift)", "0.03307 m²", "± 0.00013 m² · drift 0.4 %"],
+      ["CdA", "0.03138 m²", "± 0.000034 m² · drift 0.1 %"],
+      ["ClA/CdA", "1.05", "± 0.0043 · its lift over its drag"],
+      ["Aero balance (front)", "23.2 %", "± 0.022 points · centre of pressure 0.802 m behind the front axle"],
+    ]);
 
     // Its repair run, to its report.
     const repairs = await screen.findByRole("list", { name: "Repair runs of ahmed-25-medium" });
@@ -117,6 +129,24 @@ describe("a case's own page", () => {
     // The A/B test of its repair.
     const tests = await screen.findByRole("list", { name: "A/B tests of ahmed-25-medium" });
     expect(href(within(tests).getByRole("link", { name: "ahmed25-medium-fix" }))).toBe("/demo/abtests/ahmed25-medium-fix");
+  });
+
+  it("leads its results with a whole model's numbers as they are, and its balance's axles to set below", async () => {
+    const wing = { ...structuredClone(recordedMedium), case: "wing", symmetry: [], axles: null, balanceGroup: null } as unknown as CaseResults;
+    open("wing", {
+      ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 835_565 }, axles: {} }, "/results": { items: [wing], waiting: [] },
+    });
+    const results = (await screen.findByRole("link", { name: "Its results" })).closest("section")!;
+    expect(lineOf(results)).toBe("Steady · iterations 0 to 2,000 · over the judge's window");
+    expect(leadOf(results)).toEqual([
+      ["ClA (lift)", "0.01654 m²", "± 0.000065 m² · drift 0.4 %"],
+      ["CdA", "0.01569 m²", "± 0.000017 m² · drift 0.1 %"],
+      ["ClA/CdA", "1.05", "± 0.0043 · its lift over its drag"],
+      ["Aero balance (front)", "–", "Set its axles below"],
+    ]);
+    // to its Aero balance part, on this page
+    expect(href(within(results).getByRole("link", { name: "Set its axles" }))).toBe("/app/cases/wing#axles");
+    expect(screen.getByRole("region", { name: "Aero balance" })).toHaveAttribute("id", "axles");
   });
 
   it("says when the engine has no such case, and leads back to Cases", async () => {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Results screen in a real browser: the demo's recorded case from the sidebar, its headline numbers, its force
-// charts and its own page, which says the demo can't average over another window; with your own engine, the cases'
-// results asked for with the pairing key, newest first, and another window averaged, kept in the address and undone
-// with Back, and one asked for from the charts, by a key and by dragging an edge of the window.
+// The Results screen in a real browser: the demo's recorded case from the sidebar, the list's order, its headline
+// numbers, its force charts and its own page, which says the demo can't average over another window; with your own
+// engine, the cases' results asked for with the pairing key, newest first, and another window averaged, kept in the
+// address and undone with Back, and one asked for from the charts, by a key and by dragging an edge of the window.
 import { expect, test, type Page } from "@playwright/test";
 import { KEY, mockEngine, pairingLink, resultsDoc } from "./engine";
 
@@ -19,10 +19,18 @@ test("the demo's results: the sidebar opens them, its case's page has its number
   await expect(page).toHaveURL(/\/demo\/results$/);
   await expect(page.getByRole("heading", { level: 1, name: "Results" })).toBeVisible();
   const row = page.getByRole("row", { name: /ahmed-25-coarse/ });
-  await expect(row).toContainText("Steady · iterations 0 to 2,000 · 0.48 M cells");
-  await expect(row).toContainText("16.12");
+  await expect(row).toContainText("Steady · iterations 0 to 2,000 · 0.48 M cells · a half model, doubled");
+  await expect(row).toContainText("0.03344"); // its CdA, a half model's doubled for the whole car
   await expect(row).toContainText("24.6 %"); // its aero balance: the share of its lift on the front axle
   await expect(row).toContainText("Not converged");
+  // the least drag first, kept in the address: the medium mesh's; then the newest first again
+  const sort = page.getByRole("combobox", { name: "Sort" });
+  await sort.selectOption("Least drag first");
+  await expect(page).toHaveURL(/\/demo\/results\?sort=drag$/);
+  await expect(page.getByRole("row").nth(1)).toContainText("ahmed-25-medium");
+  await sort.selectOption("Newest first");
+  await expect(page).toHaveURL(/\/demo\/results$/);
+  await expect(page.getByRole("row").nth(1)).toContainText("ahmed-25-coarse");
 
   await row.getByRole("link", { name: "ahmed-25-coarse", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\/results\/ahmed-25-coarse$/);

@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The results of the solved cases in the engine's cases folder (GET /results, API 1.23), newest first: each one's
-// drag, its downforce or lift, L/D, its aero balance (the share of its downforce or lift on the front axle, with its
-// axles set: API 1.28), the judge's verdict and how far its forces still drift, over the judge's window.
-// A case opens on its own page (CaseResults.tsx), with every force group, its coefficients and residuals, and another
-// window to average over. The cases whose forces can't be averaged yet are listed with why. Asked for every 15 s: a
-// run that solves writes its forces as it goes. Its rows as every list's (listRow.tsx): a case, its verdict, its
-// numbers, when its forces were written and Open last; on a phone each case is a card in that order, its forces two
-// by two.
+// The results of the solved cases in the engine's cases folder (GET /results, API 1.23), each one's race-car numbers as
+// its results page leads with them (raceNumbers.ts): ClA (its downforce or lift over q), CdA and ClA/CdA, each ± how
+// sure it is, and its aero balance (the share of its downforce or lift on the front axle, with its axles set: API
+// 1.28); a half model's ClA and CdA doubled for the whole car, as its line says; the judge's verdict and how far its
+// forces still drift, over the judge's window. Newest first, as the engine lists them, or the best first by one of
+// those numbers (Sort, kept in the address as the filter is). A case opens on its own page (CaseResults.tsx), with its
+// forces in N, every force group, its coefficients and residuals, and another window to average over. The cases whose
+// forces can't be averaged yet are listed with why. Asked for every 15 s: a run that solves writes its forces as it
+// goes. Its rows as every list's (listRow.tsx): a case, its verdict, its numbers, when its forces were written and
+// Open last; on a phone each case is a card in that order, its numbers two by two.
 import { ArrowLeftRight, ChartLine, Hourglass, Play, Search, TriangleAlert } from "lucide-react";
-import { Link } from "react-router";
+import { useId } from "react";
+import { Link, useSearchParams } from "react-router";
 import { When } from "@/components/shared/When";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { SearchInput } from "@/components/shared/SearchInput";
+import { Sym, Symbols } from "@/components/shared/Sym";
 import { ACTION, NUMBERS, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { JudgeBadge } from "@/components/shared/badges";
 import { EmptyState, Field, PageHeader, TableSkeleton } from "@/components/shared/page";
@@ -24,17 +28,17 @@ import { asEngineError } from "@/engine/errors";
 import { useResultsList } from "@/engine/hooks";
 import type { CaseResults, ResultsList } from "@/engine/types";
 import { comparePagePath } from "./compareView";
+import { FIELD } from "./dialogParts";
 import { useFilterSaid, useNameFilter } from "./nameFilter";
 import { formatCellCount, formatCount, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
 import { judgeHint, judgeText } from "@/report/summary";
-import { carBalance, percentText, uText } from "./raceNumbers";
 import {
-  DRIFT_WARN, driftText, headlineDrift, newtons, plusMinus, resultsPagePath, spanText, totalGroup, verticalWord,
-  waitingParts,
-} from "./resultsView";
+  SORTS, areaText, halfModel, listLead, percentText, sortCases, sortOf, uText, type Lead, type SortKey, type Sure,
+} from "./raceNumbers";
+import { DRIFT_WARN, driftText, headlineDrift, resultsPagePath, spanText, verticalWord, waitingParts } from "./resultsView";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -63,34 +67,57 @@ const NUMS = cn(NUMBERS, "pl-2");
 /** What its aero balance is called on the list: the share on the front axle, as its results page's tile has it. */
 const BALANCE = "Aero balance (front)";
 
+/** How sure one of its numbers is, as its results page's tiles write it, whole on its line: "± 0.000020"; "" where its
+ *  forces have too few values to say. */
+const pm = (s: Sure | null) => (s?.u == null ? "" : `±\u00a0${uText(s.u)}`);
+
 /** The share of its downforce or lift on the front axle and ± how sure it is, in points: "–" without one (no axles
  *  set, no moments in its forces, or an engine before API 1.28). */
-function balanceParts(doc: CaseResults): [string, string] {
-  const s = carBalance(doc)?.share;
-  return s ? [percentText(s.mean), s.u == null ? "" : `± ${uText(s.u * 100)} points`] : ["–", ""];
+function balanceParts(n: Lead): [string, string] {
+  const s = n.front;
+  return s ? [percentText(s.value), s.u == null ? "" : `±\u00a0${uText(s.u * 100)}\u00a0points`] : ["–", ""];
 }
 
-/** A case's second line: steady or transient, the span its forces cover and its cells. */
+/** A case's second line: steady or transient, the span its forces cover and its cells; a half model's says its ClA and
+ *  CdA are doubled (for the whole car, as the screen's How it works says, and the Overview and its case's page say it
+ *  in full), in short, as the line is under a name in a column. */
 function about(doc: CaseResults): string {
   return [
     doc.transient ? "Transient" : "Steady",
     spanText(doc),
     doc.cells != null && formatCellCount(doc.cells),
+    halfModel(doc) && "a half model, doubled",
   ].filter((x): x is string => typeof x === "string").join(" · ");
+}
+
+/** The list's order, kept in the address (?sort=) beside its filter, so a reload or a link keeps it: the newest first
+ *  unless another is picked. */
+function useSort(): [SortKey, (key: SortKey) => void] {
+  const [params, setParams] = useSearchParams();
+  const sort = sortOf(params.get("sort"));
+  const setSort = (key: SortKey) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (key === "newest") next.delete("sort");
+      else next.set("sort", key);
+      return next;
+    }, { replace: true, preventScrollReset: true });
+  return [sort, setSort];
 }
 
 /**
  * On a phone, each case a card in the table's order (RowCard): its name and what it is, the judge's verdict beside
- * them and why in words under them, then its forces two by two, and when they were written. A table there had room
- * for three columns, so a name broke mid-word ("ahmed-25-") and L/D and the drift were left out.
+ * them and why in words under them, then its numbers two by two, as its results page's tiles have them (each with its
+ * unit, ± how sure it is), and the drift; and when its forces were written. A table there had room for three
+ * columns, so a name broke mid-word ("ahmed-25-") and the drift was left out.
  */
 function ResultCards({ items }: { items: readonly CaseResults[] }) {
   const to = useAppPath();
   return (
     <ul className="divide-y divide-border" aria-label="Results">
       {items.map((doc, i) => {
-        const g = totalGroup(doc);
-        const [front, sure] = balanceParts(doc);
+        const n = listLead(doc);
+        const [front, sure] = balanceParts(n);
         const why = judgeHint(doc.verdict);
         return (
           // the first case is what the tour keeps above its box, as the list under the filter box may not fit there
@@ -101,20 +128,23 @@ function ResultCards({ items }: { items: readonly CaseResults[] }) {
             facts={[doc.updated && <>forces written <When iso={doc.updated} /></>]}>
             {why && <p className="mt-1 text-xs wrap-break-word text-muted-foreground">{why}</p>}
             <dl className="mt-3 mb-2 grid grid-cols-2 gap-x-4 gap-y-3">
-              <Field label="Drag (N)">
-                <span className="tabular-nums">{newtons(g?.drag)}</span>{" "}
-                <span className="text-xs text-muted-foreground">{plusMinus(g?.drag)}</span>
+              <Field label={<Symbols text={`ClA (${verticalWord(doc).toLowerCase()})`} />}>
+                <span className="tabular-nums">{areaText(n.cla?.value)}</span>{" "}
+                <span className="text-xs text-muted-foreground">{pm(n.cla)}</span>
               </Field>
-              <Field label={`${verticalWord(doc)} (N)`}>
-                <span className="tabular-nums">{newtons(g?.vertical)}</span>{" "}
-                <span className="text-xs text-muted-foreground">{plusMinus(g?.vertical)}</span>
+              <Field label={<Sym text="CdA" />}>
+                <span className="tabular-nums">{areaText(n.cda?.value)}</span>{" "}
+                <span className="text-xs text-muted-foreground">{pm(n.cda)}</span>
               </Field>
-              <Field label="L/D"><span className="tabular-nums">{formatNumber(g?.LD, 3)}</span></Field>
-              <Field label="Drift"><DriftBadge drift={headlineDrift(doc)} /></Field>
+              <Field label={<Sym text="ClA/CdA" />}>
+                <span className="tabular-nums">{formatNumber(n.eff?.value, 3)}</span>{" "}
+                <span className="text-xs text-muted-foreground">{pm(n.eff)}</span>
+              </Field>
               <Field label={BALANCE}>
                 <span className="tabular-nums">{front}</span>{" "}
                 <span className="text-xs text-muted-foreground">{sure}</span>
               </Field>
+              <Field label="Drift"><DriftBadge drift={headlineDrift(doc)} /></Field>
             </dl>
           </RowCard>
         );
@@ -182,6 +212,10 @@ export function Results() {
   // The cases whose name has what's typed in the filter box, kept in the address (?q=) as on Cases.
   const { query, setQuery, matches } = useNameFilter();
   const named = items.filter((doc) => matches(doc.case));
+  // in the order picked: the newest first, as the engine lists them, unless another is picked
+  const [sort, setSort] = useSort();
+  const shown = sortCases(named, sort);
+  const sortId = useId();
   // and the cases not averaged yet the same way, while there is a box to type in (the list has results)
   const waiting = (q.data?.waiting ?? []).filter((w) => !items.length || matches(w.case));
   // What the filter found, said to a screen reader once the typing in the box stops, in the list's own words, and
@@ -195,13 +229,16 @@ export function Results() {
     <>
       <PageHeader
         title="Results"
-        description="Each solved case's drag, downforce or lift, L/D and aero balance, averaged over the judge's window."
+        description={<Symbols text="Each solved case's ClA, CdA, ClA/CdA and aero balance, averaged over the judge's window." />}
         more={
           <>
             Each mean comes with how sure it is, and each case with the judge&apos;s verdict and how far its forces
-            still drift. The aero balance is the share of its downforce or lift on the front axle, once its axles are
-            set on its case&apos;s page. A case&apos;s own page has every force group, its coefficients and residuals,
-            and averages over another window. Cases solve on the{" "}
+            still drift. <Sym text="ClA" /> and <Sym text="CdA" /> are its downforce or lift and its drag over q,
+            ½ρU², so cases solved at different speeds compare; a half model&apos;s (its mesh has a single symmetry
+            plane) are doubled for the whole car, as its page doubles them. The aero balance is the share of its
+            downforce or lift on the front axle, once its axles are set on its case&apos;s page. Sort puts the best
+            first by any of them; a lift counts as a downforce below 0. A case&apos;s own page has its forces in N,
+            every force group, its coefficients and residuals, and averages over another window. Cases solve on the{" "}
             <Link to={to("/solve")} className={LINK}>Solve screen</Link>.
           </>
         }
@@ -223,7 +260,7 @@ export function Results() {
       )}
       <Card data-tour="results">
         {items.length > 0 && (
-          <div className="border-b border-border px-3 py-3 sm:px-4">
+          <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-3 sm:px-4">
             <SearchInput
               icon={Search}
               className="w-full sm:w-56"
@@ -234,6 +271,17 @@ export function Results() {
               autoComplete="off"
               spellCheck={false}
             />
+            {/* Its order, once there are two to put in one: on a phone a line of its own under the filter, the
+                longest choice cut rather than the line wider than the card at 320 px */}
+            {items.length > 1 && (
+              <div className="flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto">
+                <label htmlFor={sortId} className="shrink-0 text-[0.8125rem] font-medium text-muted-foreground">Sort</label>
+                <select id={sortId} className={cn(FIELD, "min-w-0 flex-1 sm:w-auto sm:flex-none")} value={sort}
+                  onChange={(e) => setSort(sortOf(e.target.value))}>
+                  {SORTS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+                </select>
+              </div>
+            )}
           </div>
         )}
         {q.isPending ? (
@@ -249,22 +297,23 @@ export function Results() {
         ) : !named.length ? (
           <EmptyState icon={Search} title="No case with results matches">Try another part of its name.</EmptyState>
         ) : phone ? (
-          <ResultCards items={named} />
+          <ResultCards items={shown} />
         ) : (
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
                 {/* In every list's order (listRow.tsx): the case, its verdict, its numbers, its time and Open. The table
-                    shows from 640 px, a phone's cards below that: its case, forces, L/D and aero balance always; its
-                    verdict and the drift from md, below which the case's second line says its verdict; when its
-                    forces were written and Open from xl, below which its name opens it (from lg, the sidebar takes the
-                    room: at 1024 px the table was 108 px wider than its card). */}
+                    shows from 640 px, a phone's cards below that: its case, its ClA, CdA, ClA/CdA and aero balance
+                    always; its verdict and the drift from md, below which the case's second line says its verdict;
+                    when its forces were written and Open from xl, below which its name opens it (from lg, the sidebar
+                    takes the room: at 1024 px the table was 108 px wider than its card). Its ClA's line says whether
+                    it is a downforce or a lift, as its results page's tile does. */}
                 <TH>Case</TH>
                 <TH className="hidden md:table-cell">Verdict</TH>
-                <TH className={NUMS}>Drag (N)</TH>
-                {/* The long headings wrap, so the table keeps to its card from 768 px up with the sidebar beside it */}
-                <TH className={cn(NUMS, WRAPS)}>Downforce or lift (N)</TH>
-                <TH className={NUMS}>L/D</TH>
+                <TH className={NUMS}><Symbols text="ClA (m²)" /></TH>
+                <TH className={NUMS}><Symbols text="CdA (m²)" /></TH>
+                <TH className={NUMS}><Sym text="ClA/CdA" /></TH>
+                {/* The long heading wraps, so the table keeps to its card from 768 px up with the sidebar beside it */}
                 <TH className={cn(NUMS, WRAPS)}>{BALANCE}</TH>
                 <TH className={cn(NUMS, "hidden md:table-cell")}>Drift</TH>
                 <TH className="hidden xl:table-cell">Forces written</TH>
@@ -272,9 +321,9 @@ export function Results() {
               </TR>
             </THead>
             <TBody>
-              {named.map((doc, i) => {
-                const g = totalGroup(doc);
-                const [front, sure] = balanceParts(doc);
+              {shown.map((doc, i) => {
+                const n = listLead(doc);
+                const [front, sure] = balanceParts(n);
                 return (
                   <TR key={doc.case} data-tour-keep={i === 0 ? "" : undefined}>
                     <TD>
@@ -293,16 +342,23 @@ export function Results() {
                     </TD>
                     <TD className="hidden md:table-cell"><JudgeBadge verdict={doc.verdict} /></TD>
                     <TD className={NUMS}>
-                      {newtons(g?.drag)}
-                      <div className="text-xs text-muted-foreground">{plusMinus(g?.drag)}</div>
+                      {formatNumber(n.cla?.value)}
+                      {/* its word and its ± on a line each where the table needs the room (at 1024 px, beside the
+                          sidebar, it was 8 px wider than its card), the ± with its number whole */}
+                      {n.cla && (
+                        <div className="text-xs whitespace-normal text-muted-foreground">
+                          {verticalWord(doc).toLowerCase()} {pm(n.cla)}
+                        </div>
+                      )}
                     </TD>
                     <TD className={NUMS}>
-                      {newtons(g?.vertical)}
-                      <div className="text-xs text-muted-foreground">
-                        {verticalWord(doc).toLowerCase()} {plusMinus(g?.vertical)}
-                      </div>
+                      {formatNumber(n.cda?.value)}
+                      <div className="text-xs text-muted-foreground">{pm(n.cda)}</div>
                     </TD>
-                    <TD className={NUMS}>{formatNumber(g?.LD, 3)}</TD>
+                    <TD className={NUMS}>
+                      {formatNumber(n.eff?.value, 3)}
+                      <div className="text-xs text-muted-foreground">{pm(n.eff)}</div>
+                    </TD>
                     <TD className={NUMS}>
                       {front}
                       {sure && <div className="text-xs text-muted-foreground">{sure}</div>}

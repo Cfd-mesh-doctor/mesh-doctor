@@ -7,7 +7,7 @@
 // each step ticked off from what the engine lists. Both start a repair here (the repair dialog), and give the command
 // that does the same in a terminal. The engine's version is in the sidebar's footer and on Settings, not here.
 import {
-  Activity, ArrowRight, ChartLine, FolderOpen, FolderPlus, Image, ListChecks, TriangleAlert, Wrench,
+  Activity, ArrowRight, ChartLine, FolderOpen, FolderPlus, Image, ListChecks, Wrench,
 } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
@@ -17,7 +17,6 @@ import { CopyCommand } from "@/components/shared/CopyCommand";
 import { DashboardLink } from "@/components/shared/DashboardLink";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
-import { Symbols } from "@/components/shared/Sym";
 import { NoJobsYet } from "@/components/shared/NoJobsYet";
 import { JobStateBadge, JudgeBadge, VerdictBadge } from "@/components/shared/badges";
 import { CARD_LINK, OPENS_ON_PHONE, PHONE_CARD } from "@/components/shared/listCard";
@@ -39,12 +38,12 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
 import { CaseName } from "./CaseName";
-import { AXLES_ID, casePath } from "./caseView";
 import { JobLine, ProgressCell, RunLink } from "./JobParts";
 import { NewCaseDialog } from "./NewCase";
 import { picturesHint, solvedHint } from "./overviewText";
 import { makingPictures } from "./pictureSets";
-import { halfModel, leadNumbers, type LeadNumber, type LeadWhy } from "./raceNumbers";
+import { LeadCells } from "./LeadCells";
+import { halfModel } from "./raceNumbers";
 import { resultsPagePath, windowSpan } from "./resultsView";
 import { jobOf, runLink, shownJobState } from "./runs";
 import { StartRepairDialog } from "./StartRepair";
@@ -281,44 +280,9 @@ function WhereToStart({ cases, jobs, made, canMake }: {
   );
 }
 
-/** Why one of the newest results' numbers isn't there, in a few words: its results page says the rest. Its axles are
- *  set on its case's page, which the words lead to. */
-function NewestWhy({ why, name }: { why: LeadWhy; name: string }) {
-  const to = useAppPath();
-  if (why === "no-axles") {
-    return <><Link to={to(`${casePath(name)}#${AXLES_ID}`)} className={LINK}>Set its axles</Link> on its case&apos;s page</>;
-  }
-  return <>{why === "no-q" ? "Without q, ½ ρ U²: its results say why"
-    : why === "old" ? "Needs a newer engine" : "Not worked out: its results say why"}</>;
-}
-
-/** One of the newest results' numbers: its label, marked when the force it is of still drifts over 1 % (as the
- *  engine warns: its results page says so), its value, and its note or why it isn't there. */
-function LeadCell({ n, name }: { n: LeadNumber; name: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted-foreground">
-        <span><Symbols text={n.label} /></span>
-        {n.warn && (
-          <>
-            <TriangleAlert className="size-3.5 shrink-0 text-warning" aria-hidden />
-            <span className="sr-only">(still drifting over 1 %)</span>
-          </>
-        )}
-      </dt>
-      <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{n.value}</dd>
-      {(n.note || n.why) && (
-        <dd className="mt-1 text-xs wrap-break-word text-muted-foreground">
-          {n.note ?? (n.why && <NewestWhy why={n.why} name={name} />)}
-        </dd>
-      )}
-    </div>
-  );
-}
-
 /**
  * The newest solved case's numbers (the engine lists the newest first), as its results page leads with them
- * (raceNumbers.leadNumbers): ClA, CdA and ClA/CdA, each ± how sure it is, with the drift of the force each is of, and
+ * (raceNumbers.leadNumbers, in LeadCells.tsx): ClA, CdA and ClA/CdA, each ± how sure it is, with the drift of the force each is of, and
  * the aero balance with its centre of pressure. A half model's are doubled for the whole car, as its page doubles them
  * unless told otherwise, and the line says so. Its name leads to its results, with the judge's verdict beside it; the
  * line under them says what they are averaged over and when its forces were written; every case's results are a link
@@ -354,9 +318,7 @@ function NewestResults({ doc }: { doc: CaseResults }) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4 sm:gap-x-6">
-          {leadNumbers(doc, half).map((n) => <LeadCell key={n.label} n={n} name={doc.case} />)}
-        </dl>
+        <LeadCells doc={doc} doubled={half} />
       </CardContent>
     </Card>
   );

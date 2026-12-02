@@ -110,7 +110,7 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     const head = card.getByRole("link").closest("div")!.parentElement!;
     expect(within(head).getByText("Not converged")).toBeInTheDocument();
     expect(card.getByText("Not converged: plateau/oscillation")).toBeInTheDocument();
-    expect(card.getByText("Drag (N)")).toBeInTheDocument();
+    expect(card.getByText("CdA")).toBeInTheDocument(); // its numbers as its results page leads with them
     expect(facts(coarse)).toMatch(/^forces written .+ \(.+\)$/);
     expect(screen.queryByRole("table")).toBeNull();
   });

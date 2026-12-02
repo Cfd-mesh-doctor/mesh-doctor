@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The Results screen (GET /results, API 1.23): each case's drag, downforce or lift, L/D, verdict and drift over the
-// judge's window, the cases not averaged yet, and an engine too old to say; a case's page (GET /results/{case}), its
+// The Results screen (GET /results, API 1.23): each case's ClA, CdA, ClA/CdA and aero balance (a half model's
+// doubled), verdict and drift over the judge's window, in the order picked, the cases not averaged yet, and an engine
+// too old to say; a case's page (GET /results/{case}), its
 // numbers first: what they are over, its headline numbers, its warnings under them, every force group's forces and
 // coefficients and its residuals, and another window asked for in its address, which the engine (or the demo, which
 // can't) answers. On a phone, each case a card, and on a case's page each force group's forces and coefficients. Its
@@ -178,7 +179,7 @@ describe("the Results screen's words", () => {
 });
 
 describe("Results", () => {
-  it("lists each case's drag, lift, L/D, verdict and drift over the judge's window, each linked to its page", async () => {
+  it("lists each case's ClA, CdA, ClA/CdA, aero balance, verdict and drift over the judge's window, each linked to its page", async () => {
     const drifting = results("wing", { verdict: "not converged (plateau/oscillation)", updated: ago(7_200_000) });
     drifting.groups[0]!.vertical = force(120.5, { drift: 0.031, u: 2.4 });
     drifting.axes.vertical = "downforce";
@@ -187,18 +188,26 @@ describe("Results", () => {
     const car = within(await waitFor(() => row("car")));
     expect(screen.getByRole("link", { name: "car" })).toHaveAttribute("href", "/app/results/car");
     // in every list's order (listRow.tsx): the case, its verdict, its numbers right-aligned in tabular figures, when its
-    // forces were written, and Open last
+    // forces were written, and Open last; its numbers those its results page leads with
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Case", "Verdict", "Drag (N)", "Downforce or lift (N)", "L/D", "Aero balance (front)", "Drift", "Forces written", "Open",
+      "Case", "Verdict", "ClA (m²)", "CdA (m²)", "ClA/CdA", "Aero balance (front)", "Drift", "Forces written", "Open",
     ]);
-    for (const name of ["Drag (N)", "L/D", "Drift"]) expect(screen.getByRole("columnheader", { name })).toHaveClass("text-right", "tabular-nums");
+    for (const name of ["ClA (m²)", "CdA (m²)", "ClA/CdA", "Drift"]) {
+      expect(screen.getByRole("columnheader", { name })).toHaveClass("text-right", "tabular-nums");
+    }
+    // its symbols in the mono font, so ClA can't be read as CIA
+    expect(screen.getByRole("columnheader", { name: "ClA (m²)" }).querySelector(".sym")).toHaveTextContent(/^ClA$/);
     expect(car.getByRole("link", { name: "Open the results of car" })).toHaveAttribute("href", "/app/results/car");
     expect(car.getByText(/Steady · iterations 0 to 2,000 · 0\.48 M cells/)).toBeInTheDocument();
-    expect(car.getByText("16.12")).toBeInTheDocument();
-    expect(car.getByText("± 0.0097")).toBeInTheDocument();
-    expect(car.getByText("16.07")).toBeInTheDocument();
-    expect(car.getByText("lift ± 0.1")).toBeInTheDocument();
+    // its lift and its drag over q (964 Pa), each ± how sure it is, and their ratio: a whole model's as they are
+    expect(car.getByText("0.01667")).toBeInTheDocument();
+    expect(car.getByText("lift ± 0.00010")).toBeInTheDocument();
+    expect(car.getByText("0.01672")).toBeInTheDocument();
+    expect(car.getByText("± 0.000010")).toBeInTheDocument();
     expect(car.getByText("0.997")).toBeInTheDocument();
+    expect(car.getByText("± 0.0063")).toBeInTheDocument();
+    // its forces in N are on its results page, not here
+    expect(car.queryByText("16.12")).not.toBeInTheDocument();
     // its aero balance, once its axles are set: the share of its lift on the front axle, ± how sure it is
     expect(screen.getByRole("columnheader", { name: "Aero balance (front)" })).toBeInTheDocument();
     expect(car.getByText("42.0 %")).toBeInTheDocument();
@@ -210,13 +219,25 @@ describe("Results", () => {
     expect(car.queryByText("30.0 %")).not.toBeInTheDocument();
 
     const wing = within(row("wing"));
-    expect(wing.getByText("downforce ± 2.4")).toBeInTheDocument();
+    expect(wing.getByText("0.125")).toBeInTheDocument(); // 120.5 N of downforce over q
+    expect(wing.getByText("downforce ± 0.0025")).toBeInTheDocument();
+    expect(wing.getByText("7.48")).toBeInTheDocument();
     expect(wing.getByText("–")).toBeInTheDocument(); // no axles set: no balance
     expect(wing.getByText("Not converged")).toBeInTheDocument();
     expect(wing.getByText("3.1 %").closest("[title]")).toHaveAttribute("title", expect.stringMatching(/run it longer before comparing/));
     expect(screen.queryByText("Not averaged yet")).not.toBeInTheDocument();
     // two cases with results, so two to compare
     expect(screen.getByRole("link", { name: "Compare two cases" })).toHaveAttribute("href", "/app/compare");
+  });
+
+  it("doubles a half model's ClA and CdA for the whole car, and says so in its line", async () => {
+    list(engine({ docs: [results("half", { symmetry: ["symmetry"] })] }));
+    const half = within(await waitFor(() => row("half")));
+    expect(half.getByText("Steady · iterations 0 to 2,000 · 0.48 M cells · a half model, doubled")).toBeInTheDocument();
+    expect(half.getByText("0.03333")).toBeInTheDocument();
+    expect(half.getByText("lift ± 0.00021")).toBeInTheDocument();
+    expect(half.getByText("0.03344")).toBeInTheDocument();
+    expect(half.getByText("0.997")).toBeInTheDocument(); // their ratio, the same for both halves
   });
 
   it("lists the cases it can't average yet, and why", async () => {
@@ -250,6 +271,67 @@ describe("Results", () => {
   });
 });
 
+/** A wing's results: 120.5 N of downforce and 40 N of drag, the most downforce and the most drag. */
+function wingResults(): CaseResults {
+  const wing = results("wing");
+  wing.axes.vertical = "downforce";
+  wing.groups[0]!.vertical = force(120.5);
+  wing.groups[0]!.drag = force(40);
+  return wing;
+}
+
+/** The cases' names in the order listed: the table's rows, or a phone's cards. */
+const listed = () => (screen.queryByRole("table")
+  ? screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("link")[0]!.textContent)
+  : within(screen.getByRole("list", { name: "Results" })).getAllByRole("listitem")
+    .map((li) => within(li).getAllByRole("link")[0]!.textContent));
+
+describe("the Results screen's order", () => {
+  it("lists the newest first, or the best first by the number picked, kept in the address beside its filter", async () => {
+    const user = userEvent.setup();
+    // as the engine lists them, the newest first: a body that lifts, a wing, and half a body, doubled for the whole
+    const { router } = list(engine({ docs: [results("car"), wingResults(), results("half", { symmetry: ["symmetry"] })] }));
+    await screen.findByRole("link", { name: "car" });
+    expect(listed()).toEqual(["car", "wing", "half"]);
+    const sort = screen.getByRole("combobox", { name: "Sort" });
+    expect(sort).toHaveValue("newest");
+    expect(within(sort).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Newest first", "Most downforce first", "Least drag first", "Most downforce for its drag first",
+      "Most on the front axle first",
+    ]);
+    // a lift is a downforce below 0: half a body's, doubled, is more lift than the whole body's
+    await user.selectOptions(sort, "Most downforce first");
+    expect(router.state.location.search).toBe("?sort=downforce");
+    expect(listed()).toEqual(["wing", "car", "half"]);
+    await user.selectOptions(sort, "Least drag first");
+    expect(listed()).toEqual(["car", "half", "wing"]);
+    // the two bodies tie, as much lift as drag, so in the engine's order
+    await user.selectOptions(sort, "Most downforce for its drag first");
+    expect(listed()).toEqual(["wing", "car", "half"]);
+    // with a filter by name too: both in the address
+    await user.selectOptions(sort, "Least drag first");
+    await user.type(screen.getByRole("searchbox", { name: "Filter results" }), "a");
+    expect(router.state.location.search).toBe("?sort=drag&q=a");
+    expect(listed()).toEqual(["car", "half"]);
+    // the newest first again: the address keeps the filter alone
+    await user.selectOptions(sort, "Newest first");
+    expect(router.state.location.search).toBe("?q=a");
+    expect(listed()).toEqual(["car", "half"]);
+  });
+
+  it("reads its order from the address, and has none to pick with a single case", async () => {
+    const e = engine({ docs: [results("car"), wingResults()] });
+    renderScreen(<Results />, { path: "/app/results", at: "/app/results?sort=downforce", transport: e.transport });
+    await screen.findByRole("link", { name: "car" });
+    expect(screen.getByRole("combobox", { name: "Sort" })).toHaveValue("downforce");
+    expect(listed()).toEqual(["wing", "car"]);
+    cleanup();
+    list(engine({ docs: [results("car")] }));
+    await screen.findByRole("link", { name: "car" });
+    expect(screen.queryByRole("combobox", { name: "Sort" })).toBeNull();
+  });
+});
+
 describe("the Results screen's filter by name", () => {
   it("keeps the cases whose name has what's typed, in the address, those not averaged yet too, and says what it found, or that none does", async () => {
     const user = userEvent.setup();
@@ -280,7 +362,7 @@ describe("the Results screen's filter by name", () => {
 describe("Results on a phone", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows each case as a card: its name, what it is and its verdict, then its forces two by two", async () => {
+  it("shows each case as a card: its name, what it is and its verdict, then its numbers two by two", async () => {
     stubPhone();
     list(engine({ docs: [balanced("car")] }));
     const card = within((await screen.findByRole("link", { name: "car" })).closest("li")!);
@@ -292,12 +374,26 @@ describe("Results on a phone", () => {
     expect(card.getByText("Converged: steady")).toBeInTheDocument();
     // and when its forces were written, last
     expect(card.getByText("forces written").querySelector("time")).toHaveTextContent("1 hour ago");
-    // each force with its label, the number and how sure it is together
-    expect(card.getByText("Drag (N)").nextElementSibling).toHaveTextContent("16.12 ± 0.0097");
-    expect(card.getByText("Lift (N)").nextElementSibling).toHaveTextContent("16.07 ± 0.1");
-    expect(card.getByText("L/D").nextElementSibling).toHaveTextContent("0.997");
-    expect(card.getByText("Drift").nextElementSibling).toHaveTextContent("0.8 %");
-    expect(card.getByText("Aero balance (front)").nextElementSibling).toHaveTextContent("42.0 % ± 0.40 points");
+    // its numbers as its results page's tiles have them, each with its label, its unit and how sure it is together,
+    // in their order, and the drift last
+    const terms = Array.from(card.getByText("Drift").closest("dl")!.querySelectorAll("dt"));
+    expect(terms.map((dt) => [dt.textContent, dt.nextElementSibling!.textContent!.replace(/\u00a0/g, " ")])).toEqual([
+      ["ClA (lift)", "0.01667 m² ± 0.00010"],
+      ["CdA", "0.01672 m² ± 0.000010"],
+      ["ClA/CdA", "0.997 ± 0.0063"],
+      ["Aero balance (front)", "42.0 % ± 0.40 points"],
+      ["Drift", "0.8 %"],
+    ]);
+  });
+
+  it("puts its cards in the order picked", async () => {
+    stubPhone();
+    const e = engine({ docs: [results("car"), wingResults()] });
+    renderScreen(<Results />, { path: "/app/results", at: "/app/results?sort=downforce", transport: e.transport });
+    await screen.findByRole("link", { name: "car" });
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(listed()).toEqual(["wing", "car"]);
+    expect(screen.getByRole("combobox", { name: "Sort" })).toHaveValue("downforce");
   });
 
   it("shows each force group's forces and coefficients as a card: its name whole, its numbers two by two", async () => {

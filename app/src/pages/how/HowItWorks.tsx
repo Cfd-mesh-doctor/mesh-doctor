@@ -371,10 +371,11 @@ export function HowItWorks() {
                 test's two runs take the axles of the case it was made from.
               </p>
               <p>
-                In the web app, the Results screen lists each solved case's drag, downforce or lift, L/D and aero
-                balance with its verdict and drift. A case's own page sets its axles. Its results page leads with{" "}
-                <Sym text="ClA" />, <Sym text="CdA" />, <Sym text="ClA/CdA" /> and the share on the front axle, and
-                has the table, the aero balance, its forces and its
+                In the web app, the Results screen lists each solved case's <Sym text="ClA" />,{" "}
+                <Sym text="CdA" />, <Sym text="ClA/CdA" /> and aero balance (the share on the front axle) with its
+                verdict and drift, a half model's <Sym text="ClA" /> and <Sym text="CdA" /> doubled for the whole
+                car, the newest first or the best first by any of them. A case's own page leads with them too, and
+                sets its axles. Its results page leads with them, and has the table, the aero balance, its forces and its
                 share on the front axle over the whole run with the averaging window shaded (drag its edges to average
                 over another), and Compare…, which puts another case beside it; an A/B test's page has Compare forces
                 for its two runs. The Compare screen shows the table and the balance's, both sides' forces and shares

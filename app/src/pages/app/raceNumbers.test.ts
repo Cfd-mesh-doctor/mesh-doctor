@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import type { CaseResults, ForceHistoryGroup, ResultForce, ResultGroup } from "@/engine/types";
 import {
-  DEFAULT_SPEEDS, areaText, atSpeeds, carBalance, copText, frontShares, halfModel, lead, leadNumbers, overQ, parseSpeeds,
-  percentText, powerText, ratio, uText,
+  DEFAULT_SPEEDS, SORTS, areaText, atSpeeds, carBalance, copText, frontShares, halfModel, lead, leadNumbers, listLead,
+  overQ, parseSpeeds, percentText, powerText, ratio, sortCases, sortOf, uText, type SortKey,
 } from "./raceNumbers";
 
 const force = (mean: number, u: number | null = 0.25): ResultForce => ({ mean, sd: 0.4, drift: 0.002, u, n: 400 });
@@ -147,6 +147,52 @@ describe("the race-car numbers", () => {
     // no downforce or lift: none at any speed
     expect(atSpeeds(doc({ groups: [group("total", { total: true, vertical: null })] }), [72])![0]!.vertical).toBeNull();
     expect(atSpeeds(doc({ Uinf: null }), [72])).toBeNull();
+  });
+});
+
+describe("the Results screen's order", () => {
+  /** A case named `name`, of `drag` N of drag and `vertical` N of downforce (or of lift) over q 1,000 Pa, with `share`
+   *  of it on the front axle where it has its axles set. */
+  function named(name: string, o: { drag: number; vertical: number; lift?: boolean; share?: number; more?: Partial<CaseResults> }) {
+    const balance = o.share == null ? null : { front: force(1), rear: force(1), share: force(o.share, 0.004), cop: force(0.8) };
+    return doc({
+      case: name, axes: { flow: "-x", up: "z", vertical: o.lift ? "lift" : "downforce" }, balanceGroup: balance ? "total" : null,
+      groups: [group("total", { total: true, drag: force(o.drag), vertical: force(o.vertical), balance })], ...o.more,
+    });
+  }
+
+  // As the engine lists them, the newest first: one without q (no ClA or CdA: no rho or Uinf), half a body that lifts
+  // (doubled: ClA -0.02 and CdA 0.02 m²), a body that lifts (ClA -0.016, CdA 0.016) and a wing (ClA 0.12, CdA 0.04).
+  const items = [
+    named("noq", { drag: 20, vertical: 4, more: { q: null } }),
+    named("half", { drag: 10, vertical: 10, lift: true, share: 0.3, more: { symmetry: ["symmetry"] } }),
+    named("body", { drag: 16, vertical: 16, lift: true }),
+    named("wing", { drag: 40, vertical: 120, share: 0.42 }),
+  ];
+  const order = (key: SortKey) => sortCases(items, key).map((d) => d.case);
+
+  it("lists the newest first as the engine does, or the best first by a number, a half model's doubled", () => {
+    expect(order("newest")).toEqual(["noq", "half", "body", "wing"]);
+    // a lift is a downforce below 0; half a body doubled lifts more than the body (as a half, it would lift less)
+    expect(order("downforce")).toEqual(["wing", "body", "half", "noq"]);
+    expect(order("drag")).toEqual(["body", "half", "wing", "noq"]);
+    // the two bodies tie (as much lift as drag), so in the engine's order; the ratio needs no q
+    expect(order("ratio")).toEqual(["wing", "noq", "half", "body"]);
+    // those without a balance last, in the engine's order
+    expect(order("front")).toEqual(["wing", "half", "noq", "body"]);
+    expect(items.map((d) => d.case)).toEqual(["noq", "half", "body", "wing"]); // the list itself as it was
+    expect(listLead(items[1]!).cda?.value).toBe(0.02);
+    expect(listLead(items[2]!).cda?.value).toBe(0.016);
+  });
+
+  it("reads the order an address asks for, the newest first for anything else, and names each in words", () => {
+    expect(sortOf("drag")).toBe("drag");
+    expect(sortOf("front")).toBe("front");
+    for (const v of [null, undefined, "", "best", "toString", "Drag"]) expect(sortOf(v)).toBe("newest");
+    expect(SORTS.map((s) => s.label)).toEqual([
+      "Newest first", "Most downforce first", "Least drag first", "Most downforce for its drag first",
+      "Most on the front axle first",
+    ]);
   });
 });
 

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A case's own page (/cases/:name): everything about one case in one place, as the plan drew it (PLAN.md section 4),
-// each part in brief, leading to the screen that has all of it. Its results first: the judge's verdict, its drag, its
-// downforce or lift, L/D and how far they still drift, with Its results and Compare…. Then its mesh (its cells, its
+// each part in brief, leading to the screen that has all of it. Its results first: the judge's verdict and the numbers
+// its results page leads with (ClA, CdA, ClA/CdA and the aero balance, each ± how sure it is, with how far its forces
+// still drift; a half model's doubled for the whole car, as its line says), with Its results and Compare…; without its
+// axles, its balance's Set its axles leads to them, below. Then its mesh (its cells, its
 // repair runs with their verdicts and reports, Repair…), its solve (a case Mesh Doctor made: its run; a case you made
 // with a result: Plan a transient run…; the copies and transient runs made from it), its pictures and its A/B tests.
 // Under its results, its aero balance: where its axles are, set here (Set axles…, API 1.28), and the share of its
@@ -49,10 +51,10 @@ import { Go, ITEM, LINE, Part, Unloaded, Warnings } from "./casePart";
 import { AXLES_ID, WALLS_ID, YPLUS_ID, casePath, caseRepairs, madeFromCase } from "./caseView";
 import { comparePagePath } from "./compareView";
 import { setHeading, setPath } from "./pictureSets";
-import { carBalance, percentText, uText } from "./raceNumbers";
+import { LeadCells } from "./LeadCells";
+import { carBalance, halfModel, percentText, uText } from "./raceNumbers";
 import { sentence } from "./readiness";
-import { DriftBadge } from "./Results";
-import { headlineDrift, newtons, plusMinus, resultsPagePath, spanText, totalGroup, verticalWord } from "./resultsView";
+import { resultsPagePath, spanText, verticalWord } from "./resultsView";
 import { RunLine } from "./RunLine";
 import { MakePicturesDialog } from "./MakePictures";
 import { madeFrom, runRows } from "./solveStart";
@@ -65,18 +67,23 @@ import {
 import { WallYplus } from "./WallYplus";
 import { rangeText } from "./yplusView";
 
-/** Its results over the judge's window, as the Results screen's cards give them. */
+/** Its results over the judge's window: the numbers its results page leads with (LeadCells.tsx, as the Overview has
+ *  the newest case's), a half model's doubled for the whole car, as its results page doubles them unless told
+ *  otherwise, and said so. */
 function ResultsPart({ name, doc, pending, error, solved }: {
   name: string; doc: CaseResults | undefined; pending: boolean; error: unknown; solved: boolean | null;
 }) {
   const to = useAppPath();
-  const g = doc ? totalGroup(doc) : undefined;
+  const half = doc ? halfModel(doc) : false;
   return (
     <Part
       icon={ChartLine}
       title="Results"
       badge={doc?.verdict ? <JudgeBadge verdict={doc.verdict} why /> : undefined}
-      line={doc ? [doc.transient ? "Transient" : "Steady", spanText(doc), "over the judge's window"].join(" · ") : undefined}
+      line={doc ? [
+        doc.transient ? "Transient" : "Steady", spanText(doc), "over the judge's window",
+        ...(half ? ["a half model, doubled for the whole car"] : []),
+      ].join(" · ") : undefined}
       actions={doc && (
         <>
           <Go to={to(resultsPagePath(name))} icon={ChartLine} primary>Its results</Go>
@@ -85,18 +92,7 @@ function ResultsPart({ name, doc, pending, error, solved }: {
       )}
     >
       {doc ? (
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-          <Field label="Drag (N)">
-            <span className="tabular-nums">{newtons(g?.drag)}</span>{" "}
-            <span className="text-xs text-muted-foreground">{plusMinus(g?.drag)}</span>
-          </Field>
-          <Field label={`${verticalWord(doc)} (N)`}>
-            <span className="tabular-nums">{newtons(g?.vertical)}</span>{" "}
-            <span className="text-xs text-muted-foreground">{plusMinus(g?.vertical)}</span>
-          </Field>
-          <Field label="L/D"><span className="tabular-nums">{formatNumber(g?.LD, 3)}</span></Field>
-          <Field label="Drift"><DriftBadge drift={headlineDrift(doc)} /></Field>
-        </dl>
+        <LeadCells doc={doc} doubled={half} here />
       ) : pending ? (
         <p className={LINE}>…</p>
       ) : error ? (

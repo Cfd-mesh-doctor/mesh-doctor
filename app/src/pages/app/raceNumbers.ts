@@ -4,7 +4,9 @@
 // balanceGroup names); and its downforce or lift, drag and drag power at the speeds you pick, from its run's by the
 // square of the speed. A mesh with a single symmetry plane may be half a car: doubled, its ClA, CdA and forces are the
 // whole car's, while its ClA/CdA, front axle's share and centre of pressure are the same for both halves. A force
-// history's share on the front axle over the run is drawn from its front axle's force and its vertical force.
+// history's share on the front axle over the run is drawn from its front axle's force and its vertical force. The
+// Results screen lists every case by the same numbers, a half model's doubled, in the order you pick: the newest
+// first, or the best first by one of them.
 import { meanWidth, runningMean, type Pt } from "@/components/charts/scale";
 import type { CaseResults, ForceHistoryGroup, ResultForce, ResultGroup } from "@/engine/types";
 import { formatNumber } from "@/lib/format";
@@ -177,6 +179,50 @@ export function leadNumbers(doc: CaseResults, doubled: boolean): LeadNumber[] {
       why: n.front ? undefined : doc.axles === undefined ? "old" : doc.axles === null ? "no-axles" : "not-worked-out",
     },
   ];
+}
+
+/** Its numbers on a list (the Results screen's): a half model's ClA and CdA doubled for the whole car, as its results
+ *  page doubles them unless told otherwise. */
+export const listLead = (doc: CaseResults): Lead => lead(doc, halfModel(doc));
+
+/** The orders the Results screen can list its cases in: the newest first, as the engine lists them, or by one of the
+ *  numbers their results lead with, the best first. A lift is a downforce below 0, so a car's that makes some sorts
+ *  above a body's that lifts. */
+export const SORTS = [
+  { key: "newest", label: "Newest first" },
+  { key: "downforce", label: "Most downforce first" },
+  { key: "drag", label: "Least drag first" },
+  { key: "ratio", label: "Most downforce for its drag first" },
+  { key: "front", label: "Most on the front axle first" },
+] as const;
+
+export type SortKey = (typeof SORTS)[number]["key"];
+
+/** The order an address's ?sort= asks for; the newest first for anything else. */
+export const sortOf = (v: string | null | undefined): SortKey => SORTS.find((s) => s.key === v)?.key ?? "newest";
+
+/** The number a case is sorted by, as the list shows it (a half model's doubled), the best the largest: its downforce
+ *  over q (ClA, its lift's below 0), its drag's below 0 (the least drag first), its downforce over its drag, or its
+ *  share on the front axle; null where it has none. */
+function sortValue(doc: CaseResults, key: SortKey): number | null {
+  const n = listLead(doc);
+  const down = doc.axes.vertical === "downforce" ? 1 : -1;
+  if (key === "downforce") return n.cla ? down * n.cla.value : null;
+  if (key === "drag") return n.cda ? -n.cda.value : null;
+  if (key === "ratio") return n.eff ? down * n.eff.value : null;
+  if (key === "front") return n.front ? n.front.value : null;
+  return null;
+}
+
+/** The cases in the order asked for: the newest first, as the engine lists them; else by its number, the best first,
+ *  those without one last, and those that tie in the engine's order. */
+export function sortCases(items: readonly CaseResults[], key: SortKey): CaseResults[] {
+  if (key === "newest") return [...items];
+  const keyed = items.map((doc, i) => ({ doc, i, v: sortValue(doc, key) }));
+  keyed.sort((a, b) => (a.v == null || b.v == null
+    ? Number(a.v == null) - Number(b.v == null) || a.i - b.i
+    : b.v - a.v || a.i - b.i));
+  return keyed.map((k) => k.doc);
 }
 
 /** The speeds the table starts with, in km/h: a small race car's, from a hairpin to its top speed. */
