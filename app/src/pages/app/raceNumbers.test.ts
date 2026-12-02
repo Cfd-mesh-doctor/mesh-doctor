@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CaseResults, ForceHistoryGroup, ResultForce, ResultGroup } from "@/engine/types";
 import {
   DEFAULT_SPEEDS, SORTS, areaText, atSpeeds, carBalance, copText, frontShares, halfModel, lead, leadNumbers, listLead,
-  overQ, parseSpeeds, percentText, powerText, ratio, sortCases, sortOf, uText, type SortKey,
+  overQ, parseSpeeds, percentText, powerText, ratio, sortCases, sortOf, times, uText, type SortKey,
 } from "./raceNumbers";
 
 const force = (mean: number, u: number | null = 0.25): ResultForce => ({ mean, sd: 0.4, drift: 0.002, u, n: 400 });
@@ -37,6 +37,14 @@ describe("the race-car numbers", () => {
     expect(overQ(force(8, null), 1000)).toEqual({ value: 0.008, u: null });
     expect(overQ(force(8), null)).toBeNull();
     expect(overQ(null, 1000)).toBeNull();
+  });
+
+  it("gives a force times k with how sure it is, as a half model's axle loads are doubled for the whole car", () => {
+    expect(times(force(8, 0.125), 2)).toEqual({ mean: 16, sd: 0.8, drift: 0.002, u: 0.25, n: 400 });
+    expect(times(force(8, null), 2)).toEqual({ mean: 16, sd: 0.8, drift: 0.002, u: null, n: 400 });
+    expect(times(force(8), 1)).toEqual(force(8));
+    expect(times(null, 2)).toBeNull();
+    expect(times(undefined, 2)).toBeNull();
   });
 
   it("gives a ratio's uncertainty from both its forces'", () => {

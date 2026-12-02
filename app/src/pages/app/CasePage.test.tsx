@@ -561,14 +561,22 @@ describe("a case's aero balance on its own page", () => {
     scrolled = [];
   });
 
-  it("shows the demo's axles and the share on its front axle; its form gives the command, as the demo can't set them", async () => {
+  it("gives the demo's axle loads, doubled, and its axles; its form gives the command, as the demo can't set them", async () => {
     const user = userEvent.setup();
     renderScreen(<CasePage />, {
       path: "/demo/cases/:name", at: "/demo/cases/ahmed-25-coarse", transport: demoTransport(undefined, 0),
     });
     const part = await screen.findByRole("region", { name: "Aero balance" });
-    expect(await within(part).findByText("24.6 %")).toBeInTheDocument();
-    expect(within(part).getByText("± 0.027 points")).toBeInTheDocument();
+    // each axle's load, a half model's doubled for the whole car as its results give them, and its centre of pressure;
+    // its share on the front axle leads its Results part, above, so this part doesn't say it again
+    expect(await within(part).findByText("Front axle load (N)")).toBeInTheDocument();
+    expect(valueOf(part, "Front axle load (N)")).toHaveTextContent(/^7\.902\s±\s0\.042$/);
+    expect(valueOf(part, "Rear axle load (N)")).toHaveTextContent(/^24\.23\s±\s0\.16$/);
+    expect(valueOf(part, "Centre of pressure")).toHaveTextContent(/^0\.787\sm behind the front axle\s±\s0\.00028\sm$/);
+    expect(within(part).getByText(
+      "Its mesh has a symmetry plane, so its axle loads are the whole car's, doubled, as its results give them.",
+    )).toBeInTheDocument();
+    expect(part).not.toHaveTextContent("%");
     expect(valueOf(part, "Front axle, x (m)")).toHaveTextContent(/^0$/);
     expect(valueOf(part, "Rear axle, x (m)")).toHaveTextContent(`${MINUS}1.044`);
     expect(valueOf(part, "Wheelbase (m)")).toHaveTextContent(/^1\.044$/);
@@ -593,13 +601,29 @@ describe("a case's aero balance on its own page", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("gives a whole model's axle loads as they are", async () => {
+    const wing = { ...structuredClone(recordedMedium), case: "wing", symmetry: [] } as unknown as CaseResults;
+    open("wing", {
+      ...EMPTY,
+      "/cases": { items: ["wing"], cells: { wing: 835_565 }, axles: { wing: { front: 0, wheelbase: 1.044, ground: 0 } } },
+      "/results": { items: [wing], waiting: [] },
+    });
+    const part = await screen.findByRole("region", { name: "Aero balance" });
+    expect(await within(part).findByText("Front axle load (N)")).toBeInTheDocument();
+    expect(valueOf(part, "Front axle load (N)")).toHaveTextContent(/^3\.702\s±\s0\.011$/);
+    expect(valueOf(part, "Rear axle load (N)")).toHaveTextContent(/^12\.24\s±\s0\.051$/);
+    expect(valueOf(part, "Centre of pressure")).toHaveTextContent(/^0\.802\sm behind the front axle\s±\s0\.00023\sm$/);
+    expect(valueOf(part, "Rear axle, x (m)")).toHaveTextContent(`${MINUS}1.044`);
+    expect(part).not.toHaveTextContent("symmetry plane");
+  });
+
   it("sets a case's axles in a form that says what each one is, and then shows them", async () => {
     const user = userEvent.setup();
     const e = axlesEngine({ ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 52_000 }, axles: {} } });
     renderScreen(<CasePage />, { path: "/app/cases/:name", at: "/app/cases/wing", transport: e.transport });
     const part = await screen.findByRole("region", { name: "Aero balance" });
     expect(within(part).getByText("Set where its axles are, and its results give how its downforce or lift splits between "
-      + "them: the share on the front axle and its centre of pressure.")).toBeInTheDocument();
+      + "them: each axle's load, the share on the front axle and its centre of pressure.")).toBeInTheDocument();
     await user.click(within(part).getByRole("button", { name: "Set axles…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Axles of wing" }));
     // No results yet, so no axes: the rear axle's place waits for them.
@@ -639,7 +663,7 @@ describe("a case's aero balance on its own page", () => {
     expect(valueOf(part, "Rear axle (m)")).toHaveTextContent("–");
     expect(valueOf(part, "Wheelbase (m)")).toHaveTextContent("1.53");
     expect(valueOf(part, "Ground (m)")).toHaveTextContent(/^0$/);
-    expect(valueOf(part, "On the front axle")).toHaveTextContent("–");
+    expect(within(part).queryByText("Front axle load (N)")).not.toBeInTheDocument();
     expect(within(part).getByText("Its results give its balance once it has solved.")).toBeInTheDocument();
   });
 

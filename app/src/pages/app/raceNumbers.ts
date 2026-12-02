@@ -24,6 +24,10 @@ export function overQ(f: ResultForce | null | undefined, q: number | null, facto
   return { value: (factor * f.mean) / q, u: f.u == null ? null : (factor * f.u) / q };
 }
 
+/** A force times k (2: a half model's, for the whole car), with how sure it is. */
+export const times = (f: ResultForce | null | undefined, k: number): ResultForce | null =>
+  f ? { ...f, mean: k * f.mean, sd: k * f.sd, u: f.u == null ? null : k * f.u } : null;
+
 /** One force over another (its downforce or lift over its drag), with the uncertainty their two give it, taken as
  *  independent; null without either, or over a mean of 0. */
 export function ratio(top: ResultForce | null | undefined, bottom: ResultForce | null | undefined): Sure | null {

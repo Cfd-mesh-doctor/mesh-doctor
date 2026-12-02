@@ -6,8 +6,9 @@
 // axles, its balance's Set its axles leads to them, below. Then its mesh (its cells, its
 // repair runs with their verdicts and reports, Repair…), its solve (a case Mesh Doctor made: its run; a case you made
 // with a result: Plan a transient run…; the copies and transient runs made from it), its pictures and its A/B tests.
-// Under its results, its aero balance: where its axles are, set here (Set axles…, API 1.28), and the share of its
-// downforce or lift on the front axle once its results give it; its results' balance tile leads here (#axles). Then
+// Under its results, its aero balance: where its axles are, set here (Set axles…, API 1.28), and each axle's load
+// and its centre of pressure once its results give them (its share on the front axle leads its results, above; a
+// half model's loads doubled for the whole car); its results' balance tile leads here (#axles). Then
 // its forces per part (API 1.33, PartsForces.tsx, which its results page shows too): each part's drag and downforce
 // or lift with its share as a bar, its walls on opening it, and the check against its run's total, as a parts job
 // worked them out, which Work out forces per part starts (#parts). Then its domain size (API 1.34, DomainCheck.tsx,
@@ -58,7 +59,8 @@ import { comparePagePath } from "./compareView";
 import { setHeading, setPath } from "./pictureSets";
 import { LeadCells } from "./LeadCells";
 import { joined, madeFromNode } from "./MadeFrom";
-import { carBalance, halfModel, percentText, uText } from "./raceNumbers";
+import { Mean, Ratio } from "./Mean";
+import { carBalance, copText, halfModel, times } from "./raceNumbers";
 import { resultsPagePath, spanText, verticalWord } from "./resultsView";
 import { RunLine } from "./RunLine";
 import { MakePicturesDialog } from "./MakePictures";
@@ -116,8 +118,10 @@ function ResultsPart({ name, doc, pending, error, solved }: {
   );
 }
 
-/** Its aero balance (API 1.28): where its axles are, the share of its downforce or lift on the front axle once its
- *  results give it, and the form that sets them. Its results' balance tile leads here (#axles). */
+/** Its aero balance (API 1.28): each axle's load and its centre of pressure once its results give them (its share
+ *  on the front axle leads its Results part, above it), a half model's loads doubled for the whole car as its results
+ *  page gives them; where its axles are, each axle's load above its place; and the form that sets them. Its results'
+ *  balance tile leads here (#axles). */
 function AxlesPart({ name, all, doc, onSet }: {
   name: string;
   /** GET /cases' axles: undefined from an engine older than API 1.28 */
@@ -129,7 +133,8 @@ function AxlesPart({ name, all, doc, onSet }: {
   const set = all?.[name];
   const axes = axesOf(doc?.axes);
   const word = doc ? verticalWord(doc).toLowerCase() : "downforce or lift";
-  const share = doc ? carBalance(doc)?.share : null;
+  const b = doc ? carBalance(doc) : null;
+  const k = doc && halfModel(doc) ? 2 : 1;
   const x = axes ? `, ${axes.flow}` : "";
   return (
     <Part
@@ -148,22 +153,21 @@ function AxlesPart({ name, all, doc, onSet }: {
         </p>
       ) : !set ? (
         <p className={LINE}>
-          Set where its axles are, and its results give how its {word} splits between them: the share on the front
-          axle and its centre of pressure.
+          Set where its axles are, and its results give how its {word} splits between them: each axle&apos;s load,
+          the share on the front axle and its centre of pressure.
         </p>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5">
-            <Field label="On the front axle">
-              {share ? (
-                <>
-                  <span className="tabular-nums">{percentText(share.mean)}</span>{" "}
-                  {share.u != null && (
-                    <span className="text-xs whitespace-nowrap text-muted-foreground">± {uText(share.u * 100)} points</span>
-                  )}
-                </>
-              ) : "–"}
-            </Field>
+          {b && (
+            <dl className="mb-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+              <Field label="Front axle load (N)"><Mean f={times(b.front, k)} /></Field>
+              <Field label="Rear axle load (N)"><Mean f={times(b.rear, k)} /></Field>
+              <Field label="Centre of pressure" className="col-span-2">
+                {b.cop ? <Ratio text={copText(b.cop.mean)} u={b.cop.u} unit="m" /> : "–"}
+              </Field>
+            </dl>
+          )}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
             <Field label={`Front axle${x} (m)`}><span className="tabular-nums">{coord(set.front)}</span></Field>
             <Field label={`Rear axle${x} (m)`}>
               <span className="tabular-nums">{axes ? coord(rearOf(set.front, set.wheelbase, axes)) : "–"}</span>
@@ -171,7 +175,12 @@ function AxlesPart({ name, all, doc, onSet }: {
             <Field label="Wheelbase (m)"><span className="tabular-nums">{coord(set.wheelbase)}</span></Field>
             <Field label={`Ground${axes ? `, ${axes.up}` : ""} (m)`}><span className="tabular-nums">{coord(set.ground)}</span></Field>
           </dl>
-          {!share && (
+          {b && k === 2 && (
+            <p className={LINE}>
+              Its mesh has a symmetry plane, so its axle loads are the whole car&apos;s, doubled, as its results give them.
+            </p>
+          )}
+          {!b && (
             <p className={LINE}>
               {!doc ? "Its results give its balance once it has solved."
                 : <>Its results give no balance: <Link to={to(resultsPagePath(name))} className={ITEM}>their notes</Link> say why.</>}

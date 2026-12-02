@@ -55,9 +55,10 @@ import { DomainCheck } from "./DomainCheck";
 import { checksDomain } from "./domainView";
 import { ForceCharts, type WindowMeans } from "./ForceCharts";
 import { joined, madeFromNode } from "./MadeFrom";
+import { Mean, Ratio } from "./Mean";
 import {
   DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, carBalance, copText, halfModel, leadNumbers, parseSpeeds, percentText,
-  powerText, uText, type LeadWhy, type SpeedRow,
+  powerText, times, type LeadWhy, type SpeedRow,
 } from "./raceNumbers";
 import { DriftBadge } from "./Results";
 import {
@@ -147,20 +148,6 @@ function HalfCar({ doc, doubled, onDoubled }: { doc: CaseResults; doubled: boole
         </span>
       </span>
     </label>
-  );
-}
-
-/** A force times k (2: a half model's, for the whole car), with how sure it is. */
-const times = (f: ResultForce | null | undefined, k: number): ResultForce | null =>
-  f ? { ...f, mean: k * f.mean, sd: k * f.sd, u: f.u == null ? null : k * f.u } : null;
-
-/** A share, ± its uncertainty in points, or a length in m, ± its own, as the Mean of a force is written. */
-function Ratio({ text, u, unit }: { text: string; u: number | null; unit: string }) {
-  return (
-    <>
-      <span className="tabular-nums">{text}</span>{" "}
-      {u != null && <span className="text-xs whitespace-nowrap text-muted-foreground">± {uText(u)}&nbsp;{unit}</span>}
-    </>
   );
 }
 
@@ -461,16 +448,6 @@ function GroupCards({ doc, fields }: { doc: CaseResults; fields: (g: Group) => R
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A force's mean with how sure it is, as the Results list's cards give it: "16.12 ± 0.0097". */
-function Mean({ f }: { f: ResultForce | null }) {
-  return (
-    <>
-      <span className="tabular-nums">{newtons(f)}</span>{" "}
-      <span className="text-xs text-muted-foreground">{plusMinus(f)}</span>
-    </>
   );
 }
 
