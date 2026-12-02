@@ -19,6 +19,8 @@ import runMedium from "./run-medium.json";
 import { DEMO_CASE_JUDGE_NOTE } from "./runs";
 import runs from "./runs.json";
 import { DEMO_AXLES, demoTransport, shiftTimes, withAxles, withCaseSizes, withMadeCases } from "./transport";
+import { MESHED_BEFORE_RUN_MS } from "./walls";
+import walls from "./walls.json";
 
 const job = (id: string, state: Job["state"], at: string): Job => ({
   schemaVersion: "1.0", id, kind: "repair", params: {}, name: id, state, runner: "local", created: at, started: at, log: "x.log",
@@ -352,11 +354,37 @@ describe("demo transport", () => {
     await refused("/abtests/ahmed25-medium-fix/forces?side=fixed", "unavailable", DEMO_AB_FORCES_NOTE);
   });
 
+  it("has its cases' wall layers, each meshed before its run, and refuses a case it doesn't have", async () => {
+    const t = demoTransport(undefined, 0);
+    const live = (await api.runs(t)).items;
+    for (const name of ["ahmed-25-coarse", "ahmed-25-medium"]) {
+      const doc = await api.walls(t, name);
+      expect([doc.case, doc.state, doc.log]).toEqual([name, "added", "log.snappyHexMesh"]);
+      expect(doc.patches.map((p) => [p.name, p.asked, p.state])).toEqual([["ground", 3, "full"], ["ahmed", 5, "full"]]);
+      // meshed just before its run started, as the coarse one's log says
+      const started = live.find((r) => r.name === name)!.started!;
+      expect(Date.parse(started) - Date.parse(doc.updated!)).toBe(MESHED_BEFORE_RUN_MS);
+    }
+    // a case with no run: when the recording puts it, moved as the coarse run's times are
+    const coarse = live.find((r) => r.name === "ahmed-25-coarse")!.started!;
+    const recordedCoarse = runs.items.find((r) => r.name === "ahmed-25-coarse")!.started!;
+    const fine = await api.walls(t, "ahmed-25-fine");
+    expect(Date.parse(fine.updated!) - Date.parse(coarse))
+      .toBe(Date.parse(walls["ahmed-25-fine"].updated) - Date.parse(recordedCoarse));
+    expect(fine.patches.map((p) => p.percent)).toEqual([99, 96.2]);
+    // pitzDaily's mesh is blockMesh's alone: no log to read
+    const pitz = await api.walls(t, "pitzDaily");
+    expect([pitz.state, pitz.log, pitz.updated, pitz.patches]).toEqual(["no-log", null, null, []]);
+    expect(pitz.note).toMatch(/^No log\.snappyHexMesh in this case: the wall layers are read from the table at the end of /);
+    await expect(api.walls(t, "wing")).rejects.toMatchObject({ code: "not-found", message: "no case wing in the cases folder" });
+    expect(Object.keys(walls).sort()).toEqual((await api.cases(t)).items.slice().sort());
+  });
+
   it("ships no paths from the recording machine", () => {
     expect(JSON.stringify(clusters)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(results)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(forces)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
-    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium]) {
+    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium, walls]) {
       expect(JSON.stringify(doc)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     }
     const text = JSON.stringify(recorded);

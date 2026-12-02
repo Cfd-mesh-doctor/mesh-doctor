@@ -12,7 +12,7 @@ import { asEngineError } from "./errors";
 import {
   isActive, type AbtestDetail, type AxlesBody, type AxlesCleared, type AxlesSaved, type CaseResults, type CompareAsk, type Comparison, type DiskJobKind, type ForceHistory,
   type Job, type JobList,
-  type JobRequest, type PictureSet, type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail,
+  type JobRequest, type PictureSet, type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail, type Walls,
 } from "./types";
 
 export function makeQueryClient(): QueryClient {
@@ -369,6 +369,19 @@ export function useForceHistory(name: string) {
     queryFn: transport ? ({ signal }) => api.forceHistory(transport, name, signal) : skipToken,
     retry: false,
     refetchInterval: (q) => (q.state.status === "error" ? false : IDLE_POLL_MS),
+  });
+}
+
+/** The wall layers snappyHexMesh added to a case (GET /walls/{case}, API 1.29): asked for again every 15 s while
+ * snappyHexMesh is still at it (its log has no table yet), else when the page is opened or looked at again, as a mesh
+ * changes only when it's made again. A refusal (an engine before API 1.29, no such case) isn't asked again. */
+export function useWalls(name: string) {
+  const { transport } = useEngine();
+  return useQuery<Walls>({
+    queryKey: [transport?.scope, "walls", name],
+    queryFn: transport ? ({ signal }) => api.walls(transport, name, signal) : skipToken,
+    retry: false,
+    refetchInterval: (q) => (q.state.data?.state === "unfinished" ? IDLE_POLL_MS : false),
   });
 }
 

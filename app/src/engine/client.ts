@@ -7,7 +7,7 @@ import type {
   AbtestDetail, AbtestList, AbtestLive, AxlesBody, AxlesCleared, AxlesSaved, CaseJudge, CaseList, ClusterShape, DiskInfo, DiskJob, DiskJobKind, EngineInfo, Job,
   JobList, JobRequest, JudgeAnswer, MachineInfo, PictureSet, PictureSetList, PicturesDeleted, Readiness, RepairList,
   ResultsList, ResultsWindow, RunDetail, RunList, RunLive, RunValidation, TemplateList, TransientPlan, VariantList,
-  CaseResults, CompareAsk, Comparison, ForceHistory,
+  CaseResults, CompareAsk, Comparison, ForceHistory, Walls,
 } from "./types";
 import { API_MAJOR } from "./types";
 import type { Report } from "@/report/read";
@@ -249,6 +249,9 @@ export const api = {
   /** One case's force history for charts (API 1.24); an older engine answers not-found. */
   forceHistory: (t: Transport, name: string, signal?: AbortSignal) =>
     t.request<ForceHistory>("GET", `/results/${encodeURIComponent(name)}/forces`, undefined, signal),
+  /** The wall layers snappyHexMesh added to a case (API 1.29); an older engine answers not-found. */
+  walls: (t: Transport, name: string, signal?: AbortSignal) =>
+    t.request<Walls>("GET", `/walls/${encodeURIComponent(name)}`, undefined, signal),
   /** One run of an A/B test's force history for charts (API 1.26): its original mesh's (base) or its repaired mesh's
    *  (fixed), named as its comparison names the run; an older engine answers not-found. */
   abtestForces: (t: Transport, name: string, side: "base" | "fixed", signal?: AbortSignal) =>

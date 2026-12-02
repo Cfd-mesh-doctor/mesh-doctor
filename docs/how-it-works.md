@@ -102,6 +102,10 @@ Forces are reported as drag (along the flow) and the vertical force, named **dow
 
 In the web app, the Results screen lists each solved case's drag and downforce or lift with its verdict and drift. A case's page has the table, its forces over the whole run with the averaging window shaded (drag its edges to average over another), and Compare…, which puts another case beside it; an A/B test's page has Compare forces for its two runs. The Compare screen shows the table, both sides' forces on one chart for each force, and the same picture of each side by side.
 
+### Its wall layers
+
+`meshdoctor walls <case> [--json]` (`GET /api/v1/walls/{case}`) reads the table snappyHexMesh writes at the end of its log (`log.snappyHexMesh`) once it has added the wall layers: on each patch that asked for layers, its faces, how many layers grew on average (a face without any counts 0), and their thickness, in m and as a share of the thickness asked for. It sets each beside the layers the case's `system/snappyHexMeshDict` asks of that patch, read as snappyHexMesh reads them, and says in plain words where they fell short: none grew, mostly missing (under half the layers asked for), or thin (under 90 % of them, or under 60 % of the thickness). Layers missing on a wing's trailing edge or in a ground gap can move its forces with no other sign. A case's own page in the web app shows them, with its walls' states; a mesh made without snappyHexMesh has none to show. It only reads the case.
+
 ### Pictures of the flow
 
 `meshdoctor pictures <case> [--time T] [--kinds cuts,vortices,spots,times,fastest] [--mean]` (a `pictures` job through `POST /api/v1/jobs`; `GET /api/v1/pictures` lists the sets) has ParaView's `pvbatch` draw a solved case's flow offscreen, with the paraview-post scripts:

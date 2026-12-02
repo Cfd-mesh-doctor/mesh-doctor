@@ -126,6 +126,7 @@ meshdoctor judge <case>               # is this run converged? (steady or transi
 meshdoctor results <case>             # its forces, coefficients and residuals, over the judge's window
 meshdoctor compare <a> <b>            # two runs' forces: is each difference real or inside the noise?
 meshdoctor axles <case>               # where its axles are (--front X --wheelbase W): its aero balance
+meshdoctor walls <case>               # the wall layers snappyHexMesh added: missing or thin, from its log
 meshdoctor transient-plan <case>      # a steady run won't settle: time step and hours of a transient run
 meshdoctor pictures <case>            # pictures of a solved case's flow, drawn by ParaView
 meshdoctor schema <kind> <file>       # check a result file against its versioned schema

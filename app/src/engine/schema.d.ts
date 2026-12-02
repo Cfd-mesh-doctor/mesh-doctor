@@ -835,6 +835,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/walls/{case}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The wall layers snappyHexMesh added to a case: on each patch that asked for layers, its faces, how many layers grew on average and how thick they are (in m, and as a share of the thickness asked for), from the table at the end of its log.snappyHexMesh, beside the layers its snappyHexMeshDict asks for, with plain warnings where they are missing or thin; `case` is a case in the cases folder (API 1.29) */
+        get: operations["walls_of"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4439,6 +4456,81 @@ export interface operations {
                             label: string;
                             name: string;
                         }[];
+                    };
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    walls_of: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        case: string;
+                        /** @description the log read, by its name in the case (log.snappyHexMesh); null without one */
+                        log: string | null;
+                        /** @description why it has no table, in plain words; null when added */
+                        note: string | null;
+                        /** @description each patch that asked for layers, in the log's order */
+                        patches: {
+                            /** @description the layers its snappyHexMeshDict asks for (nSurfaceLayers); null where it can't be told */
+                            asked: number | null;
+                            faces: number;
+                            /** @description the mean number of layers over its faces (a face without counts 0) */
+                            layers: number | null;
+                            name: string;
+                            /** @description that as a share of the thickness asked for (%) */
+                            percent: number | null;
+                            /**
+                             * @description full: at least 90 % of the layers asked for and 60 % of the thickness; thin: fewer or thinner; missing: under half the layers asked for; none: no layers grew; empty: a patch with no faces
+                             * @enum {unknown}
+                             */
+                            state: "full" | "thin" | "missing" | "none" | "empty";
+                            /** @description their mean overall thickness, in m */
+                            thickness: number | null;
+                        }[];
+                        /** @description the layers' thickness over all its patches' faces, as a share of the thickness asked for (%) */
+                        percent: number | null;
+                        /** @description what its snappyHexMeshDict's addLayersControls says of the layers' thickness, each setting it gives (relativeSizes: whether the thicknesses are shares of the cell beside them, else in m); null without addLayersControls */
+                        settings: {
+                            expansionRatio?: number;
+                            finalLayerThickness?: number;
+                            firstLayerThickness?: number;
+                            minThickness?: number;
+                            relativeSizes?: boolean;
+                            thickness?: number;
+                        } | null;
+                        /**
+                         * @description added: its log has the table of the layers snappyHexMesh added; off: addLayers is off; none: no patch asks for layers (or the table is in a form not read); unfinished: snappyHexMesh is still running, or stopped before adding them; failed: it stopped with an error first; no-log: the case has no log.snappyHexMesh
+                         * @enum {unknown}
+                         */
+                        state: "added" | "off" | "none" | "unfinished" | "failed" | "no-log";
+                        /** @description when that log was last written (UTC) */
+                        updated: string | null;
+                        /** @description plain warnings: where layers are missing or thin, and a snappyHexMeshDict changed after the mesh was made */
+                        warnings: string[];
                     };
                 };
             };

@@ -216,6 +216,29 @@ export interface PictureSetDoc {
 
 /** A case's results as GET /results/{case} answers them (API 1.23): steady, solved to 2,000 iterations, averaged
  *  over the judge's window from 1,600, its total group 16.1 N of drag and 16.1 N of lift. */
+/** A case's wall layers as `meshdoctor walls` gives a made-up front wing's (invented numbers): its ground's and
+ *  mainplane's layers grew, its flap's are fewer than asked, its endplate's mostly missing; meshed two hours ago. */
+export function wallsDoc(name: string, more: Record<string, unknown> = {}) {
+  const wall = (n: string, faces: number, layers: number, thickness: number, percent: number, state: string) =>
+    ({ name: n, faces, layers, thickness, percent, asked: 3, state });
+  return {
+    case: name, log: "log.snappyHexMesh", updated: new Date(Date.now() - 7_200_000).toISOString(), state: "added",
+    note: null, settings: { relativeSizes: true, expansionRatio: 1.2, finalLayerThickness: 0.4, minThickness: 0.1 },
+    percent: 84.8,
+    patches: [
+      wall("ground", 12040, 3, 0.00211, 96.4, "full"), wall("mainplane", 41200, 2.95, 0.00077, 98.1, "full"),
+      wall("flap", 18400, 2.4, 0.00048, 72.3, "thin"), wall("endplate", 9800, 1.2, 0.0002, 38, "missing"),
+    ],
+    warnings: [
+      "Most of endplate's layers are missing: 1.2 of the 3 asked for on average, 38 % of the thickness. Where they are "
+      + "missing, its cells at the wall are far thicker than planned, so its forces and where its flow separates are less "
+      + "trustworthy.",
+      "Some of flap's faces have fewer layers than asked: 2.4 of the 3 asked for on average, 72.3 % of the thickness.",
+    ],
+    ...more,
+  };
+}
+
 export function resultsDoc(name: string, more: Record<string, unknown> = {}) {
   const force = (mean: number, drift = 0.002) => ({ mean, sd: 0.45, drift, u: 0.0097, n: 400 });
   return {
@@ -318,6 +341,9 @@ export async function mockEngine(
     caseResults?: ReturnType<typeof resultsDoc>[];
     /** It compares two of those (GET /compare, API 1.25), as compareOf() does; not, as an older engine, unless set. */
     compare?: boolean;
+    /** Its cases' wall layers (GET /walls/{case}, API 1.29), as wallsDoc() makes them, by name; any other case's
+     *  aren't answered, as by an older engine. */
+    walls?: Record<string, unknown>;
   } = {},
 ): Promise<MockEngine> {
   const state: MockEngine = {
@@ -359,6 +385,9 @@ export async function mockEngine(
       return json(200, { apiVersion: state.apiVersion, version: "0.1.0", schemas: { repair: "1.0", job: "1.0" },
         jobKinds: opts.kinds ?? ["repair"] });
     }
+    const walls = /^\/walls\/([^/]+)$/.exec(path);
+    const wallsOf = walls && opts.walls?.[decodeURIComponent(walls[1]!)];
+    if (wallsOf) return json(200, wallsOf);
     const tplan = /^\/tplans\/([^/]+)$/.exec(path);
     if (tplan) {
       const name = decodeURIComponent(tplan[1]!);

@@ -2182,7 +2182,7 @@
       "name": "GPL-3.0-or-later"
     },
     "title": "Mesh Doctor API",
-    "version": "1.28"
+    "version": "1.29"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9053,6 +9053,200 @@
           }
         },
         "summary": "Solver-setting variants an A/B second run can use"
+      }
+    },
+    "/walls/{case}": {
+      "get": {
+        "operationId": "walls_of",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "case": {
+                      "type": "string"
+                    },
+                    "log": {
+                      "description": "the log read, by its name in the case (log.snappyHexMesh); null without one",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "note": {
+                      "description": "why it has no table, in plain words; null when added",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "patches": {
+                      "description": "each patch that asked for layers, in the log's order",
+                      "items": {
+                        "properties": {
+                          "asked": {
+                            "description": "the layers its snappyHexMeshDict asks for (nSurfaceLayers); null where it can't be told",
+                            "minimum": 0,
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "faces": {
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "layers": {
+                            "description": "the mean number of layers over its faces (a face without counts 0)",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "percent": {
+                            "description": "that as a share of the thickness asked for (%)",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "description": "full: at least 90 % of the layers asked for and 60 % of the thickness; thin: fewer or thinner; missing: under half the layers asked for; none: no layers grew; empty: a patch with no faces",
+                            "enum": [
+                              "full",
+                              "thin",
+                              "missing",
+                              "none",
+                              "empty"
+                            ]
+                          },
+                          "thickness": {
+                            "description": "their mean overall thickness, in m",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "faces",
+                          "layers",
+                          "thickness",
+                          "percent",
+                          "asked",
+                          "state"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "percent": {
+                      "description": "the layers' thickness over all its patches' faces, as a share of the thickness asked for (%)",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "settings": {
+                      "additionalProperties": false,
+                      "description": "what its snappyHexMeshDict's addLayersControls says of the layers' thickness, each setting it gives (relativeSizes: whether the thicknesses are shares of the cell beside them, else in m); null without addLayersControls",
+                      "properties": {
+                        "expansionRatio": {
+                          "type": "number"
+                        },
+                        "finalLayerThickness": {
+                          "type": "number"
+                        },
+                        "firstLayerThickness": {
+                          "type": "number"
+                        },
+                        "minThickness": {
+                          "type": "number"
+                        },
+                        "relativeSizes": {
+                          "type": "boolean"
+                        },
+                        "thickness": {
+                          "type": "number"
+                        }
+                      },
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "description": "added: its log has the table of the layers snappyHexMesh added; off: addLayers is off; none: no patch asks for layers (or the table is in a form not read); unfinished: snappyHexMesh is still running, or stopped before adding them; failed: it stopped with an error first; no-log: the case has no log.snappyHexMesh",
+                      "enum": [
+                        "added",
+                        "off",
+                        "none",
+                        "unfinished",
+                        "failed",
+                        "no-log"
+                      ]
+                    },
+                    "updated": {
+                      "description": "when that log was last written (UTC)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "warnings": {
+                      "description": "plain warnings: where layers are missing or thin, and a snappyHexMeshDict changed after the mesh was made",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "case",
+                    "log",
+                    "updated",
+                    "state",
+                    "note",
+                    "settings",
+                    "percent",
+                    "patches",
+                    "warnings"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error (the code says which; see STATUS in api_v1.py)"
+          }
+        },
+        "summary": "The wall layers snappyHexMesh added to a case: on each patch that asked for layers, its faces, how many layers grew on average and how thick they are (in m, and as a share of the thickness asked for), from the table at the end of its log.snappyHexMesh, beside the layers its snappyHexMeshDict asks for, with plain warnings where they are missing or thin; `case` is a case in the cases folder (API 1.29)"
       }
     }
   },

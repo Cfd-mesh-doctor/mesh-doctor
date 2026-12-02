@@ -5,31 +5,37 @@
 // repair runs with their verdicts and reports, Repair…), its solve (a case Mesh Doctor made: its run; a case you made
 // with a result: Plan a transient run…; the copies and transient runs made from it), its pictures and its A/B tests.
 // Under its results, its aero balance: where its axles are, set here (Set axles…, API 1.28), and the share of its
-// downforce or lift on the front axle once its results give it; its results' balance tile leads here (#axles).
+// downforce or lift on the front axle once its results give it; its results' balance tile leads here (#axles). Then
+// its wall layers (API 1.29): on each wall that asked for layers, how many grew and how thick, beside what its
+// snappyHexMeshDict asks for, with the engine's plain warnings where they are missing or thin.
 // The Cases screen's names lead here, as do a run's, a case's results' and a set of pictures' pages (Its case). Each
 // part asks the engine for its own list, so one an older engine lacks, or that fails, leaves the others as they are.
 import {
-  ArrowLeft, ArrowLeftRight, ChartLine, FlaskConical, FolderOpen, Hourglass, Image, Play, Ruler, Scale, Wrench,
-  type LucideIcon,
+  ArrowLeft, ArrowLeftRight, ChartLine, FlaskConical, FolderOpen, Hourglass, Image, Layers, Play, Ruler, Scale,
+  TriangleAlert, Wrench, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
-import { AbStateBadge, JudgeBadge, RunStateBadge, VerdictBadge } from "@/components/shared/badges";
+import { AbStateBadge, JudgeBadge, RunStateBadge, ToneBadge, VerdictBadge } from "@/components/shared/badges";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
+import { NUMBERS, ROW_NAME, RowCard } from "@/components/shared/listRow";
+import { More } from "@/components/shared/More";
 import { EmptyState, Field, PageHeader } from "@/components/shared/page";
 import { When } from "@/components/shared/When";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError, explain } from "@/engine/errors";
 import {
   IDLE_POLL_MS, useAbtests, useCases, useJobs, usePictureSets, useRepairs, useResultsList, useRuns, useTemplates,
-  useVariants,
+  useVariants, useWalls,
 } from "@/engine/hooks";
 import { isActive, type CaseResults } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
 import { cellsField } from "@/estimate/estimate";
-import { formatCellCount, formatCount, formatNumber } from "@/lib/format";
+import { formatCellCount, formatCount, formatInt, formatNumber } from "@/lib/format";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { changeText } from "@/pages/report/tone";
@@ -48,6 +54,7 @@ import { MakePicturesDialog } from "./MakePictures";
 import { madeFrom, runRows } from "./solveStart";
 import { StartRepairDialog } from "./StartRepair";
 import { CasePlanDialog } from "./TransientPlan";
+import { WALL_STATES, askLine, mmText, wallsBadge, wallsOf } from "./wallsView";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 /** A link of its own in a list or a line: 24 px tall for a finger (WCAG 2.5.8). */
@@ -225,6 +232,109 @@ function AxlesPart({ name, all, doc, onSet }: {
   );
 }
 
+/** Its wall layers (API 1.29), from the table snappyHexMesh writes at the end of its log: on each wall that asked for
+ *  layers, its state, how many grew on average and how many it asked for, their thickness in mm and as a share of the
+ *  thickness asked for, and its faces; what its snappyHexMeshDict asks of their thickness, and the engine's plain
+ *  warnings. Without the table, why: no log (a mesh made another way), layers off, none asked for, or snappyHexMesh
+ *  still at it. On a phone each wall is a card in the table's order. */
+function WallsPart({ name }: { name: string }) {
+  const walls = useWalls(name);
+  const phone = usePhone();
+  const doc = walls.data;
+  const shown = doc ? wallsOf(doc) : [];
+  const badge = doc ? wallsBadge(doc) : null;
+  const asked = doc ? askLine(doc.settings) : "";
+  const label = `Wall layers of ${name}`;
+  return (
+    <Part
+      icon={Layers}
+      title="Wall layers"
+      badge={badge ? <ToneBadge shown={badge} /> : undefined}
+      line={doc?.log && doc.updated ? (
+        <>
+          {doc.state === "added" && (
+            <>
+              {formatCount(shown.length, "wall")}
+              {doc.percent != null && <> · {formatNumber(doc.percent, 3)}&nbsp;% of the thickness asked for</>}
+              {" · "}
+            </>
+          )}
+          From {doc.log}, <When iso={doc.updated} />
+        </>
+      ) : undefined}
+    >
+      {walls.isPending ? <p className={LINE}>…</p>
+        : walls.isError ? <Unloaded error={walls.error} what="wall layers" since="1.29" />
+          : doc?.state !== "added" ? <p className={LINE}>{doc?.note}</p>
+            : (
+              <>
+                {phone ? (
+                  <ul aria-label={label} className="-mx-5 divide-y divide-border border-y border-border">
+                    {shown.map((p) => (
+                      <RowCard key={p.name} opens={false} name={<span className={ROW_NAME}>{p.name}</span>}
+                        badge={<ToneBadge shown={WALL_STATES[p.state]} />}
+                        facts={[
+                          `${formatNumber(p.layers, 3)}${p.asked != null ? ` of ${p.asked}` : ""} layers`,
+                          `${mmText(p.thickness)} mm${p.percent != null ? `, ${formatNumber(p.percent, 3)} % of asked` : ""}`,
+                          formatCount(p.faces, "face"),
+                        ]} />
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="-mx-5">
+                    <Table aria-label={label}>
+                      <THead className="border-t">
+                        <TR className="hover:bg-transparent">
+                          <TH>Wall</TH>
+                          <TH>Layers grew</TH>
+                          <TH className={NUMBERS}>Layers</TH>
+                          <TH className={NUMBERS}>Asked</TH>
+                          <TH className={NUMBERS}>Thickness (mm)</TH>
+                          <TH className={NUMBERS}>Of asked (%)</TH>
+                          <TH className={cn(NUMBERS, "hidden md:table-cell")}>Faces</TH>
+                        </TR>
+                      </THead>
+                      <TBody>
+                        {shown.map((p) => (
+                          <TR key={p.name}>
+                            <TD className={ROW_NAME}>{p.name}</TD>
+                            <TD><ToneBadge shown={WALL_STATES[p.state]} /></TD>
+                            <TD className={NUMBERS}>{formatNumber(p.layers, 3)}</TD>
+                            <TD className={NUMBERS}>{p.asked ?? "–"}</TD>
+                            <TD className={NUMBERS}>{mmText(p.thickness)}</TD>
+                            <TD className={NUMBERS}>{formatNumber(p.percent, 3)}</TD>
+                            <TD className={cn(NUMBERS, "hidden md:table-cell")}>{formatInt(p.faces)}</TD>
+                          </TR>
+                        ))}
+                      </TBody>
+                    </Table>
+                  </div>
+                )}
+                {doc.warnings.length > 0 && (
+                  <div role="note" className="rounded-lg border border-warning/25 bg-warning-soft/60 p-3">
+                    <div className="flex gap-2.5">
+                      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                      <ul className="min-w-0 space-y-1 text-[0.8125rem] text-muted-foreground">
+                        {doc.warnings.map((w) => <li key={w}>{w}</li>)}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+                {asked && <p className={LINE}>Asked for: {asked}.</p>}
+                <More label="How to read it">
+                  Read from the table snappyHexMesh writes at the end of its log once it has added the layers. Layers:
+                  how many grew on average over the wall&apos;s faces, a face without any counting 0. Of asked: their
+                  thickness as a share of the thickness its snappyHexMeshDict asks for. A wall&apos;s layers grew with
+                  at least 90&nbsp;% of the layers asked for and 60&nbsp;% of the thickness; they are thin with fewer or
+                  thinner ones, and mostly missing under half the layers asked for. Layers missing on a wing&apos;s
+                  trailing edge or in a ground gap can move its forces with no other sign.
+                </More>
+              </>
+            )}
+    </Part>
+  );
+}
+
 export function CasePage() {
   const { name = "" } = useParams();
   useTitle(`Case ${name}`);
@@ -322,6 +432,7 @@ export function CasePage() {
         <ResultsPart name={name} doc={doc} pending={results.isPending} error={results.isError ? results.error : null}
           solved={made ? hasPage : null} />
         <AxlesPart name={name} all={cases.data?.axles} doc={doc} onSet={() => setAxling(true)} />
+        <WallsPart name={name} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Part

@@ -117,6 +117,11 @@ export interface ResultsWindow {
  *  over the whole run, in N, thinned by each stretch's lowest and highest; `n` its values before thinning. */
 export type ForceHistory = Json<operations["results_forces"]["responses"][200]>;
 export type ForceHistoryGroup = ForceHistory["groups"][number];
+/** The wall layers snappyHexMesh added to a case (GET /walls/{case}, API 1.29): on each patch that asked for layers,
+ *  its faces, how many layers grew on average and how thick they are, beside what its snappyHexMeshDict asks for, with
+ *  each one's state and plain warnings; or, without its log's table, why (its `state` and `note`). */
+export type Walls = Json<operations["walls_of"]["responses"][200]>;
+export type WallPatch = Walls["patches"][number];
 /** Two runs' results compared over the same window (GET /compare, API 1.25): each force group's drag and vertical
  *  force in both, b's difference from a, its noise and whether it is real (in a mesh study, also whether it moves less
  *  between the meshes than it swings); each side's cells, window, verdict and what it was made from; plain warnings. */

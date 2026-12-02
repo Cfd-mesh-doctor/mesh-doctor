@@ -79,6 +79,11 @@ export const DESIGN: DocSection[] = [
               "a car's aero balance: a case's axles (its front axle along the flow axis, its wheelbase and its ground, in its own axes), kept in the workspace, never in the case (`meshdoctor axles`, `POST /cases/{case}/axles`); `columns()` moves a force group's moments to the front tyres' contact line on the ground, so its drag's pitching moment counts, for the rear axle's share of its vertical force, and to the middle of the wheelbase for a whole model's yaw and roll; `share_given()` says whether its vertical force is large enough for the share on the front axle and the centre of pressure, which results.py's `ratio_quantity()` gives as ratios of the window's means (API 1.28)"
             ],
             [
+              "`walls.py`",
+              "core + CLI",
+              "the wall layers snappyHexMesh added to a case: `of_case()` reads the last layer table in its `log.snappyHexMesh` (each patch's faces, how many layers grew on average, and their thickness in m and as a share of the thickness asked for) and the layers its `snappyHexMeshDict` asks of each patch, as snappyHexMesh reads them (by its name, a regular expression or a group, a later entry overriding an earlier one), and gives each patch's state (full, thin, missing, none) with plain warnings where they are missing or thin, or why there is no table (`meshdoctor walls`, `GET /walls/{case}`); it only reads the case (API 1.29)"
+            ],
+            [
               "`repair.py`, `abtest.py`",
               "core + CLI",
               "the library functions (`full`, `fix`, `judge`, `run_one`, ...) are core; their `main()` is CLI"
@@ -466,6 +471,11 @@ export const DESIGN: DocSection[] = [
               "`GET /results/{case}/forces`",
               "(new)",
               "a case's force history for charts: each force group's drag and vertical force over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each kept by its lowest and highest so a swing or a spike still shows (`n` says how many there were); the total group first (API 1.24); with its axles, each group's `front`: the front axle's share of its vertical force (API 1.28)"
+            ],
+            [
+              "`GET /walls/{case}`",
+              "(new)",
+              "the wall layers snappyHexMesh added to a case: its log's table, each patch's state and the layers it asked for, what its `snappyHexMeshDict` asks of their thickness, plain warnings, or why it has no table (`state`: `off`, `none`, `unfinished`, `failed`, `no-log`, with a `note`); `404` for a missing case (API 1.29)"
             ],
             [
               "`GET /compare?a=&b=&from=&to=&mesh=`",

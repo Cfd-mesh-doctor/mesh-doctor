@@ -29,8 +29,9 @@ import templates
 import tplan
 import validate
 import version
+import walls
 
-API_VERSION = "1.28"
+API_VERSION = "1.29"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -615,6 +616,63 @@ FORCE_HISTORY = {
 def results_forces(p, q, b):
     import results                         # only reads the case's force files
     return _answer(results.forces_of(_name(p["case"])))
+
+
+_NUMBER_OR_NULL = {"type": ["number", "null"]}
+WALLS = {
+    "type": "object",
+    "required": ["case", "log", "updated", "state", "note", "settings", "percent", "patches", "warnings"],
+    "properties": {
+        "case": {"type": "string"},
+        "log": {"type": ["string", "null"], "description": "the log read, by its name in the case "
+                                                           "(log.snappyHexMesh); null without one"},
+        "updated": {"type": ["string", "null"], "description": "when that log was last written (UTC)"},
+        "state": {"enum": list(walls.STATES),
+                  "description": "added: its log has the table of the layers snappyHexMesh added; off: addLayers is "
+                                 "off; none: no patch asks for layers (or the table is in a form not read); "
+                                 "unfinished: snappyHexMesh is still running, or stopped before adding them; failed: "
+                                 "it stopped with an error first; no-log: the case has no log.snappyHexMesh"},
+        "note": {"type": ["string", "null"], "description": "why it has no table, in plain words; null when added"},
+        "settings": {"type": ["object", "null"],
+                     "description": "what its snappyHexMeshDict's addLayersControls says of the layers' thickness, "
+                                    "each setting it gives (relativeSizes: whether the thicknesses are shares of the "
+                                    "cell beside them, else in m); null without addLayersControls",
+                     "properties": dict({"relativeSizes": {"type": "boolean"}},
+                                        **{k: {"type": "number"} for k in walls.SETTINGS[1:]}),
+                     "additionalProperties": False},
+        "percent": dict(_NUMBER_OR_NULL, description="the layers' thickness over all its patches' faces, as a share "
+                                                     "of the thickness asked for (%)"),
+        "patches": {"type": "array", "description": "each patch that asked for layers, in the log's order",
+                    "items": {"type": "object",
+                              "required": ["name", "faces", "layers", "thickness", "percent", "asked", "state"],
+                              "properties": {
+                                  "name": {"type": "string"},
+                                  "faces": {"type": "integer", "minimum": 0},
+                                  "layers": dict(_NUMBER_OR_NULL, description="the mean number of layers over its "
+                                                                              "faces (a face without counts 0)"),
+                                  "thickness": dict(_NUMBER_OR_NULL, description="their mean overall thickness, in m"),
+                                  "percent": dict(_NUMBER_OR_NULL, description="that as a share of the thickness "
+                                                                               "asked for (%)"),
+                                  "asked": {"type": ["integer", "null"], "minimum": 0,
+                                            "description": "the layers its snappyHexMeshDict asks for (nSurfaceLayers); "
+                                                           "null where it can't be told"},
+                                  "state": {"enum": list(walls.PATCH_STATES),
+                                            "description": "full: at least 90 % of the layers asked for and 60 % of "
+                                                           "the thickness; thin: fewer or thinner; missing: under half "
+                                                           "the layers asked for; none: no layers grew; empty: a patch "
+                                                           "with no faces"}}}},
+        "warnings": {"type": "array", "items": {"type": "string"},
+                     "description": "plain warnings: where layers are missing or thin, and a snappyHexMeshDict "
+                                    "changed after the mesh was made"}}}
+
+
+@route("GET", "/walls/{case}", "The wall layers snappyHexMesh added to a case: on each patch that asked for layers, "
+       "its faces, how many layers grew on average and how thick they are (in m, and as a share of the thickness "
+       "asked for), from the table at the end of its log.snappyHexMesh, beside the layers its snappyHexMeshDict asks "
+       "for, with plain warnings where they are missing or thin; `case` is a case in the cases folder (API 1.29)",
+       ok=WALLS)
+def walls_of(p, q, b):
+    return _answer(walls.of(_name(p["case"])))      # only reads the case's log and dictionaries
 
 
 @route("GET", "/abtests/{name}/forces", "One run of an A/B test's force history for charts, as GET "

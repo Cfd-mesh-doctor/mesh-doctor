@@ -39,6 +39,7 @@ meshdoctor results <case> [--from T] [--to T]        its forces averaged, how su
 meshdoctor compare <a> <b> [--mesh]                  b's forces against a's: is each difference real or noise?
 meshdoctor compare --abtest <name>                   an A/B test's two runs, compared the same way
 meshdoctor axles  <case> --front X --wheelbase W     where its axles are, for its results' aero balance
+meshdoctor walls  <case>                             the wall layers snappyHexMesh added: missing or thin, per wall
 meshdoctor pictures <case> [--time T] [--mean]       ParaView pictures of its flow: cuts, vortices, pressure spots
 meshdoctor serve  [--port 8765] [--case <live>]      local dashboard at http://localhost:8765
 meshdoctor experimental ratchet <src> <name>         push max non-ortho below the 65 deg target, pass by pass
@@ -137,6 +138,11 @@ their spread, not just "it improved".
   the share on the front axle and its centre of pressure; a whole model also gets its side force and its yaw
   and roll moments. `compare` says whether the share on the front axle moved by more than its noise. A
   `forceCoeffs` function object writes no moments: a balance needs a `forces` one.
+- **Did the wall layers grow? `walls`.** `meshdoctor walls <case>` reads the layer table at the end of
+  `log.snappyHexMesh`: on each patch that asked for layers, how many grew on average and how thick they are, beside
+  what its `snappyHexMeshDict` asks for, and warns where they are missing (under half the layers asked for) or
+  thin. Check it before trusting a wing's or an undertray's forces: layers missing on a trailing edge or in a
+  ground gap can move them with no other sign.
 - **Is a difference real? `compare`.** `meshdoctor compare <a> <b>` averages both over the same window (up to the
   shorter run's end, from the later of their judges' starts) and gives, for each force group in both, b's difference
   from a in N and in %, and whether it is real: larger than its noise (each side's uncertainty of the mean or its

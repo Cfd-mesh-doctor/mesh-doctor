@@ -19,6 +19,7 @@ import {
   DEMO_RUNS_TEMPLATE, demoCaseJudge, demoRun, demoRunLive, demoRuns, demoRunValidation, demoStopRun, demoTransientPlan,
 } from "./runs";
 import templates from "./templates.json";
+import { demoWalls } from "./walls";
 
 type Answers = Record<string, unknown>;
 
@@ -109,7 +110,7 @@ export function withAxles(answers: Answers): Answers {
 
 /** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
  *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
-export const DEMO_API_VERSION = "1.28";
+export const DEMO_API_VERSION = "1.29";
 
 /** The kinds of job an engine of that version runs, as GET / lists them. */
 export const DEMO_JOB_KINDS = ["abextend", "abtest", "case", "pictures", "repair", "solve", "tplan"];
@@ -378,6 +379,11 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
       if (route === "/results" || route.startsWith("/results/")) {
         const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
         return (await demoResultsAnswer(route, new URLSearchParams(path.split("?")[1] ?? ""), cases)) as T;
+      }
+      const walls = /^\/walls\/([^/]+)$/.exec(route);
+      if (walls) {
+        const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
+        return (await demoWalls(decodeURIComponent(walls[1] ?? ""), cases)) as T;
       }
       if (route === "/compare") {
         const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Coloured labels for a job's state, a repair's verdict, the judge's, an A/B test's state and a solve's.
+// Coloured labels for a job's state, a repair's verdict, the judge's, an A/B test's state, a solve's and a wall's
+// layers.
 import {
   Ban, CircleCheck, CircleDashed, CircleMinus, CircleStop, CircleX, LoaderCircle, TriangleAlert, type LucideIcon,
 } from "lucide-react";
@@ -64,6 +65,22 @@ const RUN: Record<RunShown, { label: string; tone: BadgeTone; icon: LucideIcon; 
   interrupted: { label: "Interrupted", tone: "warning", icon: TriangleAlert },
   unsolved: { label: "Not solved", tone: "neutral", icon: CircleMinus },
 };
+
+const TONE_ICON: Partial<Record<BadgeTone, LucideIcon>> = {
+  success: CircleCheck, warning: TriangleAlert, danger: CircleX, neutral: CircleMinus,
+};
+
+/** A state in a word and its tone, with the icon of its tone, so it isn't told by its colour alone: a wall's layers
+ *  (wallsView.ts' WALL_STATES), or the worst of a case's walls (wallsBadge). */
+export function ToneBadge({ shown }: { shown: { label: string; tone: BadgeTone } }) {
+  const Icon = TONE_ICON[shown.tone] ?? CircleMinus;
+  return (
+    <Badge tone={shown.tone}>
+      <Icon aria-hidden />
+      {shown.label}
+    </Badge>
+  );
+}
 
 /** What a solve is doing (solveStart.ts's runShown): its job's state while that waits or runs, else the run's. */
 export function RunStateBadge({ state }: { state: RunShown }) {

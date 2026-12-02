@@ -1303,6 +1303,245 @@ class BalanceTest(unittest.TestCase):
             json.dump({"source": os.path.join(self.d, "elsewhere", "car")}, f)
         self.assertIsNone(self.c.of(abtest="wing-fix")[0]["groups"][0]["balance"])
 
+SNAPPY_DICT = """FoamFile { version 2.0; format ascii; class dictionary; object snappyHexMeshDict; }
+castellatedMesh true;
+snap            true;
+addLayers       true;
+nWing 3;
+addLayersControls
+{
+    relativeSizes       true;
+    layers
+    {
+        "ahmed.*"  { nSurfaceLayers 5; }   // the body
+        ground     { nSurfaceLayers 3; }
+        /* a block comment { nSurfaceLayers 9; } */
+        "flap|wing" { nSurfaceLayers $nWing; }
+        wing       { nSurfaceLayers 2; }     // a later entry overrides an earlier one
+        body       { nSurfaceLayers 4; }     // by its group
+        "bad[" { nSurfaceLayers 7; }
+        odd        { nSurfaceLayers $nowhere; }
+    }
+    expansionRatio      1.25;
+    finalLayerThickness 0.4;
+    minThickness        0.1;
+}
+"""
+
+
+LAYER_END = "Layer mesh : cells:478901  faces:1483867  points:526998\n\nFinished meshing in = 57.4 s.\nEnd\n"
+
+
+def layer_log(rows, tail=LAYER_END):
+    """A snappyHexMesh log ending with a layer table of `rows` (name, faces, layers, thickness m, percent), with the
+    spaces OpenFOAM pads each value with."""
+    width = max([5] + [len(r[0]) for r in rows])
+    out = ["Shrinking and layer addition phase", "", "Layer addition iteration 0", "",
+           "patch".ljust(width) + " faces    layers   overall thickness",
+           " ".ljust(width) + "                   [m]       [%]",
+           "-----".ljust(width) + " -----    ------   ---       ---"]
+    out += [f"{r[0].ljust(width)} {str(r[1]).ljust(8)} {str(r[2]).ljust(8)} {str(r[3]).ljust(8)}  {str(r[4]).ljust(8)}"
+            for r in rows]
+    return "\n".join(out) + "\n\n" + tail
+
+
+class WallsTest(unittest.TestCase):
+    """The wall layers snappyHexMesh added (walls.py, item 326a): its log's last layer table, the layers each patch
+    asked for as snappyHexMesh reads its snappyHexMeshDict, each patch's state and the plain warnings, why a case has
+    none, GET /api/v1/walls/{case} and meshdoctor walls."""
+
+    ROWS = [("ground", 10716, 3, 0.0248, 83.4), ("ahmed", 17510, 4.78, 0.0073, 88.7), ("wing", 3000, 1.62, 0.002, 72.3),
+            ("flap", 2000, 1.2, 0.001, 38), ("body_side", 5000, 4, 0.003, 41), ("splitter", 800, 0, 0, 0),
+            ("plinth", 0, 0, 0, 0)]
+
+    def setUp(self):
+        import api_v1, schema, walls
+        self.api, self.schema, self.w = api_v1, schema, walls
+        self.d = tempfile.mkdtemp(prefix="walls_test_")
+        self.env = {k: os.environ.get(k) for k in ("MESHDOCTOR_CASES", "MESHDOCTOR_WORKSPACE")}
+        os.environ["MESHDOCTOR_CASES"] = os.path.join(self.d, "cases")
+        os.environ["MESHDOCTOR_WORKSPACE"] = os.path.join(self.d, "work")
+
+    def tearDown(self):
+        for k, v in self.env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def case(self, name="car", log=None, sdict=SNAPPY_DICT, boundary=True, logname="log.snappyHexMesh"):
+        """A case in the cases folder: its snappyHexMeshDict, a boundary file that puts body_side in the group body,
+        and `log` as its snappyHexMesh log (none when None)."""
+        case = os.path.join(self.d, "cases", name)
+        os.makedirs(os.path.join(case, "system"))
+        os.makedirs(os.path.join(case, "constant", "polyMesh"))
+        with open(os.path.join(case, "system", "controlDict"), "w") as f:
+            f.write("application foamRun;\n")
+        if sdict is not None:
+            with open(os.path.join(case, "system", "snappyHexMeshDict"), "w") as f:
+                f.write(sdict)
+        if boundary:
+            with open(os.path.join(case, "constant", "polyMesh", "boundary"), "w") as f:
+                f.write("FoamFile\n{\n    class polyBoundaryMesh;\n}\n2\n(\n    body_side\n    {\n        type wall;\n"
+                        "        inGroups List<word> 2(wall body);\n    }\n    ground\n    {\n        type wall;\n"
+                        "        inGroups 1(wall);\n    }\n)\n")
+        if log is not None:
+            self.log(case, log, logname)
+        return case
+
+    @staticmethod
+    def log(case, text, name="log.snappyHexMesh", age=0):
+        path = os.path.join(case, name)
+        with open(path, "w") as f:
+            f.write(text)
+        when = time.time() - age
+        os.utime(path, (when, when))
+        return path
+
+    def test_the_last_layer_table_of_a_log_is_read_with_its_padding(self):
+        old = layer_log([("ground", 10, 1, 0.01, 20)], tail="")
+        rows = self.w.table(old + "\nsome more output\n" + layer_log(self.ROWS[:2]))
+        self.assertEqual(rows, [
+            {"name": "ground", "faces": 10716, "layers": 3.0, "thickness": 0.0248, "percent": 83.4},
+            {"name": "ahmed", "faces": 17510, "layers": 4.78, "thickness": 0.0073, "percent": 88.7}])
+        # a value that isn't a finite number, in exponent form, and Windows line ends
+        rows = self.w.table(layer_log([("wing", 0, "-nan", 7.73e-05, "nan")]).replace("\n", "\r\n"))
+        self.assertEqual(rows, [{"name": "wing", "faces": 0, "layers": None, "thickness": 7.73e-05, "percent": None}])
+        self.assertIsNone(self.w.table("Layer addition iteration 0\nEnd\n"))
+        self.assertEqual(self.w.table(layer_log([])), [])
+
+    def test_each_patch_asks_for_layers_as_snappyhexmesh_takes_them(self):
+        d = self.w.parse(SNAPPY_DICT)
+        names = ["ahmed", "ahmed_nose", "ground", "flap", "wing", "body_side", "odd", "bad[", "plinth"]
+        groups = {"body_side": ["wall", "body"]}
+        self.assertEqual(self.w.asked(names, d, groups), {
+            "ahmed": 5, "ahmed_nose": 5, "ground": 3,
+            "flap": 3,               # a regular expression in quotes, its count a $name at the top
+            "wing": 2,               # the later entry
+            "body_side": 4,          # by its group
+            "odd": None,             # a $name nothing gives
+            "bad[": None,            # a regular expression that isn't one matches nothing
+            "plinth": None})         # nothing asks
+        self.assertEqual(self.w.asked(["body_side"], d), {"body_side": None})       # without its groups
+        self.assertEqual(self.w.settings(d), {"relativeSizes": True, "expansionRatio": 1.25,
+                                              "finalLayerThickness": 0.4, "minThickness": 0.1})
+        self.assertEqual(self.w.ask_line(self.w.settings(d)),
+                         "each layer 1.25 times as thick as the one under it; the outermost 0.4 of the cell size; "
+                         "none where all of them would be under 0.1 of the cell size")
+        self.assertEqual(self.w.ask_line({"relativeSizes": False, "firstLayerThickness": 0.0002, "thickness": 0.004}),
+                         "the one at the wall 0.2 mm; all of them 4 mm")
+        self.assertIsNone(self.w.settings(self.w.parse("addLayers true;")))
+        self.assertEqual(self.w.asked(["x"], self.w.parse("addLayersControls { layers ( x ); }")), {"x": None})
+        # a dictionary it can't make sense of tells nothing, and nothing nests it to death
+        self.assertEqual(self.w.asked(["x"], self.w.parse("}}} ;; ( { x { nSurfaceLayers 3; " + "{" * 5000)),
+                         {"x": None})
+
+    def test_a_case_s_wall_layers_each_patch_s_state_and_the_warnings(self):
+        self.case(log=layer_log(self.ROWS))
+        doc, why = self.w.of("car")
+        self.assertIsNone(why)
+        self.assertEqual((doc["case"], doc["log"], doc["state"], doc["note"]),
+                         ("car", "log.snappyHexMesh", "added", None))
+        self.assertRegex(doc["updated"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(doc["settings"], {"relativeSizes": True, "expansionRatio": 1.25, "finalLayerThickness": 0.4,
+                                           "minThickness": 0.1})
+        self.assertEqual([(p["name"], p["asked"], p["state"]) for p in doc["patches"]], [
+            ("ground", 3, "full"),            # all 3, squeezed to 83 %: as planned
+            ("ahmed", 5, "full"),             # 4.78 of 5
+            ("wing", 2, "thin"),              # 1.62 of 2: some faces have none
+            ("flap", 3, "missing"),           # 1.2 of 3
+            ("body_side", 4, "thin"),         # all 4, at 41 % of the thickness
+            ("splitter", None, "none"),
+            ("plinth", None, "empty")])
+        weighed = [r for r in self.ROWS if r[1]]
+        self.assertEqual(doc["percent"], round(sum(r[1] * r[4] for r in weighed) / sum(r[1] for r in weighed), 1))
+        self.assertEqual(doc["warnings"], [
+            "No layers grew on splitter: its cells at the wall are the snapped cells, far thicker than planned, so its "
+            "forces and where its flow separates are less trustworthy.",
+            "Most of flap's layers are missing: 1.2 of the 3 asked for on average, 38 % of the thickness. Where they "
+            "are missing, its cells at the wall are far thicker than planned, so its forces and where its flow "
+            "separates are less trustworthy.",
+            "Some of wing's faces have fewer layers than asked: 1.62 of the 2 asked for on average, 72.3 % of the "
+            "thickness.",
+            "body_side's layers are thinner than asked: 41 % of the thickness on average, so its cells at the wall are "
+            "thinner, and its y+ lower, than planned."])
+        # without its snappyHexMeshDict: what it asked for can't be told, so only the thickness counts
+        os.remove(os.path.join(self.d, "cases", "car", "system", "snappyHexMeshDict"))
+        doc = self.w.of("car")[0]
+        self.assertEqual([p["state"] for p in doc["patches"]],
+                         ["full", "full", "full", "thin", "thin", "none", "empty"])
+        self.assertIsNone(doc["settings"])
+        self.assertIn("flap's layers are thinner than asked: 38 % of the thickness on average, so its cells at the "
+                      "wall are thinner, and its y+ lower, than planned.", doc["warnings"])
+
+    def test_without_a_layer_table_its_state_says_why(self):
+        fatal = "Surface refinement iteration 0\n--> FOAM FATAL ERROR:\ncannot open file\n"
+        for name, log, sdict, state, says in (
+                ("nolog", None, SNAPPY_DICT, "no-log", "No log.snappyHexMesh in this case"),
+                ("off", "Finished meshing in = 1 s.\nEnd\n", SNAPPY_DICT.replace("addLayers       true;",
+                                                                                   "addLayers       off;"),
+                 "off", "addLayers is off"),
+                ("running", "Morph iteration 3\n", SNAPPY_DICT, "unfinished", "still running"),
+                ("failed", fatal, SNAPPY_DICT, "failed", "stopped with an error"),
+                ("none", "Finished meshing in = 1 s.\nEnd\n", None, "none", "no patch asks for any")):
+            with self.subTest(state):
+                self.case(name, log=log, sdict=sdict)
+                doc = self.w.of(name)[0]
+                self.assertEqual((doc["state"], doc["patches"], doc["percent"], doc["warnings"]), (state, [], None, []))
+                self.assertIn(says, doc["note"])
+                self.assertEqual(doc["log"], None if log is None else "log.snappyHexMesh")
+                self.assertNotIn(self.d, json.dumps(doc))                          # no paths
+
+    def test_the_newest_log_with_a_table_is_read_and_a_dictionary_changed_since_is_said(self):
+        case = self.case(log=layer_log(self.ROWS[:1]))
+        os.utime(os.path.join(case, "system", "snappyHexMeshDict"), (time.time() - 600, time.time() - 600))
+        self.log(case, layer_log([("ground", 10716, 3, 0.03, 99.0)]), "log.snappyHexMesh.layers", age=-60)
+        self.log(case, "Morph iteration 1\n", "log.snappyHexMesh.again", age=-120)       # newer, but no table
+        doc = self.w.of("car")[0]
+        self.assertEqual((doc["log"], doc["patches"][0]["percent"], doc["warnings"]),
+                         ("log.snappyHexMesh.layers", 99.0, []))
+        os.utime(os.path.join(case, "system", "snappyHexMeshDict"))                     # changed now, after the log
+        os.remove(os.path.join(case, "log.snappyHexMesh.again"))
+        self.log(case, layer_log(self.ROWS[:1]), age=120)
+        self.log(case, layer_log([("ground", 10716, 3, 0.03, 99.0)]), "log.snappyHexMesh.layers", age=60)
+        self.assertEqual(self.w.of("car")[0]["warnings"], [
+            "system/snappyHexMeshDict was changed after this mesh was made: the layers asked for are what it asks for "
+            "now, which may not be what the mesh was made with."])
+
+    def test_get_walls_answers_the_same_and_matches_its_schema(self):
+        self.case(log=layer_log(self.ROWS))
+        st, doc, _ = self.api.handle("GET", "/api/v1/walls/car", {})
+        self.assertEqual((st, doc), (200, json.loads(json.dumps(self.w.of("car")[0]))))
+        ok = next(r.ok for r in self.api.ROUTES if r.template == "/walls/{case}")
+        self.assertEqual(self.schema.check(doc, ok), [])
+        self.case("bare", log=None, sdict=None)
+        self.assertEqual(self.schema.check(self.api.handle("GET", "/api/v1/walls/bare", {})[1], ok), [])
+        self.assertEqual(self.api.handle("GET", "/api/v1/walls/nope", {})[:2],
+                         (404, {"error": {"code": "not-found", "message": "no case nope in the cases folder"}}))
+        self.assertEqual(self.api.handle("GET", "/api/v1/walls/..", {})[0], 400)
+        self.assertEqual(self.api.API_VERSION, "1.29")
+
+    def test_the_command_prints_its_table_and_warnings(self):
+        case = self.case(log=layer_log(self.ROWS))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.w.main(["car"])
+        text = out.getvalue()
+        self.assertIn("car: wall layers, from log.snappyHexMesh (written ", text)
+        self.assertIn("asked for: each layer 1.25 times as thick as the one under it; the outermost 0.4 of the cell "
+                      "size", text)
+        self.assertRegex(text, r"\npatch\s+faces\s+layers\s+asked\s+thickness\s+% of asked\n")
+        self.assertRegex(text, r"\nground\s+10,716\s+3\s+3\s+24\.8 mm\s+83\.4\s+full\n")
+        self.assertEqual(text.count("\nwarning: "), 4)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.w.main([case, "--json"])
+        self.assertEqual(json.loads(out.getvalue())["patches"][0]["name"], "ground")
+        with self.assertRaises(SystemExit) as e:
+            self.w.main(["nope"])
+        self.assertEqual(e.exception.code, "walls: no case nope in the cases folder")
+
 
 class TransientJudgeTest(unittest.TestCase):
     """abtest.judge on a synthetic transient (PIMPLE) run."""
@@ -6348,7 +6587,7 @@ class CommandHelpTest(unittest.TestCase):
         return out.getvalue()
 
     def test_each_command_names_itself(self):
-        import jobs, pairing, report, schema, server, tplan
+        import jobs, pairing, report, schema, server, tplan, walls
         from experimental import polish, ratchet
         cases = [
             ("meshdoctor full    <srcCase> <name>", lambda: repair.main([])),
@@ -6364,6 +6603,7 @@ class CommandHelpTest(unittest.TestCase):
             ("usage: meshdoctor transient-plan", lambda: tplan.main(["--help"])),
             ("usage: meshdoctor serve", lambda: server.main(["--help"])),
             ("usage: meshdoctor pair", lambda: pairing.main(["--help"])),
+            ("usage: meshdoctor walls", lambda: walls.main(["--help"])),
         ]
         for want, call in cases:
             with self.subTest(want):

@@ -3,12 +3,17 @@
 // each leading to the screen that has all of it; a case the engine doesn't have; a case you made, with what Mesh Doctor
 // made from it; and an engine too old for a part's list, or one that fails, which leaves the other parts as they are.
 // Its aero balance: its axles, set in a form (POST /cases/{case}/axles, API 1.28) or cleared, the demo's that can't be.
+// Its wall layers (GET /walls/{case}, API 1.29): a table of its walls, a phone's cards, the engine's warnings, and why
+// a case has none to show.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
+import type { Walls } from "@/engine/types";
+import { formatDateTime, formatRelative } from "@/lib/format";
+import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { CasePage } from "./CasePage";
 
@@ -71,6 +76,9 @@ function axlesEngine(answers: Record<string, unknown>, refuse?: EngineError) {
   };
   return { transport, posts: () => asked.filter((a) => a.method === "POST") };
 }
+
+/** The line under a part's title, whole: its words and the time in it. */
+const lineOf = (part: HTMLElement) => part.querySelector("h2")!.closest("div")!.nextElementSibling!.textContent;
 
 /** A part's value, by its label. */
 const valueOf = (part: HTMLElement, label: string) => within(part).getByText(label).nextElementSibling;
@@ -167,6 +175,104 @@ describe("a case's own page", () => {
     expect(within(balance).getByText("Your engine is older than the aero balance (API 1.28): update Mesh Doctor to set its axles here."))
       .toBeInTheDocument();
     expect(within(balance).queryByRole("button")).not.toBeInTheDocument();
+    // nor GET /walls/{case}
+    expect(await screen.findByText("Your engine is older than wall layers (API 1.29): update Mesh Doctor to see them here."))
+      .toBeInTheDocument();
+  });
+});
+
+/** A wing's wall layers as the engine reads them: one wall grew, one is thin, one mostly missing, and a patch with
+ *  no faces, which is no wall. */
+const WING_WALLS: Walls = {
+  case: "wing", log: "log.snappyHexMesh", updated: "2026-11-30T09:15:00Z", state: "added", note: null,
+  settings: { relativeSizes: true, expansionRatio: 1.2, finalLayerThickness: 0.4 }, percent: 71.4,
+  patches: [
+    { name: "mainplane", faces: 41_200, layers: 2.95, asked: 3, thickness: 0.00077, percent: 98.1, state: "full" },
+    { name: "flap", faces: 18_400, layers: 2.4, asked: 3, thickness: 0.00048, percent: 72.3, state: "thin" },
+    { name: "endplate", faces: 9_800, layers: 1.2, asked: 3, thickness: 0.0002, percent: 38, state: "missing" },
+    { name: "plinth", faces: 0, layers: 0, asked: null, thickness: 0, percent: 0, state: "empty" },
+  ],
+  warnings: [
+    "Most of endplate's layers are missing: 1.2 of the 3 asked for on average, 38 % of the thickness.",
+    "Some of flap's faces have fewer layers than asked: 2.4 of the 3 asked for on average, 72.3 % of the thickness.",
+  ],
+};
+
+describe("a case's wall layers on its own page", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("shows the demo's walls: each one's layers beside what it asked for, and what its dictionary asks of them", async () => {
+    renderScreen(<CasePage />, {
+      path: "/demo/cases/:name", at: "/demo/cases/ahmed-25-medium", transport: demoTransport(undefined, 0),
+    });
+    const table = await screen.findByRole("table", { name: "Wall layers of ahmed-25-medium" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
+      .toEqual(["Wall", "Layers grew", "Layers", "Asked", "Thickness (mm)", "Of asked (%)", "Faces"]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell").map((c) => c.textContent))).toEqual([
+      ["ground", "Grew", "3", "3", "21", "98.8", "16,542"],
+      ["ahmed", "Grew", "4.77", "5", "6.17", "87.7", "24,628"],
+    ]);
+    // the numbers right-aligned in tabular figures, as every list's
+    expect(within(rows[0]!).getAllByRole("cell")[2]).toHaveClass("text-right", "tabular-nums");
+    const part = table.closest("section")!;
+    expect(within(part).getByText("All grew")).toBeInTheDocument();
+    expect(lineOf(part)).toMatch(/^2 walls · 92\.2\u00a0% of the thickness asked for · From log\.snappyHexMesh, \d+ hours ago /);
+    expect(within(part).getByText("Asked for: each layer 1.25 times as thick as the one under it; the outermost 0.4 of "
+      + "the cell size; none where all of them would be under 0.1 of the cell size.")).toBeInTheDocument();
+    expect(within(part).queryByRole("note")).not.toBeInTheDocument();          // no warnings
+    expect(within(part).getByText("How to read it")).toBeInTheDocument();
+  });
+
+  it("says why the demo's pitzDaily has none to show: its mesh was made without snappyHexMesh", async () => {
+    renderScreen(<CasePage />, { path: "/demo/cases/:name", at: "/demo/cases/pitzDaily", transport: demoTransport(undefined, 0) });
+    expect(await screen.findByText(/^No log\.snappyHexMesh in this case: the wall layers are read from the table at the /))
+      .toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Wall layers of pitzDaily" })).not.toBeInTheDocument();
+  });
+
+  it("badges the walls that fell short, gives the engine's warnings, and leaves out a patch with no faces", async () => {
+    open("wing", { ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 2_400_000 } }, "/walls/wing": WING_WALLS });
+    const table = await screen.findByRole("table", { name: "Wall layers of wing" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell").slice(0, 4).map((c) => c.textContent))).toEqual([
+      ["mainplane", "Grew", "2.95", "3"], ["flap", "Thin", "2.4", "3"], ["endplate", "Mostly missing", "1.2", "3"],
+    ]);
+    const part = table.closest("section")!;
+    expect(within(part).getByText("1 of 3 missing")).toBeInTheDocument();
+    expect(lineOf(part)).toBe(
+      `3 walls · 71.4\u00a0% of the thickness asked for · From log.snappyHexMesh, ${formatRelative(WING_WALLS.updated!)}`
+      + ` (${formatDateTime(WING_WALLS.updated!)})`);
+    const note = within(part).getByRole("note");
+    expect(within(note).getAllByRole("listitem").map((li) => li.textContent)).toEqual(WING_WALLS.warnings);
+    expect(within(part).getByText("Asked for: each layer 1.2 times as thick as the one under it; the outermost 0.4 of "
+      + "the cell size.")).toBeInTheDocument();
+  });
+
+  it("says why a case has no table yet: snappyHexMesh still at it", async () => {
+    open("wing", {
+      ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 2_400_000 } },
+      "/walls/wing": { ...WING_WALLS, state: "unfinished", patches: [], warnings: [], percent: null,
+        note: "log.snappyHexMesh has no table of wall layers yet: snappyHexMesh is still running, or stopped before it added them." },
+    });
+    const why = await screen.findByText("log.snappyHexMesh has no table of wall layers yet: snappyHexMesh is still running, "
+      + "or stopped before it added them.");
+    expect(lineOf(why.closest("section")!)).toMatch(/^From log\.snappyHexMesh, /);
+    expect(screen.queryByRole("table", { name: "Wall layers of wing" })).not.toBeInTheDocument();
+  });
+
+  it("on a phone gives each wall as a card: its name and badge, then its layers, thickness and faces on a line", async () => {
+    stubPhone();
+    open("wing", { ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 2_400_000 } }, "/walls/wing": WING_WALLS });
+    const list = await screen.findByRole("list", { name: "Wall layers of wing" });
+    expect(screen.queryByRole("table", { name: "Wall layers of wing" })).not.toBeInTheDocument();
+    const cards = within(list).getAllByRole("listitem");
+    expect(cards.map((c) => c.textContent)).toEqual([
+      "mainplaneGrew2.95 of 3 layers · 0.77 mm, 98.1 % of asked · 41,200 faces",
+      "flapThin2.4 of 3 layers · 0.48 mm, 72.3 % of asked · 18,400 faces",
+      "endplateMostly missing1.2 of 3 layers · 0.2 mm, 38 % of asked · 9,800 faces",
+    ]);
+    expect(within(cards[0]!).queryByRole("link")).not.toBeInTheDocument();        // a wall has no page of its own
   });
 });
 

@@ -378,6 +378,17 @@ export function HowItWorks() {
                 on one chart for each, and the same picture of each side by side.
               </p>
 
+              <Sub>Its wall layers</Sub>
+              <p>
+                <InlineCode text={"meshdoctor walls <case> [--json]"} /> reads the table snappyHexMesh writes at the end
+                of its log once it has added the wall layers: on each wall that asked for layers, how many grew on
+                average over its faces and how thick they are, beside what the case&apos;s{" "}
+                <InlineCode text="snappyHexMeshDict" /> asks for. It says in plain words where they fell short: none
+                grew, mostly missing (under half the layers asked for), or thin (under 90&nbsp;% of them, or under
+                60&nbsp;% of the thickness). Layers missing on a wing&apos;s trailing edge or in a ground gap can move its
+                forces with no other sign. A case&apos;s own page shows them, a badge on each wall. It only reads the case.
+              </p>
+
               <Sub>Pictures of the flow</Sub>
               <p>
                 <InlineCode text={"meshdoctor pictures <case> [--time T] [--kinds ...] [--mean]"} /> has ParaView's{" "}
