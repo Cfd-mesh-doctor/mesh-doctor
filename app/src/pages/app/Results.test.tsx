@@ -616,12 +616,61 @@ describe("a case's results", () => {
     expect([...rows].map((r) => r.querySelector("span[aria-hidden]")?.getAttribute("class"))).toEqual([
       expect.stringContaining("bg-chart-1"), expect.stringContaining("bg-chart-2"),
     ]);
-    await user.selectOptions(screen.getByLabelText("Force group"), "mirrors");
-    expect(screen.getByRole("img", { name: "Drag of mirrors over the run, in N" })).toBeInTheDocument();
-    expect(screen.getByText(/The mirrors group's drag and lift/)).toBeInTheDocument();
-    // in its own colour, as its row
+    // the total's box can't be unticked while it is the only one; ticking mirrors draws both, each one's running mean
+    // in its colour, as its row, and no values thin and light
+    const totalBox = screen.getByRole("checkbox", { name: "forceCoeffs (total)" });
+    expect(totalBox).toBeChecked();
+    expect(totalBox).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "mirrors" }));
+    const both = screen.getByRole("img", { name: "Drag of forceCoeffs and mirrors over the run, in N" });
+    expect(both.querySelector("path[data-faint]")).toBeNull();
+    expect([...both.querySelectorAll("path:not([data-faint])")].map((p) => p.getAttribute("class")))
+      .toEqual(expect.arrayContaining(["stroke-chart-1", "stroke-chart-2"]));
+    expect(screen.getByText("The drag and lift of forceCoeffs and mirrors over the whole run, in N, each in its colour."))
+      .toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Lines" })).toHaveTextContent(
+      "each group's running meanmean over the window, ± how sure it is");
+    // then mirrors alone: its values and running mean in its own colour, as its row
+    await user.click(totalBox);
     expect(screen.getByRole("img", { name: "Drag of mirrors over the run, in N" }).querySelector("path[data-faint]"))
       .toHaveClass("stroke-chart-2");
+    expect(screen.getByText(/The mirrors group's drag and lift/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "mirrors" })).toBeDisabled();
+  });
+
+  it("draws several force groups on one chart, the total on charts of its own beside three others, one grey at a time", async () => {
+    const user = userEvent.setup();
+    const doc = results("car");
+    const part = doc.groups[1]!;
+    // seven groups: the total and six parts, in the order of their names, so the total has the first colour, body to
+    // nose the next four, and wheels and wing are grey
+    doc.groups = [doc.groups[0]!, ...["body", "floor", "mirrors", "nose", "wheels", "wing"].map((name) => ({ ...part, name }))];
+    page("car", engine({ docs: [doc] }));
+    await screen.findByRole("img", { name: "Drag of forceCoeffs over the run, in N" });
+    const box = (name: string) => screen.getByRole("checkbox", { name });
+    expect(screen.getByRole("group", { name: "Force groups" })).toHaveAccessibleDescription(
+      "Tick one or more: with several, each one's running mean in its colour; past the five colours, grey, one at a time.");
+    await user.click(box("wing"));
+    const two = screen.getByRole("img", { name: "Drag of forceCoeffs and wing over the run, in N" });
+    expect(two.querySelector('line[data-level="forceCoeffs\'s mean over the window"]')).toHaveClass("stroke-chart-1");
+    expect(two.querySelector('line[data-level="wing\'s mean over the window"]')).toHaveClass("stroke-muted-foreground");
+    expect(box("wheels")).toBeDisabled(); // a second grey would look like the first
+    // the total and three others: the total's charts first, then theirs, each captioned with whose they are
+    await user.click(box("floor"));
+    await user.click(box("nose"));
+    expect(screen.getByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Drag of floor, nose and wing over the run, in N" })).toBeInTheDocument();
+    expect(screen.getByText("Drag of floor, nose and wing (N)")).toBeInTheDocument();
+    expect(screen.getByText(/ The total, forceCoeffs, has charts of its own, so the others' lines aren't squashed under it\.$/))
+      .toBeInTheDocument();
+    // without the total, one chart each again
+    await user.click(box("forceCoeffs (total)"));
+    expect(screen.getByRole("img", { name: "Lift of floor, nose and wing over the run, in N" })).toBeInTheDocument();
+    expect(screen.getByText("Drag (N)", { selector: "figcaption" })).toBeInTheDocument();
+    expect(screen.queryByText(/has charts of its own/)).not.toBeInTheDocument();
+    // a fourth part: named by how many
+    await user.click(box("body"));
+    expect(screen.getByRole("img", { name: "Drag of 4 groups over the run, in N" })).toBeInTheDocument();
   });
 
   it("averages over the window its edges are moved to on a chart, and keeps it in the address", async () => {
@@ -853,9 +902,15 @@ describe("a case's results", () => {
     expect(await screen.findByRole("img", { name: "Drag of forcesTotal over the run, in N" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Lift of forcesTotal over the run, in N" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "The share of forcesTotal's lift on the front axle over the run, in %" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Force group")).toHaveValue("forcesTotal");
+    expect(screen.getByRole("checkbox", { name: "forcesTotal" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "forceCoeffs (total)" })).not.toBeChecked();
     expect(screen.queryByText(/Drawn from/)).not.toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Force group"), "forceCoeffs");
+    // both: forcesTotal's share alone, as forceCoeffs has no moments
+    await user.click(screen.getByRole("checkbox", { name: "forceCoeffs (total)" }));
+    expect(screen.getByRole("img", { name: "The share on the front axle of the lift of forcesTotal over the run, in %" }))
+      .toBeInTheDocument();
+    expect(screen.getByText(/ forceCoeffs has no moments, so no share on the front axle\.$/)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "forcesTotal" }));
     expect(screen.getByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /on the front axle/ })).not.toBeInTheDocument();
     expect(screen.getByText(/ forceCoeffs's forces have no moments, so it has no share on the front axle: forcesTotal has one\.$/))

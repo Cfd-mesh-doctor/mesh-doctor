@@ -45,6 +45,14 @@ test("the demo's results: the sidebar opens them, its case's page has its number
   await expect(page.getByRole("img", { name: "Lift of forcesTotal over the run, in N" })).toBeVisible();
   await expect(page.getByRole("img", { name: "The share of forcesTotal's lift on the front axle over the run, in %" })).toBeVisible();
   await expect(page.getByRole("slider", { name: "Start of the averaged part" }).first()).toHaveAttribute("aria-valuenow", "1600");
+  // the total ticked too: both groups' running means on one chart, each in its colour, forcesTotal's share alone
+  const total = page.getByRole("checkbox", { name: "forceCoeffs (total)" });
+  await total.check();
+  await expect(page.getByRole("img", { name: "Drag of forceCoeffs and forcesTotal over the run, in N" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "The share on the front axle of the lift of forcesTotal over the run, in %" }))
+    .toBeVisible();
+  await total.uncheck();
+  await expect(page.getByRole("img", { name: "Drag of forcesTotal over the run, in N" })).toBeVisible();
 
   await page.getByLabel("From (iteration)").fill("1000");
   await page.getByRole("button", { name: "Average" }).click();
