@@ -2,8 +2,9 @@
 // The engine at a glance, leading with what a race-car user came for: the newest solved case's numbers (ClA, CdA,
 // ClA/CdA and the aero balance, as its results page leads with them) with the judge's verdict, and what is running now
 // with how far each job has come. Then the counts, the whole way through (the tiles: its cases, its repair runs, its
-// solved cases, its pictures and its active jobs), then its recent jobs and repair runs (each finished one opens its
-// report); on your own engine, until its first repair run, Where to start comes first: from a case to its results,
+// solved cases, its pictures and its active jobs), then its recent jobs and repair runs, in every list's rows as the
+// Jobs and Repairs screens have them (listRow.tsx; each finished run opens its report); on your own engine, until its
+// first repair run, Where to start comes first: from a case to its results,
 // each step ticked off from what the engine lists. Both start a repair here (the repair dialog), and give the command
 // that does the same in a terminal. The engine's version is in the sidebar's footer and on Settings, not here.
 import {
@@ -18,9 +19,8 @@ import { DashboardLink } from "@/components/shared/DashboardLink";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
 import { NoJobsYet } from "@/components/shared/NoJobsYet";
-import { JobStateBadge, JudgeBadge, VerdictBadge } from "@/components/shared/badges";
-import { CARD_LINK, OPENS_ON_PHONE, PHONE_CARD } from "@/components/shared/listCard";
-import { ACTION, ROW_NAME, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
+import { JobStateBadge, JudgeBadge } from "@/components/shared/badges";
+import { ACTION, NUMBERS, ROW_NAME, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { EmptyState, PageHeader, StatTile, TableSkeleton } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
@@ -30,14 +30,13 @@ import { useAppPath, useEngine, usePairing } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useEngineInfo, useJobs, usePictureSets, useRepairs, useResultsList, useRuns } from "@/engine/hooks";
 import { isActive, type CaseResults, type Job, type JobKind } from "@/engine/types";
-import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated, verdictWhy } from "@/engine/verdict";
-import { formatCellCount, formatCount } from "@/lib/format";
+import { improvedCleanly, madeWorse, newestFirst } from "@/engine/verdict";
+import { formatCellCount, formatCells, formatCount } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
-import { CaseName } from "./CaseName";
 import { JobLine, ProgressCell, RunLink } from "./JobParts";
 import { NewCaseDialog } from "./NewCase";
 import { picturesHint, solvedHint } from "./overviewText";
@@ -45,7 +44,8 @@ import { makingPictures } from "./pictureSets";
 import { LeadCells } from "./LeadCells";
 import { halfModel } from "./raceNumbers";
 import { resultsPagePath, windowSpan } from "./resultsView";
-import { jobOf, runLink, shownJobState } from "./runs";
+import { jobDuration, jobFacts, repairRow } from "./rowParts";
+import { jobOf } from "./runs";
 import { StartRepairDialog } from "./StartRepair";
 
 /** Repairs a copy of a case, in WSL or a Linux terminal: what the app's repair dialog does. */
@@ -65,6 +65,8 @@ const TITLE_LINK =
   "inline-flex min-h-6 shrink-0 items-center gap-1 text-[0.8125rem] font-medium whitespace-nowrap text-primary hover:underline";
 /** How many repair runs the Overview lists: the newest. */
 const RUNS_SHOWN = 6;
+/** How many jobs Recent jobs lists: the newest. */
+const JOBS_SHOWN = 6;
 /** How many active jobs Running now lists: the newest. */
 const ACTIVE_SHOWN = 3;
 
@@ -419,8 +421,13 @@ export function Overview() {
   const sets = usePictureSets(makingPictures(jobItems));
   // The newest solved case, which the engine lists first.
   const newest = results.data?.items[0];
+  // The newest jobs and repair runs, each list's rows (listRow.tsx), and where a job's details are.
+  const recent = jobItems.slice(0, JOBS_SHOWN);
+  const ids = useId();
+  const jobPath = (j: Job) => to(`/jobs?job=${encodeURIComponent(j.id)}`);
 
   const repairItems = repairs.data?.items ?? [];
+  const latest = newestFirst(repairItems).slice(0, RUNS_SHOWN);
   const improved = repairItems.filter((r) => improvedCleanly(r.verdict)).length;
   const worse = repairItems.filter((r) => madeWorse(r.verdict)).length;
   const engineLabel = mode === "demo" ? "Recorded demo" : pairing?.engine.replace(/^http:\/\//, "");
@@ -562,10 +569,10 @@ export function Overview() {
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-5">
-        <Card className="xl:col-span-3">
+        <Card className="xl:col-span-3" aria-labelledby={`${ids}-jobs`}>
           <CardHeader className="block">
             <CardTitleRow>
-              <CardTitle>Recent jobs</CardTitle>
+              <CardTitle id={`${ids}-jobs`}>Recent jobs</CardTitle>
               <Link
                 to={to("/jobs")}
                 className={TITLE_LINK}
@@ -581,50 +588,45 @@ export function Overview() {
             // A list that didn't load isn't empty: the message at the top says why, and no first steps are offered.
             jobs.isError ? <EmptyState icon={ListChecks} title="The jobs didn't load" /> : <NoJobsYet here />
           ) : phone ? (
-            // On a phone, a job is a card that opens as a whole, its details on the Jobs screen, as that screen's
-            // cards do: its name and kind, its state beside them. Its name alone was its link, 17 px tall. A
-            // running job's progress is in Running now, above, not again here.
+            // On a phone, a job is a card in the table's order (RowCard) that opens as a whole, its details on the Jobs
+            // screen, as that screen's cards do: its name and kind with its state beside them, then how long it ran
+            // and when. A running job's progress is in Running now, above, not again here.
             <ul className="divide-y divide-border border-t border-border" aria-label="Recent jobs">
-              {jobItems.slice(0, 6).map((j) => (
-                <li key={j.id} className={PHONE_CARD}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Link to={to(`/jobs?job=${encodeURIComponent(j.id)}`)}
-                        className={`font-medium wrap-anywhere underline-offset-4 hover:underline ${CARD_LINK}`}>
-                        {j.name}
-                      </Link>
-                      <div className="text-xs text-muted-foreground wrap-anywhere"><JobLine job={j} /></div>
-                    </div>
-                    <JobStateBadge state={j.state} />
-                  </div>
-                </li>
+              {recent.map((j) => (
+                <RowCard key={j.id} name={<Link to={jobPath(j)} className={ROW_NAME_LINK}>{j.name}</Link>}
+                  line={<JobLine job={j} />} badge={<JobStateBadge state={j.state} />} facts={jobFacts(j)} />
               ))}
             </ul>
           ) : (
             <Table>
               <THead>
                 <TR className="hover:bg-transparent">
+                  {/* In every list's order (listRow.tsx), as on the Jobs screen: how long each took from md, but not
+                      at 1280 px, where the card is a row's three fifths beside the repair runs, and when it started
+                      from sm. Its action last, as Running now's: where its run shows. */}
                   <TH>Job</TH>
                   <TH>State</TH>
-                  <TH className="hidden text-right sm:table-cell">Started</TH>
+                  <TH className={cn(NUMBERS, "hidden md:table-cell xl:hidden 2xl:table-cell")}>Duration</TH>
+                  <TH className="hidden sm:table-cell">Started</TH>
+                  <TH className={ACTION}><span className="sr-only">Actions</span></TH>
                 </TR>
               </THead>
               <TBody>
-                {jobItems.slice(0, 6).map((j) => (
+                {recent.map((j) => (
                   <TR key={j.id}>
                     <TD>
                       {/* Each job opens its details on the Jobs screen, which keeps them in its address. */}
-                      <Link to={to(`/jobs?job=${encodeURIComponent(j.id)}`)} className="font-medium underline-offset-4 hover:underline">
-                        {j.name}
-                      </Link>
-                      <div className="text-xs text-muted-foreground wrap-anywhere"><JobLine job={j} /></div>
+                      <RowName line={<JobLine job={j} />} name={(
+                        <Link to={jobPath(j)} className={cn(ROW_NAME, "underline-offset-4 hover:underline")}>{j.name}</Link>
+                      )} />
                     </TD>
-                    <TD className="sm:w-48">
-                      <JobStateBadge state={j.state} />
+                    <TD><JobStateBadge state={j.state} /></TD>
+                    <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell xl:hidden 2xl:table-cell")}>
+                      {jobDuration(j)}
                     </TD>
-                    <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
-                      {j.started ? <When iso={j.started} /> : "–"}
-                    </TD>
+                    {/* A queued job hasn't started: its creation time isn't its start. */}
+                    <TD className={cn(TIME, "hidden sm:table-cell")}>{j.started ? <When iso={j.started} /> : "–"}</TD>
+                    <TD className={ACTION}><RunLink job={j} /></TD>
                   </TR>
                 ))}
               </TBody>
@@ -632,11 +634,11 @@ export function Overview() {
           )}
         </Card>
 
-        <Card className="xl:col-span-2">
+        <Card className="xl:col-span-2" aria-labelledby={`${ids}-runs`}>
           {/* Like Recent jobs: the screen with every run is a link beside the title. */}
           <CardHeader className="block">
             <CardTitleRow>
-              <CardTitle>Repair runs</CardTitle>
+              <CardTitle id={`${ids}-runs`}>Repair runs</CardTitle>
               <Link
                 to={to("/repairs")}
                 className={TITLE_LINK}
@@ -666,49 +668,59 @@ export function Overview() {
               copy is made.{" "}
               {ownCommands}
             </EmptyState>
-          ) : (
+          ) : phone ? (
+            // On a phone, a run is a card in the table's order (RowCard), as on the Repairs screen: its name, the link
+            // to its report (or its job's details) that covers the card, with its case under it and its verdict beside
+            // them; which numbers got better or worse, in words, as a touch shows no badge's hint; then its cells and
+            // when it finished.
             <ul className="divide-y divide-border border-t border-border" aria-label="Repair runs">
-              {newestFirst(repairItems).slice(0, RUNS_SHOWN).map((r) => {
-                const job = jobOf(jobItems, r.name);
-                const link = runLink(r, job);
-                const state = shownJobState(r, job);
-                // On a phone, which numbers got better or worse, in words: its badge has no hint there (a touch
-                // doesn't show one, and the Report link covers the card).
-                const why = phone && !state ? verdictWhy(r.verdict) : null;
+              {latest.map((r) => {
+                const p = repairRow(r, jobOf(jobItems, r.name), to, phone);
                 return (
-                <li key={r.name} className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3 ${link ? OPENS_ON_PHONE : ""}`}>
-                  {/* The whole name and case, wrapping rather than cut off (a long name breaks at its hyphens first).
-                      On phones the verdict and Report go under them, so the name has the card's width, and the
-                      whole run opens its Report. */}
-                  <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-                    <div className="text-sm font-medium wrap-anywhere">{r.name}</div>
-                    <div className="text-xs text-muted-foreground wrap-anywhere">
-                      {r.source ? <CaseName name={caseName(r.source)} /> : (runStep(r) ?? "Starting")}
-                      {/* The size or the time stays on one line with its dot. */}
-                      {r.source
-                        ? r.nCells != null && <>{" "}<span className="whitespace-nowrap">· {formatCellCount(r.nCells)}</span></>
-                        : runUpdated(r) && <>{" "}<span className="whitespace-nowrap">· <When iso={runUpdated(r)} /></span></>}
-                    </div>
-                  </div>
-                  {/* A list's own badge: a run with no verdict says so, not with a dash; one that a job is making says
-                      what the job is doing (running, failed, cancelled), as on the Repairs screen. */}
-                  {state ? (
-                    <JobStateBadge state={state} />
-                  ) : (
-                    <VerdictBadge verdict={r.verdict} pending={runStep(r)} empty="No verdict" plain={phone} />
-                  )}
-                  {/* Its report, or else its job's progress or details. */}
-                  {link && (
-                    <Link to={to(link.path)} aria-label={`${link.label} of ${r.name}`}
-                      className={`shrink-0 text-[0.8125rem] font-medium text-primary hover:underline ${CARD_LINK}`}>
-                      {link.label}
-                    </Link>
-                  )}
-                  {why && <p className="basis-full text-xs wrap-break-word text-muted-foreground">{why}</p>}
-                </li>
+                  <RowCard key={r.name} opens={p.link != null} name={p.name} line={p.line} badge={p.badge}
+                    facts={[r.nCells != null && formatCellCount(r.nCells), r.finished && <>finished <When iso={r.finished} /></>]}>
+                    {p.why && <p className="mt-1 text-xs wrap-break-word text-muted-foreground">{p.why}</p>}
+                  </RowCard>
                 );
               })}
             </ul>
+          ) : (
+            <Table>
+              <THead>
+                <TR className="hover:bg-transparent">
+                  {/* As on the Repairs screen (listRow.tsx's order). The card is a whole row wide up to 1280 px, and
+                      from there a row's two fifths beside the recent jobs: its cells (from md) and when it finished
+                      (from sm) show only while it's a whole row wide, so its name keeps its room. */}
+                  <TH>Run</TH>
+                  <TH>Verdict</TH>
+                  <TH className={cn(NUMBERS, "hidden md:table-cell xl:hidden")}>Cells</TH>
+                  <TH className="hidden sm:table-cell xl:hidden">Finished</TH>
+                  <TH className={ACTION}><span className="sr-only">Open</span></TH>
+                </TR>
+              </THead>
+              <TBody>
+                {latest.map((r) => {
+                  const p = repairRow(r, jobOf(jobItems, r.name), to, phone);
+                  return (
+                    <TR key={r.name}>
+                      <TD><RowName name={p.name} line={p.line} /></TD>
+                      {/* A run with no verdict says so, not with a dash; one a job is making, what the job is doing. */}
+                      <TD>{p.badge}</TD>
+                      <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell xl:hidden")}>{formatCells(r.nCells)}</TD>
+                      <TD className={cn(TIME, "hidden sm:table-cell xl:hidden")}>{r.finished ? <When iso={r.finished} /> : "–"}</TD>
+                      {/* Its report, or else its job's progress or details. */}
+                      <TD className={ACTION}>
+                        {p.link && (
+                          <Button variant="link" size="sm" asChild>
+                            <Link to={to(p.link.path)} aria-label={`${p.link.label} of ${r.name}`}>{p.link.label}</Link>
+                          </Button>
+                        )}
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
           )}
           {/* The list keeps to the newest: it says there are more, where they all are, and where each case's latest is. */}
           {repairItems.length > RUNS_SHOWN && (

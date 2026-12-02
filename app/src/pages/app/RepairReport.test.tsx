@@ -71,7 +71,8 @@ describe("a repair's report", () => {
 describe("the overview", () => {
   it("links each finished repair to its report, and not one still running", async () => {
     renderScreen(<Overview />, { path: "/demo", transport: demoTransport(undefined, 0) });
-    const links = await screen.findAllByRole("link", { name: /^Report of / });
+    // Under Repair runs (Recent jobs links a finished repair's job to the same report).
+    const links = await within(await screen.findByRole("region", { name: "Repair runs" })).findAllByRole("link", { name: /^Report of / });
     expect(links.map((a) => a.getAttribute("href"))).toContain("/demo/repairs/ahmed35-medium-fix/report");
     expect(links).toHaveLength(5);
     expect(screen.queryByRole("link", { name: "Report of ahmed25-fine-strict" })).not.toBeInTheDocument();

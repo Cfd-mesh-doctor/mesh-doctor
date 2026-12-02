@@ -13,10 +13,15 @@ const LISTS: [string, (p: Page) => Locator][] = [
   ["/demo/results", (p) => p.getByRole("table")],
   ["/demo/pictures", (p) => p.getByRole("table")],
   ["/demo/abtests", (p) => p.getByRole("table")],
+  // The Overview's two lists, and a run's pictures on its page.
+  ["/demo", (p) => p.getByRole("region", { name: "Recent jobs" }).getByRole("table")],
+  ["/demo", (p) => p.getByRole("region", { name: "Repair runs" }).getByRole("table")],
+  ["/demo/solve/ahmed-25-medium",
+    (p) => p.locator("section").filter({ has: p.getByRole("heading", { name: "Pictures of its flow" }) }).getByRole("table")],
 ];
 
 test("every list's table keeps to its card at every width, so none scrolls its numbers or its action out of sight", async ({ page }) => {
-  // 7 screens at 11 widths each.
+  // 10 lists at 11 widths each.
   test.slow();
   for (const [path, table] of LISTS) {
     await page.setViewportSize({ width: 1280, height: 900 });

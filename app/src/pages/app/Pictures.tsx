@@ -190,8 +190,9 @@ export function Pictures() {
 }
 
 /**
- * A run's sets of pictures, on its page: each one's time, kinds and pictures, linked to its page, and Make pictures…
- * of it. An engine without the picture routes says so.
+ * A run's sets of pictures, on its page, in the Pictures screen's rows (listRow.tsx): each one's time, the link to its
+ * page, with its kinds under it; its state; how many pictures it has; when it was made; and Open last. On a phone each
+ * is a card in that order. Make pictures… makes another of it. An engine without the picture routes says so.
  */
 export function RunPicturesCard({ name }: { name: string }) {
   const to = useAppPath();
@@ -200,6 +201,13 @@ export function RunPicturesCard({ name }: { name: string }) {
   const [open, setOpen] = useState(false);
   const old = tooOld(sets);
   const items = sets.data?.items ?? [];
+  const phone = usePhone();
+  /** A set's time, the link to its page; what it is; and its state: a table's row or a phone's card. Its case is the
+   *  run's, which the page is of. */
+  const parts = (s: PictureSetBrief) => {
+    const path = to(setPath(s.case, s.set));
+    return { path, name: <Link to={path} className={ROW_NAME_LINK}>{setHeading(s)}</Link>, line: about(s), badge: <SetState s={s} /> };
+  };
   return (
     <Card className="mt-4">
       <CardHeader className="flex-wrap">
@@ -217,35 +225,65 @@ export function RunPicturesCard({ name }: { name: string }) {
           </Button>
         )}
       </CardHeader>
-      <CardContent>
-        {old ? (
-          <p className="text-sm text-muted-foreground">
-            Your engine is older than the pictures (it speaks API 1.16 or older): update Mesh Doctor to make them here.
-          </p>
-        ) : sets.isError ? (
-          <ErrorPanel compact error={sets.error} onRetry={() => void sets.refetch()} retrying={sets.isFetching} />
-        ) : sets.isPending ? (
-          <p role="status" className="text-sm text-muted-foreground">Asking the engine for its pictures…</p>
-        ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None yet: Make pictures… draws its flow at its latest written time.</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {items.map((s) => (
-              <li key={s.set} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-2.5 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <Link to={to(setPath(s.case, s.set))} className={LINK}>{setHeading(s)}</Link>
-                  <div className="text-xs text-muted-foreground">
-                    {about(s)}
-                    {s.count != null && ` · ${formatCount(s.count, "picture")}`}
-                    {s.made && <> · made <When iso={s.made} /></>}
-                  </div>
-                </div>
-                <SetState s={s} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
+      {old || sets.isError || sets.isPending || items.length === 0 ? (
+        <CardContent>
+          {old ? (
+            <p className="text-sm text-muted-foreground">
+              Your engine is older than the pictures (it speaks API 1.16 or older): update Mesh Doctor to make them here.
+            </p>
+          ) : sets.isError ? (
+            <ErrorPanel compact error={sets.error} onRetry={() => void sets.refetch()} retrying={sets.isFetching} />
+          ) : sets.isPending ? (
+            <p role="status" className="text-sm text-muted-foreground">Asking the engine for its pictures…</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">None yet: Make pictures… draws its flow at its latest written time.</p>
+          )}
+        </CardContent>
+      ) : phone ? (
+        // On a phone, a set is a card in the table's order (RowCard) that opens as a whole, as on the Pictures screen:
+        // its time and kinds, its state beside them, then how many pictures it has and when it was made.
+        <ul className="divide-y divide-border border-t border-border" aria-label="Picture sets">
+          {items.map((s) => {
+            const p = parts(s);
+            return (
+              <RowCard key={s.set} name={p.name} line={p.line} badge={p.badge}
+                facts={[s.count != null && formatCount(s.count, "picture"),
+                  s.made ? <>made <When iso={s.made} /></> : "being made"]} />
+            );
+          })}
+        </ul>
+      ) : (
+        <Table>
+          <THead>
+            <TR className="hover:bg-transparent">
+              {/* As on the Pictures screen: Pictures from md, Made and the link from sm. */}
+              <TH>Set</TH>
+              <TH>State</TH>
+              <TH className={cn(NUMBERS, "hidden md:table-cell")}>Pictures</TH>
+              <TH className="hidden sm:table-cell">Made</TH>
+              <TH className={cn(ACTION, "hidden sm:table-cell")}><span className="sr-only">Open</span></TH>
+            </TR>
+          </THead>
+          <TBody>
+            {items.map((s) => {
+              const p = parts(s);
+              return (
+                <TR key={s.set}>
+                  <TD><RowName name={p.name} line={p.line} /></TD>
+                  <TD>{p.badge}</TD>
+                  <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell")}>{s.count == null ? "–" : s.count}</TD>
+                  <TD className={cn(TIME, "hidden sm:table-cell")}>{s.made ? <When iso={s.made} /> : "Being made"}</TD>
+                  <TD className={cn(ACTION, "hidden sm:table-cell")}>
+                    <Button variant="link" size="sm" asChild>
+                      <Link to={p.path} aria-label={`Open the pictures of ${s.case}, ${setTitle(s)}`}>Open</Link>
+                    </Button>
+                  </TD>
+                </TR>
+              );
+            })}
+          </TBody>
+        </Table>
+      )}
       <MakePicturesDialog open={open} onOpenChange={setOpen} name={name} />
     </Card>
   );

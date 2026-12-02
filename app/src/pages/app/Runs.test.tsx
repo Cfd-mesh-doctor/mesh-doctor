@@ -531,7 +531,9 @@ describe("a run's page", () => {
     const view = runPage("b", { made: { b: { template: "ahmed-body" } }, runs: [stopped("b")], pictures: [set] });
     const card = (await screen.findByRole("heading", { name: "Pictures of its flow" })).closest("section")!;
     expect(await within(card).findByRole("link", { name: "Written time 150" })).toHaveAttribute("href", "/app/pictures/b/150");
-    expect(card).toHaveTextContent("cuts and vortices · 8 pictures");
+    // its kinds under its time, its state, its 8 pictures, when it was made and Open (Pictures.tsx's rows)
+    expect(within(card).getByRole("link", { name: "Written time 150" }).closest("tr"))
+      .toHaveTextContent(/^Written time 150cuts and vorticesMade8.+Open$/);
     await user.click(within(card).getByRole("button", { name: "Make pictures…" }));
     expect(await screen.findByRole("dialog", { name: "Make pictures of b" })).toBeInTheDocument();
     view.unmount();

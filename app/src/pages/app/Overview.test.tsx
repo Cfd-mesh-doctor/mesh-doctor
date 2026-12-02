@@ -71,7 +71,9 @@ describe("the Overview's active-jobs tile", () => {
 describe("the Overview's recent jobs", () => {
   it("link each job's details on the Jobs screen", async () => {
     open();
-    expect(await screen.findByRole("link", { name: "ahmed25-fine-strict" }))
+    // In its own card: the run's name under Repair runs leads to the same details, as its job was cancelled.
+    const card = await screen.findByRole("region", { name: "Recent jobs" });
+    expect(await within(card).findByRole("link", { name: "ahmed25-fine-strict" }))
       .toHaveAttribute("href", "/demo/jobs?job=20261121-130141-repair-ahmed25-fine-strict-0266");
   });
 });
@@ -206,7 +208,7 @@ describe("the Overview before anything has run", () => {
 
   it("says “No verdict”, in words, for a run with no verdict and no step under way", async () => {
     ownEngine([], [{ name: "wing-fix", finished: "2026-11-21 12:05:00", nCells: 1000, profile: "medium", source: "wing", status: {}, verdict: null }]);
-    const run = (await screen.findByText("wing-fix")).closest("li")!;
+    const run = (await screen.findByText("wing-fix")).closest("tr")!;
     expect(within(run).getByText("No verdict")).toBeInTheDocument();
     expect(within(run).queryByText("–")).toBeNull(); // not a bare dash
     expect(within(run).queryByRole("link", { name: "Report of wing-fix" })).toBeNull(); // nothing to report
@@ -223,8 +225,9 @@ describe("the Overview before anything has run", () => {
       run("d", "2026-11-21 10:00:00"), run("e-newest", "2026-11-22 09:00:00"), run("f", "2026-11-21 11:00:00"),
       run("g", "2026-11-21 12:00:00"), run("z-under-way", null, "2026-11-22 10:00:00"),
     ]);
-    const list = (await screen.findByText("z-under-way")).closest("ul")!;
-    expect(within(list).getAllByRole("listitem").map((li) => li.querySelector(":scope > div > div")!.textContent))
+    // Each row's name, its first cell's first line (listRow.tsx's RowName).
+    const table = (await screen.findByText("z-under-way")).closest("table")!;
+    expect(within(table).getAllByRole("row").slice(1).map((tr) => tr.querySelector("td > div > :first-child")!.textContent))
       .toEqual(["z-under-way", "e-newest", "g", "f", "d", "c"]);
     const more = screen.getByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").startsWith("The 6 newest of"));
     expect(more).toHaveTextContent("The 6 newest of 8 runs. All of them are on the Repairs screen, and each case's latest on the Cases screen.");
@@ -615,13 +618,13 @@ describe("the Overview's repair runs", () => {
     open();
     // Recent jobs names the run's job too: the run is the one in the Repair runs card.
     const card = (await screen.findByRole("heading", { name: "Repair runs" })).closest("section")!;
-    const run = (await within(card).findByText("ahmed25-fine-strict")).closest("li")!; // the demo's cancelled repair
+    const run = (await within(card).findByText("ahmed25-fine-strict")).closest("tr")!; // the demo's cancelled repair
     expect(within(run).getByText("Cancelled")).toBeInTheDocument();
     expect(within(run).queryByText("Not finished")).toBeNull();
     expect(within(run).getByRole("link", { name: "Details of ahmed25-fine-strict" }))
       .toHaveAttribute("href", "/demo/jobs?job=20261121-130141-repair-ahmed25-fine-strict-0266");
     // A finished run keeps its verdict and report.
-    const done = within(card).getByText("ahmed35-medium-fix").closest("li")!;
+    const done = within(card).getByText("ahmed35-medium-fix").closest("tr")!;
     expect(within(done).getByText("Improved 4")).toBeInTheDocument();
     expect(within(done).getByRole("link", { name: "Report of ahmed35-medium-fix" })).toHaveAttribute("href", "/demo/repairs/ahmed35-medium-fix/report");
   });

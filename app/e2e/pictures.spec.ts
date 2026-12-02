@@ -91,7 +91,8 @@ test("with your own engine, a set's pictures come with the key, and a run's page
 
   await page.goto("/app/solve/ahmed-coarse");
   const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Pictures of its flow" }) });
-  await expect(card.getByRole("link", { name: "Written time 2000" })).toHaveAttribute("href", "/app/pictures/ahmed-coarse/2000");
+  // Exact: its Open is "Open the pictures of ahmed-coarse, written time 2000".
+  await expect(card.getByRole("link", { name: "Written time 2000", exact: true })).toHaveAttribute("href", "/app/pictures/ahmed-coarse/2000");
   await card.getByRole("button", { name: "Make pictures…" }).click();
   const dialog = page.getByRole("dialog", { name: "Make pictures of ahmed-coarse" });
   await dialog.getByLabel("Written time").selectOption("1000");

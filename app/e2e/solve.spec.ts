@@ -381,9 +381,11 @@ test("the demo's runs: listed on the Solve screen, each page with its charts, ju
   await expect(page.getByText("The judge on the whole run")).toBeVisible();
   await expect(page.getByText("Same answer")).toBeVisible();
   await expect(page.getByText(/^At a largest Courant number of 1, which DES and LES need, the time step is 18 µs/)).toBeVisible();
-  // The medium mesh's run lists its set of pictures; neither has a page for a run the demo doesn't have.
+  // The medium mesh's run lists its set of pictures, in the Pictures screen's rows: its time and kinds, its state, its
+  // pictures, when it was made and Open; neither has a page for a run the demo doesn't have.
   await page.goto("/demo/solve/ahmed-25-medium");
-  await expect(page.getByText("cuts and vortices · 5 pictures · made 3 hours ago")).toBeVisible();
+  const set = page.getByRole("row").filter({ has: page.getByRole("link", { name: "Written time 2000", exact: true }) });
+  await expect(set.getByRole("cell")).toHaveText(["Written time 2000cuts and vortices", "Made", "5", /^3 hours ago \(.+\)$/, "Open"]);
   await page.goto("/demo/solve/ahmed25-medium");
   await expect(page.getByText("The engine has no solve of this case.")).toBeVisible();
 });

@@ -10,7 +10,8 @@ test("the demo's overview opens a repair's report in the viewer, and nothing is 
     if (r.method() !== "GET") sent.push(`${r.method()} ${r.url()}`);
   });
   await page.goto("/demo");
-  await page.getByRole("link", { name: "Report of ahmed35-medium-fix" }).click();
+  // The run's Report under Repair runs (its job's, under Recent jobs, leads to the same page).
+  await page.getByRole("region", { name: "Repair runs" }).getByRole("link", { name: "Report of ahmed35-medium-fix" }).click();
   await expect(page).toHaveURL(/\/demo\/repairs\/ahmed35-medium-fix\/report$/);
   await expect(page.getByRole("heading", { level: 1, name: "ahmed35-medium-fix" })).toBeVisible();
   await expect(page).toHaveTitle("Demo: Report of ahmed35-medium-fix · Mesh Doctor");

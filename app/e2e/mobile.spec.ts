@@ -521,31 +521,41 @@ test("on a small phone, a case's card gives its size on a line of its own, and i
   await expect(page.getByLabel("Mesh size")).toHaveValue("0.012225");
 });
 
-test("on a small phone the Overview's repair runs show their whole names and cases, the verdict under them", async ({ page }) => {
+test("on a small phone the Overview's repair runs are cards with their whole names, cases and numbers; wider, a table", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/demo");
   const runs = page.getByRole("list", { name: "Repair runs" }).getByRole("listitem");
   await expect(runs).toHaveCount(6);
   // Nothing in a run is cut off: no line of it is wider than its box (they were cut with "…").
   const cut = () => runs.evaluateAll((items) =>
-    items.flatMap((li) => [...li.querySelectorAll("div")].filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent)));
+    items.flatMap((li) => [...li.querySelectorAll("div, p")].filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent)));
   expect(await cut()).toEqual([]);
-  const run = runs.filter({ has: page.getByRole("link", { name: "Report of ahmed25-medium-fix" }) });
-  await expect(run).toContainText(/ahmed-25-medium · \d+\.\d+\sM\scells/); // \s: a unit's no-break space
-  const box = async () => ({
-    name: (await run.getByText("ahmed25-medium-fix", { exact: true }).boundingBox())!,
-    report: (await run.getByRole("link", { name: "Report of ahmed25-medium-fix" }).boundingBox())!,
-  });
-  const phone = await box();
-  expect(phone.name.height, "the name has a line of its own").toBeLessThan(26);
-  expect(phone.report.y, "the verdict and Report go under the name").toBeGreaterThan(phone.name.y + phone.name.height);
-  // From 640 px they sit beside it again.
-  await page.setViewportSize({ width: 768, height: 800 });
-  const wide = await box();
-  expect(wide.report.y, "the Report sits beside the name").toBeLessThan(wide.name.y + wide.name.height);
-  // At 1280 px the card is narrowest, beside the recent jobs: still nothing cut off.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  expect(await cut()).toEqual([]);
+  // As on the Repairs screen: its name, the link that covers its card, on a line of its own with its verdict beside it
+  // and its case under it; then its cells and when it finished, on a line of their own. (Running now and Recent jobs
+  // have its A/B test's job, of the same name.)
+  const named = () => page.getByRole("link", { name: "ahmed25-medium-fix", exact: true });
+  const run = runs.filter({ has: named() });
+  await expect(run.getByRole("link", { name: "ahmed-25-medium", exact: true })).toBeVisible();
+  await expect(run.locator("p.tabular-nums")).toHaveText(/^\d+\.\d+\sM\scells · finished .+$/); // \s: a unit's no-break space
+  expect((await run.getByRole("link", { name: "ahmed25-medium-fix", exact: true }).boundingBox())!.height, "the name has a line of its own")
+    .toBeLessThan(26);
+  // From 640 px a table, as on the Repairs screen: its cells and when it finished while the card is a whole row wide,
+  // and from 1280 px, where it is two fifths of one beside the recent jobs, its name, verdict and report. Its report
+  // sits beside its name.
+  const table = page.getByRole("region", { name: "Repair runs" }).getByRole("table");
+  const heads = () => table.locator("th").evaluateAll((ths) => ths.filter((t) => t.getClientRects().length).map((t) => t.textContent));
+  for (const [width, shown] of [[768, ["Run", "Verdict", "Cells", "Finished", "Open"]], [1280, ["Run", "Verdict", "Open"]]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(heads, `${width} px`).toEqual(shown);
+    const row = table.getByRole("row").filter({ has: named() });
+    const [own, report] = [
+      (await row.getByRole("link", { name: "ahmed25-medium-fix", exact: true }).boundingBox())!,
+      (await row.getByRole("link", { name: "Report of ahmed25-medium-fix" }).boundingBox())!,
+    ];
+    expect(report.y, `${width} px: the Report sits beside the name`).toBeLessThan(own.y + own.height);
+    expect(await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth), `${width} px: it scrolls sideways`)
+      .toBeLessThanOrEqual(0);
+  }
 });
 
 test("on a small phone your own long repair-run name wraps at its hyphens, rather than being cut off", async ({ page }) => {
@@ -811,6 +821,7 @@ test("on a phone a list's row opens wherever it's tapped, not just on its name",
     ["/demo", (p) => p.getByRole("list", { name: "Recent jobs" })],
     ["/demo", (p) => p.getByRole("list", { name: "Repair runs" })],
     ["/demo/solve", (p) => p.getByRole("list", { name: "Runs" })],
+    ["/demo/solve/ahmed-25-medium", (p) => p.getByRole("list", { name: "Picture sets" })],
     ["/demo/cases", (p) => p.getByRole("list", { name: "Cases" })],
     ["/demo/results", (p) => p.locator('[data-tour="results"]').getByRole("list")],
     ["/docs", (p) => p.getByRole("region", { name: "On this site" }).getByRole("list")],
@@ -831,7 +842,7 @@ test("on a phone a repair run's card says which numbers changed, and a tap anywh
   // Its two links in the card's order: its own, which covers the card, and its case's, the way to its page.
   for (const [path, list, link, stops] of [
     ["/demo/repairs", "Repair runs", "pitzdaily-fix", ["pitzdaily-fix", "pitzDaily"]],
-    ["/demo", "Repair runs", "Report of pitzdaily-fix", ["pitzDaily", "Report of pitzdaily-fix"]],
+    ["/demo", "Repair runs", "pitzdaily-fix", ["pitzdaily-fix", "pitzDaily"]],
   ] as const) {
     await page.goto(path);
     const card = page.getByRole("list", { name: list }).getByRole("listitem").filter({ hasText: "pitzdaily-fix" });

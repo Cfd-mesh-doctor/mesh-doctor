@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One row pattern for every list on the app's screens (Cases, Repairs, Jobs, Solve's runs, Results, Pictures and A/B
-// tests), so each reads the same way: its name in the app's own type, with its line below; its badge; its numbers,
+// tests, the Overview's Running now, Recent jobs and Repair runs, and a run's pictures on its page), so each reads the
+// same way: its name in the app's own type, with its line below; its badge; its numbers,
 // right-aligned in tabular figures, with their unit in the column's heading; its time; and its action last. On a
 // phone, which has no room for the columns, each row is a card in the same order (RowCard): its name and line with
 // its badge beside them, what its badge says in words where a tap can't open its hint, its numbers and time on a line

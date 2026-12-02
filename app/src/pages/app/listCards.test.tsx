@@ -151,11 +151,17 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     // a repair's names its case, the way to its page
     const repair = jobs.find((c) => c.textContent?.startsWith("ahmed25-fine-strict"))!;
     expect(within(repair).getByRole("link", { name: "ahmed-25-fine" }).parentElement).toHaveTextContent(/^Repair of ahmed-25-fine$/);
+    // how long it ran and when it ended, on a line of their own, as on the Jobs screen's cards
+    expect(facts(repair)).toMatch(/^6\ss · cancelled .+ \(.+\)$/);
     const runs = await cards("Repair runs");
     expect(runs).toHaveLength(6);
+    // As on the Repairs screen: a run's name is the link that covers its card, its case a link of its own, then its
+    // cells and when it finished.
     const run = runs.find((c) => c.textContent?.includes("ahmed25-medium-fix"))!;
-    expect(own(run)[0]).toHaveAccessibleName("Report of ahmed25-medium-fix");
+    expect(own(run)[0]).toHaveAccessibleName("ahmed25-medium-fix");
+    expect(own(run)[0]).toHaveAttribute("href", "/demo/repairs/ahmed25-medium-fix/report");
     expect(within(run).getByRole("link", { name: "ahmed-25-medium" })).toHaveAttribute("href", "/demo/cases/ahmed-25-medium");
+    expect(facts(run)).toMatch(/^[\d.]+\sM\scells · finished .+ \(.+\)$/);
     expect(within(runs.find((c) => c.textContent?.includes("ahmed35-medium-fix"))!)
       .getByText("Better: concave cells, max non-orthogonality, min face weight and min volume ratio.")).toBeInTheDocument();
   });
@@ -170,6 +176,28 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(heads);
     expect(table.getByRole("columnheader", { name: numbers })).toHaveClass("text-right", "tabular-nums");
     expect(table.getAllByRole("columnheader").at(-1)).toHaveClass("text-right");
+  });
+
+  it("on a wider screen, the Overview's recent jobs and repair runs list their rows in every list's order", async () => {
+    open(<Overview />, "/demo");
+    for (const [card, heads, numbers] of [
+      ["Recent jobs", ["Job", "State", "Duration", "Started", "Actions"], "Duration"],
+      ["Repair runs", ["Run", "Verdict", "Cells", "Finished", "Open"], "Cells"],
+    ] as const) {
+      const table = within(await within(await screen.findByRole("region", { name: card })).findByRole("table"));
+      expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(heads);
+      expect(table.getByRole("columnheader", { name: numbers })).toHaveClass("text-right", "tabular-nums");
+      expect(table.getAllByRole("columnheader").at(-1)).toHaveClass("text-right");
+    }
+    // A job's name opens its details, and its action where its run shows; a run's name and Open, its report.
+    const jobs = within(screen.getByRole("region", { name: "Recent jobs" }));
+    const job = jobs.getByRole("link", { name: "ahmed35-medium-fix" }).closest("tr")!;
+    expect(within(job).getByRole("link", { name: "ahmed35-medium-fix" })).toHaveAttribute("href", expect.stringMatching(/^\/demo\/jobs\?job=/));
+    expect(within(job).getByRole("link", { name: "Report of ahmed35-medium-fix" }))
+      .toHaveAttribute("href", "/demo/repairs/ahmed35-medium-fix/report");
+    const run = within(screen.getByRole("region", { name: "Repair runs" })).getByRole("link", { name: "ahmed35-medium-fix" }).closest("tr")!;
+    expect(within(run).getByRole("link", { name: "ahmed35-medium-fix" })).toHaveAttribute("href", "/demo/repairs/ahmed35-medium-fix/report");
+    expect(within(run).getByRole("link", { name: "Report of ahmed35-medium-fix" })).toHaveAttribute("href", "/demo/repairs/ahmed35-medium-fix/report");
   });
 
   it("on a wider screen, a run's verdict keeps its hint, which the Tab reaches, and no words of its own", async () => {

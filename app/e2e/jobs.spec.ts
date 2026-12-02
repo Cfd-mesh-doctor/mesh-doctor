@@ -120,8 +120,8 @@ test("the sidebar says how many jobs are active, not a bare number", async ({ pa
 
 test("the Overview's recent jobs open their details on the Jobs screen", async ({ page }) => {
   await page.goto("/demo");
-  // Exact: the Repair runs card has "Details of ahmed25-fine-strict" too.
-  await page.getByRole("link", { name: "ahmed25-fine-strict", exact: true }).click();
+  // In its own card: the cancelled run's name under Repair runs leads to the same details, and its Details too.
+  await page.getByRole("region", { name: "Recent jobs" }).getByRole("link", { name: "ahmed25-fine-strict", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\/jobs\?job=[\w-]*ahmed25-fine-strict[\w-]*$/);
   await expect(page.getByRole("dialog", { name: "ahmed25-fine-strict" })).toBeVisible();
 });

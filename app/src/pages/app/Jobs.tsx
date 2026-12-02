@@ -7,7 +7,7 @@
 // state, its progress, how long it took, when it started and its action last; on a phone each job is a card in that
 // order, which opens its details.
 import { FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play, Search } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { When } from "@/components/shared/When";
 import { DashboardLink } from "@/components/shared/DashboardLink";
@@ -33,28 +33,13 @@ import { useTitle } from "@/lib/useTitle";
 import { isAbJob, runPath } from "./jobView";
 import { JobLine, ProgressCell, RunLink } from "./JobParts";
 import { useFilterSaid, useNameFilter } from "./nameFilter";
+import { jobDuration, jobFacts } from "./rowParts";
 
 const FILTERS = ["all", "active", "done", "failed", "cancelled"] as const;
 type Filter = (typeof FILTERS)[number];
 
 function matches(f: Filter, s: JobState): boolean {
   return f === "all" || (f === "active" ? isActive(s) : s === f);
-}
-
-function duration(j: Job): string {
-  return formatDuration(elapsed(j.started, isActive(j.state) ? null : j.finished));
-}
-
-/** What a job ended as, in the word a phone's card says when: "finished 3 min ago". */
-const ENDED: Partial<Record<JobState, string>> = { done: "finished", failed: "failed", cancelled: "cancelled" };
-
-/** When a job ran, on a phone's card: when a waiting one was asked for, a running one started, or one that has ended
- *  ended; with how long it has run before it, its numbers before its time as on every list. */
-function jobFacts(j: Job): ReactNode[] {
-  const when = j.state === "queued" ? <>waiting since <When iso={j.created} /></>
-    : isActive(j.state) ? j.started && <>started <When iso={j.started} /></>
-      : j.finished && <>{ENDED[j.state] ?? "ended"} <When iso={j.finished} /></>;
-  return [j.started && duration(j), when];
 }
 
 function CancelDialog({ job, onClose, nameOf }: {
@@ -174,7 +159,7 @@ function DetailsDialog({ job, jobs, onClose, onCancel, nameOf }: {
               {job.state === "queued" ? (
                 <Field label="Waiting for">{formatDuration(elapsed(job.created, null))}</Field>
               ) : (
-                <Field label={isActive(job.state) ? "Running for" : "Took"}>{duration(job)}</Field>
+                <Field label={isActive(job.state) ? "Running for" : "Took"}>{jobDuration(job)}</Field>
               )}
               <Field label="Exit code">{job.exitCode ?? "–"}</Field>
               <Field label="Runner">{job.runner}</Field>
@@ -426,7 +411,7 @@ export function Jobs() {
                   </TD>
                   <TD><JobStateBadge state={j.state} /></TD>
                   <TD className="hidden sm:table-cell"><ProgressCell job={j} jobs={jobs.data?.items} /></TD>
-                  <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell")}>{duration(j)}</TD>
+                  <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell")}>{jobDuration(j)}</TD>
                   <TD className={cn(TIME, "hidden xl:table-cell")}>
                     {/* A queued job hasn't started: its creation time isn't its start. */}
                     {j.started ? <When iso={j.started} /> : "–"}

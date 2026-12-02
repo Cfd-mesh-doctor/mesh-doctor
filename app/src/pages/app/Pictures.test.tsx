@@ -11,6 +11,7 @@ import { EngineError } from "@/engine/errors";
 import { isActive, type Job, type MachineInfo, type PictureSet, type PictureSetBrief, type Run } from "@/engine/types";
 import { formatDateTime } from "@/lib/format";
 import { catchDownloads } from "@/test/downloads";
+import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { PictureSetPage } from "./PictureSet";
 import { Pictures, RunPicturesCard } from "./Pictures";
@@ -683,6 +684,7 @@ describe("a set of pictures", () => {
 });
 
 describe("a run's pictures", () => {
+  afterEach(() => vi.unstubAllGlobals());
   const card = (o: Parameters<typeof engine>[0]) => {
     const e = engine(o);
     return { ...e, ...renderScreen(<RunPicturesCard name="ahmed" />, { path: "/app/solve/ahmed", transport: e.transport }) };
@@ -694,11 +696,28 @@ describe("a run's pictures", () => {
     const section = (await screen.findByRole("heading", { name: "Pictures of its flow" })).closest("section")!;
     expect(await within(section).findByRole("link", { name: "Written time 2000" }))
       .toHaveAttribute("href", "/app/pictures/ahmed/2000");
-    expect(section).toHaveTextContent(/cuts, vortices and spots · 3 pictures · made .+ ago/);
     expect(asked).toContain("/pictures?case=ahmed");
-    expect(within(section).getAllByRole("listitem")).toHaveLength(1);
+    // In the Pictures screen's rows (listRow.tsx): its time and kinds, its state, how many pictures, when it was made
+    // and Open last.
+    const table = within(within(section).getByRole("table"));
+    expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Set", "State", "Pictures", "Made", "Open"]);
+    const rows = table.getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent(/^Written time 2000cuts, vortices and spotsMade3.+ ago.*Open$/);
+    expect(within(rows[0]!).getByRole("link", { name: "Open the pictures of ahmed, written time 2000" }))
+      .toHaveAttribute("href", "/app/pictures/ahmed/2000");
     await user.click(within(section).getByRole("button", { name: "Make pictures…" }));
     expect(await screen.findByRole("dialog", { name: "Make pictures of ahmed" })).toBeInTheDocument();
+  });
+
+  it("on a phone are cards in the same order, each opening its set wherever it's tapped", async () => {
+    stubPhone();
+    card({ sets: [SET], runs: [run("ahmed", { joined: [2000], times: [2000] })] });
+    const [set, ...more] = within(await screen.findByRole("list", { name: "Picture sets" })).getAllByRole("listitem");
+    expect(more).toHaveLength(0);
+    expect(within(set!).getByRole("link", { name: "Written time 2000" })).toHaveClass("max-sm:after:inset-0");
+    expect(set).toHaveTextContent(/^Written time 2000cuts, vortices and spotsMade3 pictures · made .+ ago/);
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("say when there are none yet, or when the engine is too old to make them", async () => {

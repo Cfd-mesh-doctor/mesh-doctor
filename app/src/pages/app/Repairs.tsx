@@ -11,8 +11,7 @@ import { Link, useSearchParams } from "react-router";
 import { When } from "@/components/shared/When";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { SearchInput } from "@/components/shared/SearchInput";
-import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
-import { ACTION, NUMBERS, ROW_NAME, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
+import { ACTION, NUMBERS, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Term } from "@/components/shared/Term";
 import { Button } from "@/components/ui/button";
@@ -21,18 +20,15 @@ import { CountLabel, Segmented } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath } from "@/engine/context";
 import { useJobs, useRepairs } from "@/engine/hooks";
-import { caseName, newestFirst, runStep, runUpdated, verdictWhy } from "@/engine/verdict";
+import { caseName, newestFirst } from "@/engine/verdict";
 import { formatCellCount, formatCells, formatCount, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
-import { CaseName } from "./CaseName";
 import { useFilterSaid, useNameFilter } from "./nameFilter";
-import { RUN_FILTERS, jobOf, runGroup, runLink, shownJobState, type RunFilter } from "./runs";
+import { repairRow } from "./rowParts";
+import { RUN_FILTERS, jobOf, runGroup, type RunFilter } from "./runs";
 import { StartRepairDialog } from "./StartRepair";
-
-/** The limits a run's checkMesh used, named as the engine's dashboard names them. */
-const LIMITS: Record<string, string> = { openfoam: "OpenFOAM's", strict: "Strict" };
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -91,32 +87,8 @@ export function Repairs() {
         : `${shown.length} of ${formatCount(items.length, "repair run")}`);
   const phone = usePhone();
   /** A run's name (its link, when it has a page to open), what it is of, its badge and the limits it used: a table's
-   *  row or a phone's card. */
-  const parts = (r: (typeof items)[number]) => {
-    const job = jobOf(jobs.data?.items, r.name);
-    const link = runLink(r, job);
-    const step = runStep(r);
-    const updated = runUpdated(r);
-    const state = shownJobState(r, job);
-    return {
-      link,
-      name: link ? <Link to={to(link.path)} className={ROW_NAME_LINK}>{r.name}</Link> : <span className={ROW_NAME}>{r.name}</span>,
-      line: (
-        <>
-          {/* A finished run names its case, the link to its page; one under way says its last step and when it was. */}
-          {r.source ? <CaseName name={caseName(r.source)} /> : (step ?? "Starting")}
-          {!r.source && updated && <>{" "}<span className="whitespace-nowrap">· <When iso={updated} /></span></>}
-        </>
-      ),
-      limits: r.profile ? (LIMITS[r.profile] ?? r.profile) : null,
-      // A run with no verdict that a job is making says what the job is doing (running, failed, cancelled), rather
-      // than only that it hasn't finished.
-      badge: state ? <JobStateBadge state={state} />
-        : <VerdictBadge verdict={r.verdict} pending={step} empty="No verdict" plain={phone} />,
-      // On a phone's card, which numbers got better or worse, in words: its badge has no hint there.
-      why: phone && !state ? verdictWhy(r.verdict) : null,
-    };
-  };
+   *  row or a phone's card, as the Overview's Repair runs has them (rowParts.tsx). */
+  const parts = (r: (typeof items)[number]) => repairRow(r, jobOf(jobs.data?.items, r.name), to, phone);
 
   return (
     <>
