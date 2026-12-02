@@ -2937,7 +2937,7 @@
       "name": "GPL-3.0-or-later"
     },
     "title": "Mesh Doctor API",
-    "version": "1.34"
+    "version": "1.35"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -4358,6 +4358,13 @@
                   "properties": {
                     "a": {
                       "properties": {
+                        "Uinf": {
+                          "description": "its free stream's speed, m/s, as its results read it; null where 0/U doesn't give it (API 1.35)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "axles": {
                           "description": "the axles its balance is about, as its results give them; null without (API 1.28)",
                           "properties": {
@@ -4437,6 +4444,20 @@
                           ],
                           "type": [
                             "object",
+                            "null"
+                          ]
+                        },
+                        "q": {
+                          "description": "its dynamic pressure 1/2 rho Uinf^2, Pa, which its CdA and ClA are its forces over; null without both (API 1.35)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "rho": {
+                          "description": "its air's density, kg/m^3: its rhoInf; null without one (API 1.35)",
+                          "type": [
+                            "number",
                             "null"
                           ]
                         },
@@ -4523,6 +4544,13 @@
                     },
                     "b": {
                       "properties": {
+                        "Uinf": {
+                          "description": "its free stream's speed, m/s, as its results read it; null where 0/U doesn't give it (API 1.35)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
                         "axles": {
                           "description": "the axles its balance is about, as its results give them; null without (API 1.28)",
                           "properties": {
@@ -4602,6 +4630,20 @@
                           ],
                           "type": [
                             "object",
+                            "null"
+                          ]
+                        },
+                        "q": {
+                          "description": "its dynamic pressure 1/2 rho Uinf^2, Pa, which its CdA and ClA are its forces over; null without both (API 1.35)",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "rho": {
+                          "description": "its air's density, kg/m^3: its rhoInf; null without one (API 1.35)",
+                          "type": [
+                            "number",
                             "null"
                           ]
                         },
@@ -4686,6 +4728,13 @@
                       ],
                       "type": "object"
                     },
+                    "basis": {
+                      "description": "forces: each force compared in N; coefficients: the two run at different speeds or air densities (their q more than 0.1 % apart), so each force is compared over its own run's q, its drag as CdA and its vertical force as ClA, in m^2 (API 1.35)",
+                      "enum": [
+                        "forces",
+                        "coefficients"
+                      ]
+                    },
                     "cells": {
                       "description": "b's cells less a's, as a fraction of a's",
                       "type": [
@@ -4701,18 +4750,18 @@
                             "description": "the balance of both (API 1.28): null unless both have one (each case's axles set, and moments in its forces), or for vertical forces that point opposite ways",
                             "properties": {
                               "front": {
-                                "description": "the front axle's share of the vertical force, in N",
+                                "description": "the front axle's share of the vertical force, in N (its ClA, m^2, where basis is coefficients)",
                                 "properties": {
                                   "a": {
-                                    "description": "its mean over the window, in N",
+                                    "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients)",
                                     "type": "number"
                                   },
                                   "b": {
-                                    "description": "its mean over the window, in N",
+                                    "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients)",
                                     "type": "number"
                                   },
                                   "diff": {
-                                    "description": "b's mean less a's, in N",
+                                    "description": "b's mean less a's, in N (or m^2)",
                                     "type": "number"
                                   },
                                   "meshOk": {
@@ -4723,7 +4772,7 @@
                                     ]
                                   },
                                   "noise": {
-                                    "description": "what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values",
+                                    "description": "what diff is judged against, in N (or m^2): each side's noise (the larger of its mean's uncertainty and its drift) added in quadrature; null with under 25 values",
                                     "type": [
                                       "number",
                                       "null"
@@ -4748,7 +4797,7 @@
                                     "type": "boolean"
                                   },
                                   "swing": {
-                                    "description": "the larger of the two standard deviations, in N",
+                                    "description": "the larger of the two standard deviations, in N (or m^2)",
                                     "type": "number"
                                   }
                                 },
@@ -4769,18 +4818,18 @@
                                 ]
                               },
                               "rear": {
-                                "description": "the rear axle's share of the vertical force, in N",
+                                "description": "the rear axle's share of the vertical force, in N (its ClA, m^2, where basis is coefficients)",
                                 "properties": {
                                   "a": {
-                                    "description": "its mean over the window, in N",
+                                    "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients)",
                                     "type": "number"
                                   },
                                   "b": {
-                                    "description": "its mean over the window, in N",
+                                    "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients)",
                                     "type": "number"
                                   },
                                   "diff": {
-                                    "description": "b's mean less a's, in N",
+                                    "description": "b's mean less a's, in N (or m^2)",
                                     "type": "number"
                                   },
                                   "meshOk": {
@@ -4791,7 +4840,7 @@
                                     ]
                                   },
                                   "noise": {
-                                    "description": "what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values",
+                                    "description": "what diff is judged against, in N (or m^2): each side's noise (the larger of its mean's uncertainty and its drift) added in quadrature; null with under 25 values",
                                     "type": [
                                       "number",
                                       "null"
@@ -4816,7 +4865,7 @@
                                     "type": "boolean"
                                   },
                                   "swing": {
-                                    "description": "the larger of the two standard deviations, in N",
+                                    "description": "the larger of the two standard deviations, in N (or m^2)",
                                     "type": "number"
                                   }
                                 },
@@ -4913,18 +4962,18 @@
                             ]
                           },
                           "drag": {
-                            "description": "one force of both: null where one of them has none, or for vertical forces that point opposite ways",
+                            "description": "one force of both, in N, or in m^2 where the comparison's basis is coefficients (API 1.35): null where one of them has none, or for vertical forces that point opposite ways",
                             "properties": {
                               "a": {
-                                "description": "its mean over the window, in N",
+                                "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients)",
                                 "type": "number"
                               },
                               "b": {
-                                "description": "its mean over the window, in N",
+                                "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients)",
                                 "type": "number"
                               },
                               "diff": {
-                                "description": "b's mean less a's, in N",
+                                "description": "b's mean less a's, in N (or m^2)",
                                 "type": "number"
                               },
                               "meshOk": {
@@ -4935,7 +4984,7 @@
                                 ]
                               },
                               "noise": {
-                                "description": "what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values",
+                                "description": "what diff is judged against, in N (or m^2): each side's noise (the larger of its mean's uncertainty and its drift) added in quadrature; null with under 25 values",
                                 "type": [
                                   "number",
                                   "null"
@@ -4960,7 +5009,7 @@
                                 "type": "boolean"
                               },
                               "swing": {
-                                "description": "the larger of the two standard deviations, in N",
+                                "description": "the larger of the two standard deviations, in N (or m^2)",
                                 "type": "number"
                               }
                             },
@@ -5001,18 +5050,18 @@
                             "type": "boolean"
                           },
                           "vertical": {
-                            "description": "one force of both: null where one of them has none, or for vertical forces that point opposite ways",
+                            "description": "one force of both, in N, or in m^2 where the comparison's basis is coefficients (API 1.35): null where one of them has none, or for vertical forces that point opposite ways",
                             "properties": {
                               "a": {
-                                "description": "its mean over the window, in N",
+                                "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients)",
                                 "type": "number"
                               },
                               "b": {
-                                "description": "its mean over the window, in N",
+                                "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients)",
                                 "type": "number"
                               },
                               "diff": {
-                                "description": "b's mean less a's, in N",
+                                "description": "b's mean less a's, in N (or m^2)",
                                 "type": "number"
                               },
                               "meshOk": {
@@ -5023,7 +5072,7 @@
                                 ]
                               },
                               "noise": {
-                                "description": "what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values",
+                                "description": "what diff is judged against, in N (or m^2): each side's noise (the larger of its mean's uncertainty and its drift) added in quadrature; null with under 25 values",
                                 "type": [
                                   "number",
                                   "null"
@@ -5048,7 +5097,7 @@
                                 "type": "boolean"
                               },
                               "swing": {
-                                "description": "the larger of the two standard deviations, in N",
+                                "description": "the larger of the two standard deviations, in N (or m^2)",
                                 "type": "number"
                               }
                             },
@@ -5087,6 +5136,73 @@
                         "design",
                         "mesh",
                         "abtest"
+                      ]
+                    },
+                    "meshing": {
+                      "description": "how the two are meshed, from their dictionaries (system/blockMeshDict and system/snappyHexMeshDict), side by side; null for an A/B test's two runs, one mesh and its repair (API 1.35)",
+                      "properties": {
+                        "differ": {
+                          "description": "each setting that differs, in the dictionaries' order",
+                          "items": {
+                            "properties": {
+                              "a": {
+                                "description": "a's, in words (none where it has none)",
+                                "type": "string"
+                              },
+                              "b": {
+                                "description": "b's, in words",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "description": "domain: the box; cells: the background cells; surface: a surface's refinement levels (or all of theirs, with no names in common); region: a refinement region's mode and levels; feature: a feature edge file's level; between: nCellsBetweenLevels; layers: the addLayers switch, a thickness setting or a patch's layers",
+                                "enum": [
+                                  "domain",
+                                  "cells",
+                                  "surface",
+                                  "region",
+                                  "feature",
+                                  "between",
+                                  "layers"
+                                ]
+                              },
+                              "what": {
+                                "description": "the setting, in words",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "what",
+                              "a",
+                              "b"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "notes": {
+                          "description": "what couldn't be compared, and why",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "same": {
+                          "description": "what was read in both and found the same, in words (the domain, the background cells, ...)",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "differ",
+                        "same",
+                        "notes"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
                       ]
                     },
                     "vertical": {
@@ -5165,7 +5281,7 @@
             "description": "Error (the code says which; see STATUS in api_v1.py)"
           }
         },
-        "summary": "Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25). With both cases' axles, each group's balance too: its front and rear axles' shares of the vertical force and the share on the front axle (an A/B test's runs take its source case's axles) (API 1.28)"
+        "summary": "Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25). With both cases' axles, each group's balance too: its front and rear axles' shares of the vertical force and the share on the front axle (an A/B test's runs take its source case's axles) (API 1.28). Two runs at different speeds or air densities are compared in CdA and ClA, not N (basis), and two designs, or two meshes of one, by how they are meshed too: each setting of their blockMeshDict and snappyHexMeshDict that differs, side by side (meshing), with a warning for two designs meshed differently (API 1.35)"
       }
     },
     "/disk": {

@@ -178,7 +178,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25). With both cases' axles, each group's balance too: its front and rear axles' shares of the vertical force and the share on the front axle (an A/B test's runs take its source case's axles) (API 1.28) */
+        /** Two runs' results compared over the same window, up to the shorter run's end, from the later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's difference from a in N and %, and whether it is real or inside the noise (both means' uncertainty and drift); a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves less between the meshes than it swings; and plain warnings (API 1.25). With both cases' axles, each group's balance too: its front and rear axles' shares of the vertical force and the share on the front axle (an A/B test's runs take its source case's axles) (API 1.28). Two runs at different speeds or air densities are compared in CdA and ClA, not N (basis), and two designs, or two meshes of one, by how they are meshed too: each setting of their blockMeshDict and snappyHexMeshDict that differs, side by side (meshing), with a warning for two designs meshed differently (API 1.35) */
         get: operations["compare_runs"];
         put?: never;
         post?: never;
@@ -2449,9 +2449,15 @@ export interface operations {
                                 size: string;
                                 template: string;
                             } | null;
+                            /** @description its dynamic pressure 1/2 rho Uinf^2, Pa, which its CdA and ClA are its forces over; null without both (API 1.35) */
+                            q?: number | null;
+                            /** @description its air's density, kg/m^3: its rhoInf; null without one (API 1.35) */
+                            rho?: number | null;
                             start: number;
                             symmetry: string[];
                             transient: boolean;
+                            /** @description its free stream's speed, m/s, as its results read it; null where 0/U doesn't give it (API 1.35) */
+                            Uinf?: number | null;
                             verdict: string | null;
                             /** @enum {unknown} */
                             vertical: "downforce" | "lift";
@@ -2492,9 +2498,15 @@ export interface operations {
                                 size: string;
                                 template: string;
                             } | null;
+                            /** @description its dynamic pressure 1/2 rho Uinf^2, Pa, which its CdA and ClA are its forces over; null without both (API 1.35) */
+                            q?: number | null;
+                            /** @description its air's density, kg/m^3: its rhoInf; null without one (API 1.35) */
+                            rho?: number | null;
                             start: number;
                             symmetry: string[];
                             transient: boolean;
+                            /** @description its free stream's speed, m/s, as its results read it; null where 0/U doesn't give it (API 1.35) */
+                            Uinf?: number | null;
                             verdict: string | null;
                             /** @enum {unknown} */
                             vertical: "downforce" | "lift";
@@ -2509,23 +2521,28 @@ export interface operations {
                                 to: number | null;
                             };
                         };
+                        /**
+                         * @description forces: each force compared in N; coefficients: the two run at different speeds or air densities (their q more than 0.1 % apart), so each force is compared over its own run's q, its drag as CdA and its vertical force as ClA, in m^2 (API 1.35)
+                         * @enum {unknown}
+                         */
+                        basis?: "forces" | "coefficients";
                         /** @description b's cells less a's, as a fraction of a's */
                         cells: number | null;
                         /** @description each force group in both, by name, a's total group first (with b's total when their names differ) */
                         groups: {
                             /** @description the balance of both (API 1.28): null unless both have one (each case's axles set, and moments in its forces), or for vertical forces that point opposite ways */
                             balance?: {
-                                /** @description the front axle's share of the vertical force, in N */
+                                /** @description the front axle's share of the vertical force, in N (its ClA, m^2, where basis is coefficients) */
                                 front: {
-                                    /** @description its mean over the window, in N */
+                                    /** @description its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients) */
                                     a: number;
-                                    /** @description its mean over the window, in N */
+                                    /** @description its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients) */
                                     b: number;
-                                    /** @description b's mean less a's, in N */
+                                    /** @description b's mean less a's, in N (or m^2) */
                                     diff: number;
                                     /** @description a mesh study only: it moves no more between the two meshes than it swings */
                                     meshOk: boolean | null;
-                                    /** @description what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values */
+                                    /** @description what diff is judged against, in N (or m^2): each side's noise (the larger of its mean's uncertainty and its drift) added in quadrature; null with under 25 values */
                                     noise: number | null;
                                     /** @description diff in % of a's mean; null when a's is 0 */
                                     pct: number | null;
@@ -2533,20 +2550,20 @@ export interface operations {
                                     real: boolean | null;
                                     /** @description under 1 % of the total drag: too small to judge by its % */
                                     small: boolean;
-                                    /** @description the larger of the two standard deviations, in N */
+                                    /** @description the larger of the two standard deviations, in N (or m^2) */
                                     swing: number;
                                 } | null;
-                                /** @description the rear axle's share of the vertical force, in N */
+                                /** @description the rear axle's share of the vertical force, in N (its ClA, m^2, where basis is coefficients) */
                                 rear: {
-                                    /** @description its mean over the window, in N */
+                                    /** @description its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients) */
                                     a: number;
-                                    /** @description its mean over the window, in N */
+                                    /** @description its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients) */
                                     b: number;
-                                    /** @description b's mean less a's, in N */
+                                    /** @description b's mean less a's, in N (or m^2) */
                                     diff: number;
                                     /** @description a mesh study only: it moves no more between the two meshes than it swings */
                                     meshOk: boolean | null;
-                                    /** @description what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values */
+                                    /** @description what diff is judged against, in N (or m^2): each side's noise (the larger of its mean's uncertainty and its drift) added in quadrature; null with under 25 values */
                                     noise: number | null;
                                     /** @description diff in % of a's mean; null when a's is 0 */
                                     pct: number | null;
@@ -2554,7 +2571,7 @@ export interface operations {
                                     real: boolean | null;
                                     /** @description under 1 % of the total drag: too small to judge by its % */
                                     small: boolean;
-                                    /** @description the larger of the two standard deviations, in N */
+                                    /** @description the larger of the two standard deviations, in N (or m^2) */
                                     swing: number;
                                 } | null;
                                 /** @description the share on the front axle of both, as fractions of the vertical force: its diff (0.01 is a point) and noise are fractions too; null where one of them has none */
@@ -2579,17 +2596,17 @@ export interface operations {
                                     swing: number;
                                 } | null;
                             } | null;
-                            /** @description one force of both: null where one of them has none, or for vertical forces that point opposite ways */
+                            /** @description one force of both, in N, or in m^2 where the comparison's basis is coefficients (API 1.35): null where one of them has none, or for vertical forces that point opposite ways */
                             drag: {
-                                /** @description its mean over the window, in N */
+                                /** @description its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients) */
                                 a: number;
-                                /** @description its mean over the window, in N */
+                                /** @description its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients) */
                                 b: number;
-                                /** @description b's mean less a's, in N */
+                                /** @description b's mean less a's, in N (or m^2) */
                                 diff: number;
                                 /** @description a mesh study only: it moves no more between the two meshes than it swings */
                                 meshOk: boolean | null;
-                                /** @description what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values */
+                                /** @description what diff is judged against, in N (or m^2): each side's noise (the larger of its mean's uncertainty and its drift) added in quadrature; null with under 25 values */
                                 noise: number | null;
                                 /** @description diff in % of a's mean; null when a's is 0 */
                                 pct: number | null;
@@ -2597,7 +2614,7 @@ export interface operations {
                                 real: boolean | null;
                                 /** @description under 1 % of the total drag: too small to judge by its % */
                                 small: boolean;
-                                /** @description the larger of the two standard deviations, in N */
+                                /** @description the larger of the two standard deviations, in N (or m^2) */
                                 swing: number;
                             } | null;
                             name: string;
@@ -2606,17 +2623,17 @@ export interface operations {
                             patches: string[] | null;
                             /** @description a's total group: the one its results take for the whole model */
                             total: boolean;
-                            /** @description one force of both: null where one of them has none, or for vertical forces that point opposite ways */
+                            /** @description one force of both, in N, or in m^2 where the comparison's basis is coefficients (API 1.35): null where one of them has none, or for vertical forces that point opposite ways */
                             vertical: {
-                                /** @description its mean over the window, in N */
+                                /** @description its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients) */
                                 a: number;
-                                /** @description its mean over the window, in N */
+                                /** @description its mean over the window, in N (as CdA or ClA in m^2, over its run's q, where basis is coefficients) */
                                 b: number;
-                                /** @description b's mean less a's, in N */
+                                /** @description b's mean less a's, in N (or m^2) */
                                 diff: number;
                                 /** @description a mesh study only: it moves no more between the two meshes than it swings */
                                 meshOk: boolean | null;
-                                /** @description what diff is judged against, in N: each side's noise (the larger of its mean's uncertainty and its drift in N) added in quadrature; null with under 25 values */
+                                /** @description what diff is judged against, in N (or m^2): each side's noise (the larger of its mean's uncertainty and its drift) added in quadrature; null with under 25 values */
                                 noise: number | null;
                                 /** @description diff in % of a's mean; null when a's is 0 */
                                 pct: number | null;
@@ -2624,7 +2641,7 @@ export interface operations {
                                 real: boolean | null;
                                 /** @description under 1 % of the total drag: too small to judge by its % */
                                 small: boolean;
-                                /** @description the larger of the two standard deviations, in N */
+                                /** @description the larger of the two standard deviations, in N (or m^2) */
                                 swing: number;
                             } | null;
                         }[];
@@ -2633,6 +2650,27 @@ export interface operations {
                          * @enum {unknown}
                          */
                         kind: "design" | "mesh" | "abtest";
+                        /** @description how the two are meshed, from their dictionaries (system/blockMeshDict and system/snappyHexMeshDict), side by side; null for an A/B test's two runs, one mesh and its repair (API 1.35) */
+                        meshing?: {
+                            /** @description each setting that differs, in the dictionaries' order */
+                            differ: {
+                                /** @description a's, in words (none where it has none) */
+                                a: string;
+                                /** @description b's, in words */
+                                b: string;
+                                /**
+                                 * @description domain: the box; cells: the background cells; surface: a surface's refinement levels (or all of theirs, with no names in common); region: a refinement region's mode and levels; feature: a feature edge file's level; between: nCellsBetweenLevels; layers: the addLayers switch, a thickness setting or a patch's layers
+                                 * @enum {unknown}
+                                 */
+                                kind: "domain" | "cells" | "surface" | "region" | "feature" | "between" | "layers";
+                                /** @description the setting, in words */
+                                what: string;
+                            }[];
+                            /** @description what couldn't be compared, and why */
+                            notes: string[];
+                            /** @description what was read in both and found the same, in words (the domain, the background cells, ...) */
+                            same: string[];
+                        } | null;
                         /**
                          * @description what both vertical forces are; null when they point opposite ways
                          * @enum {string|null}

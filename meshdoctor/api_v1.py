@@ -34,7 +34,7 @@ import version
 import walls
 import yplus
 
-API_VERSION = "1.34"
+API_VERSION = "1.35"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -926,20 +926,21 @@ def abtest_forces(p, q, b):
     return _answer(compare.ab_forces(_name(p["name"]), q["side"]))
 
 
-_MEAN_N = {"type": "number", "description": "its mean over the window, in N"}
+_MEAN_N = {"type": "number", "description": "its mean over the window, in N (as CdA or ClA in m^2, over its run's q, "
+                                            "where basis is coefficients)"}
 COMPARED = {
     "type": ["object", "null"], "required": ["a", "b", "diff", "pct", "noise", "real", "swing", "meshOk", "small"],
-    "description": "one force of both: null where one of them has none, or for vertical forces that point opposite "
-                   "ways",
+    "description": "one force of both, in N, or in m^2 where the comparison's basis is coefficients (API 1.35): null "
+                   "where one of them has none, or for vertical forces that point opposite ways",
     "properties": {
-        "a": _MEAN_N, "b": _MEAN_N, "diff": {"type": "number", "description": "b's mean less a's, in N"},
+        "a": _MEAN_N, "b": _MEAN_N, "diff": {"type": "number", "description": "b's mean less a's, in N (or m^2)"},
         "pct": {"type": ["number", "null"], "description": "diff in % of a's mean; null when a's is 0"},
         "noise": {"type": ["number", "null"],
-                  "description": "what diff is judged against, in N: each side's noise (the larger of its mean's "
-                                 "uncertainty and its drift in N) added in quadrature; null with under 25 values"},
+                  "description": "what diff is judged against, in N (or m^2): each side's noise (the larger of its "
+                                 "mean's uncertainty and its drift) added in quadrature; null with under 25 values"},
         "real": {"type": ["boolean", "null"],
                  "description": "diff is larger than its noise; false: inside the noise; null: too few values to say"},
-        "swing": {"type": "number", "description": "the larger of the two standard deviations, in N"},
+        "swing": {"type": "number", "description": "the larger of the two standard deviations, in N (or m^2)"},
         "meshOk": {"type": ["boolean", "null"],
                    "description": "a mesh study only: it moves no more between the two meshes than it swings"},
         "small": {"type": "boolean", "description": "under 1 % of the total drag: too small to judge by its %"}}}
@@ -969,8 +970,38 @@ COMPARE_SIDE = {
         "balanceGroup": {"type": ["string", "null"],
                          "description": "the force group whose balance is its whole car's, as its results say "
                                         "(API 1.28)"},
+        "Uinf": {"type": ["number", "null"],
+                 "description": "its free stream's speed, m/s, as its results read it; null where 0/U doesn't give "
+                                "it (API 1.35)"},
+        "rho": {"type": ["number", "null"],
+                "description": "its air's density, kg/m^3: its rhoInf; null without one (API 1.35)"},
+        "q": {"type": ["number", "null"],
+              "description": "its dynamic pressure 1/2 rho Uinf^2, Pa, which its CdA and ClA are its forces over; null "
+                             "without both (API 1.35)"},
         "warnings": {"type": "array", "items": {"type": "string"}, "description": "its own results' warnings"}}}
-_SHARE = {"type": "number", "description": "the share on the front axle over the window: a fraction of the vertical "
+MESHING = {
+    "type": ["object", "null"], "required": ["differ", "same", "notes"],
+    "description": "how the two are meshed, from their dictionaries (system/blockMeshDict and "
+                   "system/snappyHexMeshDict), side by side; null for an A/B test's two runs, one mesh and its repair "
+                   "(API 1.35)",
+    "properties": {
+        "differ": {"type": "array", "description": "each setting that differs, in the dictionaries' order",
+                   "items": {"type": "object", "required": ["kind", "what", "a", "b"], "properties": {
+                       "kind": {"enum": ["domain", "cells", "surface", "region", "feature", "between", "layers"],
+                                "description": "domain: the box; cells: the background cells; surface: a surface's "
+                                               "refinement levels (or all of theirs, with no names in common); "
+                                               "region: a refinement region's mode and levels; feature: a feature "
+                                               "edge file's level; between: nCellsBetweenLevels; layers: the "
+                                               "addLayers switch, a thickness setting or a patch's layers"},
+                       "what": {"type": "string", "description": "the setting, in words"},
+                       "a": {"type": "string", "description": "a's, in words (none where it has none)"},
+                       "b": {"type": "string", "description": "b's, in words"}}}},
+        "same": {"type": "array", "items": {"type": "string"},
+                 "description": "what was read in both and found the same, in words (the domain, the background "
+                                "cells, ...)"},
+        "notes": {"type": "array", "items": {"type": "string"},
+                  "description": "what couldn't be compared, and why"}}}
+_SHARE ={"type": "number", "description": "the share on the front axle over the window: a fraction of the vertical "
                                            "force (0.4 is 40 %)"}
 SHARE_COMPARED = dict(COMPARED, description="the share on the front axle of both, as fractions of the vertical force: "
                                             "its diff (0.01 is a point) and noise are fractions too; null where one "
@@ -986,8 +1017,10 @@ BALANCE_COMPARED = {
     "type": ["object", "null"], "required": ["front", "rear", "share"],
     "description": "the balance of both (API 1.28): null unless both have one (each case's axles set, and moments in "
                    "its forces), or for vertical forces that point opposite ways",
-    "properties": {"front": dict(COMPARED, description="the front axle's share of the vertical force, in N"),
-                   "rear": dict(COMPARED, description="the rear axle's share of the vertical force, in N"),
+    "properties": {"front": dict(COMPARED, description="the front axle's share of the vertical force, in N (its ClA, "
+                                                       "m^2, where basis is coefficients)"),
+                   "rear": dict(COMPARED, description="the rear axle's share of the vertical force, in N (its ClA, "
+                                                      "m^2, where basis is coefficients)"),
                    "share": SHARE_COMPARED}}
 COMPARE = {
     "type": "object", "required": ["a", "b", "kind", "window", "vertical", "cells", "groups", "warnings"],
@@ -1008,6 +1041,11 @@ COMPARE = {
         "vertical": {"type": ["string", "null"], "enum": ["downforce", "lift", None],
                      "description": "what both vertical forces are; null when they point opposite ways"},
         "cells": {"type": ["number", "null"], "description": "b's cells less a's, as a fraction of a's"},
+        "basis": {"enum": ["forces", "coefficients"],
+                  "description": "forces: each force compared in N; coefficients: the two run at different speeds or "
+                                 "air densities (their q more than 0.1 % apart), so each force is compared over its "
+                                 "own run's q, its drag as CdA and its vertical force as ClA, in m^2 (API 1.35)"},
+        "meshing": MESHING,
         "groups": {"type": "array", "description": "each force group in both, by name, a's total group first "
                                                    "(with b's total when their names differ)",
                    "items": {"type": "object", "required": ["name", "nameB", "total", "patches", "drag", "vertical"],
@@ -1028,7 +1066,10 @@ COMPARE = {
        "a mesh study (one template at two sizes with the same settings, or mesh=true) also says whether each moves "
        "less between the meshes than it swings; and plain warnings (API 1.25). With both cases' axles, each "
        "group's balance too: its front and rear axles' shares of the vertical force and the share on the front axle "
-       "(an A/B test's runs take its source case's axles) (API 1.28)",
+       "(an A/B test's runs take its source case's axles) (API 1.28). Two runs at different speeds or air densities "
+       "are compared in CdA and ClA, not N (basis), and two designs, or two meshes of one, by how they are meshed "
+       "too: each setting of their blockMeshDict and snappyHexMeshDict that differs, side by side (meshing), with a "
+       "warning for two designs meshed differently (API 1.35)",
        query={"a": {"schema": NAME, "description": "a case in the cases folder with a force history (GET /results)"},
               "b": {"schema": NAME, "description": "the case to compare with a: each difference is b's less a's"},
               "abtest": {"schema": NAME, "description": "instead of a and b: an A/B test (GET /abtests), its original "

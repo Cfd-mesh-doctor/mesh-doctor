@@ -782,6 +782,7 @@ class ResultsTest(unittest.TestCase):
             write_steady_run(case, 600, lambda t: 1e-4, lambda t, e=extra: drag(t) + e)
         doc, why = compare.of(abtest="wing-fix")
         self.assertIsNone(why)
+        self.assertIsNone(doc["meshing"])                                 # one mesh and its repair
         self.assertEqual((doc["kind"], doc["a"]["case"], doc["b"]["case"], doc["a"]["made"]),
                          ("abtest", "wing-fix (original mesh)", "wing-fix (repaired mesh)", None))
         self.assertAlmostEqual(doc["groups"][0]["drag"]["diff"], 0.1)
@@ -800,6 +801,211 @@ class ResultsTest(unittest.TestCase):
                          (None, ("bad-request", "car and fineT aren't both steady or both transient, so their windows "
                                                 "are in different units (iterations and seconds of flow): leave from "
                                                 "and to out, and each is averaged over its own judge's window")))
+
+    @staticmethod
+    def speed(case, u):
+        with open(os.path.join(case, "0", "U"), "w") as f:
+            f.write(f"internalField uniform ({u} 0 0);\nboundaryField\n{{\n}}\n")
+
+    def test_two_speeds_or_densities_are_compared_in_coefficients_and_say_so(self):
+        import api_v1, compare, schema
+        drag = lambda t: 50 + 0.5 * math.sin(t / 7)                                   # noqa: E731
+        self.run_with_wing(600, drag)
+        k = (25 / 20) ** 2                                       # the same car at 25 m/s: each force k times as large
+        fast = self.second("fast", 600, lambda t: drag(t) * k)
+        self.speed(fast, 25)
+        doc, why = compare.of("car", "fast")
+        self.assertIsNone(why)
+        self.assertEqual((doc["basis"], doc["a"]["Uinf"], doc["b"]["Uinf"], doc["a"]["rho"], doc["b"]["rho"]),
+                         ("coefficients", 20, 25, 1.2, 1.2))
+        self.assertAlmostEqual(doc["a"]["q"], 240.0)
+        self.assertAlmostEqual(doc["b"]["q"], 375.0)
+        # its CdA, each drag over its own run's q: the same car's, so no difference, inside its noise (in m^2 too)
+        body = doc["groups"][0]
+        x = [drag(t) for t in range(201, 601)]
+        self.assertAlmostEqual(body["drag"]["a"], statistics.fmean(x) / 240)
+        self.assertAlmostEqual(body["drag"]["b"], statistics.fmean(x) / 240)
+        self.assertAlmostEqual(body["drag"]["diff"], 0.0)
+        self.assertAlmostEqual(body["drag"]["swing"], statistics.pstdev(x) / 240)
+        ua = abtest.batch_means(x)["u"]
+        drift = abs(statistics.fmean(x[200:]) - statistics.fmean(x[:200]))
+        self.assertAlmostEqual(body["drag"]["noise"], math.hypot(max(ua, drift), max(ua, drift)) / 240, places=9)
+        self.assertIs(body["drag"]["real"], False)
+        # its ClA: 30 N at each speed is less of it at the higher one
+        self.assertAlmostEqual(body["vertical"]["a"], 30 / 240)
+        self.assertAlmostEqual(body["vertical"]["b"], 30 / 375)
+        self.assertIs(body["vertical"]["real"], True)
+        self.assertEqual(doc["warnings"], [
+            "car runs at 20 m/s and fast at 25 m/s, so they are compared in CdA and ClA (each force over its own run's "
+            "q = 1/2 rho U^2), not in N. A coefficient still moves a little with the speed, as its Reynolds number "
+            "does, so part of a small difference may be the speed's."])
+        st, api_doc, _ = api_v1.handle("GET", "/api/v1/compare", {"a": "car", "b": "fast"})
+        self.assertEqual((st, api_doc), (200, json.loads(json.dumps(doc))))
+        ok = next(r.ok for r in api_v1.ROUTES if r.template == "/compare")
+        self.assertEqual(schema.check(api_doc, ok), [])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            compare.main(["car", "fast"])
+        self.assertIn("  b: steady, ? cells, at 25 m/s; verdict: ", out.getvalue())
+        self.assertRegex(out.getvalue(), r"group\s+force\s+a m2\s+b m2\s+b - a m2")
+        self.assertRegex(out.getvalue(), r"\nbody \*\s+CdA\s+0\.208\d*\s+0\.208\d*\s+")
+        self.assertRegex(out.getvalue(), r"\nbody \*\s+ClA\s+0\.125\s+0\.08\s+")
+        # another density at the same speed (its rhoInf): in coefficients too, with no word of the Reynolds number
+        dense = self.second("dense", 600, drag)
+        with open(os.path.join(dense, "system", "controlDict"), "w") as f:
+            f.write(RESULTS_CONTROL.replace("rhoInf      1.2;", "rhoInf      1.225;"))
+        doc, _ = compare.of("car", "dense")
+        self.assertEqual((doc["basis"], doc["b"]["rho"]), ("coefficients", 1.225))
+        self.assertEqual(doc["warnings"], [
+            "car's air is 1.2 kg/m3 (its rhoInf) and dense's 1.225 kg/m3, so they are compared in CdA and ClA (each "
+            "force over its own run's q = 1/2 rho U^2), not in N."])
+        self.speed(dense, 25)
+        self.assertTrue(compare.of("car", "dense")[0]["warnings"][0].startswith(
+            "car runs at 20 m/s in air of 1.2 kg/m3 and dense at 25 m/s in air of 1.225 kg/m3, so they are compared "
+            "in CdA and ClA"))
+        # a speed without a rhoInf has no q: compared in N, and said
+        bare = self.second("bare", 600, drag)
+        with open(os.path.join(bare, "system", "controlDict"), "w") as f:
+            f.write(RESULTS_CONTROL.replace("        rhoInf      1.2;\n", ""))
+        self.speed(bare, 25)
+        doc, _ = compare.of("car", "bare")
+        self.assertEqual((doc["basis"], doc["b"]["rho"], doc["b"]["q"]), ("forces", None, None))
+        self.assertAlmostEqual(doc["groups"][0]["drag"]["diff"], 0.0)
+        self.assertIn("car runs at 20 m/s and bare at 25 m/s, but bare has no rhoInf, so they are compared in N, which "
+                      "grow with the speed squared: give its forces function object rhoInf to compare them in CdA and "
+                      "ClA.", doc["warnings"])
+        # the same speed and air: in N, as ever
+        same = self.second("same", 600, lambda t: drag(t) + 2.0)
+        doc, _ = compare.of("car", "same")
+        self.assertEqual((doc["basis"], doc["warnings"]), ("forces", []))
+        self.assertAlmostEqual(doc["groups"][0]["drag"]["diff"], 2.0)
+
+    @staticmethod
+    def dicts(case, xmax="2.5", cells="(60 26 14)", wing="(5 6)", wake=False, layers=3, add="true", snappy=True):
+        """A blockMeshDict and a snappyHexMeshDict in the case, as the wheel and wing template writes them: its domain
+        to x = xmax, its background cells, its wing's levels, a wake box at level 2 (with wake), the layers on its
+        wing and the addLayers switch."""
+        os.makedirs(os.path.join(case, "system"), exist_ok=True)
+        with open(os.path.join(case, "system", "blockMeshDict"), "w") as f:
+            f.write(f"convertToMeters 1;\nxmax {xmax};\nvertices\n(\n    (-3.5 -1 0) ($xmax -1 0) ($xmax 1.6 0) "
+                    f"(-3.5 1.6 0)\n    (-3.5 -1 1.4) ($xmax -1 1.4) ($xmax 1.6 1.4) (-3.5 1.6 1.4)\n);\nblocks\n(\n"
+                    f"    hex (0 1 2 3 4 5 6 7) {cells} simpleGrading (1 1 1)\n);\nboundary\n(\n"
+                    "    ground { type wall; faces ((0 3 2 1)); }\n    inlet { type patch; faces ((0 4 7 3)); }\n);\n")
+        path = os.path.join(case, "system", "snappyHexMeshDict")
+        if not snappy:
+            if os.path.exists(path):
+                os.remove(path)
+            return
+        with open(path, "w") as f:
+            f.write(f"castellatedMesh true;\nsnap true;\naddLayers {add};\nwingLevels {wing};\ngeometry\n{{\n"
+                    '    model { type triSurface; file "model.stl"; }\n'
+                    "    wingZone { type box; min (0.3 -0.06 0.02); max (0.72 0.61 0.14); }\n};\n"
+                    "castellatedMeshControls\n{\n    nCellsBetweenLevels 3;\n"
+                    '    features ( { file "model.eMesh"; level 6; } );\n'
+                    "    refinementSurfaces\n    {\n        model\n        {\n            level (4 5);\n"
+                    "            regions\n            {\n                wing { level $wingLevels; }\n            }\n"
+                    "        }\n    }\n    refinementRegions\n    {\n        wingZone { mode inside; level 4; }\n"
+                    + ("        wake { mode inside; levels ((1E15 2)); }\n" if wake else "")
+                    + "    }\n}\naddLayersControls\n{\n    relativeSizes true;\n    layers\n    {\n"
+                    f"        model_wing {{ nSurfaceLayers {layers}; }}\n    }}\n    expansionRatio 1.25;\n"
+                    "    finalLayerThickness 0.4;\n    minThickness 0.1;\n}\n")
+
+    def test_two_designs_meshed_differently_say_how_setting_by_setting(self):
+        import api_v1, compare, schema
+        drag = lambda t: 50 + 0.5 * math.sin(t / 7)                                   # noqa: E731
+        self.run_with_wing(600, drag)
+        other = self.second("v2", 600, drag)
+        self.dicts(self.case)
+        self.dicts(other)
+        doc, _ = compare.of("car", "v2")
+        self.assertEqual(doc["meshing"], {"differ": [], "same": [
+            "the domain", "the background cells", "the surfaces' levels", "the refinement regions' levels",
+            "the feature edges' levels", "the cells between levels", "the layers"], "notes": []})
+        self.assertEqual(doc["warnings"], [])
+        # finer background cells and a finer wing, a wake box only it has and fewer layers on its wing
+        self.dicts(other, cells="(120 52 28)", wing="(6 7)", wake=True, layers=2)
+        doc, _ = compare.of("car", "v2")
+        self.assertEqual(doc["meshing"], {"differ": [
+            {"kind": "cells", "what": "Background cells", "a": "60 x 26 x 14, each 0.1 m",
+             "b": "120 x 52 x 28, each 0.05 m"},
+            {"kind": "surface", "what": "Refinement of model_wing", "a": "levels 5 to 6", "b": "levels 6 to 7"},
+            {"kind": "region", "what": "Refinement region wake", "a": "none", "b": "level 2 inside"},
+            {"kind": "layers", "what": "Layers on model_wing", "a": "3 layers", "b": "2 layers"}],
+            "same": ["the domain", "the feature edges' levels", "the cells between levels"], "notes": []})
+        self.assertEqual(doc["warnings"], [
+            "Their meshes are made differently, in their background cells, refinement of model_wing, refinement region "
+            "wake and 1 more setting: a design comparison wants both meshed the same way, or part of the difference "
+            "is the mesh's."])
+        st, api_doc, _ = api_v1.handle("GET", "/api/v1/compare", {"a": "car", "b": "v2"})
+        self.assertEqual((st, api_doc), (200, json.loads(json.dumps(doc))))
+        ok = next(r.ok for r in api_v1.ROUTES if r.template == "/compare")
+        self.assertEqual(schema.check(api_doc, ok), [])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            compare.main(["car", "v2"])
+        self.assertIn("how they are meshed (their dictionaries):\n  Background cells: a 60 x 26 x 14, each 0.1 m; "
+                      "b 120 x 52 x 28, each 0.05 m\n", out.getvalue())
+        self.assertIn("  the same: the domain, the feature edges' levels, the cells between levels\n", out.getvalue())
+        # their cells far apart too: both in one warning
+        self.cells(self.case, 1_000_000)
+        self.cells(other, 1_100_000)
+        self.assertEqual(compare.of("car", "v2")[0]["warnings"], [
+            "Their meshes differ by 10.0 % in cells (1,000,000 and 1,100,000) and are made differently, in their "
+            "background cells, refinement of model_wing, refinement region wake and 1 more setting: a design "
+            "comparison wants both meshed the same way, with cells within 2 %, or part of the difference is the "
+            "mesh's."])
+        # as a mesh study, the cells and levels may differ; its domain mustn't
+        self.dicts(other, xmax="4.5", cells="(80 26 14)")
+        doc, _ = compare.of("car", "v2", mesh=True)
+        self.assertEqual(doc["meshing"]["differ"], [
+            {"kind": "domain", "what": "Domain", "a": "6 x 2.6 x 1.4 m from (-3.5 -1 0)",
+             "b": "8 x 2.6 x 1.4 m from (-3.5 -1 0)"}])
+        self.assertEqual(doc["warnings"], [
+            "Their domains differ, car's 6 x 2.6 x 1.4 m from (-3.5 -1 0) and v2's 8 x 2.6 x 1.4 m from (-3.5 -1 0): a "
+            "mesh study keeps the domain and changes only the cells, or part of the difference is the domain's."])
+        # layers off in one: said alone
+        self.dicts(other, add="false")
+        self.assertEqual(compare.of("car", "v2")[0]["meshing"]["differ"],
+                         [{"kind": "layers", "what": "Layers", "a": "on", "b": "off"}])
+        # what can't be read is said, not guessed
+        self.dicts(other, snappy=False)
+        os.remove(os.path.join(self.case, "system", "blockMeshDict"))
+        self.assertEqual(compare.of("car", "v2")[0]["meshing"], {"differ": [], "same": [], "notes": [
+            "Their domains and background cells aren't compared: car has no system/blockMeshDict read here (one with "
+            "plain numbers for its vertices and its blocks' cells).",
+            "Their refinement and layers aren't compared: v2 has no system/snappyHexMeshDict."]})
+
+    def test_how_a_case_is_meshed_is_read_as_snappyhexmesh_and_blockmesh_take_it(self):
+        import meshset, walls
+        d = walls.parse("blocks\n(\n    hex (0 1 2 3 4 5 6 7) air (10 20 30) edgeGrading (1 1 1 1 2 2 2 2 1 1 1 1)\n"
+                        "    hex (8 9 10 11 12 13 14 15) (5 5 5) simpleGrading ((0.5 0.5 1) (0.5 0.5 2)) 1 1\n);\n")
+        self.assertEqual(meshset.blocks(d), [[10, 20, 30], [5, 5, 5]])
+        self.assertIsNone(meshset.blocks(walls.parse("blocks\n(\n    hex (0 1 2 3 4 5 6 7) (10 20 2.5) "
+                                                     "simpleGrading (1 1 1)\n);\n")))
+        self.assertEqual(meshset.cells_words({"blocks": [[10, 20, 30], [5, 5, 5]], "domain": None}),
+                         "2 blocks, 6,125 cells")
+        self.dicts(self.case, cells="(60 52 14)")
+        with open(os.path.join(self.case, "system", "snappyHexMeshDict"), "a") as f:
+            f.write("castellatedMeshControls\n{\n    nCellsBetweenLevels 2;\n"
+                    '    features ( { file "a.eMesh"; levels ((0 4) (0.01 6)); } { file "b.eMesh"; level 3; } );\n'
+                    "    refinementSurfaces { body { level (3 4); } }\n"
+                    "    refinementRegions\n    {\n        wake { mode distance; levels ((0.1 4) (0.3 3)); }\n"
+                    "        box { mode inside; levels ((1E15 2)); }\n    }\n}\n"
+                    'addLayersControls\n{\n    relativeSizes false;\n    layers\n    {\n'
+                    '        "body.*" { nSurfaceLayers 5; finalLayerThickness 0.0004; }\n    }\n}\n')
+        m = meshset.read(self.case)
+        self.assertEqual((m["domain"], m["blocks"], m["boundary"]),
+                         ({"lo": [-3.5, -1.0, 0.0], "hi": [2.5, 1.6, 1.4]}, [[60, 52, 14]], ["ground", "inlet"]))
+        self.assertEqual(meshset.cells_words(m), "60 x 52 x 14, each 0.1 x 0.05 x 0.1 m")
+        # a later castellatedMeshControls overrides the first, as OpenFOAM reads a dictionary
+        self.assertEqual((m["surfaces"], m["features"], m["between"]),
+                         ({"body": [3, 4]}, {"a.eMesh": 6, "b.eMesh": 3}, 2))
+        self.assertEqual([meshset.region_words(r) for r in m["regions"].values()],
+                         ["levels 4 within 0.1 m, 3 within 0.3 m", "level 2 inside"])
+        self.assertEqual(m["layers"]["patches"], {"body.*": {"n": 5, "finalLayerThickness": 0.0004}})
+        self.assertEqual(meshset.layer_words(m["layers"]["patches"]["body.*"], False),
+                         "5 layers, final thickness 0.4 mm")
+        self.assertEqual(meshset.layer_words({"n": 1, "expansionRatio": 1.2}, True), "1 layer, expansion ratio 1.2")
 
     def test_two_runs_of_a_template_made_with_other_settings_are_two_designs_not_a_mesh_study(self):
         import api_v1, compare, schema
@@ -1282,6 +1488,19 @@ class BalanceTest(unittest.TestCase):
             self.c.main(["car", "car2"])
         self.assertRegex(out.getvalue(), r"\nbody \*\s+front axle\s+100\s+120\s+20\s+")
         self.assertIn("front %", out.getvalue())
+        # at another speed each axle's share is compared as its ClA: the same car's, so no difference
+        k = (25 / 20) ** 2
+        fast = self.car("fast", front=120.0 * k, rear=180.0 * k, drag=120.0 * k)
+        with open(os.path.join(fast, "0", "U"), "w") as f:
+            f.write("internalField uniform (25 0 0);\nboundaryField\n{\n}\n")
+        self.b.put("fast", ax)
+        doc, _ = self.c.of("car", "fast")
+        b = doc["groups"][0]["balance"]
+        self.assertEqual(doc["basis"], "coefficients")
+        self.assertAlmostEqual(b["front"]["a"], A["groups"][0]["balance"]["front"]["mean"] / 240)
+        self.assertAlmostEqual(b["front"]["b"], b["front"]["a"])
+        self.assertAlmostEqual(b["rear"]["diff"], 0.0)
+        self.assertAlmostEqual(b["share"]["diff"], 0.0)
         # their axles differ: said, each balance about its own
         self.b.put("car2", {"front": self.FRONT, "wheelbase": 1.4})
         self.assertEqual(self.c.of("car", "car2")[0]["warnings"], [

@@ -27,18 +27,30 @@ and groups only one of them has.  With both cases' axles (balance.py), each grou
 compares that too: its front and rear axles' shares of the vertical force, as each force, and its share on the front
 axle, its difference in points of the vertical force; an A/B test's two runs take the axles of the case it was made
 from, as they are one car.  A plain warning says when only one of them has its axles set, or when theirs differ.
+
+Two runs at different speeds or air densities (their q = 1/2 rho U^2 more than Q_SAME apart) are compared in
+coefficients, not newtons (basis: coefficients): each force over its own run's q, its drag as CdA and its vertical
+force as ClA (m^2), and each axle's share of it as that axle's ClA, with a plain warning that says so (and, for two
+speeds, that a coefficient still moves a little with the Reynolds number).  Two designs, and two meshes of one, are
+also compared by how they are meshed, from their dictionaries (meshset.py: the domain, the background cells, the
+refinement levels and the layers): each setting that differs, side by side (meshing), with a plain warning for two
+designs meshed differently, and for a mesh study whose domains differ; an A/B test's two runs are one mesh and its
+repair, so theirs isn't compared.
 GET /api/v1/compare?a=&b= (or ?abtest=) answers the same, and GET /api/v1/abtests/{name}/forces?side=base|fixed
 gives each run of an A/B test its force history for charts, as GET /api/v1/results/{case}/forces gives a case's.
 """
 import argparse, json, math, os, sys
 
 import caseinfo
+import meshset
 import prog
 import results
 import schema
 import tplan
 
 CELLS_SAME = 0.02    # a design comparison's meshes: cells within 2 % of each other (the cfd-results skill's 1 to 2 %)
+Q_SAME = 1e-3        # two runs' q within 0.1 %: their forces compare in N; further apart, in CdA and ClA
+SPEED_SAME = 1e-6    # two speeds or densities: the same within this share
 CHAIN = 8            # how many copies and transient runs origin() follows back
 KINDS = {"design": "two designs", "mesh": "a mesh study: one design at two mesh sizes",
          "abtest": "an A/B test's two runs"}
@@ -88,18 +100,44 @@ def differ(a, b, ref, mesh):
             "small": max(abs(a["mean"]), abs(b["mean"])) < results.SMALL * ref}
 
 
-def balance_of(g, h, ref, mesh):
+def scaled(v, k):
+    """A force (results.quantity's) times k: over its run's q (k = 1/q), its coefficient times area, in m^2.  Its
+    mean, standard deviation and uncertainty scale with it; its drift (a share) and its count don't."""
+    if not v or k == 1:
+        return v
+    return {**v, "mean": v["mean"] * k, "sd": v["sd"] * k, "u": None if v.get("u") is None else v["u"] * k}
+
+
+def balance_of(g, h, ref, mesh, k=(1, 1)):
     """Group g's balance against group h's (results' groups), or None unless both have one: the front and rear axles'
-    shares of the vertical force as differ gives a force, and the share on the front axle as a fraction of it (its
-    diff in fractions too; pct and small, for a force, are None and False)."""
+    shares of the vertical force as differ gives a force (each times its side's k, as their forces are), and the
+    share on the front axle as a fraction of it (its diff in fractions too; pct and small, for a force, are None and
+    False)."""
     ba, bb = g.get("balance"), h.get("balance")
     if not ba or not bb:
         return None
     share = differ(ba["share"], bb["share"], ref, mesh)
     if share:
         share.update(pct=None, small=False)
-    return {"front": differ(ba["front"], bb["front"], ref, mesh), "rear": differ(ba["rear"], bb["rear"], ref, mesh),
-            "share": share}
+    return {"front": differ(scaled(ba["front"], k[0]), scaled(bb["front"], k[1]), ref, mesh),
+            "rear": differ(scaled(ba["rear"], k[0]), scaled(bb["rear"], k[1]), ref, mesh), "share": share}
+
+
+def _apart(x, y, tol):
+    return abs(y - x) > tol * abs(x)
+
+
+def air(na, A, nb, B):
+    """The words for two runs' speeds and densities where they differ (results' Uinf and rho), and whether their
+    speeds do."""
+    du = _apart(A["Uinf"], B["Uinf"], SPEED_SAME)
+    dr = _apart(A["rho"], B["rho"], SPEED_SAME)
+    if du and dr:
+        return (f"{na} runs at {A['Uinf']:g} m/s in air of {A['rho']:g} kg/m3 and {nb} at {B['Uinf']:g} m/s in air "
+                f"of {B['rho']:g} kg/m3"), True
+    if du:
+        return f"{na} runs at {A['Uinf']:g} m/s and {nb} at {B['Uinf']:g} m/s", True
+    return f"{na}'s air is {A['rho']:g} kg/m3 (its rhoInf) and {nb}'s {B['rho']:g} kg/m3", False
 
 
 def _axles(name, ax):
@@ -124,7 +162,8 @@ def _side(doc, made):
     return {"case": doc["case"], "transient": doc["transient"], "cells": doc["cells"], "start": doc["start"],
             "end": doc["end"], "window": doc["window"], "verdict": doc["verdict"],
             "vertical": doc["axes"]["vertical"], "symmetry": doc["symmetry"], "made": made,
-            "axles": doc["axles"], "balanceGroup": doc["balanceGroup"], "warnings": doc["warnings"]}
+            "axles": doc["axles"], "balanceGroup": doc["balanceGroup"], "Uinf": doc["Uinf"], "rho": doc["rho"],
+            "q": doc["q"], "warnings": doc["warnings"]}
 
 
 def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=False, study=False,
@@ -165,8 +204,10 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
     mesh = study or bool(oa and ob and oa["template"] == ob["template"] and oa["size"] != ob["size"]
                          and oa.get("settings") == ob.get("settings"))
     kind = "abtest" if abtest else "mesh" if mesh else "design"
+    coeffs = bool(A["q"] and B["q"] and _apart(A["q"], B["q"], Q_SAME))     # two speeds or densities: CdA and ClA
+    k = (1 / A["q"], 1 / B["q"]) if coeffs else (1, 1)
     ta, tb = _total(A), _total(B)
-    ref = max(abs(t["drag"]["mean"]) for t in (ta, tb) if t) if ta or tb else 0.0
+    ref = max(abs(t["drag"]["mean"]) * s for t, s in zip((ta, tb), k) if t) if ta or tb else 0.0
     same_up = A["axes"]["vertical"] == B["axes"]["vertical"]
     by_b = {g["name"]: g for g in B["groups"]}
     pairs = [(g, by_b[g["name"]]) for g in A["groups"] if g["name"] in by_b]      # like with like, by name
@@ -174,9 +215,10 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
         pairs.insert(0, (ta, tb))                                       # else the two totals, whatever their names
     pairs.sort(key=lambda p: p[0] is not ta)                            # a's total first
     groups = [{"name": g["name"], "nameB": h["name"], "total": g is ta, "patches": g["patches"],
-               "drag": differ(g["drag"], h["drag"], ref, mesh),
-               "vertical": differ(g["vertical"], h["vertical"], ref, mesh) if same_up else None,
-               "balance": balance_of(g, h, ref, mesh) if same_up else None} for g, h in pairs]
+               "drag": differ(scaled(g["drag"], k[0]), scaled(h["drag"], k[1]), ref, mesh),
+               "vertical": differ(scaled(g["vertical"], k[0]), scaled(h["vertical"], k[1]), ref, mesh)
+               if same_up else None,
+               "balance": balance_of(g, h, ref, mesh, k) if same_up else None} for g, h in pairs]
     only = [(n, [g["name"] for g in d["groups"] if all(g is not p[i] for p in pairs)])
             for i, (n, d) in enumerate(((na, A), (nb, B)))]
 
@@ -184,12 +226,33 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
     if shared is None:
         warnings.append(f"{na} and {nb} aren't both steady or both transient: each is averaged over its own judge's "
                         "window.")
+    if coeffs:
+        words, speeds = air(na, A, nb, B)
+        warnings.append(f"{words}, so they are compared in CdA and ClA (each force over its own run's q = 1/2 rho "
+                        "U^2), not in N." + (" A coefficient still moves a little with the speed, as its Reynolds "
+                                             "number does, so part of a small difference may be the speed's."
+                                             if speeds else ""))
+    elif A["Uinf"] and B["Uinf"] and _apart(A["Uinf"] ** 2, B["Uinf"] ** 2, Q_SAME):
+        lacks = [n for n, d in ((na, A), (nb, B)) if not d["q"]]       # their speeds differ, but a rhoInf is missing
+        one = len(lacks) == 1
+        warnings.append(f"{na} runs at {A['Uinf']:g} m/s and {nb} at {B['Uinf']:g} m/s, but {' and '.join(lacks)}"
+                        f"{' has' if one else ' have'} no rhoInf, so they are compared in N, which grow with the speed "
+                        f"squared: give {'its' if one else 'their'} forces function object"
+                        f"{'' if one else 's'} rhoInf to compare them in CdA and ClA.")
     ca, cb = A["cells"], B["cells"]
     cells = (cb - ca) / ca if ca and cb else None
-    if kind == "design" and cells is not None and abs(cells) > CELLS_SAME:
-        warnings.append(f"Their meshes differ by {abs(cells) * 100:.1f} % in cells ({ca:,} and {cb:,}): a design "
-                        "comparison wants both meshed the same way, with cells within 2 %, or part of the difference "
-                        "is the mesh's.")
+    meshing = None if abtest else meshset.compare(case_a, case_b, na, nb)
+    made = meshing["differ"] if meshing and kind == "design" else []
+    far = kind == "design" and cells is not None and abs(cells) > CELLS_SAME
+    if far or made:
+        how = [f"differ by {abs(cells) * 100:.1f} % in cells ({ca:,} and {cb:,})"] if far else []
+        how += [f"are made differently, in their {meshset.named(made)}"] if made else []
+        warnings.append(f"Their meshes {' and '.join(how)}: a design comparison wants both meshed the same way"
+                        f"{', with cells within 2 %' if far else ''}, or part of the difference is the mesh's.")
+    box = next((r for r in meshing["differ"] if r["kind"] == "domain"), None) if kind == "mesh" else None
+    if box:
+        warnings.append(f"Their domains differ, {na}'s {box['a']} and {nb}'s {box['b']}: a mesh study keeps the "
+                        "domain and changes only the cells, or part of the difference is the domain's.")
     if not same_up:
         warnings.append(f"{na}'s vertical force is {A['axes']['vertical']} and {nb}'s is {B['axes']['vertical']}: "
                         "they point opposite ways, so only their drag is compared.")
@@ -215,7 +278,8 @@ def compare(case_a, case_b, t_from=None, t_to=None, names=(None, None), abtest=F
         warnings.append("Not compared, as only one of them has it: "
                         + "; ".join(f"{n}'s {', '.join(x)}" for n, x in only if x) + ".")
     return {"a": _side(A, oa), "b": _side(B, ob), "kind": kind, "window": shared,
-            "vertical": A["axes"]["vertical"] if same_up else None, "cells": cells, "groups": groups,
+            "vertical": A["axes"]["vertical"] if same_up else None, "cells": cells,
+            "basis": "coefficients" if coeffs else "forces", "groups": groups, "meshing": meshing,
             "warnings": warnings}
 
 
@@ -341,7 +405,8 @@ def text(doc):
     for tag, s in (("a", A), ("b", B)):
         made = f", made from {s['made']['template']} ({s['made']['size']})" if s["made"] else ""
         cells = f"{s['cells']:,}" if s["cells"] else "?"
-        lines.append(f"  {tag}: {'transient' if s['transient'] else 'steady'}, {cells} cells{made}; verdict: "
+        speed = f", at {s['Uinf']:g} m/s" if s.get("Uinf") else ""
+        lines.append(f"  {tag}: {'transient' if s['transient'] else 'steady'}, {cells} cells{made}{speed}; verdict: "
                      f"{s['verdict']}")
     if w:
         unit = "s" if A["transient"] else ""
@@ -352,13 +417,15 @@ def text(doc):
     else:
         lines.append("each averaged over its own judge's window")
     lines.append("")
-    lines.append(f"{'group':<24} {'force':<10} {'a N':>10} {'b N':>10} {'b - a N':>10} {'%':>7} {'noise N':>9}  "
-                 "verdict")
-    vert = results.WORDS[doc["vertical"]] if doc["vertical"] else None
+    coeffs = doc.get("basis") == "coefficients"
+    u = "m2" if coeffs else "N"
+    lines.append(f"{'group':<24} {'force':<10} {'a ' + u:>10} {'b ' + u:>10} {'b - a ' + u:>10} {'%':>7} "
+                 f"{'noise ' + u:>9}  verdict")
+    vert = ("ClA" if coeffs else results.WORDS[doc["vertical"]]) if doc["vertical"] else None
     for r in doc["groups"]:
         name = r["name"] if r["name"] == r["nameB"] else f"{r['name']}/{r['nameB']}"
         label = name[:22] + " *" if r["total"] else name[:24]
-        for key, word in (("drag", "drag"), ("vertical", vert)):
+        for key, word in (("drag", "CdA" if coeffs else "drag"), ("vertical", vert)):
             x = r[key]
             if not x:
                 continue
@@ -378,7 +445,19 @@ def text(doc):
             lines.append(f"{label:<24} {'front %':<10} {x['a'] * 100:>10.2f} {x['b'] * 100:>10.2f} "
                          f"{x['diff'] * 100:>+10.2f} {'-':>7} {noise:>9}  {verdict(x)}")
     lines.append("(* a's total group; noise: both means' uncertainty and drift; front %: the share on the front axle, "
-                 "its difference and noise in points)")
+                 "its difference and noise in points" + ("; m2: each force over its own run's q" if coeffs else "")
+                 + ")")
+    m = doc.get("meshing")
+    if m:
+        lines.append("")
+        lines.append("how they are meshed (their dictionaries):" if m["differ"] or m["same"] else
+                     "how they are meshed:")
+        for r in m["differ"]:
+            lines.append(f"  {r['what']}: a {r['a']}; b {r['b']}")
+        if m["same"]:
+            lines.append(f"  the same: {', '.join(m['same'])}")
+        for n in m["notes"]:
+            lines.append(f"  {n}")
     for w_ in doc["warnings"]:
         lines.append("")
         lines.append("warning: " + w_)

@@ -171,8 +171,12 @@ their spread, not just "it improved".
   found, not as a small one. Two cases made from one template at two mesh sizes are a mesh study (any two are with
   `--mesh`), which also says whether each force moves less between the meshes than it swings. It warns when a design
   comparison's meshes differ by more than 2 % in cells, when only one is a half model, when their vertical forces
-  point opposite ways, and when one still drifts. `meshdoctor compare --abtest <name>` compares an A/B test's two
-  runs: its original mesh's (a) against its repaired mesh's (b), or its settings' against the variant's.
+  point opposite ways, and when one still drifts. Two runs at different speeds or air densities are compared in CdA
+  and ClA, not N: say so when you report them, as a coefficient still moves a little with the speed. Two designs
+  meshed differently (their domain, background cells, refinement levels or layers, read from their dictionaries) get a
+  warning naming what differs: mesh them the same way before comparing them. `meshdoctor compare --abtest <name>`
+  compares an A/B test's two runs: its original mesh's (a) against its repaired mesh's (b), or its settings' against
+  the variant's.
 - **Pictures of the flow: `pictures`.** It needs ParaView: `meshdoctor check` says whether `pvbatch` is found and
   starts. `meshdoctor pictures <case>` draws its latest written time offscreen with the paraview-post skill's
   scripts: cuts coloured by speed, Cp and Cp,t (from the case's own `cuts.json`, or three made from the model's
