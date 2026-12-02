@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The gallery's sections and pictures, as docs/gallery.md lists them. The pictures are docs/images itself (the data
 // guard allows pictures nowhere else); pictures.test.ts keeps the sections, their links and the captions equal to the doc's.
-// Each render has its dark twin beside it (<name>.dark.png, as the scripts' --dark makes it), which a dark page shows.
+// Each render and chart has its dark twin beside it (<name>.dark.png, as the scripts' --dark makes it), which a dark
+// page shows; the dashboard's screenshot has none.
+import forcesDark from "../../../../docs/images/ahmed_forces_total.dark.png";
 import forces from "../../../../docs/images/ahmed_forces_total.png";
 import qRearDark from "../../../../docs/images/ahmed_Q20000_rear34.dark.png";
 import qRear from "../../../../docs/images/ahmed_Q20000_rear34.png";
 import qSideDark from "../../../../docs/images/ahmed_Q70000_side.dark.png";
 import qSide from "../../../../docs/images/ahmed_Q70000_side.png";
+import residualsDark from "../../../../docs/images/ahmed_residuals.dark.png";
 import residuals from "../../../../docs/images/ahmed_residuals.png";
 import cutCptDark from "../../../../docs/images/ahmed_c1_side_centre_Cpt.dark.png";
 import cutCpt from "../../../../docs/images/ahmed_c1_side_centre_Cpt.png";
@@ -21,7 +24,7 @@ export interface Picture {
   file: string;
   src: string;
   /** its dark twin, the same picture on a dark background with light ink (darkTwin(file) in docs/images), for a dark
-   * page; none for a chart or a screenshot */
+   * page; none for a screenshot */
   dark?: string;
   /** the doc's caption */
   alt: string;
@@ -76,8 +79,9 @@ export const GALLERY: GallerySection[] = [
     text: "Forces with the averaging window shaded, residuals on a log scale, and a summary table with the window " +
       "means and the drift between windows.",
     pictures: [
-      still("ahmed_forces_total.png", forces, "Total drag and downforce (negative: the Ahmed body makes lift)"),
-      still("ahmed_residuals.png", residuals, "Residuals"),
+      still("ahmed_forces_total.png", forces, "Total drag and downforce (negative: the Ahmed body makes lift)",
+        forcesDark),
+      still("ahmed_residuals.png", residuals, "Residuals", residualsDark),
     ],
   },
   {

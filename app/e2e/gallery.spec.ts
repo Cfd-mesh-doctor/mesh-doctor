@@ -28,3 +28,29 @@ test("the gallery: from the landing page, every picture loads from the site itse
   expect([...origins]).toEqual(["http://localhost:4173"]);
   expect(sent).toEqual([]);
 });
+
+test("the gallery in the dark theme: each render and chart as its dark twin, the screenshot as it is", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("md-theme", "dark"));
+  await page.goto("/gallery");
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  const pictures = page.getByRole("main").getByRole("img");
+  await expect(pictures).toHaveCount(8);
+  const twins: boolean[] = [];
+  for (const picture of await pictures.all()) {
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(() => picture.evaluate((i: HTMLImageElement) => (i.complete ? i.naturalWidth : 0))).toBeGreaterThan(0);
+    twins.push(/\.dark[-.]/.test((await picture.getAttribute("src")) ?? ""));
+  }
+  expect(twins).toEqual([true, true, true, true, true, true, true, false]);
+  // A chart's twin is drawn on the renders' dark grey, as the page around it is dark.
+  const chart = page.getByRole("img", { name: "Residuals", exact: true });
+  const corner = await chart.evaluate((img: HTMLImageElement) => {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const g = c.getContext("2d")!;
+    g.drawImage(img, 0, 0);
+    return [...g.getImageData(2, 2, 1, 1).data.slice(0, 3)];
+  });
+  expect(corner).toEqual([0x21, 0x24, 0x29]);
+});

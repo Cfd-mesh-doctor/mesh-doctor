@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The gallery: what the toolkit's scripts make, all from the public Ahmed-body example (docs/gallery.md). The
 // sections and pictures come from pictures.ts, which a test keeps equal to the doc and its images; the Docs page's
-// search reads them there too. A dark page shows each render's dark twin.
+// search reads them there too. A dark page shows each render's and chart's dark twin.
 import { Target } from "lucide-react";
 import { Link } from "react-router";
 import { PublicFooter, PublicHeader } from "@/components/layout/PublicChrome";

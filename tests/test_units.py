@@ -8585,6 +8585,104 @@ class TurnTest(unittest.TestCase):
                          ["0.000", "0.000", "-0.001", "0.123", "2.000"])     # a zero without its minus
 
 
+class ConvergenceChartsTest(unittest.TestCase):
+    """plot_convergence.py (skills/paraview-post/scripts): its charts as they are, on paper, and with --dark each with
+    its twin, NAME.dark.png, on the dark grey of the ParaView scripts' twins; each theme's text legible on its
+    background, and each line on the dark grey, in the colour it has on paper."""
+
+    SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "paraview-post", "scripts")
+    PATH = os.path.join(SCRIPTS, "plot_convergence.py")
+
+    @staticmethod
+    def ratio(a, b):
+        """WCAG 2's contrast ratio of two colours, #rrggbb."""
+        def lum(h):
+            c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        hi, lo = sorted((lum(a), lum(b)), reverse=True)
+        return (hi + 0.05) / (lo + 0.05)
+
+    def colours(self):
+        """THEMES and SLOT as the script sets them, read without running it (it needs numpy and matplotlib)."""
+        import ast
+        with open(self.PATH, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        found = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
+                 and len(n.targets) == 1 and getattr(n.targets[0], "id", None) in ("THEMES", "SLOT")}
+        return found["THEMES"], found["SLOT"]
+
+    def test_each_theme_keeps_its_text_legible_and_each_line_seen_on_the_dark_grey(self):
+        themes, slot = self.colours()
+        self.assertEqual(list(themes), ["", ".dark"])
+        nights = set()
+        for script in ("cut_views.py", "vortex_views.py", "pressure_spots.py", "fastest_cells.py"):
+            with open(os.path.join(self.SCRIPTS, script), encoding="utf-8") as f:
+                m = re.search(r"^PAPER, NIGHT, NIGHT_INK = \[1\.0, 1\.0, 1\.0\], \[(.+?)\], \[(.+?)\]", f.read(), re.M)
+            self.assertIsNotNone(m, script)
+            nights.add(tuple("#%02x%02x%02x" % tuple(round(float(x) * 255) for x in g.split(",")) for g in m.groups()))
+        self.assertEqual(nights, {("#212429", "#e6e8ed")})                 # the four ParaView scripts' twins' own
+        self.assertEqual((themes[".dark"]["SURF"], themes[".dark"]["INK"]), ("#212429", "#e6e8ed"))
+        for twin, t in themes.items():
+            self.assertEqual(sorted(t), ["AXIS", "GRID", "INK", "INK2", "MUTED", "SURF"])
+            for ink in ("INK", "INK2", "MUTED"):                           # the titles, labels and notes
+                self.assertGreaterEqual(self.ratio(t[ink], t["SURF"]), 4.5, (twin, ink))
+            self.assertLess(self.ratio(t["GRID"], t["SURF"]), self.ratio(t["AXIS"], t["SURF"]), twin)  # grid lightest
+        for c in slot:                                                     # on paper each line is named at its end
+            self.assertGreaterEqual(self.ratio(c, themes[".dark"]["SURF"]), 3.0, c)
+        self.assertEqual(len(set(slot)), 6)
+
+    @staticmethod
+    def write_case(case):
+        """A small steady run's postProcessing as OpenFOAM writes it: residuals (with the first time's N/A), the total
+        forces (pressure and viscous forces and moments) and the time, over 100 iterations, settling."""
+        def write(rel, head, rows):
+            path = os.path.join(case, "postProcessing", rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w") as f:
+                f.write(head + "".join(rows))
+        write("residuals(p,U,k,omega)/0/residuals.dat", "# Residuals\n# Time p Ux Uy Uz k omega\n0 " + "N/A " * 6 + "\n",
+              ["%d %s\n" % (i, " ".join("%.6e" % (r * math.exp(-i / 30) * (1 + 0.1 * math.sin(i)))
+                                        for r in (1, 0.3, 0.2, 0.25, 0.5, 0.01))) for i in range(1, 101)])
+        write("forcesTotal/0/forces.dat",
+              "# Forces\n# CofR : (0 0 0)\n# Time forces(pressure viscous) moments(pressure viscous)\n",
+              ["%d ((%.6e 1.0 %.6e) (-0.5 0.01 0.02)) ((0.1 %.6e 0.2) (0.01 0.02 0.03))\n"
+               % (i, -(14.5 + 3 * math.exp(-i / 15) + 0.3 * math.sin(i)), 18 + 2 * math.exp(-i / 15) + 0.5 * math.sin(i),
+                  -1.2 + 0.1 * math.sin(i)) for i in range(0, 101)])
+        write("time/0/time.dat", "# time\n# Time cpu clock\n", ["%d %.3f %d\n" % (i, 0.7 * i, i) for i in range(0, 101)])
+
+    def test_dark_saves_each_chart_twice_its_twin_on_the_dark_grey(self):
+        import importlib.util
+        if not (importlib.util.find_spec("numpy") and importlib.util.find_spec("matplotlib")):
+            self.skipTest("needs numpy and matplotlib, as the script does")
+        from matplotlib import image
+        themes, _ = self.colours()
+        with tempfile.TemporaryDirectory() as top:
+            case = os.path.join(top, "case")
+            self.write_case(case)
+            env = dict(os.environ, MPLCONFIGDIR=os.path.join(top, "mpl"))
+
+            def run(out, *more):
+                done = subprocess.run([sys.executable, self.PATH, case, os.path.join(top, out), "t", "A test, 40 m/s",
+                                       "--uinf", "40", "--window", "20", *more], capture_output=True, text=True,
+                                      timeout=300, env=env)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                return done.stdout, sorted(os.listdir(os.path.join(top, out)))
+
+            said, files = run("both", "--parts", "forcesTotal:All", "--dark")
+            charts = ["t_forces_by_part", "t_forces_total", "t_residuals"]
+            self.assertEqual(files, sorted([c + twin + ".png" for c in charts for twin in ("", ".dark")]
+                                           + ["t_summary.csv"]))
+            self.assertIn("| Total | 15.0 | -18.0 |", said)
+            for c in charts:
+                for twin in ("", ".dark"):
+                    px = image.imread(os.path.join(top, "both", c + twin + ".png"))
+                    self.assertEqual(px.shape[:2], (900, 1600), c + twin)      # 10 x 5.625 in at 160 dpi, alike
+                    self.assertEqual("#%02x%02x%02x" % tuple(round(float(v) * 255) for v in px[2, 2, :3]),
+                                     themes[twin]["SURF"], c + twin)
+            self.assertEqual(run("one")[1], ["t_forces_total.png", "t_residuals.png", "t_summary.csv"])  # no twins
+
+
 class CommandHelpTest(unittest.TestCase):
     """Each command's own help gives commands as they are typed here, as the main help does (item 160)."""
 

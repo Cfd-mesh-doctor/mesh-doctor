@@ -29,13 +29,16 @@ describe("Gallery", () => {
     expect(main.getByRole("link", { name: "Accuracy check" })).toHaveAttribute("href", "/accuracy");
   });
 
-  it("shows each render's dark twin on a dark page, which its link opens, and the charts as they are", () => {
+  it("shows each render's and chart's dark twin on a dark page, which its link opens, and the screenshot as it is", () => {
     document.documentElement.classList.add("dark");
     try {
       renderScreen(<Gallery />, { path: "/gallery" });
       const shown = screen.getAllByRole("img").map((i) => i.getAttribute("src"));
       expect(shown).toEqual(GALLERY.flatMap((s) => s.pictures).map((p) => p.dark ?? p.src));
-      expect(shown.filter((src, i) => src !== GALLERY.flatMap((s) => s.pictures)[i]!.src)).toHaveLength(5);
+      expect(shown.filter((src, i) => src !== GALLERY.flatMap((s) => s.pictures)[i]!.src)).toHaveLength(7);
+      const charts = within(screen.getByRole("region", { name: "Convergence charts" })).getAllByRole("img");
+      expect(charts.map((i) => i.getAttribute("src"))).toEqual(
+        GALLERY.find((s) => s.id === "charts")!.pictures.map((p) => p.dark));
       for (const img of screen.getAllByRole("img")) expect(img.closest("a")).toHaveAttribute("href", img.getAttribute("src"));
     } finally {
       document.documentElement.classList.remove("dark");

@@ -7,9 +7,11 @@
 #   --wheelbase 1.55      optional: front/rear split of downforce from the pitching moment about the front axle
 #   --drag -x --down -z   which force component is drag / downforce, with its sign (defaults: flow toward -x, z up);
 #                         e.g. SimScale-style flow toward +x with y up: --drag +x --down -y
+#   --dark                each chart twice: as it is, on paper with dark ink, and as NAME.dark.png on the dark grey
+#                         the ParaView scripts' twins have, with light ink, for a page in a dark theme
 # Needs python3 with numpy and matplotlib.
-# Writes PREFIX_residuals.png, PREFIX_forces_total.png, PREFIX_forces_by_part.png, PREFIX_summary.csv, and prints
-# the summary as Markdown tables.
+# Writes PREFIX_residuals.png, PREFIX_forces_total.png, PREFIX_forces_by_part.png (with --dark each with its twin,
+# PREFIX_residuals.dark.png and so on), PREFIX_summary.csv, and prints the summary as Markdown tables.
 import csv
 import glob
 import math
@@ -41,10 +43,32 @@ DRAG, DOWN = opt('--drag', '-x'), opt('--down', '-z')   # drag = -Fx and downfor
 if DRAG not in AXES or DOWN not in AXES or DRAG[1] == DOWN[1]:
     sys.exit('--drag and --down take a sign and a different axis each, e.g. --drag +x --down -y')
 
-# palette: the dataviz reference instance, light mode (validated: adjacent CVD dE >= 9.1, normal-vision >= 19.6)
-SURF, INK, INK2, MUTED, GRID, AXIS = '#fcfcfb', '#0b0b0b', '#52514e', '#898781', '#e1e0d9', '#c3c2b7'
+# The colours. A line keeps its colour in both themes, so it reads the same on either: the dataviz reference instance,
+# light mode (validated: adjacent CVD dE >= 9.1, normal-vision >= 19.6; on paper its lighter steps are under 3:1, so
+# each line is named at its end too), each 3:1 or more on the dark grey. A theme gives the background, the inks, the
+# grid and the axes: '' on paper, as it is; '.dark' (--dark) on the ParaView scripts' dark grey, (0.13, 0.14, 0.16),
+# with their light ink, (0.90, 0.91, 0.93), for the titles. Each theme's text is 4.5:1 or more on its background.
 SLOT = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300']
+THEMES = {
+    '': {'SURF': '#fcfcfb', 'INK': '#0b0b0b', 'INK2': '#52514e', 'MUTED': '#73716b', 'GRID': '#e1e0d9',
+         'AXIS': '#c3c2b7'},
+    '.dark': {'SURF': '#212429', 'INK': '#e6e8ed', 'INK2': '#b5b9c1', 'MUTED': '#8b9099', 'GRID': '#33363d',
+              'AXIS': '#4b4f57'},
+}
+TWINS = ('', '.dark') if '--dark' in sys.argv[5:] else ('',)
+SURF = INK = INK2 = MUTED = GRID = AXIS = None     # the theme's colours, as use() sets them
 plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 10, 'axes.titlesize': 11})
+
+
+def use(twin):
+    """Draw the next charts in a theme, '' or '.dark': its colours as the ones the charts name, and as matplotlib's
+    own for anything drawn without one."""
+    global SURF, INK, INK2, MUTED, GRID, AXIS
+    t = THEMES[twin]
+    SURF, INK, INK2, MUTED, GRID, AXIS = t['SURF'], t['INK'], t['INK2'], t['MUTED'], t['GRID'], t['AXIS']
+    plt.rcParams.update({'figure.facecolor': SURF, 'savefig.facecolor': SURF, 'axes.facecolor': SURF,
+                         'axes.edgecolor': AXIS, 'axes.labelcolor': INK2, 'text.color': INK2,
+                         'xtick.color': AXIS, 'ytick.color': AXIS})
 
 
 def series(fo, name):
@@ -134,8 +158,8 @@ def end_labels(ax, x, items, gap_px=15):
         ax.text(xl, yl, text, color=INK2, fontsize=9, va='center', ha='left', clip_on=False)
 
 
-def save(fig, name):
-    p = os.path.join(OUT, '%s_%s.png' % (PREFIX, name))
+def save(fig, name, twin):
+    p = os.path.join(OUT, '%s_%s%s.png' % (PREFIX, name, twin))
     fig.savefig(p, facecolor=SURF)
     plt.close(fig)
     print('saved', p)
@@ -145,20 +169,24 @@ def save(fig, name):
 RESFO = sorted(os.path.basename(d) for d in glob.glob(os.path.join(CASE, 'postProcessing', 'residuals*')))[0]
 rit, res = series(RESFO, 'residuals.dat')
 names = (opt('--resnames') or 'p,Ux,Uy,Uz,k,omega').split(',')[:res.shape[1]]
-fig, ax = figure('Residuals')
-fig.subplots_adjust(left=0.08, right=0.86, top=0.82, bottom=0.11)
-style(ax, 'Initial residual of each solve (log scale)', logy=True)
 ok = ~np.isnan(res[:, 0])
-for j, n in enumerate(names):
-    ax.plot(rit[ok], res[ok, j], color=SLOT[j], lw=1.1, solid_capstyle='round', solid_joinstyle='round', label=n)
-lo = 10 ** math.floor(math.log10(np.nanmin(res[ok]) * 0.9))
-ax.set_ylim(lo, 1.5)
-ax.set_xlim(0, rit[-1])
-ax.legend(loc='lower left', frameon=False, ncol=6, fontsize=9, labelcolor=INK2, handlelength=1.6,
-          bbox_to_anchor=(0.0, 1.0), borderaxespad=0.3)
-fig.canvas.draw()
-end_labels(ax, rit[-1], [(res[-1, j], '%s  %.1e' % (n, res[-1, j]), SLOT[j]) for j, n in enumerate(names)])
-save(fig, 'residuals')
+res_lo = 10 ** math.floor(math.log10(np.nanmin(res[ok]) * 0.9))
+
+
+def residuals_chart(twin):
+    fig, ax = figure('Residuals')
+    fig.subplots_adjust(left=0.08, right=0.86, top=0.82, bottom=0.11)
+    style(ax, 'Initial residual of each solve (log scale)', logy=True)
+    for j, n in enumerate(names):
+        ax.plot(rit[ok], res[ok, j], color=SLOT[j], lw=1.1, solid_capstyle='round', solid_joinstyle='round', label=n)
+    ax.set_ylim(res_lo, 1.5)
+    ax.set_xlim(0, rit[-1])
+    ax.legend(loc='lower left', frameon=False, ncol=6, fontsize=9, labelcolor=INK2, handlelength=1.6,
+              bbox_to_anchor=(0.0, 1.0), borderaxespad=0.3)
+    fig.canvas.draw()
+    end_labels(ax, rit[-1], [(res[-1, j], '%s  %.1e' % (n, res[-1, j]), SLOT[j]) for j, n in enumerate(names)])
+    save(fig, 'residuals', twin)
+
 
 # ---------------------------------------------------------------- total forces
 it, drag, down, side, my = forces(TOTAL)
@@ -170,32 +198,38 @@ for i in range(len(it)):                            # first iteration after whic
         i0 = max(50, int(math.ceil(it[i] / 10.0) * 10))
         break
 sel = it >= i0
-fig, ax = figure('Total drag and downforce')
-fig.subplots_adjust(left=0.08, right=0.83, top=0.82, bottom=0.11)
-style(ax, 'Force (N)')
-ax.axvspan(it[-1] - WIN, it[-1], color=GRID, alpha=0.45, lw=0, zorder=0)
-for v, n, c in [(down, 'Downforce', SLOT[0]), (drag, 'Drag', SLOT[1])]:
-    ax.plot(it[sel], v[sel], color=c, lw=1.1, solid_capstyle='round', label=n)
-ax.set_xlim(i0, it[-1])
-hi = max(down[sel].max(), drag[sel].max())
-lo = min(0.0, down[sel].min(), drag[sel].min())
-ax.set_ylim(lo * 1.08, hi * 1.08)
-if lo < 0:
-    ax.axhline(0, color=MUTED, lw=0.8, zorder=1)
-ax.text(it[-1] - WIN / 2, hi * 1.065, 'last %d, averaged' % WIN, color=MUTED, fontsize=8, ha='center', va='top')
-ax.legend(loc='lower left', frameon=False, ncol=2, fontsize=9, labelcolor=INK2, bbox_to_anchor=(0.0, 1.0),
-          borderaxespad=0.3)
-fig.text(0.08, 0.025, 'First %d iterations (start-up) not shown.' % i0, color=MUTED, fontsize=8)
-fig.canvas.draw()
-end_labels(ax, it[-1], [(down[-1], 'Downforce  %.1f N' % last(it, down), SLOT[0]),
-                        (drag[-1], 'Drag  %.1f N' % last(it, drag), SLOT[1])])
-save(fig, 'forces_total')
+
+
+def total_chart(twin):
+    fig, ax = figure('Total drag and downforce')
+    fig.subplots_adjust(left=0.08, right=0.83, top=0.82, bottom=0.11)
+    style(ax, 'Force (N)')
+    ax.axvspan(it[-1] - WIN, it[-1], color=GRID, alpha=0.45, lw=0, zorder=0)
+    for v, n, c in [(down, 'Downforce', SLOT[0]), (drag, 'Drag', SLOT[1])]:
+        ax.plot(it[sel], v[sel], color=c, lw=1.1, solid_capstyle='round', label=n)
+    ax.set_xlim(i0, it[-1])
+    hi = max(down[sel].max(), drag[sel].max())
+    lo = min(0.0, down[sel].min(), drag[sel].min())
+    ax.set_ylim(lo * 1.08, hi * 1.08)
+    if lo < 0:
+        ax.axhline(0, color=MUTED, lw=0.8, zorder=1)
+    ax.text(it[-1] - WIN / 2, hi * 1.065, 'last %d, averaged' % WIN, color=MUTED, fontsize=8, ha='center', va='top')
+    ax.legend(loc='lower left', frameon=False, ncol=2, fontsize=9, labelcolor=INK2, bbox_to_anchor=(0.0, 1.0),
+              borderaxespad=0.3)
+    fig.text(0.08, 0.025, 'First %d iterations (start-up) not shown.' % i0, color=MUTED, fontsize=8)
+    fig.canvas.draw()
+    end_labels(ax, it[-1], [(down[-1], 'Downforce  %.1f N' % last(it, down), SLOT[0]),
+                            (drag[-1], 'Drag  %.1f N' % last(it, drag), SLOT[1])])
+    save(fig, 'forces_total', twin)
+
 
 # ---------------------------------------------------------------- forces by part
 part = {}
 for fo, label in PARTS:
     part[fo] = forces(fo)
-if PARTS:
+
+
+def parts_chart(twin):
     fig, axes = figure('Downforce and drag by part', ncols=2)
     fig.subplots_adjust(left=0.07, right=0.88, top=0.75, bottom=0.11, wspace=0.42)
     for ax, k, title in [(axes[0], 2, 'Downforce (N)'), (axes[1], 1, 'Drag (N)')]:
@@ -222,7 +256,15 @@ if PARTS:
     for ax, k in [(axes[0], 2), (axes[1], 1)]:
         end_labels(ax, it[-1], [(part[fo][k][-1], '%.1f' % last(part[fo][0], part[fo][k]), SLOT[j])
                                 for j, (fo, label) in enumerate(PARTS)], gap_px=19)
-    save(fig, 'forces_by_part')
+    save(fig, 'forces_by_part', twin)
+
+
+for twin in TWINS:                                  # as it is, then (--dark) its twin on the dark grey
+    use(twin)
+    residuals_chart(twin)
+    total_chart(twin)
+    if PARTS:
+        parts_chart(twin)
 
 # ---------------------------------------------------------------- summary
 D, L, S, M = last(it, drag), last(it, down), last(it, side), last(it, my)

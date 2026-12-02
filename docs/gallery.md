@@ -2,7 +2,9 @@
 
 What the toolkit's scripts make, all from the worked example (`examples/ahmed-body`: Ahmed body, 25 degree slant,
 40 m/s, 836 k cells, steady k-omega SST). Each picture names the script and command that made it, so you can make
-the same set for your own case (`/cfd-toolkit:pictures <case>` in Claude Code does all of it).
+the same set for your own case (`/cfd-toolkit:pictures <case>` in Claude Code does all of it). Each render and chart
+also has its twin on a dark grey beside it in `docs/images` (`NAME.dark.png`, made by the script's `--dark`), which
+the app's site shows in its dark theme.
 
 ## Vortices: `vortex_views.py`
 
