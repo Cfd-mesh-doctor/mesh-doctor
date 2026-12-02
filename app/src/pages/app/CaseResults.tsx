@@ -14,8 +14,9 @@
 // the page of its solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads
 // here; the header says what such a case was made from, with the settings that differ from its template's own. On a
 // phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are, and its
-// residuals a table without First. At its foot, its forces per part (API 1.33) and its wall y+ (API 1.30) as its case's
-// page has them (PartsForces, WallYplus), with Work out forces per part and Work out y+, each with a line when it is of
+// residuals a table without First. At its foot, its forces per part (API 1.33), its domain size (API 1.34: is the box
+// big enough for the forces above to be the open air's?) and its wall y+ (API 1.30) as its case's page has them
+// (PartsForces, DomainCheck, WallYplus), with Work out forces per part and Work out y+, each with a line when it is of
 // a time before the window ends; a half model's forces per part doubled as its numbers are, by the same switch; the
 // walls whose y+ is out of range are said with its warnings, under its numbers.
 import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
@@ -36,7 +37,7 @@ import { Input } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
-import { useCaseResults, useCases, useRuns, useTemplates } from "@/engine/hooks";
+import { useCaseResults, useCases, useEngineInfo, useRuns, useTemplates } from "@/engine/hooks";
 import type { CaseResults, ResultForce, ResultsWindow } from "@/engine/types";
 import { focusFirstWrong } from "@/lib/firstWrong";
 import { formatCellCount, formatDateTime, formatNumber, formatRelative } from "@/lib/format";
@@ -49,6 +50,8 @@ import { AXLES_ID, casePath } from "./caseView";
 import { useCaseParts } from "./caseParts";
 import { useCaseYplus } from "./caseYplus";
 import { comparePagePath } from "./compareView";
+import { DomainCheck } from "./DomainCheck";
+import { checksDomain } from "./domainView";
 import { ForceCharts, type WindowMeans } from "./ForceCharts";
 import {
   DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, carBalance, copText, halfModel, leadNumbers, parseSpeeds, percentText,
@@ -678,6 +681,8 @@ export function CaseResultsPage() {
   const yplus = useCaseYplus(name);
   // Its forces per part, as its case's page has them (API 1.33).
   const parts = useCaseParts(name);
+  // Its domain size, as its case's page has it, from an engine that checks it (API 1.34).
+  const info = useEngineInfo();
   const formId = useId();
   // A half model's numbers are the whole car's, doubled, unless you say it isn't half a car.
   const [doubled, setDoubled] = useState(true);
@@ -816,7 +821,7 @@ export function CaseResultsPage() {
         <CoefficientsCard doc={doc} />
         <ResidualsCard doc={doc} />
       </Dim>
-      {/* its forces per part and its wall y+ at its foot, where the engine can work them out */}
+      {/* its forces per part, its domain size and its wall y+ at its foot, where the engine has them */}
       {parts.can && (
         <div className="mt-4">
           <PartsForces name={name} solved doubled={doubled}>
@@ -827,6 +832,11 @@ export function CaseResultsPage() {
               </p>
             )}
           </PartsForces>
+        </div>
+      )}
+      {checksDomain(info.data?.apiVersion) && (
+        <div className="mt-4">
+          <DomainCheck name={name} />
         </div>
       )}
       {yplus.can && (

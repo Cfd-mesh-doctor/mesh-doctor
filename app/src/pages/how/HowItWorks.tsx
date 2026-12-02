@@ -383,6 +383,26 @@ export function HowItWorks() {
                 on one chart for each, and the same picture of each side by side.
               </p>
 
+              <Sub>Is the box big enough?</Sub>
+              <p>
+                <InlineCode text={"meshdoctor domain <case> [--json]"} /> checks a case&apos;s domain against its model,
+                before it is meshed or after. The domain is the mesh&apos;s box as checkMesh found it, else the one{" "}
+                <InlineCode text="system/blockMeshDict" /> makes; the model is the surfaces snappyHexMesh makes walls of
+                (STL or OBJ in <InlineCode text="constant/geometry" /> or <InlineCode text="constant/triSurface" />),
+                cut to the domain as snappyHexMesh cuts them, so a whole car&apos;s surface in a half domain counts as
+                its half. Its frontal area is what its triangles cover seen along the flow, drawn on a grid of pixels.
+                From these it gives the blockage, the frontal area over the domain&apos;s cross-section, and the room
+                ahead of the model, behind it, beside it and above it, in model lengths (L, its length along the flow),
+                against the usual limits: a blockage under 1.5&nbsp;%, and at least 3&nbsp;L ahead, 5&nbsp;L behind and
+                1&nbsp;L beside and above. Short of them, the domain&apos;s walls squeeze the air past the model so its
+                forces read high, or the outlet cuts its wake short. For a model near the ground it also reads{" "}
+                <InlineCode text="0/U" />: the ground should move with the air, as a road moves under a car, and the
+                wheels turn with it, their tread meeting the ground at the road&apos;s speed and the same way. A still
+                ground, still wheels on a moving ground, or a wheel turning the wrong way or at the wrong speed each get
+                a warning. It only reads the case. In the web app, a case&apos;s own page shows each measure against its
+                usual limit with the warnings, before a run as after it, and its results page shows them at its foot.
+              </p>
+
               <Sub>Its wall layers</Sub>
               <p>
                 <InlineCode text={"meshdoctor walls <case> [--json]"} /> reads the table snappyHexMesh writes at the end

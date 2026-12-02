@@ -9,11 +9,12 @@ export const casePath = (name: string) => `/cases/${encodeURIComponent(name)}`;
 
 /** Where a link to a case's axles leads, on its own page: its aero balance part. */
 export const AXLES_ID = "axles";
-/** Where a case's page has its wall layers (WallsPart), its wall y+ (WallYplus) and its forces per part
- *  (PartsForces). */
+/** Where a case's page has its wall layers (WallsPart), its wall y+ (WallYplus), its forces per part (PartsForces)
+ *  and its domain size (DomainCheck). */
 export const WALLS_ID = "walls";
 export const YPLUS_ID = "yplus";
 export const PARTS_ID = "parts";
+export const DOMAIN_ID = "domain";
 
 /** Its repair runs, the latest finished first and the unfinished last, as the Cases screen takes its latest. */
 export function caseRepairs(repairs: readonly RepairSummary[] | undefined, name: string): RepairSummary[] {

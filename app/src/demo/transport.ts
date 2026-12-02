@@ -20,6 +20,7 @@ import {
 } from "./runs";
 import templates from "./templates.json";
 import { demoWalls } from "./walls";
+import { demoDomain } from "./domain";
 import { demoParts } from "./parts";
 import { demoYplus } from "./yplus";
 
@@ -112,7 +113,7 @@ export function withAxles(answers: Answers): Answers {
 
 /** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
  *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
-export const DEMO_API_VERSION = "1.33";
+export const DEMO_API_VERSION = "1.34";
 
 /** The kinds of job an engine of that version runs, as GET / lists them. */
 export const DEMO_JOB_KINDS = ["abextend", "abtest", "case", "parts", "pictures", "repair", "solve", "tplan", "yplus"];
@@ -390,6 +391,11 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
       if (walls) {
         const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
         return (await demoWalls(decodeURIComponent(walls[1] ?? ""), cases)) as T;
+      }
+      const domain = /^\/domain\/([^/]+)$/.exec(route);
+      if (domain) {
+        const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
+        return (await demoDomain(decodeURIComponent(domain[1] ?? ""), cases)) as T;
       }
       const yplus = /^\/yplus\/([^/]+)$/.exec(route);
       if (yplus) {

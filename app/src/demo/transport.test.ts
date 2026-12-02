@@ -6,6 +6,7 @@ import { DEMO_CLUSTERS_NOTE, RECORDED_CLUSTERS, recordedCluster } from "./cluste
 import clusters from "./clusters.json";
 import recorded from "./fixtures.json";
 import compared from "./compare.json";
+import domain from "./domain.json";
 import forces from "./forces.json";
 import forcesAb from "./forces-ab.json";
 import forcesMedium from "./forces-medium.json";
@@ -58,7 +59,7 @@ describe("demo transport", () => {
     expect([doc.case, doc.patches.map((p) => `${p.name} ${p.state}`)]).toEqual(["ahmed-25-coarse", ["ground fair", "ahmed good"]]);
     await expect(t.request("GET", "/yplus/nothing")).rejects.toMatchObject({ code: "not-found" });
     const info = await t.request<{ apiVersion: string; jobKinds: string[] }>("GET", "/");
-    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.33", true]);
+    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.34", true]);
   });
 
   it("answers its cases' forces per part as recorded, and as the engine words a case it doesn't have", async () => {
@@ -409,11 +410,33 @@ describe("demo transport", () => {
     expect(Object.keys(walls).sort()).toEqual((await api.cases(t)).items.slice().sort());
   });
 
+  it("has its cases' domain checks, each Ahmed body's blockage over the usual, and refuses a case it doesn't have", async () => {
+    const t = demoTransport(undefined, 0);
+    for (const name of ["ahmed-25-coarse", "ahmed-25-medium", "ahmed-25-fine", "ahmed-35-medium"]) {
+      const doc = await api.domain(t, name);
+      // the validation's half model in the same box, the ground moving with the air
+      expect([doc.case, doc.half, doc.blockage, doc.model?.surfaces.map((s) => s.file), doc.model?.length])
+        .toEqual([name, true, 2.49, ["ahmed.stl"], 1.044]);
+      expect(doc.room).toEqual({ ahead: 3.83, behind: 7.62, beside: 1.25, above: 1.11, clearance: 0.05 });
+      expect([doc.ground?.motion, doc.ground?.withAir, doc.wheels, doc.up?.from]).toEqual(["moving", true, [], "ground"]);
+      expect(doc.warnings).toHaveLength(1);
+      expect(doc.warnings[0]).toMatch(/^The model blocks 2\.49 % of the domain's cross-section: the usual limit is 1\.5 %\./);
+    }
+    // the medium mesh's checkMesh log is older than its blockMeshDict, so its box is that dictionary's
+    expect((await api.domain(t, "ahmed-25-medium")).domain?.from).toBe("blockMeshDict");
+    // pitzDaily is 2D: its box isn't checked
+    const pitz = await api.domain(t, "pitzDaily");
+    expect([pitz.domain, pitz.model, pitz.room, pitz.blockage, pitz.warnings]).toEqual([null, null, null, null, []]);
+    expect(pitz.notes).toEqual(["A 2D or axisymmetric case (an empty or wedge patch): its box isn't checked here."]);
+    await expect(api.domain(t, "wing")).rejects.toMatchObject({ code: "not-found", message: "no case wing in the cases folder" });
+    expect(Object.keys(domain).sort()).toEqual((await api.cases(t)).items.slice().sort());
+  });
+
   it("ships no paths from the recording machine", () => {
     expect(JSON.stringify(clusters)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(results)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(forces)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
-    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium, walls]) {
+    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium, walls, domain]) {
       expect(JSON.stringify(doc)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     }
     const text = JSON.stringify(recorded);

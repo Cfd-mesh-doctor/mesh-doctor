@@ -14,7 +14,7 @@ import {
   type Job, type JobList,
   type JobRequest, type Parts, type PartsGroupsBody, type PartsGroupsCleared, type PartsGroupsSaved, type PictureSet,
   type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail,
-  type Walls, type YPlus,
+  type Domain, type Walls, type YPlus,
 } from "./types";
 
 export function makeQueryClient(): QueryClient {
@@ -384,6 +384,18 @@ export function useWalls(name: string) {
     queryFn: transport ? ({ signal }) => api.walls(transport, name, signal) : skipToken,
     retry: false,
     refetchInterval: (q) => (q.state.data?.state === "unfinished" ? IDLE_POLL_MS : false),
+  });
+}
+
+/** Is the box big enough? A case's domain against its model (GET /domain/{case}, API 1.34): asked for when the page
+ * is opened or looked at again, as its box and its model change only when it is made again. A refusal (an engine
+ * before API 1.34, no such case) isn't asked again. */
+export function useDomain(name: string) {
+  const { transport } = useEngine();
+  return useQuery<Domain>({
+    queryKey: [transport?.scope, "domain", name],
+    queryFn: transport ? ({ signal }) => api.domain(transport, name, signal) : skipToken,
+    retry: false,
   });
 }
 

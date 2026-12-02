@@ -6,7 +6,9 @@
 // Its wall layers (GET /walls/{case}, API 1.29): a table of its walls, a phone's cards, the engine's warnings, and why
 // a case has none to show; each wall's first layer and its y+ estimated before a run (API 1.32), against the range its
 // treatment needs, with the plate it comes from. Its y+ (GET /yplus/{case}, API 1.30): each wall's against the range
-// its treatment needs, Work out y+ starting a yplus job, the job at work or failed, and an engine too old for it.
+// its treatment needs, Work out y+ starting a yplus job, the job at work or failed, and an engine too old for it. Its
+// domain size (GET /domain/{case}, API 1.34): each measure against its usual limit, a phone's cards, the engine's
+// warnings and notes, and a 2D case it doesn't check.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +17,7 @@ import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import recordedMedium from "@/demo/results-medium.json";
-import type { CaseResults, Job, Walls, YPlus } from "@/engine/types";
+import type { CaseResults, Domain, Job, Walls, YPlus } from "@/engine/types";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
@@ -208,9 +210,11 @@ describe("a case's own page", () => {
     expect(within(balance).getByText("Your engine is older than the aero balance (API 1.28): update Mesh Doctor to set its axles here."))
       .toBeInTheDocument();
     expect(within(balance).queryByRole("button")).not.toBeInTheDocument();
-    // nor GET /walls/{case}
+    // nor GET /walls/{case}, nor GET /domain/{case}
     expect(await screen.findByText("Your engine is older than wall layers (API 1.29): update Mesh Doctor to see them here."))
       .toBeInTheDocument();
+    expect(await screen.findByText("Your engine is older than domain size checks (API 1.34): update Mesh Doctor to see "
+      + "them here.")).toBeInTheDocument();
   });
 });
 
@@ -656,10 +660,130 @@ describe("a case's aero balance on its own page", () => {
   });
 });
 
-describe("where a link to a case's wall layers or y+ leads", () => {
+/** A car's domain as the engine checks it: a whole model on a road moving with the air, its outlet close behind it, a
+ *  wheel still and one turning against the road. */
+const CAR_DOMAIN: Domain = {
+  case: "car", template: null, half: false, blockage: 1.21,
+  domain: { from: "checkMesh", min: [-12, -6, 0], max: [18.2, 6, 8], size: [30.2, 12, 8] },
+  model: {
+    from: "surfaces", length: 3.2, width: 1.4, height: 1.1, frontalArea: 1.16, min: [0, -0.7, 0.03],
+    max: [3.2, 0.7, 1.13], surfaces: [{ name: "car", file: "car.stl", triangles: 812_400 }], walls: [],
+  },
+  room: { ahead: 3.75, behind: 4.69, beside: 1.66, above: 2.15, clearance: 0.03 },
+  limits: { blockage: 1.5, ahead: 3, behind: 5, beside: 1, above: 1 },
+  flow: { axis: "x", sign: 1, speed: 20, from: "0/U" },
+  up: { axis: "z", sign: 1, from: "ground" },
+  ground: { patch: "road", motion: "moving", speed: 20, withAir: true },
+  wheels: [
+    { patch: "wheel_front", motion: "still", omega: null, tread: null, withRoad: null },
+    { patch: "wheel_rear", motion: "moving", omega: -72.7, tread: 20, withRoad: false },
+  ],
+  notes: [],
+  warnings: [
+    "The outlet is 4.7 model lengths behind the model: the usual least is 5, so that its wake leaves the domain whole "
+      + "and the outlet doesn't push back on it. Move the outlet further back.",
+    "The wheels wheel_front are still on a moving ground: a car's wheels turn with the road. Give them a "
+      + "rotatingWallVelocity: about each wheel's axle, at the car's speed over its rolling radius.",
+    "The wheel wheel_rear turns, but its tread moves at 20 m/s where it meets the ground, not with the road (20 m/s, "
+      + "the air's speed, the same way): check its omega (the speed over its rolling radius, the height of its axle "
+      + "above the ground), its axis's sign and its origin, the middle of its axle.",
+  ],
+};
+/** A car you made, and your own engine that checks its domain. */
+const CAR = { ...EMPTY, "/cases": { items: ["car"], cells: { car: 8_100_000 } }, "/domain/car": CAR_DOMAIN };
+/** A table's rows, each cell's words with plain spaces. */
+const cellsOf = (table: HTMLElement) => within(table).getAllByRole("row").slice(1)
+  .map((r) => within(r).getAllByRole("cell").map((c) => c.textContent!.replace(/\u00a0/g, " ")));
+
+describe("a case's domain size on its own page", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("shows the demo's half Ahmed body against the usual limits: its blockage over, its room enough, its ground moving", async () => {
+    renderScreen(<CasePage />, {
+      path: "/demo/cases/:name", at: "/demo/cases/ahmed-25-medium", transport: demoTransport(undefined, 0),
+    });
+    const table = await screen.findByRole("table", { name: "Domain size of ahmed-25-medium" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
+      .toEqual(["Measure", "State", "Usual", "This case"]);
+    expect(cellsOf(table)).toEqual([
+      ["Blockage", "Over", "1.5 % or less", "2.49 %"],
+      ["Room ahead", "Enough", "3 L or more", "3.83 L"],
+      ["Room behind", "Enough", "5 L or more", "7.62 L"],
+      ["Room beside", "Enough", "1 L or more", "1.25 L"],
+      ["Room above", "Enough", "1 L or more", "1.11 L"],
+      ["Ground", "With the air", "Moving with the air", "40 m/s"],
+    ]);
+    const part = screen.getByRole("region", { name: "Domain size" });
+    expect(part).toContainElement(table);
+    expect(within(part).getByText("Outside limits")).toBeInTheDocument();
+    expect(lineOf(part)!.replace(/\u00a0/g, " "))
+      .toBe("Model length L = 1.044 m · frontal area 0.056 m², its half · clearance 50 mm");
+    expect(within(part).getByRole("note"))
+      .toHaveTextContent(/^The model blocks 2\.49\s% of the domain's cross-section: the usual limit is 1\.5\s%\. /);
+    expect(within(part).getByText("A half model: it touches one side of the domain, its symmetry plane; its blockage "
+      + "is the same as the whole model's in the whole domain.")).toBeInTheDocument();
+    // its checkMesh log is older than its blockMeshDict, so its box is the one that dictionary makes
+    expect(within(part).getByText(/^The model: ahmed \(ahmed\.stl, 724 triangles\)\. The box: the one system\/blockMeshDict makes\. The air: along −x at 40\sm\/s, from 0\/U\. Up: \+z, from the side its ground patch is on\.$/))
+      .toBeInTheDocument();
+    expect(within(part).getByText("How to read it")).toBeInTheDocument();
+    // under its forces per part, above its wall layers
+    const [parts, walls] = [screen.getByRole("region", { name: "Forces per part" }), screen.getByRole("region", { name: "Wall layers" })];
+    expect(parts.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(part.compareDocumentPosition(walls) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("says why the demo's pitzDaily isn't checked: it is 2D", async () => {
+    renderScreen(<CasePage />, { path: "/demo/cases/:name", at: "/demo/cases/pitzDaily", transport: demoTransport(undefined, 0) });
+    expect(await screen.findByText("A 2D or axisymmetric case (an empty or wedge patch): its box isn't checked here."))
+      .toBeInTheDocument();
+    const part = screen.getByRole("region", { name: "Domain size" });
+    expect(within(part).getByText("Not checked")).toBeInTheDocument();
+    expect(within(part).queryByRole("table")).not.toBeInTheDocument();
+    expect(within(part).queryByText("How to read it")).not.toBeInTheDocument();
+  });
+
+  it("badges what falls short, with the engine's warnings: a car's outlet, a wheel still and one against the road", async () => {
+    open("car", CAR);
+    const table = await screen.findByRole("table", { name: "Domain size of car" });
+    expect(cellsOf(table)).toEqual([
+      ["Blockage", "Within", "1.5 % or less", "1.21 %"],
+      ["Room ahead", "Enough", "3 L or more", "3.75 L"],
+      ["Room behind", "Short", "5 L or more", "4.69 L"],
+      ["Room beside", "Enough", "1 L or more", "1.66 L"],
+      ["Room above", "Enough", "1 L or more", "2.15 L"],
+      ["Ground, road", "With the air", "Moving with the air", "20 m/s"],
+      ["wheel_front", "Still", "Its tread with the road", "Still"],
+      ["wheel_rear", "Not with the road", "Its tread with the road", "20 m/s"],
+    ]);
+    const part = screen.getByRole("region", { name: "Domain size" });
+    expect(within(part).getByText("Outside limits")).toBeInTheDocument();
+    expect(lineOf(part)!.replace(/\u00a0/g, " ")).toBe("Model length L = 3.2 m · frontal area 1.16 m² · clearance 30 mm");
+    expect(within(within(part).getByRole("note")).getAllByRole("listitem").map((li) => li.textContent))
+      .toEqual(CAR_DOMAIN.warnings);
+    expect(within(part).getByText(/^The model: car \(car\.stl, 812,400 triangles\)\. The box: the mesh's, from log\.checkMesh\. The air: along \+x at 20\sm\/s, from 0\/U\./))
+      .toBeInTheDocument();
+  });
+
+  it("on a phone gives each measure as a card: its name and state, then this case's and the usual", async () => {
+    stubPhone();
+    open("car", CAR);
+    const list = await screen.findByRole("list", { name: "Domain size of car" });
+    expect(screen.queryByRole("table", { name: "Domain size of car" })).not.toBeInTheDocument();
+    const cards = within(list).getAllByRole("listitem");
+    expect(cards).toHaveLength(8);
+    expect(cards.slice(0, 3).map((c) => c.textContent!.replace(/\u00a0/g, " "))).toEqual([
+      "BlockageWithin1.21 % · usual: 1.5 % or less",
+      "Room aheadEnough3.75 L · usual: 3 L or more",
+      "Room behindShort4.69 L · usual: 5 L or more",
+    ]);
+    expect(within(cards[0]!).queryByRole("link")).not.toBeInTheDocument();        // a measure has no page of its own
+  });
+});
+
+describe("where a link to a case's wall layers, y+ or domain size leads", () => {
   afterEach(() => { delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView; });
 
-  it.each([["walls", "Wall layers"], ["yplus", "Wall y+"]])("#%s: its %s, which scrolls itself into view once it is there",
+  it.each([["walls", "Wall layers"], ["yplus", "Wall y+"], ["domain", "Domain size"]])("#%s: its %s, which scrolls itself into view once it is there",
     async (id, title) => {
       const scrolled: HTMLElement[] = [];
       Object.defineProperty(Element.prototype, "scrollIntoView", {

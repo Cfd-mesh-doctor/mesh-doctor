@@ -8,7 +8,7 @@ import type {
   JobList, JobRequest, JudgeAnswer, MachineInfo, PictureSet, PictureSetList, PicturesDeleted, Readiness, RepairList,
   ResultsList, ResultsWindow, RunDetail, RunList, RunLive, RunValidation, TemplateList, TransientPlan, VariantList,
   CaseResults, CompareAsk, Comparison, ForceHistory, Parts, PartsGroupsBody, PartsGroupsCleared, PartsGroupsSaved,
-  Walls, YPlus,
+  Domain, Walls, YPlus,
 } from "./types";
 import { API_MAJOR } from "./types";
 import type { Report } from "@/report/read";
@@ -253,6 +253,9 @@ export const api = {
   /** The wall layers snappyHexMesh added to a case (API 1.29); an older engine answers not-found. */
   walls: (t: Transport, name: string, signal?: AbortSignal) =>
     t.request<Walls>("GET", `/walls/${encodeURIComponent(name)}`, undefined, signal),
+  /** Is the box big enough? A case's domain against its model (API 1.34); an older engine answers not-found. */
+  domain: (t: Transport, name: string, signal?: AbortSignal) =>
+    t.request<Domain>("GET", `/domain/${encodeURIComponent(name)}`, undefined, signal),
   /** y+ on each wall of a case, as its newest yplus job worked it out (API 1.30); not-found before one has. */
   yplus: (t: Transport, name: string, signal?: AbortSignal) =>
     t.request<YPlus>("GET", `/yplus/${encodeURIComponent(name)}`, undefined, signal),

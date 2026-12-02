@@ -855,10 +855,11 @@ describe("a case's results", () => {
     expect(screen.getByRole("button", { name: "Work out again" })).not.toHaveAttribute("aria-disabled");
   });
 
-  it("shows no Wall y+ from an engine that can't work it out; one that hasn't says so, and warns of nothing", async () => {
+  it("shows no Wall y+ from an engine that can't work it out, nor a Domain size before API 1.34; one that hasn't worked y+ out says so, and warns of nothing", async () => {
     page("car", engine({ docs: [results("car")] }));
     expect(await screen.findByText("0.01672 m²")).toBeInTheDocument();
     expect(screen.queryByText("Wall y+")).not.toBeInTheDocument();
+    expect(screen.queryByText("Domain size")).not.toBeInTheDocument();
     cleanup();
     page("car", engine({ docs: [results("car")], yplus: new EngineError("not-found", "no y+ of car: a yplus job works it out", 404) }));
     expect(await screen.findByText(/^Not worked out yet\. Work out y\+ runs OpenFOAM's yPlus on its latest result/)).toBeInTheDocument();
@@ -868,6 +869,7 @@ describe("a case's results", () => {
     page("car", engine({ docs: [results("car")], yplus: { ...structuredClone(COARSE_YPLUS), case: "car" } }));
     expect(await screen.findByRole("table", { name: "Wall y+ of car" })).toBeInTheDocument();
     expect(screen.queryByText(/^Worked out at /)).not.toBeInTheDocument(); // of iteration 2,000, where its window ends
+    expect(screen.queryByText("Domain size")).not.toBeInTheDocument();      // an engine of API 1.31
   });
 
   it("in the demo, shows its recorded results and says it can't average over another window", async () => {
@@ -886,6 +888,11 @@ describe("a case's results", () => {
     const yplus = (await screen.findByRole("table", { name: "Wall y+ of ahmed-25-coarse" })).closest("section")!;
     expect(within(yplus).getByRole("button", { name: "Work out again" })).toHaveAccessibleDescription(
       "The demo can't work it out again: with your own engine paired, this reads the case's latest result.");
+    // its domain size at its foot too, above its Wall y+: the half body's blockage over the usual 1.5 %
+    const domain = (await screen.findByRole("table", { name: "Domain size of ahmed-25-coarse" })).closest("section")!;
+    expect(within(domain).getByText("Outside limits")).toBeInTheDocument();
+    expect(within(domain).getByRole("note")).toHaveTextContent(/^The model blocks 2\.49\s% of the domain's cross-section/);
+    expect(domain.compareDocumentPosition(yplus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // its aero balance, from the real run's moments about the body's nose and tail: its axle loads doubled, its share not
     expect(screen.getAllByText("24.6 %")).toHaveLength(2);
     expect(screen.getByText("± 0.027 points · centre of pressure 0.787 m behind the front axle")).toBeInTheDocument();

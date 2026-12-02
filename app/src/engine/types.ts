@@ -122,6 +122,11 @@ export type ForceHistoryGroup = ForceHistory["groups"][number];
  *  each one's state and plain warnings; or, without its log's table, why (its `state` and `note`). */
 export type Walls = Json<operations["walls_of"]["responses"][200]>;
 export type WallPatch = Walls["patches"][number];
+/** Is the box big enough? A case's domain against its model (GET /domain/{case}, API 1.34): the domain's box and the
+ *  model's, the room around the model in model lengths, the blockage, a half model, the ground's motion against the
+ *  air's and each wheel's tread against the road's, the usual limits, and the engine's plain notes and warnings. */
+export type Domain = Json<operations["domain_check"]["responses"][200]>;
+export type DomainWheel = Domain["wheels"][number];
 /** y+ on each wall of a case, as its newest yplus job worked it out at its latest result (GET /yplus/{case}, API 1.30):
  *  each wall's y+ by area (mean, 95th percentile, highest), the share of its area in each band and in, under and over
  *  the range its wall treatment needs, its state, and plain warnings where much of it is out of that range. */
