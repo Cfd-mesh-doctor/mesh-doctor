@@ -361,6 +361,23 @@ describe("solving a copy of a case you made", () => {
     expect(posted).toEqual([{ path: "/jobs", body: { kind: "solve", params: { name: "mine-fine", source: "mine", to: 2000, np: 4 } } }]);
   });
 
+  it("says after its layers what its first layer's y+ estimate says: where it is out of range, and which way", async () => {
+    const user = userEvent.setup();
+    const walls = layers("full", "full");
+    Object.assign(walls, { estimateNote: null, estimate: { speed: 40, nu: 1.5e-5, length: 1.044, lengthFrom: "lRef",
+      reynolds: 2_784_000, cf: 0.003121, uTau: 1.58 } });
+    Object.assign(walls.patches[0]!, { name: "ground", ratio: 1.25, firstLayer: 0.00551, treatment: "wall-functions",
+      range: { from: 30, to: 300 }, motion: "moving", yplus: null, fits: null });
+    Object.assign(walls.patches[1]!, { name: "body", ratio: 1.25, firstLayer: 0.004, treatment: "spalding",
+      range: { from: 0, to: 300 }, motion: "still", yplus: 420, fits: "over" });
+    solvePage({ made: { c: { template: "ahmed-body" } }, walls: { c: walls } });
+    await user.click(await screen.findByRole("button", { name: "Solve c…" }));
+    expect(await dialog().findByText(/^Its wall layers grew on both its walls/)).toHaveTextContent("Its wall layers grew "
+      + "on both its walls: 90 % of the thickness asked for. By a flat-plate estimate, its y+ is out of the range its "
+      + "wall treatment needs on body (about 420, over 300): a thinner first layer would suit it better. Its case's page "
+      + "has each wall's.");
+  });
+
   it("says what the wall layers of the case it copies say: where they are thin", async () => {
     const user = userEvent.setup();
     const thin = layers("full", "thin");

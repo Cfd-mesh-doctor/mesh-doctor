@@ -209,7 +209,8 @@ function ProcsField({ id, np, onPick, s }: { id: string; np: number; onPick: (np
 }
 
 /** What the wall layers of case `name` say before its first solve (wallsView.layersNote, API 1.29): the walls they
- * are missing on, else thin on, else that they grew, with its case's page for each wall's (#walls). Nothing without
+ * are missing on, else thin on, else that they grew, then what its first layer's y+ estimate says (API 1.32: the walls
+ * out of the range their treatment needs, else in it), with its case's page for each wall's (#walls). Nothing without
  * their table (no snappyHexMesh log, layers off), or from an engine older than API 1.29. */
 function LayersNote({ name }: { name: string }) {
   const to = useAppPath();

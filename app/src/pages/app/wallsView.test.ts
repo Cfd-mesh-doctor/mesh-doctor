@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A case's wall layers in words (wallsView.ts): the card's badge from its walls' states, what its snappyHexMeshDict
-// asks of their thickness, as meshdoctor walls says it, and what they say before a first solve.
+// asks of their thickness, as meshdoctor walls says it, each wall's first layer and its y+ estimated before a run with
+// the plate it comes from (API 1.32), and what they say before a first solve.
 import { describe, expect, it } from "vitest";
 import type { WallPatch, Walls } from "@/engine/types";
-import { askLine, layersNote, mmText, wallsBadge, wallsOf } from "./wallsView";
+import {
+  askLine, estimateFact, estimateValue, hasEstimates, layersNote, mmText, motionWord, nuText, pastEdge, plateLine,
+  wallsBadge, wallsOf,
+} from "./wallsView";
 
 const wall = (name: string, state: WallPatch["state"]): WallPatch =>
   ({ name, faces: state === "empty" ? 0 : 100, layers: 3, asked: 3, thickness: 0.01, percent: 90, state });
@@ -59,5 +63,69 @@ describe("a case's wall layers in words", () => {
     expect(layersNote({ ...doc("full", "full", "full"), percent: null })?.text).toBe("Its wall layers grew on all 3 of its walls.");
     expect(layersNote({ ...doc(), state: "no-log", log: null })).toBeNull();
     expect(layersNote(doc("empty"))).toBeNull();
+  });
+});
+
+/** A wall with a first layer and a y+ estimate against wall functions' range, as an engine of API 1.32 gives it. */
+const est = (name: string, firstLayer: number | null, yplus: number | null, more: Partial<WallPatch> = {}): WallPatch => ({
+  ...wall(name, "full"), ratio: 1.25, firstLayer, treatment: "wall-functions", range: { from: 30, to: 300 },
+  motion: "still", yplus, fits: yplus == null ? null : yplus < 30 ? "under" : yplus > 300 ? "over" : "in", ...more,
+});
+const PLATE: NonNullable<Walls["estimate"]> = {
+  speed: 40, nu: 1.5e-5, length: 1.044, lengthFrom: "lRef", reynolds: 2_784_000, cf: 0.003121, uTau: 1.58,
+};
+const estimated = (...walls: WallPatch[]): Walls => ({ ...doc(), patches: walls, estimate: PLATE, estimateNote: null });
+
+describe("each wall's first layer and its y+ estimated before a run", () => {
+  it("gives each wall's estimate with the edge of its range it is past, or why it has none", () => {
+    const body = est("ahmed", 0.000788, 83);
+    const over = est("wing", 0.004, 420, { treatment: "spalding", range: { from: 0, to: 300 } });
+    const under = est("flap", 0.0001, 11);
+    const ground = est("ground", 0.00551, null, { motion: "moving" });
+    const slips = est("top", 0.0002, null, { motion: "slip" });
+    expect([body, over, under, ground, slips].map(estimateValue)).toEqual(["83", "420", "11", "–", "–"]);
+    expect([body, over, under, ground].map(pastEdge)).toEqual(["", "over 300", "under 30", ""]);
+    expect([ground, slips, body].map(motionWord)).toEqual(["Moving", "Slips", ""]);
+    expect([body, over, under, ground, slips].map(estimateFact)).toEqual([
+      "first layer 0.788\u00a0mm, y+ about 83", "first layer 4\u00a0mm, y+ about 420, over 300",
+      "first layer 0.1\u00a0mm, y+ about 11, under 30", "first layer 5.51\u00a0mm, moving",
+      "first layer 0.2\u00a0mm, slips"]);
+    // no first layer (layers that didn't grow, or an engine older than API 1.32): nothing to say
+    expect(estimateFact(est("splitter", null, null, { motion: null }))).toBe("");
+    expect(estimateFact(wall("old", "full"))).toBe("");
+    expect(estimateFact(est("laminar", 0.001, 110, { treatment: "laminar", range: null, fits: null })))
+      .toBe("first layer 1\u00a0mm, y+ about 110");
+  });
+
+  it("says the plate its estimates come from, or why there are none; nothing from an older engine", () => {
+    expect(plateLine(estimated(est("ahmed", 0.000788, 83)))).toBe("Estimated y+: from a flat plate 1.04\u00a0m long "
+      + "(its lRef) at 40\u00a0m/s, with \u03bd 1.5e-5\u00a0m²/s, so u\u03c4 1.58\u00a0m/s.");
+    expect(plateLine({ ...estimated(), estimate: { ...PLATE, lengthFrom: "chord", length: 0.28, speed: 22.5 } }))
+      .toMatch(/^Estimated y\+: from a flat plate 0\.28\u00a0m long \(its wing's chord\) at 22\.5\u00a0m\/s, /);
+    const why = "No y+ estimate: the case doesn't give a length for it (lRef of a forceCoeffs function in system/).";
+    expect(plateLine({ ...doc(), estimate: null, estimateNote: why })).toBe(why);
+    expect(plateLine(doc())).toBe("");
+    expect([nuText(1.5e-5), nuText(1.516e-5), nuText(1e-6)]).toEqual(["1.5e-5", "1.52e-5", "1e-6"]);
+    expect([hasEstimates(doc()), hasEstimates({ ...doc(), estimate: null, estimateNote: why }),
+      hasEstimates(estimated())]).toEqual([false, true, true]);
+  });
+
+  it("adds to what the layers say before a first solve: a warning where it is out of range, else where it is in", () => {
+    expect(layersNote(estimated(est("ground", 0.00551, null, { motion: "moving" }), est("ahmed", 0.000788, 83))))
+      .toEqual({ tone: "ok", text: "Its wall layers grew on both its walls: 90\u00a0% of the thickness asked for. By a "
+        + "flat-plate estimate, its y+ is in the range its wall treatment needs on ahmed (about 83)." });
+    expect(layersNote(estimated(est("ahmed", 0.004, 420), est("wing", 0.002, 210)))).toEqual({ tone: "warn",
+      text: "Its wall layers grew on both its walls: 90\u00a0% of the thickness asked for. By a flat-plate estimate, its "
+        + "y+ is out of the range its wall treatment needs on ahmed (about 420, over 300): a thinner first layer would "
+        + "suit it better." });
+    const mixed = estimated(est("ahmed", 0.004, 420), est("wing", 0.0001, 11), est("flap", 0.0001, 12));
+    expect(layersNote(mixed)?.text).toMatch(/ on ahmed \(about 420, over 300\), wing \(about 11, under 30\) and flap \(about 12, under 30\): a thinner first layer where it is over, and a thicker one where it is under, would suit them better\.$/);
+    // after the layers' own warning, which stays first
+    const missing = estimated(est("ahmed", 0.0001, 11), { ...est("endplate", null, null), state: "missing", layers: 1.2 });
+    expect(layersNote(missing)).toMatchObject({ tone: "warn" });
+    expect(layersNote(missing)?.text).toMatch(/^Its wall layers are missing on endplate \(1\.2 of 3 grew\): .+ less sure\. By a flat-plate estimate, its y\+ is out of the range its wall treatment needs on ahmed \(about 11, under 30\): a thicker first layer would suit it better\.$/);
+    // a laminar case has no range to judge by, so nothing is added
+    expect(layersNote(estimated(est("ahmed", 0.001, 110, { treatment: "laminar", range: null, fits: null })))?.text)
+      .toBe("Its wall layers grew on its wall: 90\u00a0% of the thickness asked for.");
   });
 });

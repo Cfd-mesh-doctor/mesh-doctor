@@ -39,7 +39,7 @@ meshdoctor results <case> [--from T] [--to T]        its forces averaged, how su
 meshdoctor compare <a> <b> [--mesh]                  b's forces against a's: is each difference real or noise?
 meshdoctor compare --abtest <name>                   an A/B test's two runs, compared the same way
 meshdoctor axles  <case> --front X --wheelbase W     where its axles are, for its results' aero balance
-meshdoctor walls  <case>                             the wall layers snappyHexMesh added: missing or thin, per wall
+meshdoctor walls  <case>                             the wall layers snappyHexMesh added, and y+ before a run
 meshdoctor pictures <case> [--time T] [--mean]       ParaView pictures of its flow: cuts, vortices, pressure spots
 meshdoctor serve  [--port 8765] [--case <live>]      local dashboard at http://localhost:8765
 meshdoctor experimental ratchet <src> <name>         push max non-ortho below the 65 deg target, pass by pass
@@ -142,7 +142,10 @@ their spread, not just "it improved".
   `log.snappyHexMesh`: on each patch that asked for layers, how many grew on average and how thick they are, beside
   what its `snappyHexMeshDict` asks for, and warns where they are missing (under half the layers asked for) or
   thin. Check it before trusting a wing's or an undertray's forces: layers missing on a trailing edge or in a
-  ground gap can move them with no other sign.
+  ground gap can move them with no other sign. It also gives each wall's first layer and, before a run, the y+ it
+  gives by a flat-plate estimate (u_tau from Cf = 0.026 Re^(-1/7) at the case's speed, nu and lRef) against the range
+  its wall treatment needs: check it before a long solve. Only a still wall gets one (a moving ground or a turning
+  wheel has no such shear), and the real y+ is higher where the flow is fastest: a `yplus` job after the run gives it.
 - **Is a difference real? `compare`.** `meshdoctor compare <a> <b>` averages both over the same window (up to the
   shorter run's end, from the later of their judges' starts) and gives, for each force group in both, b's difference
   from a in N and in %, and whether it is real: larger than its noise (each side's uncertainty of the mean or its

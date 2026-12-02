@@ -32,7 +32,7 @@ import version
 import walls
 import yplus
 
-API_VERSION = "1.31"
+API_VERSION = "1.32"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -661,16 +661,78 @@ WALLS = {
                                             "description": "full: at least 90 % of the layers asked for and 60 % of "
                                                            "the thickness; thin: fewer or thinner; missing: under half "
                                                            "the layers asked for; none: no layers grew; empty: a patch "
-                                                           "with no faces"}}}},
+                                                           "with no faces"},
+                                  "ratio": {"type": ["number", "null"], "minimum": 0,
+                                            "description": "its layers' expansion ratio, each layer's thickness over "
+                                                           "the one under it: the one asked for, else worked out as "
+                                                           "snappyHexMesh does from the two thicknesses its "
+                                                           "addLayersControls (or its own entry) gives; null where it "
+                                                           "can't be told (API 1.32)"},
+                                  "firstLayer": {"type": ["number", "null"], "minimum": 0,
+                                                 "description": "the thickness of its layer at the wall, in m, where "
+                                                                "its layers grew: their thickness there over 1 + r + "
+                                                                "... + r^(n-1), as if a face has all the layers asked "
+                                                                "for or none; null where none or few grew, or without "
+                                                                "the ratio (API 1.32)"},
+                                  "treatment": {"enum": list(yplus.TREATMENTS),
+                                                "description": "its wall treatment, from nut's condition on it in 0/ "
+                                                               "and the turbulence model, as a yplus job judges a "
+                                                               "run's (API 1.32)"},
+                                  "range": {"type": ["object", "null"],
+                                            "description": "the y+ its treatment needs: 30 to 300 for wall functions, "
+                                                           "under 300 for Spalding's, under 1 for a low-Re treatment "
+                                                           "and on every wall with a transition model; null for "
+                                                           "laminar flow or a treatment not known (API 1.32)",
+                                            "required": ["from", "to"],
+                                            "properties": {"from": {"type": "number", "minimum": 0},
+                                                           "to": {"type": "number", "minimum": 0}},
+                                            "additionalProperties": False},
+                                  "motion": {"type": ["string", "null"], "enum": list(walls.MOTIONS) + [None],
+                                             "description": "how its velocity condition in 0/U moves it: still "
+                                                            "(noSlip, or a fixed velocity of zero), moving (a rolling "
+                                                            "road, a turning wheel), slip (no friction there); null "
+                                                            "where it can't be told (API 1.32)"},
+                                  "yplus": dict(_NUMBER_OR_NULL, description="its y+ estimated before a run: its "
+                                                                             "first layer over the viscous length of "
+                                                                             "the flat plate in `estimate` (y1 u_tau "
+                                                                             "/ nu), on a still wall; null without "
+                                                                             "(API 1.32)"),
+                                  "fits": {"type": ["string", "null"], "enum": list(walls.FITS) + [None],
+                                           "description": "that estimate against its range: in it, under it or over "
+                                                          "it; null without either (API 1.32)"}}}},
         "warnings": {"type": "array", "items": {"type": "string"},
-                     "description": "plain warnings: where layers are missing or thin, and a snappyHexMeshDict "
-                                    "changed after the mesh was made"}}}
+                     "description": "plain warnings: where layers are missing or thin, where a wall's estimated y+ is "
+                                    "out of the range its treatment needs, and a snappyHexMeshDict changed after the "
+                                    "mesh was made"},
+        "estimate": {"type": ["object", "null"],
+                     "description": "the flat plate the walls' y+ estimates come from: as long as the case's lRef "
+                                    "(else the wheel-and-wing template's wing chord), at its speed (0/U's inlet) and "
+                                    "viscosity (nu), with its Reynolds number, its skin friction where it ends (Cf = "
+                                    "0.026 Re^(-1/7)) and its shear velocity u_tau = U sqrt(Cf / 2); null where no "
+                                    "wall has an estimate (API 1.32)",
+                     "required": ["speed", "nu", "length", "lengthFrom", "reynolds", "cf", "uTau"],
+                     "properties": {"speed": {"type": "number", "minimum": 0, "description": "m/s"},
+                                    "nu": {"type": "number", "minimum": 0, "description": "m^2/s"},
+                                    "length": {"type": "number", "minimum": 0, "description": "m"},
+                                    "lengthFrom": {"enum": ["lRef", "chord"],
+                                                   "description": "lRef: a forceCoeffs function's; chord: the "
+                                                                  "wheel-and-wing template's wing"},
+                                    "reynolds": {"type": "number", "minimum": 0},
+                                    "cf": {"type": "number", "minimum": 0},
+                                    "uTau": {"type": "number", "minimum": 0, "description": "m/s"}},
+                     "additionalProperties": False},
+        "estimateNote": {"type": ["string", "null"],
+                         "description": "why no wall has a y+ estimate, in plain words: the case doesn't give its "
+                                        "speed, viscosity or a length, or its walls with layers move, slip or have "
+                                        "no first layer to tell; null when one has, or without a table (API 1.32)"}}}
 
 
 @route("GET", "/walls/{case}", "The wall layers snappyHexMesh added to a case: on each patch that asked for layers, "
        "its faces, how many layers grew on average and how thick they are (in m, and as a share of the thickness "
        "asked for), from the table at the end of its log.snappyHexMesh, beside the layers its snappyHexMeshDict asks "
-       "for, with plain warnings where they are missing or thin; `case` is a case in the cases folder (API 1.29)",
+       "for, with plain warnings where they are missing or thin; `case` is a case in the cases folder (API 1.29); "
+       "each wall's first layer and its y+ estimated before a run from a flat plate, beside the range its wall "
+       "treatment needs (API 1.32)",
        ok=WALLS)
 def walls_of(p, q, b):
     return _answer(walls.of(_name(p["case"])))      # only reads the case's log and dictionaries

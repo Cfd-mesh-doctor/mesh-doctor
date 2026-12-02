@@ -386,9 +386,15 @@ export function HowItWorks() {
                 <InlineCode text="snappyHexMeshDict" /> asks for. It says in plain words where they fell short: none
                 grew, mostly missing (under half the layers asked for), or thin (under 90&nbsp;% of them, or under
                 60&nbsp;% of the thickness). Layers missing on a wing&apos;s trailing edge or in a ground gap can move its
-                forces with no other sign. A case&apos;s own page shows them, a badge on each wall, and before a first
-                solve, or a copy&apos;s, the Solve dialog names the walls where they are missing or thin. It only reads
-                the case.
+                forces with no other sign. It also gives each wall&apos;s first layer, from their thickness and the
+                expansion ratio, and before a run the y+ that first layer gives by a flat-plate estimate: a plate as
+                long as the case&apos;s lRef at its speed and viscosity has a skin friction Cf = 0.026&nbsp;Re
+                <sup>−1/7</sup>, so u&tau; = U&nbsp;&radic;(Cf/2) and y+ = y<sub>1</sub>&nbsp;u&tau;/&nu;, set against
+                the range the wall&apos;s treatment needs, as below. Only a still wall gets one: a moving ground or a
+                turning wheel has no such shear. The real y+ varies along a wall, highest where the flow is fastest. A
+                case&apos;s own page shows them, a badge on each wall, and before a first solve, or a copy&apos;s, the
+                Solve dialog names the walls where they are missing or thin, and where the estimated y+ is out of range.
+                It only reads the case.
               </p>
 
               <Sub>Its walls&apos; y+</Sub>

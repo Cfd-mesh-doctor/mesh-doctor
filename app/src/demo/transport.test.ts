@@ -58,7 +58,7 @@ describe("demo transport", () => {
     expect([doc.case, doc.patches.map((p) => `${p.name} ${p.state}`)]).toEqual(["ahmed-25-coarse", ["ground fair", "ahmed good"]]);
     await expect(t.request("GET", "/yplus/nothing")).rejects.toMatchObject({ code: "not-found" });
     const info = await t.request<{ apiVersion: string; jobKinds: string[] }>("GET", "/");
-    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.31", true]);
+    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.32", true]);
   });
 
   it("has the gallery's set of pictures, serves them, and deletes it for the rest of the visit only", async () => {

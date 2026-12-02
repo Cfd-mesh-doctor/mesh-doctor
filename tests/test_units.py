@@ -1348,7 +1348,8 @@ def layer_log(rows, tail=LAYER_END):
 class WallsTest(unittest.TestCase):
     """The wall layers snappyHexMesh added (walls.py, item 326a): its log's last layer table, the layers each patch
     asked for as snappyHexMesh reads its snappyHexMeshDict, each patch's state and the plain warnings, why a case has
-    none, GET /api/v1/walls/{case} and meshdoctor walls."""
+    none, GET /api/v1/walls/{case} and meshdoctor walls; each wall's first layer and its y+ estimated before a run
+    from a flat plate (item 326e)."""
 
     ROWS = [("ground", 10716, 3, 0.0248, 83.4), ("ahmed", 17510, 4.78, 0.0073, 88.7), ("wing", 3000, 1.62, 0.002, 72.3),
             ("flap", 2000, 1.2, 0.001, 38), ("body_side", 5000, 4, 0.003, 41), ("splitter", 800, 0, 0, 0),
@@ -1531,8 +1532,12 @@ class WallsTest(unittest.TestCase):
         self.assertIn("car: wall layers, from log.snappyHexMesh (written ", text)
         self.assertIn("asked for: each layer 1.25 times as thick as the one under it; the outermost 0.4 of the cell "
                       "size", text)
-        self.assertRegex(text, r"\npatch\s+faces\s+layers\s+asked\s+thickness\s+% of asked\n")
-        self.assertRegex(text, r"\nground\s+10,716\s+3\s+3\s+24\.8 mm\s+83\.4\s+full\n")
+        self.assertRegex(text, r"\npatch\s+faces\s+layers\s+asked\s+thickness\s+% of asked\s+first layer\s+"
+                               r"y\+ \(est\.\)\n")
+        self.assertRegex(text, r"\nground\s+10,716\s+3\s+3\s+24\.8 mm\s+83\.4\s+6\.5 mm\s+-\s+full\n")
+        self.assertIn("\nNo y+ estimate: the case doesn't give its speed (the inlet's velocity in 0/U), its viscosity "
+                      "(nu in constant/physicalProperties) and a length for it (lRef of a forceCoeffs function in "
+                      "system/).\n", text)
         self.assertEqual(text.count("\nwarning: "), 4)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -1541,6 +1546,221 @@ class WallsTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             self.w.main(["nope"])
         self.assertEqual(e.exception.code, "walls: no case nope in the cases folder")
+
+    # ---- each wall's first layer, and its y+ estimated before a run (item 326e) ----------------------------------
+    FLOW_ROWS = [("ground", 10716, 3, 0.0248, 90), ("ahmed", 17510, 5, 0.032828125, 90),
+                 ("body_side", 5000, 4, 0.005765625, 90), ("wing", 3000, 2, 0.000225, 90),
+                 ("flap", 2000, 3, 0.0007625, 90), ("splitter", 800, 0, 0, 0)]
+
+    def flow(self, case, model="RAS\n{\n    model kOmegaSST;\n}", kind="RAS", u="uniform $Uinf", lref=True):
+        """The case's flow at 40 m/s: 0/U (the ground moving with the air, flap slipping), 0/nut (Spalding's on the
+        Ahmed body, wall functions elsewhere), nu 1.5e-05, a turbulence model and a forceCoeffs function with lRef 1 m.
+        """
+        files = {"0/U": "FoamFile { class volVectorField; object U; }\nUinf (40 0 0);\ninternalField uniform $Uinf;\n"
+                        "boundaryField\n{\n    inlet { type fixedValue; value uniform $Uinf; }\n"
+                        f"    ground {{ type fixedValue; value {u}; }}\n    body {{ type noSlip; }}\n"
+                        "    wing { type noSlip; }\n    \"ahmed.*\" { type noSlip; }\n    flap { type slip; }\n}\n",
+                 "0/nut": "FoamFile { class volScalarField; object nut; }\ninternalField uniform 0;\nboundaryField\n{\n"
+                          "    wall { type nutkWallFunction; value uniform 0; }\n"
+                          "    \"ahmed.*\" { type nutUSpaldingWallFunction; value uniform 0; }\n"
+                          "    \"(wing|flap)\" { type nutkWallFunction; value uniform 0; }\n}\n",
+                 "constant/physicalProperties": "viscosityModel constant;\nnu [0 2 -1 0 0 0 0] 1.5e-05;\n",
+                 "constant/momentumTransport": f"simulationType {kind};\n{model}\n"}
+        if lref:
+            files["system/forceCoeffs"] = "forceCoeffs { type forceCoeffs; patches (ahmed); lRef 1.0; Aref 0.1; }\n"
+        for rel, txt in files.items():
+            os.makedirs(os.path.join(case, os.path.dirname(rel)), exist_ok=True)
+            with open(os.path.join(case, rel), "w") as f:
+                f.write(txt)
+
+    def test_each_wall_s_first_layer_from_its_layers_and_their_expansion_ratio(self):
+        w = self.w
+        d = w.parse(SNAPPY_DICT.replace("wing       { nSurfaceLayers 2; }",
+                                        "wing       { nSurfaceLayers 2; expansionRatio 1.5; firstLayerThickness 9; }"))
+        got = w.specs(["wing", "ground", "plinth"], d)
+        self.assertEqual(got, {                      # a patch's own entry gives only the two addLayersControls gives
+            "wing": {"expansionRatio": 1.5, "finalLayerThickness": 0.4, "asked": 2},
+            "ground": {"expansionRatio": 1.25, "finalLayerThickness": 0.4, "asked": 3},
+            "plinth": {"expansionRatio": 1.25, "finalLayerThickness": 0.4, "asked": None}})
+        r, first = 1.2, 0.001
+        total = first * (1 + r + r * r)
+        self.assertEqual(w.ratio({"expansionRatio": 1.2, "finalLayerThickness": 0.4, "asked": 3}), 1.2)
+        self.assertAlmostEqual(w.ratio({"firstLayerThickness": first, "thickness": total, "asked": 3}), r, places=9)
+        self.assertAlmostEqual(w.ratio({"finalLayerThickness": first * r * r, "thickness": total, "asked": 3}), r,
+                               places=9)
+        self.assertEqual(w.ratio({"firstLayerThickness": 0.001, "thickness": 0.004, "asked": 1}), 1.0)
+        for spec in ({"expansionRatio": 1.2},                                               # one of them
+                     {"expansionRatio": 1.2, "firstLayerThickness": 0.001, "thickness": 0.01, "asked": 3},   # three
+                     {"firstLayerThickness": 0.001, "finalLayerThickness": 0.002, "asked": 3},  # refused by it too
+                     {"firstLayerThickness": 0.001, "thickness": 0.01, "asked": None},     # layers not known
+                     {"firstLayerThickness": 0.01, "thickness": 0.001, "asked": 3},        # a stack under its first
+                     {"expansionRatio": 0, "thickness": 0.01, "asked": 3}):
+            with self.subTest(spec=spec):
+                self.assertIsNone(w.ratio(spec))
+        whole = 0.001 * w._sum(1.25, 5)
+        for p, want in (({"layers": 5.0, "thickness": whole, "asked": 5, "state": "full"}, 0.001),
+                        # 4 of 5 on average: as if a fifth of its faces have none, the rest all 5
+                        ({"layers": 4.0, "thickness": whole * 4 / 5, "asked": 5, "state": "thin"}, 0.001),
+                        ({"layers": 3.0, "thickness": 0.001 * w._sum(1.25, 3), "asked": None, "state": "full"}, 0.001)):
+            self.assertAlmostEqual(w.first_layer(p, 1.25), want, places=12)
+        for p, r in (({"layers": 1.2, "thickness": 0.001, "asked": 3, "state": "missing"}, 1.25),
+                     ({"layers": 0.0, "thickness": 0.0, "asked": 3, "state": "none"}, 1.25),
+                     ({"layers": 3.0, "thickness": 0.004, "asked": 3, "state": "full"}, None)):
+            self.assertIsNone(w.first_layer(p, r))
+        self.assertEqual(w._sum(1e6, 400), math.inf)
+
+    def test_a_wall_s_conditions_and_motion_are_read_as_openfoam_reads_its_initial_fields(self):
+        case = self.case()
+        for rel, txt in (("0/include/conditions", "Uinf (-40 0 0);\nUrest (0 0 0);\nomegaWheel 160;\n"),
+                         ("0/nowhere", "Urest (7 0 0);\n"),            # only a commented #include names it
+                         ("../../outside", "Urest (9 0 0);\n")):        # outside the case: not read
+            os.makedirs(os.path.dirname(os.path.join(case, rel)), exist_ok=True)
+            with open(os.path.join(case, rel), "w") as f:
+                f.write(txt)
+        with open(os.path.join(case, "0", "U"), "w") as f:
+            f.write('FoamFile { class volVectorField; object U; }\n#include "include/conditions"\n'
+                    '// #include "nowhere"\n#include "../../../outside"\ninternalField uniform $Uinf;\n'
+                    'boundaryField\n{\n'
+                    '    "body.*"   { type fixedValue; value uniform (1 0 0); }\n'
+                    '    wall       { type noSlip; }\n'
+                    '    "body_s.*" { type slip; }\n'
+                    '    ground     { type fixedValue; value $internalField; }\n'
+                    '    road       { type movingWallVelocity; value uniform $Urest; }\n'
+                    '    wheel      { type rotatingWallVelocity; origin (0 0 0); axis (0 1 0); omega $omegaWheel; }\n'
+                    '    hub        { type rotatingWallVelocity; origin (0 0 0); axis (0 1 0); omega 0; }\n'
+                    '    belt       { type translatingWallVelocity; U constant (5 0 0); }\n'
+                    '    odd        { type fixedValue; value uniform $nowhere; }\n'
+                    '    other      { type zeroGradient; }\n'
+                    '    sym        { type symmetryPlane; }\n}\n')
+        groups = {"body_side": ["wall", "body"], "body_top": [], "body_sx": []}
+        names = ["body_side", "body_top", "body_sx", "ground", "road", "wheel", "hub", "belt", "odd", "other", "sym",
+                 "nowhere"]
+        got, scopes = self.w.conditions(names, case, "U", groups)
+        self.assertEqual({n: self.w.motion(got[n], scopes) for n in names}, {
+            "body_side": "still",        # a group it is in wins over the regular expressions that match it
+            "body_top": "moving",        # the only regular expression that matches it
+            "body_sx": "slip",           # the last of the two that match it
+            "ground": "moving",          # $internalField, which is $Uinf, from the file it includes
+            "road": "still",             # $Urest: (0 0 0), not what a commented #include or a file outside gives
+            "wheel": "moving", "hub": "still", "belt": "moving",
+            "odd": None,                 # a $name nothing gives: can't be told
+            "other": None, "sym": "slip", "nowhere": None})
+        self.assertEqual(self.w.motion(self.w.parse("type noSlip;")), "still")
+        self.assertIsNone(self.w.motion(None))
+        self.assertEqual(self.w.conditions(["ground"], self.case("bare"), "U"), ({"ground": None}, []))
+        # 0.orig/ when 0/ has no such field
+        os.makedirs(os.path.join(case, "0.orig"))
+        with open(os.path.join(case, "0.orig", "nut"), "w") as f:
+            f.write('boundaryField { wall { type nutkWallFunction; } "body.*" { type nutLowReWallFunction; } }\n')
+        got, _ = self.w.conditions(["body_side", "body_top"], case, "nut", groups)
+        self.assertEqual({n: self.w.get(e, "type") for n, e in got.items()},
+                         {"body_side": ["nutkWallFunction"], "body_top": ["nutLowReWallFunction"]})
+
+    def test_a_case_s_viscosity_and_the_length_its_flat_plate_takes(self):
+        import templates
+        case = self.case()
+        self.assertIsNone(self.w.viscosity(case))
+        self.assertEqual(self.w.length(case), (None, None))
+        for f, txt, want in (("transportProperties", "transportModel Newtonian;\nnu nu [0 2 -1 0 0 0 0] 1e-05;\n",
+                              1e-05),
+                             ("physicalProperties", "viscosityModel constant;\nnu 1.5e-05;\n", 1.5e-05),
+                             ("physicalProperties", "nu [0 2 -1 0 0 0 0] -1;\n", 1e-05)):   # a bad one: the other's
+            with open(os.path.join(case, "constant", f), "w") as fh:
+                fh.write(txt)
+            self.assertEqual(self.w.viscosity(case), want)
+        # a wheel-and-wing case's wing chord, by its marker: its own, or the case it is a copy of
+        for name, made in (("wing", {"template": "wheel-wing", "size": "coarse"}), ("copy", {"copyOf": "wing"}),
+                           ("run", {"transientOf": "copy"}), ("box", {"template": "ahmed-body"})):
+            c = self.case(name)
+            with open(os.path.join(c, templates.MARKER), "w") as f:
+                json.dump(made, f)
+        self.assertEqual([self.w.length(os.path.join(self.d, "cases", n)) for n in ("wing", "copy", "run", "box")],
+                         [(templates.WING_CHORD, "chord")] * 3 + [(None, None)])
+        with open(os.path.join(self.d, "cases", "wing", "system", "forceCoeffs"), "w") as f:
+            f.write("forceCoeffs { type forceCoeffs; lRef 0.3; }\n")
+        self.assertEqual(self.w.length(os.path.join(self.d, "cases", "wing")), (0.3, "lRef"))   # its own lRef first
+        fp = self.w.flat_plate(40, 1.5e-05, 1.0)
+        self.assertEqual({k: round(v, 6) for k, v in fp.items()},
+                         {"reynolds": 2666666.666667, "cf": 0.00314, "uTau": 1.585017})
+
+    def test_each_still_wall_s_y_plus_is_estimated_before_a_run_against_its_range(self):
+        case = self.case(log=layer_log(self.FLOW_ROWS))
+        self.flow(case)
+        doc = self.w.of("car")[0]
+        self.assertEqual(doc["estimate"], {"reynolds": 2667000.0, "cf": 0.00314, "uTau": 1.585, "speed": 40.0,
+                                           "nu": 1.5e-05, "length": 1.0, "lengthFrom": "lRef"})
+        self.assertIsNone(doc["estimateNote"])
+        wf, sp = {"from": 30.0, "to": 300.0}, {"from": 0.0, "to": 300.0}
+        self.assertEqual([(p["name"], p["ratio"], p["firstLayer"], p["treatment"], p["range"], p["motion"], p["yplus"],
+                           p["fits"]) for p in doc["patches"]], [
+            ("ground", 1.25, 0.0065, "wall-functions", wf, "moving", None, None),     # a rolling road: no estimate
+            ("ahmed", 1.25, 0.004, "spalding", sp, "still", 420.0, "over"),
+            ("body_side", 1.25, 0.001, "wall-functions", wf, "still", 110.0, "in"),   # 0/U and 0/nut by its groups
+            ("wing", 1.25, 0.0001, "wall-functions", wf, "still", 11.0, "under"),
+            ("flap", 1.25, 0.0002, "wall-functions", wf, "slip", None, None),
+            ("splitter", 1.25, None, "unknown", None, None, None, None)])            # no layers grew
+        self.assertEqual(doc["warnings"], [
+            "No layers grew on splitter: its cells at the wall are the snapped cells, far thicker than planned, so its "
+            "forces and where its flow separates are less trustworthy.",
+            "ahmed's first layer, 4 mm, gives a y+ of about 420 by a flat-plate estimate: over the 300 Spalding's wall "
+            "function allows, so a thinner one would suit it better.",
+            "wing's first layer, 0.1 mm, gives a y+ of about 11 by a flat-plate estimate: under the 30 wall functions "
+            "need, so a thicker one would suit it better."])
+        st, got, _ = self.api.handle("GET", "/api/v1/walls/car", {})
+        ok = next(r.ok for r in self.api.ROUTES if r.template == "/walls/{case}")
+        self.assertEqual((st, self.schema.check(got, ok)), (200, []))
+        self.assertGreaterEqual(tuple(map(int, self.api.API_VERSION.split("."))), (1, 32))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.w.main(["car"])
+        text = out.getvalue()
+        self.assertRegex(text, r"\nahmed\s+17,510\s+5\s+5\s+32\.8 mm\s+90\s+4 mm\s+420, over 300\s+full\n")
+        self.assertRegex(text, r"\nground\s.*\s6\.5 mm\s+moving\s+full\n")
+        self.assertRegex(text, r"\nflap\s.*\s0\.2 mm\s+slips\s+full\n")
+        self.assertIn("\ny+ estimated on its still walls before a run: a flat plate 1 m long (its lRef) at 40 m/s, nu "
+                      "1.5e-05 m2/s: u_tau 1.585 m/s; a yplus job after a run tells the real one\n", text)
+
+    def test_a_transition_model_wants_y_plus_under_1_and_a_laminar_case_has_no_range(self):
+        case = self.case(log=layer_log(self.FLOW_ROWS))
+        self.flow(case, model="RAS\n{\n    model kOmegaSSTLM;\n}")
+        doc = self.w.of("car")[0]
+        body = next(p for p in doc["patches"] if p["name"] == "body_side")
+        self.assertEqual((body["range"], body["fits"]), ({"from": 0.0, "to": 1.0}, "over"))
+        self.assertIn("body_side's first layer, 1 mm, gives a y+ of about 110 by a flat-plate estimate: over the 1 a "
+                      "transition model allows, so a thinner one would suit it better.", doc["warnings"])
+        self.flow(case, model="", kind="laminar")
+        doc = self.w.of("car")[0]
+        self.assertEqual({(p["treatment"], p["range"], p["fits"]) for p in doc["patches"]},
+                         {("laminar", None, None)})
+        self.assertEqual(next(p for p in doc["patches"] if p["name"] == "wing")["yplus"], 11.0)
+        self.assertEqual([w for w in doc["warnings"] if "y+" in w], [])
+
+    def test_without_a_speed_a_length_or_a_still_wall_with_a_first_layer_it_says_why_there_is_no_estimate(self):
+        case = self.case(log=layer_log(self.FLOW_ROWS))
+        self.flow(case, lref=False)
+        doc = self.w.of("car")[0]
+        self.assertEqual((doc["estimate"], doc["estimateNote"]),
+                         (None, "No y+ estimate: the case doesn't give a length for it (lRef of a forceCoeffs function "
+                                "in system/)."))
+        self.assertEqual({p["yplus"] for p in doc["patches"]}, {None})
+        self.assertEqual(next(p for p in doc["patches"] if p["name"] == "wing")["fits"], None)
+        # only the moving ground and the slipping flap have layers
+        case = self.case("road", log=layer_log([r if r[0] in ("ground", "flap") else (r[0], r[1], 0, 0, 0)
+                                                for r in self.FLOW_ROWS]))
+        self.flow(case)
+        self.assertEqual(self.w.of("road")[0]["estimateNote"],
+                         "No y+ estimate: its walls with layers all move or slip (0/U), where a flat plate's estimate "
+                         "doesn't hold.")
+        # no ratio, so no first layer: addLayersControls gives only one of the thicknesses
+        case = self.case("plain", log=layer_log(self.FLOW_ROWS),
+                         sdict=SNAPPY_DICT.replace("    expansionRatio      1.25;\n", ""))
+        self.flow(case)
+        doc = self.w.of("plain")[0]
+        self.assertEqual({(p["ratio"], p["firstLayer"]) for p in doc["patches"]}, {(None, None)})
+        self.assertEqual((doc["estimate"], doc["estimateNote"]),
+                         (None, "No y+ estimate: no wall's first layer can be told: that takes layers that grew, and "
+                                "an expansion ratio (or two of the thicknesses) in addLayersControls."))
+        self.assertNotIn(self.d, json.dumps(doc))                          # no paths
 
 
 class TransientJudgeTest(unittest.TestCase):

@@ -7,9 +7,10 @@
 // Under its results, its aero balance: where its axles are, set here (Set axles…, API 1.28), and the share of its
 // downforce or lift on the front axle once its results give it; its results' balance tile leads here (#axles). Then
 // its wall layers (API 1.29): on each wall that asked for layers, how many grew and how thick, beside what its
-// snappyHexMeshDict asks for, with the engine's plain warnings where they are missing or thin (the Solve dialogs'
-// note on them leads here, #walls). Then its y+ (API 1.30, WallYplus.tsx, which its results page shows too): each
-// wall's against the range its treatment needs, as a yplus job worked it out, which Work out y+ starts (#yplus).
+// snappyHexMeshDict asks for, with the engine's plain warnings where they are missing or thin, and its first layer
+// with the y+ it gives by a flat-plate estimate before a run (API 1.32; the Solve dialogs' note on them leads here,
+// #walls). Then its y+ (API 1.30, WallYplus.tsx, which its results page shows too): each wall's against the range
+// its treatment needs, as a yplus job worked it out, which Work out y+ starts (#yplus).
 // The Cases screen's names lead here, as do a run's, a case's results' and a set of pictures' pages (Its case). Each
 // part asks the engine for its own list, so one an older engine lacks, or that fails, leaves the others as they are.
 import {
@@ -55,8 +56,12 @@ import { MakePicturesDialog } from "./MakePictures";
 import { madeFrom, runRows } from "./solveStart";
 import { StartRepairDialog } from "./StartRepair";
 import { CasePlanDialog } from "./TransientPlan";
-import { WALL_STATES, askLine, mmText, wallsBadge, wallsOf } from "./wallsView";
+import {
+  WALL_STATES, askLine, estimateFact, estimateValue, hasEstimates, mmText, motionWord, pastEdge, plateLine, wallsBadge,
+  wallsOf,
+} from "./wallsView";
 import { WallYplus } from "./WallYplus";
+import { rangeText } from "./yplusView";
 
 /** Its results over the judge's window, as the Results screen's cards give them. */
 function ResultsPart({ name, doc, pending, error, solved }: {
@@ -176,7 +181,9 @@ function AxlesPart({ name, all, doc, onSet }: {
 /** Its wall layers (API 1.29), from the table snappyHexMesh writes at the end of its log: on each wall that asked for
  *  layers, its state, how many grew on average and how many it asked for, their thickness in mm and as a share of the
  *  thickness asked for, and its faces; what its snappyHexMeshDict asks of their thickness, and the engine's plain
- *  warnings. Without the table, why: no log (a mesh made another way), layers off, none asked for, or snappyHexMesh
+ *  warnings. From an engine of API 1.32 on, each wall's first layer, the y+ it gives by a flat-plate estimate before a
+ *  run (or that the wall moves or slips, which has none) and the range its wall treatment needs, with the plate it
+ *  comes from. Without the table, why: no log (a mesh made another way), layers off, none asked for, or snappyHexMesh
  *  still at it. On a phone each wall is a card in the table's order. The Solve dialogs' note on its layers leads
  *  here (#walls). */
 function WallsPart({ name }: { name: string }) {
@@ -186,6 +193,12 @@ function WallsPart({ name }: { name: string }) {
   const shown = doc ? wallsOf(doc) : [];
   const badge = doc ? wallsBadge(doc) : null;
   const asked = doc ? askLine(doc.settings) : "";
+  const est = doc ? hasEstimates(doc) : false;
+  const plate = doc ? plateLine(doc) : "";
+  // With the first layer and its y+, the total thickness and its share from xl, and the range and faces from 2xl:
+  // so a laptop's table keeps each wall's name on a line.
+  const wide = est ? "hidden xl:table-cell" : "";
+  const faces = est ? "hidden 2xl:table-cell" : "hidden md:table-cell";
   const label = `Wall layers of ${name}`;
   return (
     <Part
@@ -219,8 +232,9 @@ function WallsPart({ name }: { name: string }) {
                         facts={[
                           `${formatNumber(p.layers, 3)}${p.asked != null ? ` of ${p.asked}` : ""} layers`,
                           `${mmText(p.thickness)} mm${p.percent != null ? `, ${formatNumber(p.percent, 3)} % of asked` : ""}`,
+                          estimateFact(p),
                           formatCount(p.faces, "face"),
-                        ]} />
+                        ].filter(Boolean)} />
                     ))}
                   </ul>
                 ) : (
@@ -231,10 +245,16 @@ function WallsPart({ name }: { name: string }) {
                           <TH>Wall</TH>
                           <TH>Layers grew</TH>
                           <TH className={NUMBERS}>Layers</TH>
-                          <TH className={NUMBERS}>Asked</TH>
-                          <TH className={NUMBERS}>Thickness (mm)</TH>
-                          <TH className={NUMBERS}>Of asked (%)</TH>
-                          <TH className={cn(NUMBERS, "hidden md:table-cell")}>Faces</TH>
+                          <TH className={cn(NUMBERS, wide)}>Thickness (mm)</TH>
+                          <TH className={cn(NUMBERS, wide)}>Of asked (%)</TH>
+                          {est && (
+                            <>
+                              <TH className={NUMBERS}>First layer (mm)</TH>
+                              <TH className={NUMBERS}>Estimated y+</TH>
+                              <TH className="hidden 2xl:table-cell">Needs</TH>
+                            </>
+                          )}
+                          <TH className={cn(NUMBERS, faces)}>Faces</TH>
                         </TR>
                       </THead>
                       <TBody>
@@ -242,11 +262,26 @@ function WallsPart({ name }: { name: string }) {
                           <TR key={p.name}>
                             <TD className={ROW_NAME}>{p.name}</TD>
                             <TD><ToneBadge shown={WALL_STATES[p.state]} /></TD>
-                            <TD className={NUMBERS}>{formatNumber(p.layers, 3)}</TD>
-                            <TD className={NUMBERS}>{p.asked ?? "–"}</TD>
-                            <TD className={NUMBERS}>{mmText(p.thickness)}</TD>
-                            <TD className={NUMBERS}>{formatNumber(p.percent, 3)}</TD>
-                            <TD className={cn(NUMBERS, "hidden md:table-cell")}>{formatInt(p.faces)}</TD>
+                            <TD className={NUMBERS}>
+                              {formatNumber(p.layers, 3)}{p.asked != null && ` of ${p.asked}`}
+                            </TD>
+                            <TD className={cn(NUMBERS, wide)}>{mmText(p.thickness)}</TD>
+                            <TD className={cn(NUMBERS, wide)}>{formatNumber(p.percent, 3)}</TD>
+                            {est && (
+                              <>
+                                <TD className={NUMBERS}>{mmText(p.firstLayer)}</TD>
+                                <TD className={NUMBERS}>
+                                  {p.yplus != null ? (
+                                    <>
+                                      {estimateValue(p)}
+                                      {pastEdge(p) && <span className="text-warning">, {pastEdge(p)}</span>}
+                                    </>
+                                  ) : motionWord(p) ? <span className="text-muted-foreground">{motionWord(p)}</span> : "–"}
+                                </TD>
+                                <TD className="hidden whitespace-nowrap 2xl:table-cell">{rangeText(p.range ?? null)}</TD>
+                              </>
+                            )}
+                            <TD className={cn(NUMBERS, faces)}>{formatInt(p.faces)}</TD>
                           </TR>
                         ))}
                       </TBody>
@@ -255,6 +290,7 @@ function WallsPart({ name }: { name: string }) {
                 )}
                 <Warnings items={doc.warnings} />
                 {asked && <p className={LINE}>Asked for: {asked}.</p>}
+                {plate && <p className={LINE}>{plate}</p>}
                 <More label="How to read it">
                   Read from the table snappyHexMesh writes at the end of its log once it has added the layers. Layers:
                   how many grew on average over the wall&apos;s faces, a face without any counting 0. Of asked: their
@@ -262,6 +298,17 @@ function WallsPart({ name }: { name: string }) {
                   at least 90&nbsp;% of the layers asked for and 60&nbsp;% of the thickness; they are thin with fewer or
                   thinner ones, and mostly missing under half the layers asked for. Layers missing on a wing&apos;s
                   trailing edge or in a ground gap can move its forces with no other sign.
+                  {est && (
+                    <>
+                      {" "}First layer: the one at the wall, from their thickness where they grew and the expansion
+                      ratio. Estimated y+: what that first layer gives before a run, on a flat plate as long as the
+                      case&apos;s lRef at its speed, whose skin friction (Cf = 0.026&nbsp;Re<sup>−1/7</sup>) gives the
+                      shear velocity u&tau; = U&nbsp;&radic;(Cf/2), so y+ = first layer &times; u&tau; / &nu;. Only a
+                      still wall has one: a moving ground or a turning wheel has no such shear. Needs: the y+ its wall
+                      treatment needs, as Wall y+ below judges a run&apos;s. The real y+ varies along a wall, highest
+                      where the flow is fastest: Work out y+ gives it once it has solved.
+                    </>
+                  )}
                 </More>
               </>
             )}

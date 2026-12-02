@@ -3,7 +3,10 @@
 // the engine reads them, from the table at the end of its log.snappyHexMesh and from its snappyHexMeshDict (walls.json,
 // recorded with `meshdoctor walls --json` from the same cases, with no folder paths). On every Ahmed body the layers
 // grew as asked: all 3 on the ground and about 4.8 of the 5 on the body, at 83 to 99 % of the thickness asked for.
-// pitzDaily's mesh is blockMesh's alone, so it has none to show. A case with a run (runs.ts) was meshed just before
+// Recorded again at API 1.32, each wall's first layer and its y+ estimated before a run: on the body 0.69 to 0.93 mm,
+// a y+ of about 72 to 98 from a flat plate as long as its lRef at 40 m/s, in the 30 to 300 its wall functions need
+// (its runs' own were 43 to 59 on average, 73 to 102 at the 95th percentile); the ground moves with the air, so it
+// has none. pitzDaily's mesh is blockMesh's alone, so it has none to show. A case with a run (runs.ts) was meshed just before
 // its run started, as the coarse one's log says; the others when the recording's times put them, moved as the coarse
 // run's times are.
 import { EngineError } from "@/engine/errors";

@@ -27,6 +27,17 @@ with fewer (some of its faces have none) or thinner ones; `missing` with under M
 missing on a wing's trailing edge or in a ground gap can move its forces with no other sign.  Without a table, the
 state says why: addLayers off, no patch asking for layers, snappyHexMesh still running or stopped by an error, or no
 log.  GET /api/v1/walls/{case} answers the same.
+
+Each patch's first layer, the one at the wall, comes from its row and the dictionary: where layers grew, their
+thickness over 1 + r + ... + r^(n-1), with n the layers asked for (as if a face has them all or none, so their mean
+thickness where they grew is the table's times n over its mean number) and r the expansion ratio: the one asked for,
+else worked out as snappyHexMesh does from the two thicknesses addLayersControls gives (it takes two of SPECS, and a
+patch's entry in layers can give only those two again).  Before a run, that gives each wall a y+ to judge: a flat
+plate as long as the case's lRef (else the wheel-and-wing template's wing chord) at its speed (0/U's inlet) and
+viscosity (nu) has a shear velocity u_tau = U sqrt(Cf / 2), with Cf = CF Re^(-1/7), so y+ = y1 u_tau / nu, beside the
+range its wall treatment needs (from 0/nut and the turbulence model, as a yplus job judges a run's).  Only a still wall
+has one (noSlip, or a fixed velocity of zero, in 0/U): a moving ground or a turning wheel has no such shear.  The
+real y+ varies along a wall, highest where the flow is fastest; a yplus job after a run tells it.
 """
 import argparse, json, math, os, re, sys, time
 
@@ -53,6 +64,13 @@ SETTINGS = ("relativeSizes", "expansionRatio", "finalLayerThickness", "firstLaye
             "minThickness")
 STATES = ("added", "off", "none", "unfinished", "failed", "no-log")
 PATCH_STATES = ("full", "thin", "missing", "none", "empty")
+SPECS = ("firstLayerThickness", "finalLayerThickness", "thickness", "expansionRatio")    # snappyHexMesh takes two
+MOTIONS = ("still", "moving", "slip")      # a wall's velocity condition in 0/U: only a still one has an estimate
+SLIPS = ("slip", "partialSlip", "symmetry", "symmetryPlane")
+FITS = ("in", "under", "over")             # an estimated y+ against the range its wall treatment needs
+CF = 0.026                      # a flat plate's turbulent skin friction where it ends: Cf = CF Re^(-1/7) (White's)
+INITIAL = ("0", "0.orig")       # where a case's initial fields are
+INCLUDES_MAX = 8                # the most files an initial field #includes that are read, for its $names
 
 
 # ---- the log's table --------------------------------------------------------------------------------------------
@@ -215,24 +233,95 @@ def _test(key):
     return lambda name: name == key
 
 
-def asked(names, d, groups=None):
-    """{name: the nSurfaceLayers snappyHexMeshDict d asks of patch `name`, or None where it can't be told} for each
-    of `names`; groups: {patch: the groups it is in}."""
+def specs(names, d, groups=None):
+    """{name: what snappyHexMeshDict d asks of patch `name`'s layers} for each of `names`: {"asked": its
+    nSurfaceLayers (None where it can't be told), and each of SPECS addLayersControls gives, as a number}, the entries
+    of its layers dictionary that name the patch overriding them in order, as snappyHexMesh takes them: an entry gives
+    only the two of SPECS that addLayersControls gives.  groups: {patch: the groups it is in}."""
     alc = get(d, "addLayersControls")
+    top = {k: v for k, v in (settings(d) or {}).items() if k in SPECS}
+    out = {name: dict(top, asked=None) for name in names}
     layers = get(alc, "layers")
-    out = dict.fromkeys(names)
     if not isinstance(layers, Dict):
         return out
     for key, spec in layers:
         if not isinstance(spec, Dict):
             continue
         test = _test(key)
-        n = _number(get(spec, "nSurfaceLayers"), [d, alc, layers, spec])
+        scopes = [d, alc, layers, spec]
+        n = _number(get(spec, "nSurfaceLayers"), scopes)
         n = int(n) if n is not None and n >= 0 and n == int(n) else None
+        own = {k: _number(get(spec, k), scopes) for k in top}
         for name in names:
             if test(name) or any(test(g) for g in (groups or {}).get(name, ())):
-                out[name] = n
+                out[name]["asked"] = n
+                out[name].update((k, v) for k, v in own.items() if v is not None)
     return out
+
+
+def asked(names, d, groups=None):
+    """{name: the nSurfaceLayers snappyHexMeshDict d asks of patch `name`, or None where it can't be told} for each
+    of `names`; groups: {patch: the groups it is in}."""
+    return {name: s["asked"] for name, s in specs(names, d, groups).items()}
+
+
+def _sum(r, n):
+    """1 + r + ... + r^(n-1): a stack of n layers' thickness over its first's, each r times the one under it."""
+    if abs(r - 1) < 1e-12:
+        return float(n)
+    try:
+        return (r ** n - 1) / (r - 1)
+    except OverflowError:
+        return math.inf
+
+
+def _grow(target, n):
+    """The r > 0 with _sum(r, n) == target (n > 1), by bisection; None where there is none (target <= 1)."""
+    if not target > 1 or not math.isfinite(target):
+        return None
+    lo, hi = 0.0, 2.0
+    while _sum(hi, n) < target:
+        hi *= 2
+        if hi > 1e6:
+            return None
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if _sum(mid, n) < target else (lo, mid)
+    return (lo + hi) / 2
+
+
+def ratio(spec):
+    """The expansion ratio of a patch's layers, from its specs(): the one asked for, else worked out as snappyHexMesh
+    does from the overall thickness and the first or the outermost layer's, for the layers asked for; None where it
+    can't be told (addLayersControls must give two of SPECS)."""
+    given = [k for k in SPECS if k in spec]
+    if len(given) != 2:
+        return None
+    if "expansionRatio" in spec:
+        return spec["expansionRatio"] if spec["expansionRatio"] > 0 else None
+    n, total = spec.get("asked"), spec.get("thickness")
+    if not n or total is None or total <= 0:
+        return None                                 # (the first and the outermost alone: snappyHexMesh refuses that)
+    if n == 1:
+        return 1.0
+    if "firstLayerThickness" in spec:               # total = first (1 + r + ... + r^(n-1))
+        first = spec["firstLayerThickness"]
+        return _grow(total / first, n) if first > 0 else None
+    final = spec["finalLayerThickness"]             # total = final (1 + 1/r + ... + 1/r^(n-1))
+    inv = _grow(total / final, n) if final > 0 else None
+    return 1 / inv if inv else None
+
+
+def first_layer(p, r):
+    """The thickness in m of patch p's layer at the wall, where its layers grew: their mean thickness there (its row's,
+    times the layers asked for over the mean number, as if a face has them all or none) over _sum(r, n), n the layers
+    asked for (else as many as grew, on average); None where none or few grew, or without r."""
+    mean, t = p["layers"], p["thickness"]
+    if p["state"] not in ("full", "thin") or not mean or not t or t <= 0 or not r or r <= 0:
+        return None
+    n = p["asked"] or max(1, round(mean))
+    whole = t * n / mean if p["asked"] and mean < n else t
+    return whole / _sum(r, n)
 
 
 def groups(case):
@@ -248,6 +337,212 @@ def groups(case):
             out[name] = m.group(1).split() if m else []
         return out
     return {}
+
+
+# ---- the case's flow, before a run: for the y+ estimate --------------------------------------------------------------
+def initial(case, field):
+    """The case's initial `field` (0/, else 0.orig/) as a Dict, and the scopes a $name in it is looked up in: the files
+    it #includes from inside the case, then its own entries; (None, []) without one.  A big nonuniform internalField (a
+    field a serial run wrote there) is skipped over, as caseinfo reads fields."""
+    import caseinfo
+    for t in INITIAL:
+        folder = os.path.join(case, t)
+        raw = caseinfo.field_text(os.path.join(folder, field))
+        if raw is None:
+            continue
+        d, scopes = parse(raw), []
+        plain = COMMENT.sub(lambda m: m.group(1) or " ", raw)
+        for inc in re.findall(r'^[ \t]*#include[ \t]+"([^"$]+)"', plain, re.M)[:INCLUDES_MAX]:
+            path = os.path.normpath(os.path.join(folder, inc))
+            if os.path.isabs(inc) or not path.startswith(os.path.normpath(case) + os.sep):
+                continue                            # only a file in the case
+            txt = _read(path)
+            if txt is not None:
+                scopes.append(parse(txt))
+        return d, scopes + [d]
+    return None, []
+
+
+def conditions(names, case, field, groups=None):
+    """({name: the entry (a Dict) the boundaryField of the case's initial `field` gives patch `name`, as OpenFOAM takes
+    it: its own, else the last that names a group it is in, else the last regular expression in quotes that matches
+    it; None where none does or there is no such file}, the scopes a $name in them is looked up in: initial()'s).
+    groups: {patch: the groups it is in}."""
+    d, scopes = initial(case, field)
+    out = dict.fromkeys(names)
+    bf = get(d, "boundaryField")
+    entries = [(k, v) for k, v in bf if isinstance(v, Dict)] if isinstance(bf, Dict) else []
+    for name in names:
+        own = [v for k, v in entries if k == name]
+        mine = [v for k, v in entries if not k.startswith('"') and k in (groups or {}).get(name, ())]
+        like = [v for k, v in entries if k.startswith('"') and _test(k)(name)]
+        out[name] = (own or mine or like or [None])[-1]
+    return out, scopes
+
+
+def _expand(value, scopes, depth=8):
+    """An entry's tokens with each $name in them replaced by its value, looked up from the innermost of scopes out;
+    None where one can't be."""
+    out = []
+    for t in value if isinstance(value, list) and not isinstance(value, Dict) else []:
+        m = MACRO.fullmatch(t)
+        if not m:
+            out.append(t)
+            continue
+        v = next((v for sc in reversed(scopes) if isinstance(sc, Dict) for k, v in reversed(sc) if k == m.group(1)),
+                 None)
+        v = _expand(v, scopes, depth - 1) if depth > 0 and isinstance(v, list) and not isinstance(v, Dict) else None
+        if v is None:
+            return None
+        out.extend(v)
+    return out
+
+
+def _vector(value, scopes):
+    """A condition's vector value ("uniform (0 0 0)", "constant (1 0 0)", "$Uinf", ...) as 3 numbers, else None."""
+    v = [t for t in _expand(value, scopes) or [] if t not in ("uniform", "constant", "(", ")")]
+    xs = [_finite(t) for t in v]
+    return tuple(xs) if len(xs) == 3 and None not in xs else None
+
+
+def motion(entry, scopes=()):
+    """How a wall's velocity condition (its entry in 0/U) moves it (MOTIONS): still (noSlip, or a fixed velocity of
+    zero), moving (any other velocity it gives the wall: a rolling road, a turning wheel), slip (no friction there), or
+    None where it can't be told.  scopes: where a $name in it is looked up (conditions()')."""
+    if not isinstance(entry, Dict):
+        return None
+    scopes = list(scopes) + [entry]
+    kind = _word(get(entry, "type"), scopes)
+    if kind == "noSlip":
+        return "still"
+    if kind in SLIPS:
+        return "slip"
+    if kind == "rotatingWallVelocity":                  # its omega a number, else a function of time: it turns
+        return "still" if _number(get(entry, "omega"), scopes) == 0 else "moving"
+    key = {"fixedValue": "value", "movingWallVelocity": "value", "translatingWallVelocity": "U"}.get(kind)
+    v = _vector(get(entry, key), scopes) if key else None
+    return None if v is None else "still" if not any(v) else "moving"
+
+
+def viscosity(case):
+    """The case's kinematic viscosity nu in m^2/s, from constant/physicalProperties (OpenFOAM 11 on) or its
+    transportProperties ("nu 1.5e-05;", with or without its dimensions); None where it gives none (a compressible
+    case's comes from its thermophysical properties)."""
+    for f in ("physicalProperties", "transportProperties"):
+        raw = _read(os.path.join(case, "constant", f))
+        if raw is None:
+            continue
+        d = parse(raw)
+        v = get(d, "nu")
+        x = _number(v[-1:], [d]) if isinstance(v, list) and not isinstance(v, Dict) else None
+        if x is not None and x > 0:
+            return x
+    return None
+
+
+def _made_from(case, depth=4):
+    """The template the case was made from, by its marker: its own, or that of the case it is a copy of (or the
+    steady case a transient one was made from), in the cases folder; None for a case Mesh Doctor didn't make."""
+    import templates, tplan
+    for _ in range(depth):
+        try:
+            with open(os.path.join(case, templates.MARKER), encoding="utf-8") as f:
+                made = json.load(f)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(made, dict):
+            return None
+        if isinstance(made.get("template"), str):
+            return made["template"]
+        source = made.get("copyOf") or made.get("transientOf")
+        case = tplan._case(source) if isinstance(source, str) else None
+        if not case:
+            return None
+    return None
+
+
+def length(case):
+    """A length for the flat plate in m and what it is: (lRef, "lRef") of a forceCoeffs function in system/, else
+    (the wing's chord, "chord") for a case of the wheel-and-wing template; (None, None) without one."""
+    import templates, tplan
+    ref = tplan.ref_length(case)
+    if ref and ref > 0:
+        return ref, "lRef"
+    if _made_from(case) == "wheel-wing":
+        return templates.WING_CHORD, "chord"
+    return None, None
+
+
+def flat_plate(speed, nu, length_):
+    """A flat plate of length_ (m) at speed (m/s) in air of viscosity nu (m^2/s): {"reynolds", "cf": its turbulent
+    skin friction where it ends, CF Re^(-1/7), "uTau": U sqrt(Cf / 2), its shear velocity in m/s}."""
+    re_ = speed * length_ / nu
+    cf = CF * re_ ** (-1 / 7)
+    return {"reynolds": re_, "cf": cf, "uTau": speed * math.sqrt(cf / 2)}
+
+
+def _sig(x, n=4):
+    return float(f"{x:.{n}g}") if x is not None and math.isfinite(x) else None
+
+
+def _who(tr, trans):
+    """Who needs a wall's y+ range, with its verb's s: ("wall functions", "") or ("a transition model", "s")."""
+    if trans:
+        return "a transition model", "s"
+    return {"wall-functions": ("wall functions", ""), "spalding": ("Spalding's wall function", "s"),
+            "low-re": ("a low-Re treatment", "s")}.get(tr, ("its wall treatment", "s"))
+
+
+def estimate(case, patches, groups=None):
+    """Each wall's y+ before a run, from its first layer and a flat plate (the module's doc): the patches get
+    "treatment" and "range" (from 0/nut and the turbulence model, as yplus.py judges a run's), "motion" (MOTIONS, from
+    0/U), "yplus" (the estimate, on a still wall) and "fits" (FITS against its range), in place; returns (the plate:
+    {"speed", "nu", "length", "lengthFrom", "reynolds", "cf", "uTau"}, or None where no wall has an estimate from it;
+    why none has, or None; a plain warning for each wall whose estimate is out of its range)."""
+    import caseinfo, yplus
+    names = [p["name"] for p in patches]
+    kind, model = yplus.model_of(case)
+    trans = yplus.transition(model)
+    (nut, nut_scopes), (vel, vel_scopes) = conditions(names, case, "nut", groups), conditions(names, case, "U", groups)
+    u = caseinfo.freestream(case)
+    speed = math.sqrt(sum(x * x for x in u)) if u else None
+    nu = viscosity(case)
+    ref, frm = length(case)
+    needs = (("its speed (the inlet's velocity in 0/U)", speed),
+             ("its viscosity (nu in constant/physicalProperties)", nu),
+             ("a length for it (lRef of a forceCoeffs function in system/)", ref))
+    missing = [what for what, have in needs if not have]
+    plate = None if missing else dict(flat_plate(speed, nu, ref), speed=speed, nu=nu, length=ref, lengthFrom=frm)
+    out = []
+    for p in patches:
+        entry = nut[p["name"]]
+        tr = "laminar" if kind == "laminar" else \
+            yplus.treatment(_word(get(entry, "type"), nut_scopes + [entry]) if entry else None)
+        rng = None if tr == "laminar" else yplus.RANGES["low-re"] if trans else yplus.RANGES.get(tr)
+        moves = motion(vel[p["name"]], vel_scopes)
+        y = _sig(p["firstLayer"] * plate["uTau"] / nu, 2) if plate and p["firstLayer"] and moves == "still" else None
+        fits = None if y is None or not rng else "under" if y < rng[0] else "over" if y > rng[1] else "in"
+        p.update(treatment=tr, range={"from": rng[0], "to": rng[1]} if rng else None, motion=moves, yplus=y,
+                 fits=fits)
+        if fits in ("under", "over"):
+            who, s = _who(tr, trans)
+            edge, side = (f"under the {rng[0]:g} {who} need{s}", "thicker") if fits == "under" else \
+                (f"over the {rng[1]:g} {who} allow{s}", "thinner")
+            out.append(f"{p['name']}'s first layer, {_mm(p['firstLayer'])}, gives a y+ of about {y:g} by a flat-plate "
+                       f"estimate: {edge}, so a {side} one would suit it better.")
+    why = None
+    if missing:
+        why = f"No y+ estimate: the case doesn't give {yplus._names(missing)}."
+    elif not any(p["yplus"] is not None for p in patches):
+        layered = [p for p in patches if p["firstLayer"]]
+        plate, why = None, (
+            "No y+ estimate: its walls with layers all move or slip (0/U), where a flat plate's estimate doesn't "
+            "hold." if layered else
+            "No y+ estimate: no wall's first layer can be told: that takes layers that grew, and an expansion ratio "
+            "(or two of the thicknesses) in addLayersControls.")
+    if plate:
+        plate = {k: _sig(v) if isinstance(v, float) else v for k, v in plate.items()}
+    return plate, why, out
 
 
 # ---- the document ---------------------------------------------------------------------------------------------
@@ -303,13 +598,15 @@ def of_case(case, name=None):
     None, "updated": when it was written, "state" (STATES), "note": why there are none, in plain words (None when
     added), "settings": the layer settings of its snappyHexMeshDict (None without), "percent": the thickness over
     all its patches' faces as a share of what they asked for (%), "patches": each one's row of the table with the
-    layers it "asked" for and its "state" (PATCH_STATES), "warnings"}."""
+    layers it "asked" for, its "state" (PATCH_STATES), its layers' expansion "ratio", its "firstLayer" (m) and what
+    estimate() adds, "warnings", "estimate": the flat plate its y+ estimates come from (None where no wall has one),
+    "estimateNote": why no wall has one (None when one has, or without a table)}."""
     name = name or os.path.basename(os.path.normpath(case))
     sd = os.path.join(case, "system", "snappyHexMeshDict")
     raw = _read(sd)
     d = parse(raw) if raw is not None else Dict()
     doc = {"case": name, "log": None, "updated": None, "state": "no-log", "note": None, "settings": settings(d),
-           "percent": None, "patches": [], "warnings": []}
+           "percent": None, "patches": [], "warnings": [], "estimate": None, "estimateNote": None}
     found = []
     for when, log in _logs(case)[:LOGS_MAX]:
         try:
@@ -342,11 +639,19 @@ def of_case(case, name=None):
                                           "system/snappyHexMeshDict's addLayersControls, or this OpenFOAM writes "
                                           "it in a form Mesh Doctor doesn't read.")
         return doc
-    want = asked([r["name"] for r in rows], d, groups(case))
-    patches = [dict(r, asked=want[r["name"]], state=state(r, want[r["name"]])) for r in rows]
+    grp = groups(case)
+    want = specs([r["name"] for r in rows], d, grp)
+    patches = []
+    for r in rows:
+        spec = want[r["name"]]
+        p = dict(r, asked=spec["asked"], state=state(r, spec["asked"]))
+        grow = ratio(spec)
+        p.update(ratio=_sig(grow), firstLayer=_sig(first_layer(p, grow), 3))
+        patches.append(p)
+    plate, why, more = estimate(case, patches, grp)
     weighed = [p for p in patches if p["percent"] is not None and p["faces"]]
     faces = sum(p["faces"] for p in weighed)
-    doc.update(state="added", patches=patches, warnings=warnings(patches),
+    doc.update(state="added", patches=patches, warnings=warnings(patches) + more, estimate=plate, estimateNote=why,
                percent=round(sum(p["faces"] * p["percent"] for p in weighed) / faces, 1) if faces else None)
     try:
         changed = os.path.getmtime(sd) > when + 1
@@ -375,6 +680,16 @@ def _mm(m):
     return f"{m * 1000:.3g} mm" if m is not None else "-"
 
 
+def _estimated(p):
+    """A patch's estimated y+ in the command's table: the number, with the edge it is past ("690, over 300"), or why
+    it has none (a moving or slipping wall)."""
+    if p.get("yplus") is not None:
+        rng = p.get("range") or {}
+        edge = {"under": f", under {rng.get('from', 0):g}", "over": f", over {rng.get('to', 0):g}"}
+        return f"{p['yplus']:g}{edge.get(p.get('fits'), '')}"
+    return {"moving": "moving", "slip": "slips"}.get(p.get("motion"), "-")
+
+
 def ask_line(s):
     """What snappyHexMeshDict asks of the layers' thickness, in a line; "" when it says nothing of it."""
     s = s or {}
@@ -401,19 +716,28 @@ def text(doc):
     line = ask_line(doc["settings"])
     if line:
         lines.append("asked for: " + line)
-    rows = [("patch", "faces", "layers", "asked", "thickness", "% of asked", "")]
+    rows = [("patch", "faces", "layers", "asked", "thickness", "% of asked", "first layer", "y+ (est.)", "")]
     for p in doc["patches"]:
         rows.append((p["name"], f"{p['faces']:,}", _g(p["layers"]) if p["layers"] is not None else "-",
                      str(p["asked"]) if p["asked"] is not None else "?", _mm(p["thickness"]),
-                     _g(p["percent"]) if p["percent"] is not None else "-", p["state"]))
-    widths = [max(len(r[i]) for r in rows) for i in range(7)]
+                     _g(p["percent"]) if p["percent"] is not None else "-", _mm(p.get("firstLayer")),
+                     _estimated(p), p["state"]))
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     lines.append("")
     for r in rows:
-        lines.append("  ".join(c.ljust(w) if i in (0, 6) else c.rjust(w)
+        lines.append("  ".join(c.ljust(w) if i in (0, len(r) - 1) else c.rjust(w)
                                for i, (c, w) in enumerate(zip(r, widths))).rstrip())
     if doc["percent"] is not None:
         lines.append("")
         lines.append(f"over all its walls: {doc['percent']:g} % of the thickness asked for")
+    plate = doc.get("estimate")
+    if plate:
+        lines.append(f"y+ estimated on its still walls before a run: a flat plate {plate['length']:g} m long "
+                     f"({'its lRef' if plate['lengthFrom'] == 'lRef' else 'the wing chord'}) at {plate['speed']:g} m/s,"
+                     f" nu {plate['nu']:g} m2/s: u_tau {plate['uTau']:g} m/s; a yplus job after a run tells the real "
+                     "one")
+    elif doc.get("estimateNote"):
+        lines.append(doc["estimateNote"])
     for w in doc["warnings"]:
         lines.append("")
         lines.append("warning: " + w)

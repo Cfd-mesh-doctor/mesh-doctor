@@ -219,22 +219,32 @@ export interface PictureSetDoc {
 /** A case's wall layers as `meshdoctor walls` gives a made-up front wing's (invented numbers): its ground's and
  *  mainplane's layers grew, its flap's are fewer than asked, its endplate's mostly missing; meshed two hours ago. */
 export function wallsDoc(name: string, more: Record<string, unknown> = {}) {
-  const wall = (n: string, faces: number, layers: number, thickness: number, percent: number, state: string) =>
-    ({ name: n, faces, layers, thickness, percent, asked: 3, state });
+  // each wall's first layer and its y+ estimated before a run (API 1.32): the ground rolls with the air, so it has none
+  const wall = (n: string, faces: number, layers: number, thickness: number, percent: number, state: string,
+    firstLayer: number | null, yplus: number | null, motion = "still") =>
+    ({ name: n, faces, layers, thickness, percent, asked: 3, state, ratio: 1.2, firstLayer, treatment: "wall-functions",
+      range: { from: 30, to: 300 }, motion, yplus, fits: yplus == null ? null : yplus < 30 ? "under" : "in" });
   return {
     case: name, log: "log.snappyHexMesh", updated: new Date(Date.now() - 7_200_000).toISOString(), state: "added",
     note: null, settings: { relativeSizes: true, expansionRatio: 1.2, finalLayerThickness: 0.4, minThickness: 0.1 },
     percent: 84.8,
     patches: [
-      wall("ground", 12040, 3, 0.00211, 96.4, "full"), wall("mainplane", 41200, 2.95, 0.00077, 98.1, "full"),
-      wall("flap", 18400, 2.4, 0.00048, 72.3, "thin"), wall("endplate", 9800, 1.2, 0.0002, 38, "missing"),
+      wall("ground", 12040, 3, 0.00211, 96.4, "full", 0.00058, null, "moving"),
+      wall("mainplane", 41200, 2.95, 0.00077, 98.1, "full", 0.00021, 14),
+      wall("flap", 18400, 2.4, 0.00048, 72.3, "thin", 0.00014, 9.6), wall("endplate", 9800, 1.2, 0.0002, 38, "missing", null, null),
     ],
     warnings: [
       "Most of endplate's layers are missing: 1.2 of the 3 asked for on average, 38 % of the thickness. Where they are "
       + "missing, its cells at the wall are far thicker than planned, so its forces and where its flow separates are less "
       + "trustworthy.",
       "Some of flap's faces have fewer layers than asked: 2.4 of the 3 asked for on average, 72.3 % of the thickness.",
+      "mainplane's first layer, 0.21 mm, gives a y+ of about 14 by a flat-plate estimate: under the 30 wall functions "
+      + "need, so a thicker one would suit it better.",
+      "flap's first layer, 0.14 mm, gives a y+ of about 9.6 by a flat-plate estimate: under the 30 wall functions need, "
+      + "so a thicker one would suit it better.",
     ],
+    estimate: { speed: 22, nu: 1.5e-5, length: 0.28, lengthFrom: "chord", reynolds: 410_700, cf: 0.004176, uTau: 1.005 },
+    estimateNote: null,
     ...more,
   };
 }

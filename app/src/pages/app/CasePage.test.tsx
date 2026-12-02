@@ -4,8 +4,9 @@
 // made from it; and an engine too old for a part's list, or one that fails, which leaves the other parts as they are.
 // Its aero balance: its axles, set in a form (POST /cases/{case}/axles, API 1.28) or cleared, the demo's that can't be.
 // Its wall layers (GET /walls/{case}, API 1.29): a table of its walls, a phone's cards, the engine's warnings, and why
-// a case has none to show. Its y+ (GET /yplus/{case}, API 1.30): each wall's against the range its treatment needs,
-// Work out y+ starting a yplus job, the job at work or failed, and an engine too old for it.
+// a case has none to show; each wall's first layer and its y+ estimated before a run (API 1.32), against the range its
+// treatment needs, with the plate it comes from. Its y+ (GET /yplus/{case}, API 1.30): each wall's against the range
+// its treatment needs, Work out y+ starting a yplus job, the job at work or failed, and an engine too old for it.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -208,13 +209,16 @@ describe("a case's wall layers on its own page", () => {
       path: "/demo/cases/:name", at: "/demo/cases/ahmed-25-medium", transport: demoTransport(undefined, 0),
     });
     const table = await screen.findByRole("table", { name: "Wall layers of ahmed-25-medium" });
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
-      .toEqual(["Wall", "Layers grew", "Layers", "Asked", "Thickness (mm)", "Of asked (%)", "Faces"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Wall", "Layers grew",
+      "Layers", "Thickness (mm)", "Of asked (%)", "First layer (mm)", "Estimated y+", "Needs", "Faces"]);
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell").map((c) => c.textContent))).toEqual([
-      ["ground", "Grew", "3", "3", "21", "98.8", "16,542"],
-      ["ahmed", "Grew", "4.77", "5", "6.17", "87.7", "24,628"],
+      ["ground", "Grew", "3 of 3", "21", "98.8", "5.51", "Moving", "30 to 300", "16,542"],    // a rolling road: none
+      ["ahmed", "Grew", "4.77 of 5", "6.17", "87.7", "0.788", "83", "30 to 300", "24,628"],
     ]);
+    // the thickness and its share from a wide screen, the range and the faces from a wider one: names on a line
+    expect(within(table).getAllByRole("columnheader").map((h) => h.className.match(/\b(\w+):table-cell/)?.[1] ?? ""))
+      .toEqual(["", "", "", "xl", "xl", "", "", "2xl", "2xl"]);
     // the numbers right-aligned in tabular figures, as every list's
     expect(within(rows[0]!).getAllByRole("cell")[2]).toHaveClass("text-right", "tabular-nums");
     const part = table.closest("section")!;
@@ -222,6 +226,8 @@ describe("a case's wall layers on its own page", () => {
     expect(lineOf(part)).toMatch(/^2 walls · 92\.2\u00a0% of the thickness asked for · From log\.snappyHexMesh, \d+ hours ago /);
     expect(within(part).getByText("Asked for: each layer 1.25 times as thick as the one under it; the outermost 0.4 of "
       + "the cell size; none where all of them would be under 0.1 of the cell size.")).toBeInTheDocument();
+    expect(within(part).getByText("Estimated y+: from a flat plate 1.04 m long (its lRef) at 40 m/s, with \u03bd "
+      + "1.5e-5 m²/s, so u\u03c4 1.58 m/s.")).toBeInTheDocument();
     expect(within(part).queryByRole("note")).not.toBeInTheDocument();          // no warnings
     expect(within(part).getByText("How to read it")).toBeInTheDocument();
   });
@@ -236,9 +242,14 @@ describe("a case's wall layers on its own page", () => {
   it("badges the walls that fell short, gives the engine's warnings, and leaves out a patch with no faces", async () => {
     open("wing", { ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 2_400_000 } }, "/walls/wing": WING_WALLS });
     const table = await screen.findByRole("table", { name: "Wall layers of wing" });
+    // an engine older than API 1.32: no first layer, estimated y+ or range to show, so its thickness always shows
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
+      .toEqual(["Wall", "Layers grew", "Layers", "Thickness (mm)", "Of asked (%)", "Faces"]);
+    expect(within(table).getAllByRole("columnheader")[3]).not.toHaveClass("hidden");
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell").slice(0, 4).map((c) => c.textContent))).toEqual([
-      ["mainplane", "Grew", "2.95", "3"], ["flap", "Thin", "2.4", "3"], ["endplate", "Mostly missing", "1.2", "3"],
+      ["mainplane", "Grew", "2.95 of 3", "0.77"], ["flap", "Thin", "2.4 of 3", "0.48"],
+      ["endplate", "Mostly missing", "1.2 of 3", "0.2"],
     ]);
     const part = table.closest("section")!;
     expect(within(part).getByText("1 of 3 missing")).toBeInTheDocument();
@@ -249,6 +260,35 @@ describe("a case's wall layers on its own page", () => {
     expect(within(note).getAllByRole("listitem").map((li) => li.textContent)).toEqual(WING_WALLS.warnings);
     expect(within(part).getByText("Asked for: each layer 1.2 times as thick as the one under it; the outermost 0.4 of "
       + "the cell size.")).toBeInTheDocument();
+  });
+
+  it("gives each wall's first layer and its estimated y+, the edge of its range it is past, and why one has none", async () => {
+    open("wing", { ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 2_400_000 } }, "/walls/wing": WING_ESTIMATED });
+    const table = await screen.findByRole("table", { name: "Wall layers of wing" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell").slice(5, 8).map((c) => c.textContent))).toEqual([
+      ["0.121", "9.4, under 30", "30 to 300"], ["0.0752", "Slips", "30 to 300"], ["–", "–", "under 300"],
+    ]);
+    // the edge it is past in the warning's ink, beside its value
+    expect(within(rows[0]!).getByText(", under 30")).toHaveClass("text-warning");
+    const part = table.closest("section")!;
+    expect(within(part).getByText("Estimated y+: from a flat plate 0.28 m long (its wing's chord) at 25 m/s, with \u03bd "
+      + "1.5e-5 m²/s, so u\u03c4 1.18 m/s.")).toBeInTheDocument();
+    expect(within(within(part).getByRole("note")).getAllByRole("listitem").map((li) => li.textContent))
+      .toEqual(WING_ESTIMATED.warnings);
+    await userEvent.click(within(part).getByText("How to read it"));
+    expect(within(part).getByText(/Only a still wall has one: a moving ground or a turning wheel has no such shear\./))
+      .toBeInTheDocument();
+  });
+
+  it("says why no wall has an estimate when none has", async () => {
+    const why = "No y+ estimate: the case doesn't give a length for it (lRef of a forceCoeffs function in system/).";
+    open("wing", { ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 2_400_000 } },
+      "/walls/wing": { ...WING_ESTIMATED, estimate: null, estimateNote: why,
+        patches: WING_ESTIMATED.patches.map((p) => ({ ...p, yplus: null, fits: null })) } });
+    const table = await screen.findByRole("table", { name: "Wall layers of wing" });
+    expect(within(table.closest("section")!).getByText(why)).toBeInTheDocument();
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(9);
   });
 
   it("says why a case has no table yet: snappyHexMesh still at it", async () => {
@@ -276,7 +316,43 @@ describe("a case's wall layers on its own page", () => {
     ]);
     expect(within(cards[0]!).queryByRole("link")).not.toBeInTheDocument();        // a wall has no page of its own
   });
+
+  it("on a phone adds each wall's first layer and its estimated y+ to its card", async () => {
+    stubPhone();
+    open("wing", { ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 2_400_000 } }, "/walls/wing": WING_ESTIMATED });
+    const list = await screen.findByRole("list", { name: "Wall layers of wing" });
+    expect(within(list).getAllByRole("listitem").map((c) => c.textContent)).toEqual([
+      "mainplaneGrew2.95 of 3 layers · 0.77 mm, 98.1 % of asked · first layer 0.121\u00a0mm, y+ about 9.4, under 30 · "
+        + "41,200 faces",
+      "flapThin2.4 of 3 layers · 0.48 mm, 72.3 % of asked · first layer 0.0752\u00a0mm, slips · 18,400 faces",
+      "endplateMostly missing1.2 of 3 layers · 0.2 mm, 38 % of asked · 9,800 faces",   // no first layer to tell
+    ]);
+  });
 });
+
+/** The wing's walls from an engine of API 1.32: each one's first layer and its y+ estimated from a flat plate as long
+ *  as its chord, the mainplane's under the range wall functions need, the flap slipping, the endplate's layers too few
+ *  to tell its first. */
+const WING_ESTIMATED: Walls = {
+  ...WING_WALLS,
+  patches: [
+    { ...WING_WALLS.patches[0]!, ratio: 1.2, firstLayer: 0.000121, treatment: "wall-functions", range: { from: 30, to: 300 },
+      motion: "still", yplus: 9.4, fits: "under" },
+    { ...WING_WALLS.patches[1]!, ratio: 1.2, firstLayer: 0.0000752, treatment: "wall-functions",
+      range: { from: 30, to: 300 }, motion: "slip", yplus: null, fits: null },
+    { ...WING_WALLS.patches[2]!, ratio: 1.2, firstLayer: null, treatment: "spalding", range: { from: 0, to: 300 },
+      motion: "still", yplus: null, fits: null },
+    { ...WING_WALLS.patches[3]!, ratio: 1.2, firstLayer: null, treatment: "unknown", range: null, motion: null, yplus: null,
+      fits: null },
+  ],
+  warnings: [
+    ...WING_WALLS.warnings,
+    "mainplane's first layer, 0.121 mm, gives a y+ of about 9.4 by a flat-plate estimate: under the 30 wall functions "
+      + "need, so a thicker one would suit it better.",
+  ],
+  estimate: { speed: 25, nu: 1.5e-5, length: 0.28, lengthFrom: "chord", reynolds: 466_700, cf: 0.004101, uTau: 1.18 },
+  estimateNote: null,
+};
 
 const COARSE_YPLUS = (recordedYplus as unknown as Record<string, YPlus>)["ahmed-25-coarse"]!;
 

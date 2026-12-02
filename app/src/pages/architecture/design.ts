@@ -81,7 +81,7 @@ export const DESIGN: DocSection[] = [
             [
               "`walls.py`",
               "core + CLI",
-              "the wall layers snappyHexMesh added to a case: `of_case()` reads the last layer table in its `log.snappyHexMesh` (each patch's faces, how many layers grew on average, and their thickness in m and as a share of the thickness asked for) and the layers its `snappyHexMeshDict` asks of each patch, as snappyHexMesh reads them (by its name, a regular expression or a group, a later entry overriding an earlier one), and gives each patch's state (full, thin, missing, none) with plain warnings where they are missing or thin, or why there is no table (`meshdoctor walls`, `GET /walls/{case}`); it only reads the case (API 1.29)"
+              "the wall layers snappyHexMesh added to a case: `of_case()` reads the last layer table in its `log.snappyHexMesh` (each patch's faces, how many layers grew on average, and their thickness in m and as a share of the thickness asked for) and the layers its `snappyHexMeshDict` asks of each patch, as snappyHexMesh reads them (by its name, a regular expression or a group, a later entry overriding an earlier one), and gives each patch's state (full, thin, missing, none) with plain warnings where they are missing or thin, or why there is no table (`meshdoctor walls`, `GET /walls/{case}`); it only reads the case (API 1.29); from their thickness and the expansion ratio asked for (or worked out from two of the thicknesses, as snappyHexMesh does), each wall's first layer, and the y+ it gives before a run on a flat plate as long as the case's lRef (else the wheel-and-wing template's wing chord) at its speed and viscosity (`0/U`'s inlet, `nu`), with Cf = 0.026 Re^(-1/7), against the range its wall treatment needs (`0/nut` and the turbulence model, as `yplus.py` judges a run's), on each still wall (its condition in `0/U`, a `$name` in it looked up in the field and the files it includes), with a plain warning where it is out (API 1.32)"
             ],
             [
               "`yplus.py`",
@@ -485,7 +485,7 @@ export const DESIGN: DocSection[] = [
             [
               "`GET /walls/{case}`",
               "(new)",
-              "the wall layers snappyHexMesh added to a case: its log's table, each patch's state and the layers it asked for, what its `snappyHexMeshDict` asks of their thickness, plain warnings, or why it has no table (`state`: `off`, `none`, `unfinished`, `failed`, `no-log`, with a `note`); `404` for a missing case (API 1.29)"
+              "the wall layers snappyHexMesh added to a case: its log's table, each patch's state and the layers it asked for, what its `snappyHexMeshDict` asks of their thickness, plain warnings, or why it has no table (`state`: `off`, `none`, `unfinished`, `failed`, `no-log`, with a `note`); `404` for a missing case (API 1.29); each wall's first layer and the y+ it gives by a flat-plate estimate before a run, against the range its treatment needs (`estimate`: the plate; `estimateNote`: why there is none), with a warning where it is out (API 1.32)"
             ],
             [
               "`GET /yplus/{case}`",
