@@ -834,8 +834,8 @@ describe("a case's results", () => {
     const note = warning.closest<HTMLElement>("[role=note]")!;
     expect(note).toHaveTextContent(/^Before you compare it/);
     expect(within(note).getAllByRole("listitem")).toEqual([warning]);
-    expect(await screen.findByRole("table", { name: "Wall y+ of ahmed-25-coarse" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Work out again" })).toHaveAccessibleDescription(
+    const yplus = (await screen.findByRole("table", { name: "Wall y+ of ahmed-25-coarse" })).closest("section")!;
+    expect(within(yplus).getByRole("button", { name: "Work out again" })).toHaveAccessibleDescription(
       "The demo can't work it out again: with your own engine paired, this reads the case's latest result.");
     // its aero balance, from the real run's moments about the body's nose and tail: its axle loads doubled, its share not
     expect(screen.getAllByText("24.6 %")).toHaveLength(2);

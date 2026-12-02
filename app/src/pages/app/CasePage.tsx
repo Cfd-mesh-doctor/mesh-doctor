@@ -8,6 +8,9 @@
 // with a result: Plan a transient run…; the copies and transient runs made from it), its pictures and its A/B tests.
 // Under its results, its aero balance: where its axles are, set here (Set axles…, API 1.28), and the share of its
 // downforce or lift on the front axle once its results give it; its results' balance tile leads here (#axles). Then
+// its forces per part (API 1.33, PartsForces.tsx, which its results page shows too): each part's drag and downforce
+// or lift with its share as a bar, its walls on opening it, and the check against its run's total, as a parts job
+// worked them out, which Work out forces per part starts (#parts). Then
 // its wall layers (API 1.29): on each wall that asked for layers, how many grew and how thick, beside what its
 // snappyHexMeshDict asks for, with the engine's plain warnings where they are missing or thin, and its first layer
 // with the y+ it gives by a flat-plate estimate before a run (API 1.32; the Solve dialogs' note on them leads here,
@@ -48,7 +51,7 @@ import { abRows } from "@/report/abtest";
 import { axesOf, coord, rearOf } from "./axles";
 import { AxlesDialog, type CaseAxles } from "./AxlesDialog";
 import { Go, ITEM, LINE, Part, Unloaded, Warnings } from "./casePart";
-import { AXLES_ID, WALLS_ID, YPLUS_ID, casePath, caseRepairs, madeFromCase } from "./caseView";
+import { AXLES_ID, PARTS_ID, WALLS_ID, YPLUS_ID, casePath, caseRepairs, madeFromCase } from "./caseView";
 import { comparePagePath } from "./compareView";
 import { setHeading, setPath } from "./pictureSets";
 import { LeadCells } from "./LeadCells";
@@ -64,6 +67,7 @@ import {
   WALL_STATES, askLine, estimateFact, estimateValue, hasEstimates, mmText, motionWord, pastEdge, plateLine, wallsBadge,
   wallsOf,
 } from "./wallsView";
+import { PartsForces } from "./PartsForces";
 import { WallYplus } from "./WallYplus";
 import { rangeText } from "./yplusView";
 
@@ -411,6 +415,7 @@ export function CasePage() {
         <ResultsPart name={name} doc={doc} pending={results.isPending} error={results.isError ? results.error : null}
           solved={made ? hasPage : null} />
         <AxlesPart name={name} all={cases.data?.axles} doc={doc} onSet={() => setAxling(true)} />
+        <PartsForces id={PARTS_ID} name={name} solved={pictured} />
         <WallsPart name={name} />
         <WallYplus id={YPLUS_ID} name={name} solved={pictured} />
 

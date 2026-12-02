@@ -127,6 +127,13 @@ export type WallPatch = Walls["patches"][number];
  *  the range its wall treatment needs, its state, and plain warnings where much of it is out of that range. */
 export type YPlus = Json<operations["yplus_of"]["responses"][200]>;
 export type YPlusPatch = YPlus["patches"][number];
+/** Forces per part of a case, as its newest parts job worked them out at its latest result (GET /parts/{case}, API
+ *  1.33): each wall's forces, the model's walls grouped into parts by name, each part's drag and vertical force with
+ *  the pressure's and the friction's parts of them, its share of the model's and its CdA and ClA, and the model's sum
+ *  checked against its run's own total force group. */
+export type Parts = Json<operations["parts_of"]["responses"][200]>;
+export type PartsGroup = Parts["groups"][number];
+export type PartsPatch = Parts["patches"][number];
 /** Two runs' results compared over the same window (GET /compare, API 1.25): each force group's drag and vertical
  *  force in both, b's difference from a, its noise and whether it is real (in a mesh study, also whether it moves less
  *  between the meshes than it swings); each side's cells, window, verdict and what it was made from; plain warnings. */

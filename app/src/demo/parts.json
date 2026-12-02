@@ -1,0 +1,633 @@
+{
+ "ahmed-25-coarse": {
+  "schemaVersion": "1.0",
+  "case": "ahmed-25-coarse",
+  "time": "2000",
+  "flow": "instant",
+  "decomposed": false,
+  "processors": 1,
+  "solver": "incompressibleFluid",
+  "axes": {
+   "flow": "-x",
+   "up": "z",
+   "vertical": "lift",
+   "whole": false
+  },
+  "Uinf": 40.0,
+  "rho": 1.205,
+  "rhoFrom": "case",
+  "q": 964.0,
+  "model": {
+   "how": "forces",
+   "names": [
+    "ahmedGroup"
+   ]
+  },
+  "patches": [
+   {
+    "name": "ground",
+    "model": false,
+    "drag": -0.335001,
+    "vertical": 12.2802,
+    "side": null,
+    "pressure": {
+     "drag": 1.86774e-16,
+     "vertical": 12.296,
+     "side": null
+    },
+    "viscous": {
+     "drag": -0.335001,
+     "vertical": -0.015824,
+     "side": null
+    }
+   },
+   {
+    "name": "ahmed",
+    "model": true,
+    "drag": 15.2974,
+    "vertical": 21.896,
+    "side": null,
+    "pressure": {
+     "drag": 12.7997,
+     "vertical": 21.8478,
+     "side": null
+    },
+    "viscous": {
+     "drag": 2.49771,
+     "vertical": 0.0482497,
+     "side": null
+    }
+   }
+  ],
+  "total": {
+   "drag": 15.2974,
+   "vertical": 21.896,
+   "side": null,
+   "pressure": {
+    "drag": 12.7997,
+    "vertical": 21.8478,
+    "side": null
+   },
+   "viscous": {
+    "drag": 2.49771,
+    "vertical": 0.0482497,
+    "side": null
+   },
+   "CdA": 0.0158687,
+   "ClA": 0.0227137
+  },
+  "run": {
+   "group": "forceCoeffs",
+   "over": "time",
+   "from": null,
+   "drag": 15.2974,
+   "vertical": 21.896,
+   "off": 1.8e-06
+  },
+  "warnings": [
+   "Its mesh has a symmetry plane (symmetry): if it is half a model, its forces, CdA and ClA are for the half, so double them for the whole; its shares are as they are."
+  ],
+  "notes": [
+   "At iteration 2000, the run's latest written: its results average its forces over a window, so their totals differ from these by how much they swing.",
+   "Not of the model: ground, which its total force group (forceCoeffs) doesn't cover: listed, not counted in its total or its parts' shares."
+  ],
+  "seconds": 2.6,
+  "grouping": "guessed",
+  "groups": [
+   {
+    "name": "ahmed",
+    "patterns": [
+     "ahmed"
+    ],
+    "patches": [
+     "ahmed"
+    ],
+    "drag": 15.2974,
+    "vertical": 21.896,
+    "side": null,
+    "pressure": {
+     "drag": 12.7997,
+     "vertical": 21.8478,
+     "side": null
+    },
+    "viscous": {
+     "drag": 2.49771,
+     "vertical": 0.0482497,
+     "side": null
+    },
+    "dragShare": 1.0,
+    "verticalShare": 1.0,
+    "CdA": 0.0158687,
+    "ClA": 0.0227137
+   }
+  ]
+ },
+ "ahmed-25-fine": {
+  "schemaVersion": "1.0",
+  "case": "ahmed-25-fine",
+  "time": "2000",
+  "flow": "instant",
+  "decomposed": false,
+  "processors": 1,
+  "solver": "incompressibleFluid",
+  "axes": {
+   "flow": "-x",
+   "up": "z",
+   "vertical": "lift",
+   "whole": false
+  },
+  "Uinf": 40.0,
+  "rho": 1.205,
+  "rhoFrom": "case",
+  "q": 964.0,
+  "model": {
+   "how": "forces",
+   "names": [
+    "ahmedGroup"
+   ]
+  },
+  "patches": [
+   {
+    "name": "ground",
+    "model": false,
+    "drag": -0.301086,
+    "vertical": 25.2278,
+    "side": null,
+    "pressure": {
+     "drag": 1.3191e-16,
+     "vertical": 25.2398,
+     "side": null
+    },
+    "viscous": {
+     "drag": -0.301086,
+     "vertical": -0.0119638,
+     "side": null
+    }
+   },
+   {
+    "name": "ahmed",
+    "model": true,
+    "drag": 15.1737,
+    "vertical": 16.1821,
+    "side": null,
+    "pressure": {
+     "drag": 12.6195,
+     "vertical": 16.1598,
+     "side": null
+    },
+    "viscous": {
+     "drag": 2.55423,
+     "vertical": 0.0222832,
+     "side": null
+    }
+   }
+  ],
+  "total": {
+   "drag": 15.1737,
+   "vertical": 16.1821,
+   "side": null,
+   "pressure": {
+    "drag": 12.6195,
+    "vertical": 16.1598,
+    "side": null
+   },
+   "viscous": {
+    "drag": 2.55423,
+    "vertical": 0.0222832,
+    "side": null
+   },
+   "CdA": 0.0157404,
+   "ClA": 0.0167864
+  },
+  "run": {
+   "group": "forcesTotal",
+   "over": "time",
+   "from": null,
+   "drag": 15.1737,
+   "vertical": 16.1821,
+   "off": 2.65e-06
+  },
+  "warnings": [
+   "Its mesh has a symmetry plane (symmetry): if it is half a model, its forces, CdA and ClA are for the half, so double them for the whole; its shares are as they are."
+  ],
+  "notes": [
+   "At iteration 2000, the run's latest written: its results average its forces over a window, so their totals differ from these by how much they swing.",
+   "Not of the model: ground, which its total force group (forcesTotal) doesn't cover: listed, not counted in its total or its parts' shares."
+  ],
+  "seconds": 5.9,
+  "grouping": "guessed",
+  "groups": [
+   {
+    "name": "ahmed",
+    "patterns": [
+     "ahmed"
+    ],
+    "patches": [
+     "ahmed"
+    ],
+    "drag": 15.1737,
+    "vertical": 16.1821,
+    "side": null,
+    "pressure": {
+     "drag": 12.6195,
+     "vertical": 16.1598,
+     "side": null
+    },
+    "viscous": {
+     "drag": 2.55423,
+     "vertical": 0.0222832,
+     "side": null
+    },
+    "dragShare": 1.0,
+    "verticalShare": 1.0,
+    "CdA": 0.0157404,
+    "ClA": 0.0167864
+   }
+  ]
+ },
+ "ahmed-25-medium": {
+  "schemaVersion": "1.0",
+  "case": "ahmed-25-medium",
+  "time": "2000",
+  "flow": "instant",
+  "decomposed": false,
+  "processors": 1,
+  "solver": "incompressibleFluid",
+  "axes": {
+   "flow": "-x",
+   "up": "z",
+   "vertical": "lift",
+   "whole": false
+  },
+  "Uinf": 40.0,
+  "rho": 1.205,
+  "rhoFrom": "case",
+  "q": 964.0,
+  "model": {
+   "how": "forces",
+   "names": [
+    "ahmedGroup"
+   ]
+  },
+  "patches": [
+   {
+    "name": "ground",
+    "model": false,
+    "drag": -0.307773,
+    "vertical": 24.3817,
+    "side": null,
+    "pressure": {
+     "drag": 1.29227e-16,
+     "vertical": 24.3953,
+     "side": null
+    },
+    "viscous": {
+     "drag": -0.307773,
+     "vertical": -0.0135542,
+     "side": null
+    }
+   },
+   {
+    "name": "ahmed",
+    "model": true,
+    "drag": 14.5264,
+    "vertical": 18.3752,
+    "side": null,
+    "pressure": {
+     "drag": 12.0039,
+     "vertical": 18.3403,
+     "side": null
+    },
+    "viscous": {
+     "drag": 2.52243,
+     "vertical": 0.0348599,
+     "side": null
+    }
+   }
+  ],
+  "total": {
+   "drag": 14.5264,
+   "vertical": 18.3752,
+   "side": null,
+   "pressure": {
+    "drag": 12.0039,
+    "vertical": 18.3403,
+    "side": null
+   },
+   "viscous": {
+    "drag": 2.52243,
+    "vertical": 0.0348599,
+    "side": null
+   },
+   "CdA": 0.0150689,
+   "ClA": 0.0190614
+  },
+  "run": {
+   "group": "forcesTotal",
+   "over": "time",
+   "from": null,
+   "drag": 14.5264,
+   "vertical": 18.3752,
+   "off": 1.61e-06
+  },
+  "warnings": [
+   "Its mesh has a symmetry plane (symmetry): if it is half a model, its forces, CdA and ClA are for the half, so double them for the whole; its shares are as they are."
+  ],
+  "notes": [
+   "At iteration 2000, the run's latest written: its results average its forces over a window, so their totals differ from these by how much they swing.",
+   "Not of the model: ground, which its total force group (forcesTotal) doesn't cover: listed, not counted in its total or its parts' shares."
+  ],
+  "seconds": 3.7,
+  "grouping": "guessed",
+  "groups": [
+   {
+    "name": "ahmed",
+    "patterns": [
+     "ahmed"
+    ],
+    "patches": [
+     "ahmed"
+    ],
+    "drag": 14.5264,
+    "vertical": 18.3752,
+    "side": null,
+    "pressure": {
+     "drag": 12.0039,
+     "vertical": 18.3403,
+     "side": null
+    },
+    "viscous": {
+     "drag": 2.52243,
+     "vertical": 0.0348599,
+     "side": null
+    },
+    "dragShare": 1.0,
+    "verticalShare": 1.0,
+    "CdA": 0.0150689,
+    "ClA": 0.0190614
+   }
+  ]
+ },
+ "ahmed-35-medium": {
+  "schemaVersion": "1.0",
+  "case": "ahmed-35-medium",
+  "time": "2000",
+  "flow": "instant",
+  "decomposed": false,
+  "processors": 1,
+  "solver": "incompressibleFluid",
+  "axes": {
+   "flow": "-x",
+   "up": "z",
+   "vertical": "lift",
+   "whole": false
+  },
+  "Uinf": 40.0,
+  "rho": 1.205,
+  "rhoFrom": "case",
+  "q": 964.0,
+  "model": {
+   "how": "forces",
+   "names": [
+    "ahmedGroup"
+   ]
+  },
+  "patches": [
+   {
+    "name": "ground",
+    "model": false,
+    "drag": -0.674652,
+    "vertical": -6.55153,
+    "side": null,
+    "pressure": {
+     "drag": 1.63611e-16,
+     "vertical": -6.52787,
+     "side": null
+    },
+    "viscous": {
+     "drag": -0.674652,
+     "vertical": -0.0236607,
+     "side": null
+    }
+   },
+   {
+    "name": "ahmed",
+    "model": true,
+    "drag": 22.6969,
+    "vertical": 19.6228,
+    "side": null,
+    "pressure": {
+     "drag": 20.2482,
+     "vertical": 19.5588,
+     "side": null
+    },
+    "viscous": {
+     "drag": 2.4487,
+     "vertical": 0.0640516,
+     "side": null
+    }
+   }
+  ],
+  "total": {
+   "drag": 22.6969,
+   "vertical": 19.6228,
+   "side": null,
+   "pressure": {
+    "drag": 20.2482,
+    "vertical": 19.5588,
+    "side": null
+   },
+   "viscous": {
+    "drag": 2.4487,
+    "vertical": 0.0640516,
+    "side": null
+   },
+   "CdA": 0.0235445,
+   "ClA": 0.0203556
+  },
+  "run": {
+   "group": "forcesTotal",
+   "over": "time",
+   "from": null,
+   "drag": 22.6969,
+   "vertical": 19.6228,
+   "off": 9.51e-07
+  },
+  "warnings": [
+   "Its mesh has a symmetry plane (symmetry): if it is half a model, its forces, CdA and ClA are for the half, so double them for the whole; its shares are as they are."
+  ],
+  "notes": [
+   "At iteration 2000, the run's latest written: its results average its forces over a window, so their totals differ from these by how much they swing.",
+   "Not of the model: ground, which its total force group (forcesTotal) doesn't cover: listed, not counted in its total or its parts' shares."
+  ],
+  "seconds": 3.7,
+  "grouping": "guessed",
+  "groups": [
+   {
+    "name": "ahmed",
+    "patterns": [
+     "ahmed"
+    ],
+    "patches": [
+     "ahmed"
+    ],
+    "drag": 22.6969,
+    "vertical": 19.6228,
+    "side": null,
+    "pressure": {
+     "drag": 20.2482,
+     "vertical": 19.5588,
+     "side": null
+    },
+    "viscous": {
+     "drag": 2.4487,
+     "vertical": 0.0640516,
+     "side": null
+    },
+    "dragShare": 1.0,
+    "verticalShare": 1.0,
+    "CdA": 0.0235445,
+    "ClA": 0.0203556
+   }
+  ]
+ },
+ "pitzDaily": {
+  "schemaVersion": "1.0",
+  "case": "pitzDaily",
+  "time": "285",
+  "flow": "instant",
+  "decomposed": false,
+  "processors": 1,
+  "solver": "incompressibleFluid",
+  "axes": {
+   "flow": "+x",
+   "up": "y",
+   "vertical": "lift",
+   "whole": true
+  },
+  "Uinf": 10.0,
+  "rho": 1.225,
+  "rhoFrom": "air",
+  "q": 61.25,
+  "model": {
+   "how": "walls",
+   "names": []
+  },
+  "patches": [
+   {
+    "name": "upperWall",
+    "model": true,
+    "drag": 0.000215165,
+    "vertical": 0.000931227,
+    "side": -4.40541e-18,
+    "pressure": {
+     "drag": 9.41887e-05,
+     "vertical": 0.000934362,
+     "side": -4.42314e-18
+    },
+    "viscous": {
+     "drag": 0.000120976,
+     "vertical": -3.13421e-06,
+     "side": 1.773e-20
+    }
+   },
+   {
+    "name": "lowerWall",
+    "model": true,
+    "drag": 0.000328554,
+    "vertical": -0.000845459,
+    "side": -4.78913e-18,
+    "pressure": {
+     "drag": 0.000312053,
+     "vertical": -0.000846288,
+     "side": -4.8467e-18
+    },
+    "viscous": {
+     "drag": 1.65013e-05,
+     "vertical": 8.2903e-07,
+     "side": 5.75744e-20
+    }
+   }
+  ],
+  "total": {
+   "drag": 0.000543719,
+   "vertical": 8.5768e-05,
+   "side": -9.19454e-18,
+   "pressure": {
+    "drag": 0.000406242,
+    "vertical": 8.8074e-05,
+    "side": -9.26984e-18
+   },
+   "viscous": {
+    "drag": 0.000137477,
+    "vertical": -2.30518e-06,
+    "side": 7.53044e-20
+   },
+   "CdA": 8.87704e-06,
+   "ClA": 1.40029e-06
+  },
+  "run": null,
+  "warnings": [],
+  "notes": [
+   "At iteration 285, the run's latest written: its results average its forces over a window, so their totals differ from these by how much they swing.",
+   "No forces function object names its model, so its model is every wall but those named like a ground, a road or a tunnel.",
+   "No rhoInf in its settings: its forces in N are for air at 15 °C (1.225 kg/m3); the shares, CdA and ClA don't depend on it."
+  ],
+  "seconds": 1.1,
+  "grouping": "guessed",
+  "groups": [
+   {
+    "name": "upperWall",
+    "patterns": [
+     "upperWall"
+    ],
+    "patches": [
+     "upperWall"
+    ],
+    "drag": 0.000215165,
+    "vertical": 0.000931227,
+    "side": -4.40541e-18,
+    "pressure": {
+     "drag": 9.41887e-05,
+     "vertical": 0.000934362,
+     "side": -4.42314e-18
+    },
+    "viscous": {
+     "drag": 0.000120976,
+     "vertical": -3.13421e-06,
+     "side": 1.773e-20
+    },
+    "dragShare": 0.3957,
+    "verticalShare": 10.86,
+    "CdA": 3.5129e-06,
+    "ClA": 1.52037e-05
+   },
+   {
+    "name": "lowerWall",
+    "patterns": [
+     "lowerWall"
+    ],
+    "patches": [
+     "lowerWall"
+    ],
+    "drag": 0.000328554,
+    "vertical": -0.000845459,
+    "side": -4.78913e-18,
+    "pressure": {
+     "drag": 0.000312053,
+     "vertical": -0.000846288,
+     "side": -4.8467e-18
+    },
+    "viscous": {
+     "drag": 1.65013e-05,
+     "vertical": 8.2903e-07,
+     "side": 5.75744e-20
+    },
+    "dragShare": 0.6043,
+    "verticalShare": -9.858,
+    "CdA": 5.36415e-06,
+    "ClA": -1.38034e-05
+   }
+  ]
+ }
+}

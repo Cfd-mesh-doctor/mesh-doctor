@@ -58,7 +58,20 @@ describe("demo transport", () => {
     expect([doc.case, doc.patches.map((p) => `${p.name} ${p.state}`)]).toEqual(["ahmed-25-coarse", ["ground fair", "ahmed good"]]);
     await expect(t.request("GET", "/yplus/nothing")).rejects.toMatchObject({ code: "not-found" });
     const info = await t.request<{ apiVersion: string; jobKinds: string[] }>("GET", "/");
-    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.32", true]);
+    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.33", true]);
+  });
+
+  it("answers its cases' forces per part as recorded, and as the engine words a case it doesn't have", async () => {
+    const t = demoTransport(undefined, 0);
+    type Doc = { case: string; groups: { name: string; dragShare: number }[]; run: { off: number } | null };
+    const doc = await t.request<Doc>("GET", "/parts/ahmed-25-medium");
+    expect([doc.case, doc.groups.map((g) => `${g.name} ${g.dragShare}`), doc.run!.off < 1e-4])
+      .toEqual(["ahmed-25-medium", ["ahmed 1"], true]);
+    const pitz = await t.request<Doc>("GET", "/parts/pitzDaily");
+    expect([pitz.groups.map((g) => g.name), pitz.run]).toEqual([["upperWall", "lowerWall"], null]);
+    await expect(t.request("GET", "/parts/nothing")).rejects.toMatchObject({ code: "not-found" });
+    const info = await t.request<{ jobKinds: string[] }>("GET", "/");
+    expect(info.jobKinds.includes("parts")).toBe(true);
   });
 
   it("has the gallery's set of pictures, serves them, and deletes it for the rest of the visit only", async () => {

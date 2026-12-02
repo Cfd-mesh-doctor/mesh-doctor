@@ -14,9 +14,10 @@
 // the page of its solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads
 // here; the header says what such a case was made from, with the settings that differ from its template's own. On a
 // phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are, and its
-// residuals a table without First. At its foot, its wall y+ (API 1.30) as its case's page has it (WallYplus), with Work
-// out y+, and a line when it is of a time before the window ends; the walls whose y+ is out of range are said with its
-// warnings, under its numbers.
+// residuals a table without First. At its foot, its forces per part (API 1.33) and its wall y+ (API 1.30) as its case's
+// page has them (PartsForces, WallYplus), with Work out forces per part and Work out y+, each with a line when it is of
+// a time before the window ends; a half model's forces per part doubled as its numbers are, by the same switch; the
+// walls whose y+ is out of range are said with its warnings, under its numbers.
 import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -45,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { coordText } from "./axles";
 import { ItsCaseButton } from "./CaseName";
 import { AXLES_ID, casePath } from "./caseView";
+import { useCaseParts } from "./caseParts";
 import { useCaseYplus } from "./caseYplus";
 import { comparePagePath } from "./compareView";
 import { ForceCharts, type WindowMeans } from "./ForceCharts";
@@ -58,6 +60,7 @@ import {
   windowNumber, windowOf, windowProblem, windowText,
 } from "./resultsView";
 import { madeFrom } from "./solveStart";
+import { PartsForces } from "./PartsForces";
 import { WallYplus } from "./WallYplus";
 import { yplusBehind, yplusWarning } from "./yplusView";
 
@@ -134,9 +137,9 @@ function HalfCar({ doc, doubled, onDoubled }: { doc: CaseResults; doubled: boole
         <span className="font-medium">Double it for the whole car</span>
         <span className="block text-xs wrap-break-word text-muted-foreground">
           Its mesh has a symmetry plane ({doc.symmetry[0]}), so it may be half a car: doubled, its{" "}
-          <Sym text="ClA" /> and <Sym text="CdA" /> above and its forces at other speeds below are the whole
-          car&apos;s. Its <Sym text="ClA/CdA" /> and aero balance are the same either way, and its forces and
-          coefficients by group are the half&apos;s, as its run gives them.
+          <Sym text="ClA" /> and <Sym text="CdA" /> above, its forces at other speeds and its forces per part below
+          are the whole car&apos;s. Its <Sym text="ClA/CdA" />, aero balance and shares are the same either way, and
+          its forces and coefficients by group are the half&apos;s, as its run gives them.
         </span>
       </span>
     </label>
@@ -673,6 +676,8 @@ export function CaseResultsPage() {
   const from = madeFrom(made, templates.data?.items);
   // Its wall y+, as its case's page has it (API 1.30): the walls out of range are said with its warnings too.
   const yplus = useCaseYplus(name);
+  // Its forces per part, as its case's page has them (API 1.33).
+  const parts = useCaseParts(name);
   const formId = useId();
   // A half model's numbers are the whole car's, doubled, unless you say it isn't half a car.
   const [doubled, setDoubled] = useState(true);
@@ -780,6 +785,7 @@ export function CaseResultsPage() {
   // whose y+ is out of range follow the engine's warnings.
   const half = halfModel(doc);
   const ydoc = yplus.q.data;
+  const pdoc = parts.q.data;
   const yWarning = ydoc ? yplusWarning(ydoc) : null;
   const warnings = [
     ...(half ? doc.warnings.filter((x) => !x.startsWith(SYMMETRY_WARNING)) : doc.warnings),
@@ -810,7 +816,19 @@ export function CaseResultsPage() {
         <CoefficientsCard doc={doc} />
         <ResidualsCard doc={doc} />
       </Dim>
-      {/* its wall y+ at its foot, where the engine can work it out */}
+      {/* its forces per part and its wall y+ at its foot, where the engine can work them out */}
+      {parts.can && (
+        <div className="mt-4">
+          <PartsForces name={name} solved doubled={doubled}>
+            {pdoc && yplusBehind(pdoc, doc.window.to) && (
+              <p className="text-[0.8125rem] text-muted-foreground">
+                Worked out at {doc.transient ? "" : "iteration "}{at(doc, Number(pdoc.time))}, before this
+                window&apos;s end at {at(doc, doc.window.to)}: Work out again reads its latest result.
+              </p>
+            )}
+          </PartsForces>
+        </div>
+      )}
       {yplus.can && (
         <div className="mt-4">
           <WallYplus name={name} solved>

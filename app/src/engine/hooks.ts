@@ -12,8 +12,8 @@ import { asEngineError } from "./errors";
 import {
   isActive, type AbtestDetail, type AxlesBody, type AxlesCleared, type AxlesSaved, type CaseResults, type CompareAsk, type Comparison, type DiskJobKind, type ForceHistory,
   type Job, type JobList,
-  type JobRequest, type PictureSet, type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail, type Walls,
-  type YPlus,
+  type JobRequest, type Parts, type PictureSet, type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail,
+  type Walls, type YPlus,
 } from "./types";
 
 export function makeQueryClient(): QueryClient {
@@ -395,6 +395,20 @@ export function useYplus(name: string, enabled: boolean, version: string | null 
     queryKey: [transport?.scope, "yplus", name, version],
     enabled,
     queryFn: transport ? ({ signal }) => api.yplus(transport, name, signal) : skipToken,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Forces per part of a case (GET /parts/{case}, API 1.33), as its newest parts job worked them out: asked for once
+ * the engine can work them out (`enabled`), and again as that job moves on (`version`: its id and state), as its y+
+ * is. A refusal (not-found before a job has worked them out) isn't asked again until then. */
+export function useParts(name: string, enabled: boolean, version: string | null = null) {
+  const { transport } = useEngine();
+  return useQuery<Parts>({
+    queryKey: [transport?.scope, "parts", name, version],
+    enabled,
+    queryFn: transport ? ({ signal }) => api.parts(transport, name, signal) : skipToken,
     retry: false,
     staleTime: 5 * 60_000,
   });

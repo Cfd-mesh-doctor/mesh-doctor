@@ -81,5 +81,5 @@ export function yplusWarning(doc: YPlus): string | null {
 }
 
 /** Whether a y+ is of a time before `to`, the end of its results' window: worked out before the run went on. */
-export const yplusBehind = (doc: YPlus, to: number | null | undefined) =>
+export const yplusBehind = (doc: Pick<YPlus, "time">, to: number | null | undefined) =>
   to != null && Number(doc.time) < to * (1 - 1e-9);

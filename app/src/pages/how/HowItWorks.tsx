@@ -416,6 +416,23 @@ export function HowItWorks() {
                 naming the walls out of range among what to know before comparing it.
               </p>
 
+              <Sub>Forces per part</Sub>
+              <p>
+                <InlineCode text={"meshdoctor parts <case> [--time T] [--json]"} /> works out where a solved car&apos;s
+                drag and downforce come from, part by part, after the run. It runs OpenFOAM&apos;s forces on each wall
+                in a throwaway shadow case of links to the case, at a written time, and splits each wall&apos;s drag and
+                vertical force into the pressure&apos;s and the friction&apos;s. The model is the walls its run&apos;s
+                total force group covers; the ground is listed but kept out of it. Its walls are grouped into parts by
+                name, by the case&apos;s own grouping or one guessed from common names (front wing, rear wing, wheel,
+                floor, sidepod and so on), and each part gets its share of the model&apos;s drag and vertical force,
+                and its <Sym text="CdA" /> and <Sym text="ClA" />. The model&apos;s sum is checked against the
+                run&apos;s own total, within 1&nbsp;%; a transient run&apos;s comes from its mean flow, within
+                5&nbsp;%. It only reads the case. In the web app, a case&apos;s own page shows each part&apos;s drag
+                and downforce or lift with its share as a bar, its walls on opening it and the check, with Work out
+                forces per part to start the job, and its results page shows them at its foot; a half model&apos;s are
+                doubled for the whole car, as its results are.
+              </p>
+
               <Sub>Pictures of the flow</Sub>
               <p>
                 <InlineCode text={"meshdoctor pictures <case> [--time T] [--kinds ...] [--mean]"} /> has ParaView's{" "}
