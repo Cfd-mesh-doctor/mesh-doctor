@@ -131,6 +131,7 @@ meshdoctor ab <case> <name>           # A/B solver test: original vs repaired me
 meshdoctor judge <case>               # is this run converged? (steady or transient)
 meshdoctor results <case>             # its forces, coefficients and residuals, over the judge's window
 meshdoctor compare <a> <b>            # two runs' forces: is each difference real or inside the noise?
+meshdoctor study <name> --template T --vary S --values A,B,C  # a sweep: a case for each value of one setting, solved in turn
 meshdoctor axles <case>               # where its axles are (--front X --wheelbase W): its aero balance
 meshdoctor domain <case>              # is the box big enough? blockage, room around the model, ground, wheels
 meshdoctor walls <case>               # the wall layers snappyHexMesh added, and each wall's y+ before a run
@@ -154,7 +155,7 @@ Without the `bin/` launcher or pip, `python3 -m meshdoctor <command>` from the c
 
 The dashboard's data is also a versioned JSON API under `/api/v1`, described at `http://localhost:8765/api/v1/openapi.json` (see [Architecture](docs/architecture.md#api-v1)). Starting a job through it needs the launch token from a dashboard page, or the web app's pairing key.
 
-**The web app:** the same engine also works from the Mesh Doctor web app, a static site at `https://mesh-doctor.vercel.app` (source in [`app/`](app/)). It runs in your browser and talks straight to the engine on this computer, so your cases and results never go to the site. From it you repair meshes and test the repairs (A/B tests), make and solve cases, plan and start transient runs and make pictures of a solved case's flow, each followed as a job, and read the reports, each case's results and comparisons of two runs. Start the engine with `meshdoctor serve` and leave its window open, then, from a second window, run `meshdoctor pair --open` once for each browser: it opens the pairing link, which holds the key, so treat it like a password. Chrome and Edge ask once to let the site reach apps on your device; Safari doesn't allow it. How it is kept safe: [Safety](docs/safety.md#the-dashboard-answers-only-you).
+**The web app:** the same engine also works from the Mesh Doctor web app, a static site at `https://mesh-doctor.vercel.app` (source in [`app/`](app/)). It runs in your browser and talks straight to the engine on this computer, so your cases and results never go to the site. From it you repair meshes and test the repairs (A/B tests), make and solve cases, sweep one of a template's settings over several values (a study), plan and start transient runs and make pictures of a solved case's flow, each followed as a job, and read the reports, each case's results, a study's curves and comparisons of two runs. Start the engine with `meshdoctor serve` and leave its window open, then, from a second window, run `meshdoctor pair --open` once for each browser: it opens the pairing link, which holds the key, so treat it like a password. Chrome and Edge ask once to let the site reach apps on your device; Safari doesn't allow it. How it is kept safe: [Safety](docs/safety.md#the-dashboard-answers-only-you).
 
 **On another machine** (a cluster node, a lab PC): the dashboard listens on 127.0.0.1 only. Reach it through an SSH tunnel, never a public address:
 

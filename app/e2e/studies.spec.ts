@@ -2,11 +2,12 @@
 // The Studies screens in a real browser: the demo's, which has none, says what a study is and gives the command that
 // starts one; with your own engine, a study from the sidebar to its page: where it is, its curves of ClA and CdA
 // against the setting with the highest ClA ringed, a case's numbers on pointing at it, another force group's curves,
-// its cases, and its table for a lap simulation saved as a file.
+// its cases, and its table for a lap simulation saved as a file; and a study's case, whose run's page says so, steps to
+// the case beside it and leads back to the study.
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { studyDoc } from "../src/test/studies";
-import { mockEngine, pairingLink } from "./engine";
+import { mockEngine, pairingLink, run } from "./engine";
 
 /** Pairs with the pretend engine. */
 async function pair(page: Page) {
@@ -56,4 +57,21 @@ test("with your own engine, a study's page draws its curves, gives a case's numb
   const file = await download;
   expect(file.suggestedFilename()).toBe("rh.csv");
   expect(await readFile(await file.path(), "utf-8")).toMatch(/^clearance_mm,ClA_m2,CdA_m2\n30,0\.03,0\.015\n/);
+});
+
+test("a study's case says so on its run's page, steps to the case beside it, and leads to the study", async ({ page }) => {
+  const solved = (name: string) => run(name, { state: "done", step: "done", iteration: 2000, end: 2000, written: 2000,
+    nProcs: 4, stretches: [{ from: 0, to: 2000 }], finished: new Date().toISOString() });
+  await mockEngine(page, { studies: [studyDoc()], runs: [solved("rh-2"), solved("rh-3")], noJobs: true,
+    kinds: ["repair", "solve", "study"] });
+  await pair(page);
+  await page.goto("/app/solve/rh-2");
+  const study = page.getByRole("navigation", { name: "Its study, rh" });
+  await expect(study).toContainText(/Case 2 of 5 of the study rh, at ground clearance 40\smm/);
+  await study.getByRole("link", { name: /^Higher ground clearance: rh-3, 50\smm$/ }).click();
+  await expect(page).toHaveURL(/\/app\/solve\/rh-3$/);
+  await expect(page.getByRole("heading", { level: 1, name: "rh-3" })).toBeVisible();
+  await expect(study).toContainText(/Case 3 of 5 of the study rh, at ground clearance 50\smm/);
+  await study.getByRole("link", { name: "rh", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/studies\/rh$/);
 });

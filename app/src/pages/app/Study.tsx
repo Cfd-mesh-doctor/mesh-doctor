@@ -27,14 +27,14 @@ import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
 import { saveFile } from "@/report/save";
-import { settingsOf, settingsText, withUnit } from "./caseStart";
+import { settingsOf, settingsText } from "./caseStart";
 import { percentText } from "./raceNumbers";
 import { resultsPagePath } from "./resultsView";
 import { GoOnDialog } from "./StartStudy";
 import { StudyChart } from "./StudyChart";
 import {
-  areaWithNoise, canGoOn, cellWithNoise, columnDecimals, curve, groupsOf, isStudyActive, peakText, solvedText,
-  spanText, stateText, valuesText,
+  areaWithNoise, canGoOn, cellWithNoise, columnDecimals, curve, groupsOf, isMade, isStudyActive, peakText, settingAt,
+  solvedText, spanText, stateText, valuesText,
 } from "./studyView";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
@@ -241,12 +241,12 @@ function Cases({ study }: { study: StudyDetail }) {
   const dCda = columnDecimals(rows.flatMap((p) => totalOf(p)?.CdA?.mean ?? []));
   const cells = (p: StudyPoint) => {
     const total = totalOf(p);
-    const made = p.state !== "waiting" || p.iteration != null;
+    const made = isMade(p);
     return {
       name: made
         ? <Link to={to(`/solve/${encodeURIComponent(p.case)}`)} className={ROW_NAME_LINK}>{p.case}</Link>
         : <span className={ROW_NAME}>{p.case}</span>,
-      line: keepUnits([`${study.label.toLowerCase()} ${withUnit(p.value, study.unit)}`, pointWhy(p)].filter(Boolean).join(" · ")),
+      line: keepUnits([settingAt(study, p.value), pointWhy(p)].filter(Boolean).join(" · ")),
       cla: areaWithNoise(total?.ClA),
       cda: areaWithNoise(total?.CdA),
       claCell: cellWithNoise(total?.ClA, dCla),

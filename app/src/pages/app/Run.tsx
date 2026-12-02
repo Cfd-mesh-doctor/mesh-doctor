@@ -43,6 +43,7 @@ import { Section } from "@/pages/report/Section";
 import { tableRun } from "@/report/abtest";
 import { judgeOf, type JudgeSummary } from "@/report/summary";
 import { ItsCaseButton } from "./CaseName";
+import { CaseStudy } from "./CaseStudy";
 import { WINDOW_MEAN, type ForceMean } from "./ForceCharts";
 import { joined, madeFromNode } from "./MadeFrom";
 import { RunPicturesCard } from "./Pictures";
@@ -433,12 +434,20 @@ export function RunPage() {
     </div>
   );
 
+  // Its header, and under it the study it is a case of, if it is one.
+  const header = (
+    <>
+      <PageHeader title={name} description={sub} actions={actions} />
+      <CaseStudy name={name} page="run" />
+    </>
+  );
+
   // A solve just started: its job hasn't written the run's status yet, so the engine has no run of that name.
   const missing = first.isError && asEngineError(first.error).code === "not-found";
   if (!run && job && missing) {
     return (
       <>
-        <PageHeader title={name} description={sub} actions={actions} />
+        {header}
         <Card>
           <CardHeader className="flex-wrap">
             <div>
@@ -471,7 +480,7 @@ export function RunPage() {
   if (!run) {
     return (
       <>
-        <PageHeader title={name} description={sub} actions={actions} />
+        {header}
         {first.isError ? (
           <>
             <ErrorPanel error={first.error} onRetry={() => void first.refetch()} retrying={first.isFetching} />
@@ -499,7 +508,7 @@ export function RunPage() {
 
   return (
     <>
-      <PageHeader title={name} description={sub} actions={actions} />
+      {header}
       {first.isError && (
         <ErrorPanel className="mb-4" compact error={first.error} onRetry={() => void first.refetch()} retrying={first.isFetching} />
       )}

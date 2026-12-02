@@ -15,6 +15,7 @@ export const COMMANDS: DocTable = {
     ["`judge`", "a run's log or residuals, and its forces", "a convergence verdict"],
     ["`results`", "a solved case, and its axles (`axles`) for its balance", "its downforce, drag and balance over a window, each with its uncertainty"],
     ["`compare`", "two solved cases, or an A/B test", "each difference, whether it is bigger than the noise, and how two cases are meshed"],
+    ["`study`", "a template with settings, one of them and its values", "a case for each value, solved in turn, and each force against the setting"],
     ["`domain`, `walls`, `yplus`, `parts`", "a case (`walls`: meshed; `yplus`, `parts`: solved)", "its box's size, its wall layers, y+ on each wall, the forces on each part"],
     ["`pictures`", "a solved case, and ParaView", "pictures of its flow: cuts, vortices, pressure spots"],
     ["`transient-plan`", "a solved steady run", "a transient run's time step and hours"],

@@ -42,6 +42,40 @@ export function solvedText(points: readonly Pick<StudyPoint, "state">[]): string
   return `${points.filter((p) => p.state === "done").length} of ${points.length} solved`;
 }
 
+/** A case's value of the setting a study varies, in words: "ground clearance 40 mm". */
+export const settingAt = (study: Pick<StudyBrief, "label" | "unit">, value: number): string =>
+  `${study.label.toLowerCase()} ${withUnit(value, study.unit)}`;
+
+/** Whether a study's case has been made, so it has a run's page: one still waiting hasn't, unless it waits to go on
+ *  (a stopped study's), which has its iteration. */
+export const isMade = (p: Pick<StudyPoint, "state" | "iteration">): boolean => p.state !== "waiting" || p.iteration != null;
+
+/** A case of a study: the study, its place in the order solved (case k of n, as its name's number has it), and the
+ *  nearest case made each way in the order of the setting, to step to. */
+export interface CaseOfStudy {
+  study: StudyBrief;
+  point: StudyBrief["points"][number];
+  k: number;
+  n: number;
+  lower: StudyBrief["points"][number] | null;
+  higher: StudyBrief["points"][number] | null;
+}
+
+/** The study a case is one of (GET /studies lists each one's cases), and where it stands in it; null for a case no
+ *  study has. */
+export function caseOfStudy(studies: readonly StudyBrief[] | undefined, name: string): CaseOfStudy | null {
+  for (const study of studies ?? []) {
+    const k = study.points.findIndex((p) => p.case === name);
+    if (k < 0) continue;
+    const point = study.points[k]!;
+    const made = study.points.filter((p) => p !== point && isMade(p));
+    const below = made.filter((p) => p.value < point.value).sort((a, b) => b.value - a.value);
+    const above = made.filter((p) => p.value > point.value).sort((a, b) => a.value - b.value);
+    return { study, point, k: k + 1, n: study.points.length, lower: below[0] ?? null, higher: above[0] ?? null };
+  }
+  return null;
+}
+
 /** Whether a study is at work, or waits for its job's turn. */
 export const isStudyActive = (state: StudyState) => state === "running" || state === "waiting";
 

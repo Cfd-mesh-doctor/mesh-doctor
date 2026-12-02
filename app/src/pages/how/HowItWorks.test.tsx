@@ -76,7 +76,7 @@ describe("How it works", () => {
   it("shows the doc's tables, with its code as code", () => {
     renderScreen(<HowItWorks />, { path: "/how-it-works" });
     const commands = screen.getByRole("table", { name: "What each command needs and gives" });
-    expect(within(commands).getAllByRole("row")).toHaveLength(14);
+    expect(within(commands).getAllByRole("row")).toHaveLength(15);
     expect(within(commands).getAllByRole("row").slice(1, 5).map((r) => within(r).getAllByRole("cell")[0]?.textContent))
       .toEqual(["new", "inspect, fix, full", "ab", "solve"]);
     expect(within(commands).getByText("constant/polyMesh").tagName).toBe("CODE");

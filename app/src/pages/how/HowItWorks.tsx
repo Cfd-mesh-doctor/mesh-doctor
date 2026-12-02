@@ -464,6 +464,33 @@ export function HowItWorks() {
                 each, and the same picture of each side by side.
               </p>
 
+              <Sub id="studies">Studies: one setting over several values</Sub>
+              <p>
+                <InlineCode text={"meshdoctor study <name> --template T --vary S --values A,B,C [--to N] [--np P]"} /> (a{" "}
+                <InlineCode text="study" /> job) sweeps one of a template&apos;s settings, such as the wheel and wing
+                template&apos;s ground clearance (its ride height), its wing angle or its speed. For each of 2 to 20
+                values in turn it makes a case of the template with that value and the study&apos;s other settings, and
+                solves it, to iteration 2,000 on 4 processes unless asked otherwise. Its cases are{" "}
+                <InlineCode text={"<name>-1"} /> to <InlineCode text={"<name>-n"} trail="," /> each an ordinary run with
+                its own results. It holds the one big job&apos;s place from its first case to its last, and the disk guard
+                checks first that all of them fit. A Stop on one of its runs, a cancel or a restart ends it there, and{" "}
+                <InlineCode text="--continue" /> goes on with it: a solved case is kept, a stopped one continued from its
+                latest written iteration, and a failed one tried again.
+              </p>
+              <p>
+                For each solved case it gives the forces over its judge&apos;s window, as its results do, with each
+                force&apos;s noise, its <Sym text="CdA" /> and <Sym text="ClA" /> over its own q (so a sweep of the speed
+                compares in m²) and, with its axles, the share on the front axle; and for each force group, where its{" "}
+                <Sym text="ClA" /> is highest: at an end of the values solved (the peak may lie beyond them: vary it
+                further) or inside them, and clear of its neighbours&apos; noise or not, as the peak of a ground-effect
+                curve is. <InlineCode text="--csv" /> gives the table a lap simulation takes, a row per solved case. In
+                the web app, the Studies screen lists the studies and starts one. A study&apos;s page follows it as it
+                runs and draws each force group&apos;s <Sym text="ClA" /> and <Sym text="CdA" /> against the setting,
+                each case&apos;s noise as a bar and the highest <Sym text="ClA" /> ringed, with its cases in a table; and a
+                study&apos;s case says so under the header of its run&apos;s page and its results page, the cases either
+                side of it a step away.
+              </p>
+
               <Sub>Is the box big enough?</Sub>
               <p>
                 <InlineCode text={"meshdoctor domain <case> [--json]"} /> checks a case&apos;s domain against its model,

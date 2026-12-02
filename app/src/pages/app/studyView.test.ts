@@ -4,8 +4,9 @@ import type { Template } from "@/engine/types";
 import { studyDoc } from "@/test/studies";
 import type { TemplateSetting } from "./caseStart";
 import {
-  areaWithNoise, canGoOn, cellWithNoise, checkStudyName, columnDecimals, curve, groupsOf, noiseText, parseValues, peakText, solvedText, spanText,
-  stateText, studyCommand, suggestStudyName, suggestValues, valuesText, wholeProblem, xDomain, yDomain,
+  areaWithNoise, canGoOn, caseOfStudy, cellWithNoise, checkStudyName, columnDecimals, curve, groupsOf, isMade, noiseText,
+  parseValues, peakText, settingAt, solvedText, spanText, stateText, studyCommand, suggestStudyName, suggestValues,
+  valuesText, wholeProblem, xDomain, yDomain,
 } from "./studyView";
 
 /** A no-break space, as the app joins a number and its unit: "~" in an expected string. */
@@ -35,6 +36,39 @@ describe("a study in words", () => {
     expect([canGoOn(s), canGoOn(failed), canGoOn({ ...s, state: "running" }), canGoOn({ ...s, state: "waiting" })])
       .toEqual([true, true, false, false]);
     expect(canGoOn({ ...s, state: "done", points: s.points.map((p) => ({ ...p, state: "done" as const })) })).toBe(false);
+  });
+});
+
+describe("a study's case", () => {
+  it("is the study's, with its place in the order solved and the nearest case made either side by value", () => {
+    const rh = studyDoc();
+    const two = caseOfStudy([rh], "rh-2")!;
+    expect([two.study.name, two.k, two.n, two.point.value, two.lower?.case, two.higher?.case])
+      .toEqual(["rh", 2, 5, 40, "rh-1", "rh-3"]);
+    // rh-4 (60 mm) stopped part way; rh-5 (80 mm) waits, not made yet, so there is none above it to step to.
+    const four = caseOfStudy([rh], "rh-4")!;
+    expect([four.k, four.lower?.case, four.higher]).toEqual([4, "rh-3", null]);
+    expect(caseOfStudy([rh], "rh-1")!.lower).toBeNull();
+    expect(caseOfStudy([rh], "wing")).toBeNull();
+    expect(caseOfStudy(undefined, "rh-1")).toBeNull();
+  });
+
+  it("steps by value, not by name, for values solved out of their order", () => {
+    const done = (k: number, value: number) =>
+      ({ value, case: `rh-${k}`, state: "done" as const, iteration: 2000, error: null, forces: null, why: null });
+    const rh = studyDoc({ values: [50, 30, 40], points: [done(1, 50), done(2, 30), done(3, 40)] });
+    const first = caseOfStudy([rh], "rh-1")!;
+    expect([first.k, first.n, first.lower?.case, first.higher]).toEqual([1, 3, "rh-3", null]);
+    const second = caseOfStudy([rh], "rh-2")!;
+    expect([second.lower, second.higher?.case]).toEqual([null, "rh-3"]);
+  });
+
+  it("is made once it isn't waiting, or waits to go on with its iteration; and says its value in words", () => {
+    expect(isMade({ state: "waiting", iteration: null })).toBe(false);
+    expect(isMade({ state: "waiting", iteration: 812 })).toBe(true);
+    expect(isMade({ state: "running", iteration: null })).toBe(true);
+    expect(settingAt(studyDoc(), 40)).toBe(nb("ground clearance 40~mm"));
+    expect(settingAt({ label: "Wing angle", unit: "°" }, 6)).toBe("wing angle 6°");
   });
 });
 

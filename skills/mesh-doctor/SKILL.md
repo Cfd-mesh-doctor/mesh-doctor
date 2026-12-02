@@ -38,6 +38,8 @@ meshdoctor transient-plan <case> [--co 1,5,20]       a transient run's time step
 meshdoctor results <case> [--from T] [--to T]        its forces averaged, how sure each mean is, still drifting?
 meshdoctor compare <a> <b> [--mesh]                  b's forces against a's: is each difference real or noise?
 meshdoctor compare --abtest <name>                   an A/B test's two runs, compared the same way
+meshdoctor study <name> --template T --vary S --values A,B,C   a sweep: a case per value, solved in turn
+meshdoctor study <name> [--continue | --csv]         go on where it stopped; its table for a lap simulation
 meshdoctor axles  <case> --front X --wheelbase W     where its axles are, for its results' aero balance
 meshdoctor domain <case>                             is the box big enough? blockage, room, ground and wheels
 meshdoctor walls  <case>                             the wall layers snappyHexMesh added, and y+ before a run
@@ -51,7 +53,7 @@ meshdoctor experimental polish  <src> <name> [--tets] [--tet-cap 1]   gradient p
 
 Every command has `--help`. A `<srcCase>` is a case folder, or the name of a case in the cases folder
 (`meshdoctor config` shows it). A repair's results land in the workspace copy's `meshDoctor/` folder as JSON (verdict,
-checkMesh before/after, regressions, rollback flag). `new` and `solve` work in the cases folder: a new case always goes in a new
+checkMesh before/after, regressions, rollback flag). `new`, `solve` and `study` work in the cases folder: a new case always goes in a new
 folder there, marked as made by Mesh Doctor. `results`, `compare`, `yplus`, `parts` and `pictures` take a case's name
 or folder too; none of them changes a case you made.
 
@@ -177,6 +179,15 @@ their spread, not just "it improved".
   warning naming what differs: mesh them the same way before comparing them. `meshdoctor compare --abtest <name>`
   compares an A/B test's two runs: its original mesh's (a) against its repaired mesh's (b), or its settings' against
   the variant's.
+- **One setting over several values: `study`.** `meshdoctor study rh --template wheel-wing --vary clearance
+  --values 30,40,50,60,80` makes and solves a case for each value in turn (`rh-1` to `rh-5`, to iteration 2000 on 4
+  processes unless `--to` and `--np` say otherwise; other settings as `new` takes them), holding the one big job's
+  place until its last case. Each case is a full solve, so a study of five takes five solves' time: say so before
+  starting one. `meshdoctor study rh` gives each solved case's CdA and ClA with their noise, and for each force
+  group where its ClA is highest: at an end of the values (the peak may lie beyond them: vary it further) or
+  inside them, and clear of its neighbours' noise or not. Report a peak only when it is inside the values and
+  clear of the noise. `--continue` goes on after a Stop, a cancel or a restart; `--csv` writes the table a lap
+  simulation takes, a row per solved case.
 - **Pictures of the flow: `pictures`.** It needs ParaView: `meshdoctor check` says whether `pvbatch` is found and
   starts. `meshdoctor pictures <case>` draws its latest written time offscreen with the paraview-post skill's
   scripts: cuts coloured by speed, Cp and Cp,t (from the case's own `cuts.json`, or three made from the model's

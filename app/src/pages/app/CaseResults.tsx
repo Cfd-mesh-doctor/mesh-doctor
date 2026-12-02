@@ -46,6 +46,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { coordText } from "./axles";
 import { ItsCaseButton } from "./CaseName";
+import { CaseStudy } from "./CaseStudy";
 import { AXLES_ID, casePath } from "./caseView";
 import { useCaseParts } from "./caseParts";
 import { useCaseYplus } from "./caseYplus";
@@ -716,7 +717,9 @@ export function CaseResultsPage() {
     doc?.updated && `forces written ${formatRelative(doc.updated)} (${formatDateTime(doc.updated)})`,
     mode === "demo" && "recorded demo",
   ]);
+  // Its header, and under it the study it is a case of, if it is one.
   const header = (
+    <>
     <PageHeader
       title={name}
       description={sub}
@@ -737,6 +740,8 @@ export function CaseResultsPage() {
         </div>
       )}
     />
+    <CaseStudy name={name} page="results" />
+    </>
   );
   // The form starts again from the address's window when it changes (Back, or The judge's window).
   const windowCard = <WindowCard key={`${w.from}:${w.to}`} id={formId} name={name} doc={doc} w={w} />;
