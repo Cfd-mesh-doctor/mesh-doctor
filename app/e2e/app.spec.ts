@@ -289,7 +289,8 @@ test("pairing: the key leaves the address bar, then the app connects", async ({ 
   await expect(page.getByText("Mesh Doctor v0.1.0 answered")).toBeVisible();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   await expect(page.getByText("Source cases")).toBeVisible();
-  await expect(page.getByText("Repairs only", { exact: true })).toBeVisible(); // what it can do, in words
+  // An engine of API 1.0 lists no solved cases or pictures: their tiles say so, rather than that there are none.
+  await expect(page.getByText("Needs a newer engine", { exact: true })).toHaveCount(2);
   await expect(page.getByRole("link", { name: /Connected/ })).toBeVisible();
   const apiCalls = engine.requests.filter((r) => r.method() !== "OPTIONS");
   expect(apiCalls.length).toBeGreaterThan(0);
@@ -518,7 +519,8 @@ test("a list the engine fails to give says it didn't load, with the reason above
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   const main = page.getByRole("main");
   await expect(main.getByRole("alert")).toContainText("The engine hit an error"); // the engine itself answered
-  await expect(main.getByRole("row", { name: /wing-fix/ })).toBeVisible(); // and the lists that loaded show
+  // And the lists that loaded show: the running job, in Running now and in Recent jobs.
+  await expect(main.getByRole("row", { name: /wing-fix/ })).toHaveCount(2);
   await page.getByRole("complementary").getByRole("link", { name: "Cases", exact: true }).click();
   await expect(main.getByRole("heading", { name: "The cases didn't load" })).toBeVisible();
   await expect(main.getByRole("alert")).toContainText("The engine hit an error");

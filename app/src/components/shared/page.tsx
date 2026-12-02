@@ -36,13 +36,15 @@ export function PageHeader({ title, description, more, actions }: {
  * (the Overview's lead to Cases, Repairs and the rest): a chevron after its label says so, and its edge takes the
  * link's colour under the pointer. A tile that links has no link of its own inside it: its note says what it opens.
  */
-export function StatTile({ label, value, hint, icon: Icon, loading, tone, to }: {
+export function StatTile({ label, value, hint, icon: Icon, loading, tone, to, className }: {
   label: string; value: ReactNode; hint?: ReactNode; icon?: LucideIcon; loading?: boolean;
   tone?: "primary" | "success" | "warning" | "danger"; to?: string;
+  /** its place in a grid (the columns it spans), on the tile or on the link around it */
+  className?: string;
 }) {
   const ring = tone ? { primary: "text-primary", success: "text-success", warning: "text-warning", danger: "text-danger" }[tone] : "text-muted-foreground";
   const tile = (
-    <Card className={cn("p-4", to && "h-full transition-colors group-hover:border-primary/50")}>
+    <Card className={cn("p-4", to ? "h-full transition-colors group-hover:border-primary/50" : className)}>
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium text-muted-foreground">
           {label}
@@ -62,7 +64,7 @@ export function StatTile({ label, value, hint, icon: Icon, loading, tone, to }: 
       )}
     </Card>
   );
-  return to ? <Link to={to} className="group block rounded-xl">{tile}</Link> : tile;
+  return to ? <Link to={to} className={cn("group block rounded-xl", className)}>{tile}</Link> : tile;
 }
 
 export function EmptyState({ icon: Icon, title, children, action, className, heading: Heading = "h3" }: {

@@ -2,18 +2,19 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import coarse from "@/demo/results.json";
 import { DEMO_ANSWERS, demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import { IDLE_POLL_MS } from "@/engine/hooks";
 import { savePairing } from "@/engine/pairing";
-import type { JobList, RepairList } from "@/engine/types";
-import { DEMO_JOB_KINDS } from "@/demo/transport";
+import type { CaseResults, JobList, RepairList } from "@/engine/types";
 import { DOCS } from "@/lib/site";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
+import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { Overview } from "./Overview";
-import { engineCanDo, picturesHint, solvedHint } from "./overviewText";
+import { picturesHint, solvedHint } from "./overviewText";
 
 /** Opens the Overview on the demo's engine: eight jobs, one of them running, unless told otherwise. */
 const open = (answers = DEMO_ANSWERS) => renderScreen(<Overview />, { path: "/demo", transport: demoTransport(answers, 0) });
@@ -29,7 +30,7 @@ describe("the Overview's tiles", () => {
   it("lead each to its screen, as a newcomer taps one", async () => {
     open();
     const tiles: [RegExp, string][] = [
-      [/^Engine v/, "/demo/settings"], [/^Source cases \d/, "/demo/cases"], [/^Repair runs \d/, "/demo/repairs"],
+      [/^Source cases \d/, "/demo/cases"], [/^Repair runs \d/, "/demo/repairs"],
       [/^Solved cases \d/, "/demo/results"], [/^Picture sets \d/, "/demo/pictures"], [/^Active jobs \d/, "/demo/jobs?show=active"],
     ];
     for (const [name, href] of tiles) {
@@ -131,8 +132,11 @@ describe("the Overview before anything has run", () => {
     expect(screen.queryAllByRole("button", { name: /^Copy “meshdoctor full/ })).toHaveLength(0);
     expect(screen.queryByRole("heading", { name: "Start a repair" })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull(); // everything loaded
-    // What the engine can do, in words: not "API 1.0 · 1 job kind".
-    expect(screen.getByText("Repairs only")).toBeInTheDocument();
+    // The engine's version is in the sidebar's footer and on Settings, not a tile of its own here.
+    expect(screen.queryByText("v0.1.0")).toBeNull();
+    // Nothing solved or running yet: the counts come first after Where to start.
+    expect(screen.queryByRole("region", { name: "Newest results" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Running now" })).toBeNull();
     // Too old to list solves, results or pictures: their tiles say so, rather than that there are none.
     expect(screen.getAllByText("Needs a newer engine")).toHaveLength(2);
     // No cases found: the tile leads to the screen that says where the engine looks for them, and says so.
@@ -191,7 +195,8 @@ describe("the Overview before anything has run", () => {
   it("waits for the repair runs before showing the Start a repair card, so an engine with none doesn't flash it", async () => {
     ownEngine([], null);
     expect(await screen.findByRole("heading", { name: "No jobs yet" })).toBeInTheDocument(); // the jobs have loaded
-    expect(await screen.findByText("Repairs only")).toBeInTheDocument(); // and the engine's own answer
+    // and the lists the engine is too old to give, asked for once it answered
+    expect(await screen.findAllByText("Needs a newer engine")).toHaveLength(2);
     // While the runs load, neither the card nor the empty list's command shows: one of them will, once they're known.
     expect(screen.queryByRole("heading", { name: "Start a repair" })).toBeNull();
     expect(screen.queryAllByRole("button", { name: COPY_REPAIR })).toHaveLength(0);
@@ -351,14 +356,16 @@ describe("the Overview's Where to start", () => {
     ownEngine([], [], { kinds: ["repair", "case"], jobs: [making] });
     const [busy] = await steps();
     expect(within(busy).getByText("Running")).toBeInTheDocument();
-    expect(busy).toHaveTextContent("A new case is being made, and ticks this off once its mesh is made. Its progress is on the Jobs screen.");
+    expect(busy).toHaveTextContent("A new case is being made, and ticks this off once its mesh is made. Its progress is under Running now, below, and on the Jobs screen.");
+    // Where to start sits above Running now, which has the job and its bar.
+    expect(within(screen.getByRole("region", { name: "Running now" })).getByRole("progressbar")).toBeInTheDocument();
     expect(within(busy).queryAllByRole("button")).toHaveLength(0);
   });
 
   it("ticks off what a case solved before any repair has made: its run, its pictures and its results", async () => {
     ownEngine([], [], {
       cases: ["ahmed"],
-      made: { runs: [{ name: "ahmed", state: "done" }], results: [{ case: "ahmed", verdict: "converged" }],
+      made: { runs: [{ name: "ahmed", state: "done" }], results: [{ ...structuredClone(coarse), case: "ahmed", verdict: "converged" }],
         sets: [{ case: "ahmed", set: "1000", kinds: ["cuts"], count: 12, made: "2026-11-24T10:00:00Z", job: null }] },
     });
     const [aCase, repair, test, solve, picture, results] = await steps();
@@ -423,7 +430,7 @@ describe("the Overview's Where to start", () => {
     expect(progress()).toHaveTextContent("1 of 6 done");
     expect(within(repair).getByText("Running")).toBeInTheDocument();
     expect(repair).not.toHaveAttribute("aria-current");
-    expect(repair).toHaveTextContent("A repair is under way, and shows on this page once its copy is made. Its progress is on the Jobs screen.");
+    expect(repair).toHaveTextContent("A repair is under way, and shows on this page once its copy is made. Its progress is under Running now, below, and on the Jobs screen.");
     expect(within(repair).getByRole("link", { name: "Jobs screen" })).toHaveAttribute("href", "/app/jobs?show=active");
     expect(within(repair).queryAllByRole("button")).toHaveLength(0);
   });
@@ -458,30 +465,36 @@ describe("the Overview's Where to start", () => {
 });
 
 describe("the Overview's tiles", () => {
-  it("follow the way through on the demo: what its engine can do, its solved cases and its pictures", async () => {
+  it("count the way through on the demo, under its numbers: its solved cases and its pictures", async () => {
     open();
     const tile = async (label: string) => (await screen.findByText(label, { selector: "span" })).closest("section")!;
-    expect(await within(await tile("Engine")).findByText("Repairs, A/B tests, solves and pictures")).toBeInTheDocument();
     // The recording's two solved cases, neither converged, and its one set of pictures.
     const solved = await tile("Solved cases");
     await waitFor(() => expect(within(solved).getByText("None converged yet")).toBeInTheDocument());
     expect(solved).toHaveTextContent(/^Solved cases2None converged yet$/);
     const sets = await tile("Picture sets");
     await waitFor(() => expect(within(sets).getByText(/^\d+ pictures of 1 case$/)).toBeInTheDocument());
-    // In the way's order: the engine, its cases, their repairs, the solved cases and their pictures, then the jobs.
-    const grid = screen.getByText("Engine", { selector: "span" }).closest("[data-tour='tiles']")!;
-    expect(Array.from(grid.children).map((c) => c.querySelector("span")!.textContent))
-      .toEqual(["Engine", "Source cases", "Repair runs", "Solved cases", "Picture sets", "Active jobs"]);
-    // Two by two on a phone, three across from a tablet's width: not one screen-high card under another.
-    expect(grid).toHaveClass("grid-cols-2", "sm:grid-cols-3");
+    // In the way's order: its cases, their repairs, the solved cases and their pictures, then the jobs. Not the
+    // engine's version, which the sidebar's footer and Settings give.
+    const grid = screen.getByText("Source cases", { selector: "span" }).closest("[data-tour='tiles']")!;
+    const tiles = Array.from(grid.children);
+    expect(tiles.map((c) => c.querySelector("span")!.textContent))
+      .toEqual(["Source cases", "Repair runs", "Solved cases", "Picture sets", "Active jobs"]);
+    expect(screen.queryByText("Engine", { selector: "span" })).toBeNull();
+    // Two by two on a phone, the jobs' across both; three then two from a tablet's width, the two a half each, not
+    // a third that leaves a hole; five across from 1280 px.
+    expect(grid).toHaveClass("grid-cols-2", "sm:grid-cols-6", "xl:grid-cols-5");
+    for (const t of tiles.slice(0, 3)) expect(t).toHaveClass("sm:col-span-2", "xl:col-span-1");
+    expect(tiles[3]).toHaveClass("sm:col-span-3", "xl:col-span-1");
+    expect(tiles[4]).toHaveClass("col-span-2", "sm:col-span-3", "xl:col-span-1");
+    // ...after the numbers a race-car user came for, and what is running.
+    const lead = await screen.findByRole("region", { name: "Newest results" });
+    const running = screen.getByRole("region", { name: "Running now" });
+    expect(lead.compareDocumentPosition(running) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(running.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("say in words what an engine can do, how the solved cases stand and what the pictures are", () => {
-    expect(engineCanDo(DEMO_JOB_KINDS)).toBe("Repairs, A/B tests, solves and pictures");
-    expect(engineCanDo(["abextend", "abtest", "repair"])).toBe("Repairs and A/B tests");
-    expect(engineCanDo(["repair"])).toBe("Repairs only");
-    expect(engineCanDo([])).toBeNull();
-    expect(engineCanDo(undefined)).toBeNull();
+  it("say in words how the solved cases stand and what the pictures are", () => {
     expect(solvedHint([])).toBe("None yet");
     expect(solvedHint([{ verdict: "converged" }])).toBe("Converged");
     expect(solvedHint([{ verdict: "converged" }, { verdict: "statistically stationary (window 0.4-0.8 s)" }])).toBe("All converged");
@@ -492,6 +505,108 @@ describe("the Overview's tiles", () => {
     expect(picturesHint([])).toBe("None yet");
     expect(picturesHint([set("a", 12), set("a", 3), set("b", 1)])).toBe("16 pictures of 2 cases");
     expect(picturesHint([set("a", 12), set("b", null, "running")])).toBe("1 set being made");
+  });
+});
+
+describe("the Overview's lead", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  /** Each of a card's numbers: its label, its value and its note. */
+  const numbers = (card: HTMLElement) => Array.from(card.querySelectorAll("dl > div"))
+    .map((cell) => Array.from(cell.children).map((c) => c.textContent!.replace(/\u00a0/g, " ")));
+
+  it("is the newest solved case's numbers, as its results page gives them: a half model's doubled, and said so", async () => {
+    open();
+    const card = await screen.findByRole("region", { name: "Newest results" });
+    // The engine lists the newest first: the coarse mesh's, its forces written an hour after the medium one's.
+    expect(within(card).getByRole("link", { name: "ahmed-25-coarse" })).toHaveAttribute("href", "/demo/results/ahmed-25-coarse");
+    expect(within(card).getByText("Not converged")).toBeInTheDocument();
+    // (a time's exact date after it, for a screen reader)
+    expect(within(card).getByText(/^Averaged over/)).toHaveTextContent(
+      /^Averaged over iterations 1,600 to 2,000 · forces written 4 hours ago \(.+\) · a half model, doubled for the whole car$/);
+    expect(numbers(card)).toEqual([
+      ["ClA (lift)", "0.03333 m²", "± 0.00021 m² · drift 0.8 %"],
+      ["CdA", "0.03344 m²", "± 0.000020 m² · drift 0.1 %"],
+      ["ClA/CdA", "0.997", "± 0.0063 · its lift over its drag"],
+      ["Aero balance (front)", "24.6 %", "± 0.027 points · centre of pressure 0.787 m behind the front axle"],
+    ]);
+    expect(within(card).getByRole("link", { name: "All results" })).toHaveAttribute("href", "/demo/results");
+  });
+
+  it("says why a number isn't there, in a few words, and where its axles are set", async () => {
+    // a whole model, without rho or Uinf, and its axles not set: so no balance either
+    const wing = { ...structuredClone(coarse), case: "wing", q: null, axles: null, balanceGroup: null, symmetry: [] } as unknown as CaseResults;
+    ownEngine([], [], { cases: ["wing"], kinds: ["repair", "solve"], made: { runs: [], results: [wing], sets: [] } });
+    const card = await screen.findByRole("region", { name: "Newest results" });
+    expect(within(card).getByText(/^Averaged over/)).not.toHaveTextContent("doubled"); // a whole model
+    expect(numbers(card)).toEqual([
+      ["ClA (lift)", "–", "Without q, ½ ρ U²: its results say why"],
+      ["CdA", "–", "Without q, ½ ρ U²: its results say why"],
+      ["ClA/CdA", "0.997", "± 0.0063 · its lift over its drag"],
+      ["Aero balance (front)", "–", "Set its axles on its case's page"],
+    ]);
+    expect(within(card).getByRole("link", { name: "Set its axles" })).toHaveAttribute("href", "/app/cases/wing#axles");
+  });
+
+  it("marks a number whose force still drifts over 1 %, for a screen reader too", async () => {
+    const drifting = structuredClone(coarse) as unknown as CaseResults;
+    drifting.groups[0]!.vertical!.drift = 0.03;
+    ownEngine([], [], { cases: ["ahmed-25-coarse"], kinds: ["repair", "solve"], made: { runs: [], results: [drifting], sets: [] } });
+    const card = await screen.findByRole("region", { name: "Newest results" });
+    expect(numbers(card).map(([label]) => label)).toEqual([
+      "ClA (lift)(still drifting over 1 %)", "CdA", "ClA/CdA(still drifting over 1 %)", "Aero balance (front)"]);
+  });
+
+  it("says what is running now: the demo's A/B test, how far it has come, and where to follow it", async () => {
+    open();
+    const card = await screen.findByRole("region", { name: "Running now" });
+    const row = within(card).getByRole("link", { name: "ahmed25-medium-fix" }).closest("tr")!;
+    expect(within(row).getByRole("link", { name: "ahmed25-medium-fix" }))
+      .toHaveAttribute("href", "/demo/jobs?job=20261121-130610-abtest-ahmed25-medium-fix-13c2");
+    expect(within(row).getByText("A/B test")).toBeInTheDocument();
+    expect(within(row).getByText("Running")).toBeInTheDocument();
+    expect(within(row).getByText("50 %")).toBeInTheDocument();
+    expect(within(row).getByRole("progressbar")).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: "Follow the A/B test of ahmed25-medium-fix" }))
+      .toHaveAttribute("href", "/demo/abtests/ahmed25-medium-fix");
+    expect(within(card).getByRole("link", { name: "All active jobs" })).toHaveAttribute("href", "/demo/jobs?show=active");
+    expect(within(card).queryByText(/newest of/)).toBeNull(); // the one there is
+  });
+
+  it("isn't there while nothing runs", async () => {
+    open(noneRunning());
+    expect(await screen.findByRole("region", { name: "Newest results" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Running now" })).toBeNull();
+  });
+
+  it("lists the three newest active jobs, a waiting one since when it waits, and says where the rest are", async () => {
+    const job = (n: number, state: "running" | "queued") => ({
+      schemaVersion: "1.0", id: `20261123-06000${n}-solve-wing${n}-0001`, kind: "solve", params: { name: `wing${n}` },
+      name: `wing${n}`, state, runner: "local", created: `2026-11-23T06:00:0${n}Z`, log: `wing${n}.log`,
+      ...(state === "running" ? { started: `2026-11-23T06:00:0${n}Z`, progress: { fraction: 0.25, step: "solving" } } : {}),
+    });
+    ownEngine([], [], { cases: ["wing"], kinds: ["repair", "solve"],
+      jobs: [job(4, "queued"), job(3, "queued"), job(2, "queued"), job(1, "running")] });
+    const card = await screen.findByRole("region", { name: "Running now" });
+    const rows = within(card).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("link")[0]!.textContent)).toEqual(["wing4", "wing3", "wing2"]);
+    expect(within(rows[0]!).getByText("Waiting to start")).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent(/waiting since/);
+    const more = within(card).getByText((_, el) => el?.tagName === "P" && (el.textContent ?? "").startsWith("The 3 newest"));
+    expect(more).toHaveTextContent("The 3 newest of 4 active jobs. All of them are on the Jobs screen.");
+    expect(within(more).getByRole("link", { name: "Jobs screen" })).toHaveAttribute("href", "/app/jobs?show=active");
+  });
+
+  it("on a phone gives each active job as a card: its name and kind with its state, when it started, its progress", async () => {
+    stubPhone();
+    open();
+    const list = await screen.findByRole("list", { name: "Running now" });
+    const [card] = within(list).getAllByRole("listitem");
+    expect(within(card!).getByRole("link", { name: "ahmed25-medium-fix" }))
+      .toHaveAttribute("href", "/demo/jobs?job=20261121-130610-abtest-ahmed25-medium-fix-13c2");
+    expect(card).toHaveTextContent(/^ahmed25-medium-fixA\/B testRunning.*50 %.*started /);
+    expect(within(card!).getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });
 

@@ -23,7 +23,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
   {
     title: "Overview: the whole picture",
-    text: "The tiles at the top follow the whole way through: the engine and what it can do, your source cases, your repair runs with how many of them improved the mesh, your solved cases with how many converged, the pictures of their flow, and the jobs running now. Each opens its screen. Below them are the latest jobs and repair runs.",
+    text: "The Overview leads with your newest solved case's numbers, as its results page gives them, and what is running now. The tiles under them follow the whole way through: your source cases, your repair runs with how many of them improved the mesh, your solved cases with how many converged, the pictures of their flow, and the jobs running now. Each opens its screen. Below them are the latest jobs and repair runs.",
     page: "",
     spot: "tiles",
   },

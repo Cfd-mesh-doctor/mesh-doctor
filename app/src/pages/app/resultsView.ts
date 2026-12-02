@@ -91,6 +91,14 @@ export function at(doc: CaseResults, x: number | null | undefined): string {
   return doc.transient ? `${formatNumber(x)} s` : formatInt(x);
 }
 
+/** The window its numbers are averaged over, in short: "iterations 1,600 to 2,000", or "0.2 s to 0.4 s of flow". */
+export function windowSpan(doc: CaseResults): string {
+  const w = doc.window;
+  return doc.transient
+    ? `${at(doc, w.from)} to ${at(doc, w.to)} of flow`
+    : `iterations ${at(doc, w.from)} to ${at(doc, w.to)}`;
+}
+
 /** The span its forces cover: "iterations 0 to 2,000", or "0.001 s to 0.3 s of flow". */
 export function spanText(doc: CaseResults): string {
   return doc.transient

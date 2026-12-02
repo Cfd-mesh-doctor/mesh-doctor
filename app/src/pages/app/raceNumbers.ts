@@ -8,7 +8,7 @@
 import { meanWidth, runningMean, type Pt } from "@/components/charts/scale";
 import type { CaseResults, ForceHistoryGroup, ResultForce, ResultGroup } from "@/engine/types";
 import { formatNumber } from "@/lib/format";
-import { totalGroup } from "./resultsView";
+import { driftText, driftWarns, totalGroup, verticalWord } from "./resultsView";
 
 /** A number and how sure it is: the uncertainty of its mean, null where its forces have too few values for one. */
 export interface Sure { value: number; u: number | null }
@@ -118,6 +118,66 @@ export const copText = (m: number) => `${formatNumber(Math.abs(m), 3)}\u00a0m ${
 /** A power in W, or in kW from 1,000 W once rounded: "27.6 W", "1.29 kW", "1 kW" (not "1,000 W"). */
 export const powerText = (w: number) =>
   Math.abs(Number(w.toPrecision(3))) < 1000 ? `${formatNumber(w, 3)}\u00a0W` : `${formatNumber(w / 1000, 3)}\u00a0kW`;
+
+/** Why one of the numbers a case's results lead with isn't there: its ClA's and CdA's, without q (½ ρ U², from its rho
+ *  and Uinf); its aero balance's, from an engine older than the balance (API 1.28), before its axles are set, or when
+ *  the engine couldn't work it out (its warnings say why). */
+export type LeadWhy = "no-q" | "old" | "no-axles" | "not-worked-out";
+
+/** One of the numbers a case's results lead with, in words: its label and value; its note (± how sure it is, with the
+ *  drift of the force it is of, or what it is), or why it isn't there; and whether that force still drifts over 1 %,
+ *  as the engine warns. */
+export interface LeadNumber {
+  label: string;
+  value: string;
+  note?: string;
+  why?: LeadWhy;
+  warn: boolean;
+}
+
+/** An area in m², to 4 significant figures: "0.03344 m²"; "–" without one. */
+export const areaText = (x: number | null | undefined) => (x == null ? "–" : `${formatNumber(x)} m²`);
+
+/**
+ * The four numbers a case's results lead with, on its results page and the Overview alike: ClA (its downforce or lift
+ * over q), CdA and ClA/CdA from its total group, and the whole car's aero balance (front), with its centre of pressure.
+ * Each part of a note is whole on a line ("± 0.00021 m²", "drift 0.8 %"), so a narrow tile breaks between them.
+ * Doubled: a half model's, for the whole car.
+ */
+export function leadNumbers(doc: CaseResults, doubled: boolean): LeadNumber[] {
+  const g = totalGroup(doc);
+  const word = verticalWord(doc).toLowerCase();
+  const n = lead(doc, doubled);
+  const whole = (s: string) => s.replace(/ /g, "\u00a0");
+  const parts = (...xs: (string | false | null | undefined)[]) =>
+    xs.filter((x): x is string => typeof x === "string" && x !== "").join(" · ") || undefined;
+  const pm = (s: Sure | null, unit = "") => s?.u != null && whole(`± ${uText(s.u)}${unit}`);
+  const drift = (f: ResultForce | null | undefined) => f?.drift != null && whole(`drift ${driftText(f.drift)}`);
+  const noQ: LeadWhy | undefined = doc.q == null ? "no-q" : undefined;
+  const [lifts, drags] = [driftWarns(g?.vertical, doc), driftWarns(g?.drag, doc)];
+  return [
+    {
+      label: `ClA (${word})`, value: areaText(n.cla?.value), warn: lifts,
+      note: n.cla ? parts(pm(n.cla, " m²"), drift(g?.vertical)) : undefined, why: n.cla ? undefined : noQ,
+    },
+    {
+      label: "CdA", value: areaText(n.cda?.value), warn: drags,
+      note: n.cda ? parts(pm(n.cda, " m²"), drift(g?.drag)) : undefined, why: n.cda ? undefined : noQ,
+    },
+    {
+      label: "ClA/CdA", value: formatNumber(n.eff?.value, 3), warn: lifts || drags,
+      note: parts(pm(n.eff), `its ${word} over its drag`),
+    },
+    {
+      label: "Aero balance (front)", value: n.front ? percentText(n.front.value) : "–", warn: false,
+      note: n.front
+        ? parts(n.front.u != null && whole(`± ${uText(n.front.u * 100)} points`),
+          n.cop != null && `centre of pressure ${copText(n.cop)}`)
+        : undefined,
+      why: n.front ? undefined : doc.axles === undefined ? "old" : doc.axles === null ? "no-axles" : "not-worked-out",
+    },
+  ];
+}
 
 /** The speeds the table starts with, in km/h: a small race car's, from a hairpin to its top speed. */
 export const DEFAULT_SPEEDS = [40, 60, 80, 100];

@@ -43,19 +43,17 @@ import { AXLES_ID, casePath } from "./caseView";
 import { comparePagePath } from "./compareView";
 import { ForceCharts, type WindowMeans } from "./ForceCharts";
 import {
-  DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, carBalance, copText, halfModel, lead, parseSpeeds, percentText, powerText,
-  uText, type SpeedRow, type Sure,
+  DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, carBalance, copText, halfModel, leadNumbers, parseSpeeds, percentText,
+  powerText, uText, type LeadWhy, type SpeedRow,
 } from "./raceNumbers";
 import { DriftBadge } from "./Results";
 import {
-  chartWindow, driftText, driftWarns, newtons, ordersText, plusMinus, resultsPagePath, spanText, totalGroup,
-  verticalWord, windowNumber, windowOf, windowProblem, windowText,
+  chartWindow, driftText, driftWarns, newtons, ordersText, plusMinus, resultsPagePath, spanText, verticalWord,
+  windowNumber, windowOf, windowProblem, windowText,
 } from "./resultsView";
 import { madeFrom } from "./solveStart";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
-
-const m2 = (x: number | null | undefined) => (x == null ? "–" : `${formatNumber(x)} m²`);
 
 /** The engine's own warning of a single symmetry plane, which the half model's line under the numbers says instead. */
 const SYMMETRY_WARNING = "Its mesh has a symmetry plane (";
@@ -93,41 +91,25 @@ function Over({ doc, onChange }: { doc: CaseResults; onChange: () => void }) {
   );
 }
 
-/** The race-car numbers: its total group's ClA, CdA and ClA/CdA, each ± how sure it is, with the drift of the force
- * each is of (a warning when that counts); and the whole car's aero balance, the share of its downforce or lift on the
- * front axle, with its centre of pressure. Doubled: a half model's, for the whole car. Two by two on a phone, as the
- * Overview's, so all four are on its first screen. */
+/** The race-car numbers (raceNumbers.leadNumbers, as the Overview shows its newest case's): its total group's ClA, CdA
+ * and ClA/CdA, each ± how sure it is, with the drift of the force each is of (a warning when that counts); and the
+ * whole car's aero balance, the share of its downforce or lift on the front axle, with its centre of pressure.
+ * Doubled: a half model's, for the whole car. Two by two on a phone, so all four are on its first screen. Why a
+ * number isn't there in this page's words: the note under them says the rest. */
 function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
   const to = useAppPath();
-  const g = totalGroup(doc);
-  const word = verticalWord(doc).toLowerCase();
-  const n = lead(doc, doubled);
-  // each part whole on a line, so a narrow tile breaks between them: "± 0.00021 m² ·", "drift 0.8 %"
-  const whole = (s: string) => s.replace(/ /g, "\u00a0");
-  const parts = (...xs: (string | false | null | undefined)[]) =>
-    xs.filter((x): x is string => typeof x === "string" && x !== "").join(" · ") || undefined;
-  const pm = (s: Sure | null, unit = "") => s?.u != null && whole(`± ${uText(s.u)}${unit}`);
-  const drift = (f: ResultForce | null | undefined) => f?.drift != null && whole(`drift ${driftText(f.drift)}`);
-  const noQ = doc.q == null ? "Without q, ½ ρ U²: the note below says why" : undefined;
-  const [lifts, drags] = [driftWarns(g?.vertical, doc), driftWarns(g?.drag, doc)];
-  const balance = n.front
-    ? parts(n.front.u != null && whole(`± ${uText(n.front.u * 100)} points`),
-      n.cop != null && `centre of pressure ${copText(n.cop)}`)
-    : doc.axles === undefined
-      ? "Your engine is older than the balance (API 1.28): update Mesh Doctor for it"
-      : doc.axles === null
-        ? <><Link to={to(`${casePath(doc.case)}#${AXLES_ID}`)} className={LINK}>Set its axles</Link> on its case&apos;s page</>
-        : "Not worked out: the note below says why";
+  const why = (w: LeadWhy | undefined): ReactNode =>
+    w === "no-q" ? "Without q, ½ ρ U²: the note below says why"
+      : w === "old" ? "Your engine is older than the balance (API 1.28): update Mesh Doctor for it"
+        : w === "no-axles"
+          ? <><Link to={to(`${casePath(doc.case)}#${AXLES_ID}`)} className={LINK}>Set its axles</Link> on its case&apos;s page</>
+          : w === "not-worked-out" ? "Not worked out: the note below says why" : undefined;
   return (
     <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <StatTile label={`ClA (${word})`} value={m2(n.cla?.value)}
-        hint={n.cla ? parts(pm(n.cla, " m²"), drift(g?.vertical)) : noQ}
-        tone={lifts ? "warning" : undefined} icon={lifts ? TriangleAlert : undefined} />
-      <StatTile label="CdA" value={m2(n.cda?.value)} hint={n.cda ? parts(pm(n.cda, " m²"), drift(g?.drag)) : noQ}
-        tone={drags ? "warning" : undefined} icon={drags ? TriangleAlert : undefined} />
-      <StatTile label="ClA/CdA" value={formatNumber(n.eff?.value, 3)} hint={parts(pm(n.eff), `its ${word} over its drag`)}
-        tone={lifts || drags ? "warning" : undefined} icon={lifts || drags ? TriangleAlert : undefined} />
-      <StatTile label="Aero balance (front)" value={n.front ? percentText(n.front.value) : "–"} hint={balance} />
+      {leadNumbers(doc, doubled).map((n) => (
+        <StatTile key={n.label} label={n.label} value={n.value} hint={n.note ?? why(n.why)}
+          tone={n.warn ? "warning" : undefined} icon={n.warn ? TriangleAlert : undefined} />
+      ))}
     </div>
   );
 }

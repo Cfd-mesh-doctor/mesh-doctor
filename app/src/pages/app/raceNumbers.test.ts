@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import type { CaseResults, ForceHistoryGroup, ResultForce, ResultGroup } from "@/engine/types";
 import {
-  DEFAULT_SPEEDS, atSpeeds, carBalance, copText, frontShares, halfModel, lead, overQ, parseSpeeds, percentText,
-  powerText, ratio, uText,
+  DEFAULT_SPEEDS, areaText, atSpeeds, carBalance, copText, frontShares, halfModel, lead, leadNumbers, overQ, parseSpeeds,
+  percentText, powerText, ratio, uText,
 } from "./raceNumbers";
 
 const force = (mean: number, u: number | null = 0.25): ResultForce => ({ mean, sd: 0.4, drift: 0.002, u, n: 400 });
@@ -76,6 +76,30 @@ describe("the race-car numbers", () => {
     }
     expect(carBalance(doc({ balanceGroup: null }))).toBeNull();
     expect(carBalance(doc())).toBeNull(); // an engine before API 1.28
+  });
+
+  it("words the four numbers a case leads with, the same on its results page and the Overview", () => {
+    const words = (d: CaseResults, doubled = false) => leadNumbers(d, doubled)
+      .map((n) => [n.label, n.value, n.note?.replace(/\u00a0/g, " ") ?? n.why ?? null, n.warn]);
+    // 8 N of downforce and 16 N of drag over q 1,000 Pa; an engine of API 1.27, without the balance.
+    expect(words(doc())).toEqual([
+      ["ClA (downforce)", "0.008 m²", "± 0.00013 m² · drift 0.2 %", false],
+      ["CdA", "0.016 m²", "± 0.00025 m² · drift 0.2 %", false],
+      ["ClA/CdA", "0.5", "± 0.011 · its downforce over its drag", false],
+      ["Aero balance (front)", "–", "old", false],
+    ]);
+    // doubled for the whole car: the areas, not their ratio
+    expect(words(doc(), true).map(([, v]) => v)).toEqual(["0.016 m²", "0.032 m²", "0.5", "–"]);
+    // without q: no areas, and why; without its axles, or with a balance not worked out, why
+    expect(words(doc({ q: null })).map(([, v, w]) => [v, w])).toEqual([
+      ["–", "no-q"], ["–", "no-q"], ["0.5", "± 0.011 · its downforce over its drag"], ["–", "old"]]);
+    expect(words(doc({ axles: null }))[3]![2]).toBe("no-axles");
+    expect(words(doc({ axles: { front: 0, rear: -1, wheelbase: 1, ground: 0 }, balanceGroup: null }))[3]![2])
+      .toBe("not-worked-out");
+    // a force that still drifts over 1 % marks its number, and their ratio
+    const drifting = doc({ groups: [group("total", { total: true, vertical: { ...force(8, 0.125), drift: 0.02 } })] });
+    expect(words(drifting).map(([, , , warn]) => warn)).toEqual([true, false, true, false]);
+    expect(areaText(null)).toBe("–");
   });
 
   it("writes how sure a number is to two significant figures, never as an exponent", () => {

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The engine at a glance, the whole way through: what it is and what it can do, its cases, its repair runs, its solved
-// cases, its pictures and what is running now (the tiles), then its recent jobs and repair runs (each finished one
-// opens its report); on your own engine, until its first repair run, Where to start: from a case to its results, each
-// step ticked off from what the engine lists. Both start a repair here (the repair dialog), and give the command that
-// does the same in a terminal.
-import { ArrowRight, ChartLine, Cpu, FolderOpen, FolderPlus, Image, ListChecks, Wrench } from "lucide-react";
+// The engine at a glance, leading with what a race-car user came for: the newest solved case's numbers (ClA, CdA,
+// ClA/CdA and the aero balance, as its results page leads with them) with the judge's verdict, and what is running now
+// with how far each job has come. Then the counts, the whole way through (the tiles: its cases, its repair runs, its
+// solved cases, its pictures and its active jobs), then its recent jobs and repair runs (each finished one opens its
+// report); on your own engine, until its first repair run, Where to start comes first: from a case to its results,
+// each step ticked off from what the engine lists. Both start a repair here (the repair dialog), and give the command
+// that does the same in a terminal. The engine's version is in the sidebar's footer and on Settings, not here.
+import {
+  Activity, ArrowRight, ChartLine, FolderOpen, FolderPlus, Image, ListChecks, TriangleAlert, Wrench,
+} from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 import { When } from "@/components/shared/When";
@@ -14,27 +18,32 @@ import { DashboardLink } from "@/components/shared/DashboardLink";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
 import { NoJobsYet } from "@/components/shared/NoJobsYet";
-import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
+import { JobStateBadge, JudgeBadge, VerdictBadge } from "@/components/shared/badges";
 import { CARD_LINK, OPENS_ON_PHONE, PHONE_CARD } from "@/components/shared/listCard";
+import { ACTION, ROW_NAME, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { EmptyState, PageHeader, StatTile, TableSkeleton } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardTitleRow, CardDescription } from "@/components/ui/card";
-import { Progress } from "@/components/ui/misc";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardTitleRow } from "@/components/ui/card";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { repairCommand } from "@/engine/commands";
 import { useAppPath, useEngine, usePairing } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useEngineInfo, useJobs, usePictureSets, useRepairs, useResultsList, useRuns } from "@/engine/hooks";
-import { JOB_KIND_LABEL, isActive, type Job, type JobKind } from "@/engine/types";
+import { JOB_KIND_LABEL, isActive, type CaseResults, type Job, type JobKind } from "@/engine/types";
 import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated, verdictWhy } from "@/engine/verdict";
 import { formatCellCount, formatCount } from "@/lib/format";
 import { DOCS } from "@/lib/site";
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
+import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
+import { AXLES_ID, casePath } from "./caseView";
+import { ProgressCell, RunLink } from "./JobParts";
 import { NewCaseDialog } from "./NewCase";
-import { engineCanDo, picturesHint, solvedHint } from "./overviewText";
+import { picturesHint, solvedHint } from "./overviewText";
 import { makingPictures } from "./pictureSets";
+import { halfModel, leadNumbers, type LeadNumber, type LeadWhy } from "./raceNumbers";
+import { resultsPagePath, windowSpan } from "./resultsView";
 import { jobOf, runLink, shownJobState } from "./runs";
 import { StartRepairDialog } from "./StartRepair";
 
@@ -50,8 +59,13 @@ const blanks = (end: "." | ",") => (
 );
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
+/** A card's link to its screen, beside its title: 24 px tall, for a finger. */
+const TITLE_LINK =
+  "inline-flex min-h-6 shrink-0 items-center gap-1 text-[0.8125rem] font-medium whitespace-nowrap text-primary hover:underline";
 /** How many repair runs the Overview lists: the newest. */
 const RUNS_SHOWN = 6;
+/** How many active jobs Running now lists: the newest. */
+const ACTIVE_SHOWN = 3;
 
 /** An engine from before a list's routes answers not-found: it has none of them to list, rather than failing to. */
 const tooOld = (q: { isError: boolean; error: unknown }) => q.isError && asEngineError(q.error).code === "not-found";
@@ -99,8 +113,8 @@ function WhereToStart({ cases, jobs, made, canMake }: {
           state: "running",
           text: (
             <>
-              A new case is being made, and ticks this off once its mesh is made. Its progress is on the{" "}
-              {screen("/jobs?show=active", "Jobs screen")}.
+              A new case is being made, and ticks this off once its mesh is made. Its progress is under Running
+              now, below, and on the {screen("/jobs?show=active", "Jobs screen")}.
             </>
           ),
         }
@@ -144,8 +158,8 @@ function WhereToStart({ cases, jobs, made, canMake }: {
           state: "running",
           text: (
             <>
-              A repair is under way, and shows on this page once its copy is made. Its progress is on the{" "}
-              {screen("/jobs?show=active", "Jobs screen")}.
+              A repair is under way, and shows on this page once its copy is made. Its progress is under Running
+              now, below, and on the {screen("/jobs?show=active", "Jobs screen")}.
             </>
           ),
         }
@@ -265,6 +279,165 @@ function WhereToStart({ cases, jobs, made, canMake }: {
   );
 }
 
+/** Why one of the newest results' numbers isn't there, in a few words: its results page says the rest. Its axles are
+ *  set on its case's page, which the words lead to. */
+function NewestWhy({ why, name }: { why: LeadWhy; name: string }) {
+  const to = useAppPath();
+  if (why === "no-axles") {
+    return <><Link to={to(`${casePath(name)}#${AXLES_ID}`)} className={LINK}>Set its axles</Link> on its case&apos;s page</>;
+  }
+  return <>{why === "no-q" ? "Without q, ½ ρ U²: its results say why"
+    : why === "old" ? "Needs a newer engine" : "Not worked out: its results say why"}</>;
+}
+
+/** One of the newest results' numbers: its label, marked when the force it is of still drifts over 1 % (as the
+ *  engine warns: its results page says so), its value, and its note or why it isn't there. */
+function LeadCell({ n, name }: { n: LeadNumber; name: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted-foreground">
+        {n.label}
+        {n.warn && (
+          <>
+            <TriangleAlert className="size-3.5 shrink-0 text-warning" aria-hidden />
+            <span className="sr-only">(still drifting over 1 %)</span>
+          </>
+        )}
+      </dt>
+      <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{n.value}</dd>
+      {(n.note || n.why) && (
+        <dd className="mt-1 text-xs wrap-break-word text-muted-foreground">
+          {n.note ?? (n.why && <NewestWhy why={n.why} name={name} />)}
+        </dd>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The newest solved case's numbers (the engine lists the newest first), as its results page leads with them
+ * (raceNumbers.leadNumbers): ClA, CdA and ClA/CdA, each ± how sure it is, with the drift of the force each is of, and
+ * the aero balance with its centre of pressure. A half model's are doubled for the whole car, as its page doubles them
+ * unless told otherwise, and the line says so. Its name leads to its results, with the judge's verdict beside it; the
+ * line under them says what they are averaged over and when its forces were written; every case's results are a link
+ * beside the title. Two by two on a phone, four across from a tablet's width.
+ */
+function NewestResults({ doc }: { doc: CaseResults }) {
+  const to = useAppPath();
+  const id = useId();
+  const half = halfModel(doc);
+  return (
+    <Card className="mb-6" aria-labelledby={id}>
+      <CardHeader className="block">
+        <CardTitleRow>
+          <CardTitle id={id} className="flex items-center gap-2">
+            <ChartLine className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            Newest results
+          </CardTitle>
+          <Link to={to("/results")} className={TITLE_LINK}>
+            All results <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </CardTitleRow>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link to={to(resultsPagePath(doc.case))}
+            className={cn(ROW_NAME, "inline-flex min-h-6 items-center text-sm underline-offset-4 hover:underline")}>
+            {doc.case}
+          </Link>
+          <JudgeBadge verdict={doc.verdict} />
+        </div>
+        <CardDescription>
+          Averaged over {windowSpan(doc)}
+          {doc.updated && <> · forces written <When iso={doc.updated} /></>}
+          {half && <> · a half model, doubled for the whole car</>}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4 sm:gap-x-6">
+          {leadNumbers(doc, half).map((n) => <LeadCell key={n.label} n={n} name={doc.case} />)}
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** When an active job started, or since when it has waited its turn. */
+const since = (j: Job) => (j.started
+  ? <>started <When iso={j.started} /></>
+  : <>waiting since <When iso={j.created} /></>);
+
+/**
+ * What is running now, while anything is: each active job (running, or waiting its turn, as one big job runs at a
+ * time), newest first, with how far it has come as the Jobs screen says it (JobParts.tsx) and where its run shows
+ * (Follow); its name opens its details on the Jobs screen. On a phone each is a card in that order, which opens them.
+ * `jobs`: every job, as an A/B test's step says what its continuation tests.
+ */
+function RunningNow({ active, jobs }: { active: readonly Job[]; jobs: readonly Job[] }) {
+  const to = useAppPath();
+  const phone = usePhone();
+  const id = useId();
+  const shown = active.slice(0, ACTIVE_SHOWN);
+  const details = (j: Job) => to(`/jobs?job=${encodeURIComponent(j.id)}`);
+  const kind = (j: Job) => JOB_KIND_LABEL[j.kind] ?? j.kind;
+  return (
+    <Card className="mb-6" aria-labelledby={id}>
+      <CardHeader className="block">
+        <CardTitleRow>
+          <CardTitle id={id} className="flex items-center gap-2">
+            <Activity className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            Running now
+          </CardTitle>
+          <Link to={to("/jobs?show=active")} className={TITLE_LINK}>
+            All active jobs <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </CardTitleRow>
+      </CardHeader>
+      {phone ? (
+        <ul className="divide-y divide-border border-t border-border" aria-label="Running now">
+          {shown.map((j) => (
+            <RowCard key={j.id} name={<Link to={details(j)} className={ROW_NAME_LINK}>{j.name}</Link>}
+              line={kind(j)} badge={<JobStateBadge state={j.state} />} facts={[since(j)]}>
+              <div className="mt-2.5"><ProgressCell job={j} jobs={jobs} /></div>
+            </RowCard>
+          ))}
+        </ul>
+      ) : (
+        <Table>
+          <THead>
+            <TR className="hover:bg-transparent">
+              <TH>Job</TH>
+              <TH>State</TH>
+              <TH className="w-2/5">Progress</TH>
+              <TH className="hidden xl:table-cell">Started</TH>
+              <TH className={ACTION}><span className="sr-only">Actions</span></TH>
+            </TR>
+          </THead>
+          <TBody>
+            {shown.map((j) => (
+              <TR key={j.id}>
+                <TD>
+                  <RowName line={kind(j)} name={(
+                    <Link to={details(j)} className={cn(ROW_NAME, "underline-offset-4 hover:underline")}>{j.name}</Link>
+                  )} />
+                </TD>
+                <TD><JobStateBadge state={j.state} /></TD>
+                <TD><ProgressCell job={j} jobs={jobs} /></TD>
+                <TD className={cn(TIME, "hidden xl:table-cell")}>{since(j)}</TD>
+                <TD className={ACTION}><RunLink job={j} /></TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
+      {active.length > shown.length && (
+        <p className="border-t border-border px-5 py-3 text-[0.8125rem] text-muted-foreground">
+          The {shown.length} newest of {formatCount(active.length, "active job")}. All of them are on the{" "}
+          <Link to={to("/jobs?show=active")} className={LINK}>Jobs screen</Link>.
+        </p>
+      )}
+    </Card>
+  );
+}
+
 export function Overview() {
   useTitle("Overview");
   const { mode } = useEngine();
@@ -281,6 +454,8 @@ export function Overview() {
   const runs = useRuns(active.some((j) => j.kind === "solve"));
   const results = useResultsList();
   const sets = usePictureSets(makingPictures(jobItems));
+  // The newest solved case, which the engine lists first.
+  const newest = results.data?.items[0];
 
   const repairItems = repairs.data?.items ?? [];
   const improved = repairItems.filter((r) => improvedCleanly(r.verdict)).length;
@@ -344,22 +519,17 @@ export function Overview() {
         />
       )}
 
-      {/* The way through, in its order: the engine and what it can do, the cases, their repairs, the solved cases and
-          their pictures, then what is running. Two by two on a phone, three across from a tablet's width. Each tile
-          leads to its screen, as a newcomer taps one: the engine's to Settings, which has its address, version and
-          API. */}
-      <div data-tour="tiles" className="grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-3 sm:gap-4">
+      {/* What a race-car user came for, first: the newest solved case's numbers, and what is running now. */}
+      {newest && <NewestResults doc={newest} />}
+      {active.length > 0 && <RunningNow active={active} jobs={jobItems} />}
+
+      {/* Then the counts, the way through in its order: the cases, their repairs, the solved cases and their pictures,
+          then the jobs. Two by two on a phone (the jobs' across both), three then two from a tablet's width (the two
+          a half each: a third left a hole), five across from 1280 px. Each tile leads to its screen, as a newcomer
+          taps one. */}
+      <div data-tour="tiles" className="grid grid-cols-2 gap-3 rounded-xl sm:grid-cols-6 sm:gap-4 xl:grid-cols-5">
         <StatTile
-          label="Engine"
-          icon={Cpu}
-          tone="primary"
-          to={to("/settings")}
-          loading={info.isPending}
-          value={info.data ? `v${info.data.version ?? "?"}` : "–"}
-          // What it can do, in words, rather than its API version and a count of job kinds (Settings has those).
-          hint={info.data ? (engineCanDo(info.data.jobKinds) ?? `API ${info.data.apiVersion}`) : "Not connected"}
-        />
-        <StatTile
+          className="sm:col-span-2 xl:col-span-1"
           label="Source cases"
           icon={FolderOpen}
           to={to("/cases")}
@@ -372,6 +542,7 @@ export function Overview() {
           ) : "Only ever read, never changed"}
         />
         <StatTile
+          className="sm:col-span-2 xl:col-span-1"
           label="Repair runs"
           icon={Wrench}
           tone="success"
@@ -386,6 +557,7 @@ export function Overview() {
           )}
         />
         <StatTile
+          className="sm:col-span-2 xl:col-span-1"
           label="Solved cases"
           icon={ChartLine}
           to={to("/results")}
@@ -395,6 +567,7 @@ export function Overview() {
           hint={results.data ? solvedHint(results.data.items) : notListed(results)}
         />
         <StatTile
+          className="sm:col-span-3 xl:col-span-1"
           label="Picture sets"
           icon={Image}
           to={to("/pictures")}
@@ -403,6 +576,7 @@ export function Overview() {
           hint={sets.data ? picturesHint(sets.data.items) : notListed(sets)}
         />
         <StatTile
+          className="col-span-2 sm:col-span-3 xl:col-span-1"
           label="Active jobs"
           icon={ListChecks}
           tone={active.length ? "primary" : undefined}
@@ -431,7 +605,7 @@ export function Overview() {
               <CardTitle>Recent jobs</CardTitle>
               <Link
                 to={to("/jobs")}
-                className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[0.8125rem] font-medium whitespace-nowrap text-primary hover:underline"
+                className={TITLE_LINK}
               >
                 All jobs <ArrowRight className="size-3.5" />
               </Link>
@@ -445,8 +619,8 @@ export function Overview() {
             jobs.isError ? <EmptyState icon={ListChecks} title="The jobs didn't load" /> : <NoJobsYet here />
           ) : phone ? (
             // On a phone, a job is a card that opens as a whole, its details on the Jobs screen, as that screen's
-            // cards do: its name and kind, its state beside them, a running job's progress under them. Its name
-            // alone was its link, 17 px tall.
+            // cards do: its name and kind, its state beside them. Its name alone was its link, 17 px tall. A
+            // running job's progress is in Running now, above, not again here.
             <ul className="divide-y divide-border border-t border-border" aria-label="Recent jobs">
               {jobItems.slice(0, 6).map((j) => (
                 <li key={j.id} className={PHONE_CARD}>
@@ -460,7 +634,6 @@ export function Overview() {
                     </div>
                     <JobStateBadge state={j.state} />
                   </div>
-                  {isActive(j.state) && <Progress className="mt-2.5" value={j.progress?.fraction} label={`${j.name} progress`} />}
                 </li>
               ))}
             </ul>
@@ -485,9 +658,6 @@ export function Overview() {
                     </TD>
                     <TD className="sm:w-48">
                       <JobStateBadge state={j.state} />
-                      {isActive(j.state) && (
-                        <Progress className="mt-2" value={j.progress?.fraction} label={`${j.name} progress`} />
-                      )}
                     </TD>
                     <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
                       {j.started ? <When iso={j.started} /> : "–"}
@@ -506,7 +676,7 @@ export function Overview() {
               <CardTitle>Repair runs</CardTitle>
               <Link
                 to={to("/repairs")}
-                className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[0.8125rem] font-medium whitespace-nowrap text-primary hover:underline"
+                className={TITLE_LINK}
               >
                 All repairs <ArrowRight className="size-3.5" />
               </Link>
