@@ -2,9 +2,10 @@
 // A case's forces per part (GET /parts/{case}, API 1.33), a part of its own page (CasePage.tsx, #parts) and of its
 // results page (CaseResults.tsx): each part's drag and vertical force with its share of the model's as a bar, its CdA
 // and ClA and how much of its drag is friction, its walls on opening it, and the model's sum checked against its run's
-// own total, as its newest parts job worked them out, which Work out forces per part starts. A half model's forces,
-// CdA and ClA are doubled for the whole car, as its results are; its shares are as they are.
-import { ChevronRight, ListChecks, Shapes } from "lucide-react";
+// own total, as its newest parts job worked them out, which Work out forces per part starts; Group its walls… sets which
+// walls make each part (PartsGroupsDialog.tsx). A half model's forces, CdA and ClA are doubled for the whole car, as
+// its results are; its shares are as they are.
+import { ChevronRight, Group, ListChecks, Shapes } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ToneBadge } from "@/components/shared/badges";
@@ -24,6 +25,7 @@ import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { Go, LINE, LINK, Part, Warnings } from "./casePart";
 import { useCaseParts } from "./caseParts";
+import { PartsGroupsDialog } from "./PartsGroupsDialog";
 import {
   barOf, frictionShare, offText, partsBadge, partsFactor, partsWarnings, shareScale, shareText, signed, verticalWord,
   wallsOf, type Scale,
@@ -202,6 +204,7 @@ export function PartsForces({ name, solved, id, doubled = true, children }: {
   const start = useStartJob();
   const phone = usePhone();
   const whyId = useId();
+  const [grouping, setGrouping] = useState(false);
   const working = job != null && isActive(job.state);
   const doc = q.data;
   const code = q.isError ? asEngineError(q.error).code : null;
@@ -244,12 +247,18 @@ export function PartsForces({ name, solved, id, doubled = true, children }: {
             }}>
             <Shapes aria-hidden />{start.isPending ? "Starting…" : doc ? "Work out again" : "Work out forces per part"}
           </Button>
+          {doc && (
+            <Button variant="secondary" size="sm" onClick={() => setGrouping(true)}>
+              <Group aria-hidden />Group its walls…
+            </Button>
+          )}
           {job && <Go to={to(`/jobs?job=${encodeURIComponent(job.id)}`)} icon={ListChecks}>Its job</Go>}
           {why && <p id={whyId} className={cn(LINE, "basis-full")}>{why}</p>}
         </>
       )}
     >
       {children}
+      {doc && <PartsGroupsDialog doc={doc} open={grouping} onOpenChange={setGrouping} />}
       {working && (
         <p className={LINE}>
           Being worked out at its latest result{job.started && <>, started <When iso={job.started} /></>}: see {jobLink}.
@@ -327,8 +336,10 @@ export function PartsForces({ name, solved, id, doubled = true, children }: {
             <More label="How to read it">
               Worked out by OpenFOAM&apos;s forces on each wall at the written time shown, after the run, in a
               throwaway folder of links to the case. Its model is the walls its run&apos;s total force group covers
-              (else every wall but those named like a ground, a road or a tunnel), grouped into parts by their names;
-              a wall no part takes is a part of its own. A part&apos;s share is of the model&apos;s sum: one pushing
+              (else every wall but those named like a ground, a road or a tunnel), grouped into parts by their names:
+              guessed from common ones (fw as the front wing, and so on) until Group its walls… sets them, each part a
+              name and its walls&apos; names or patterns on them, kept for the case and taken at once, with no new
+              run. A wall no part takes is a part of its own. A part&apos;s share is of the model&apos;s sum: one pushing
               the other way has a share below 0, and then the others&apos; add up to more than 100&nbsp;%. The
               vertical force&apos;s shares are left out where the model&apos;s is under 5&nbsp;% of its drag, where
               they mean little. Friction: how much of a part&apos;s drag is the friction&apos;s (viscous), the rest

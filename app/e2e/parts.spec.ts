@@ -2,7 +2,8 @@
 // A case's forces per part in a real browser (API 1.33): the demo's, each part's drag and lift with its share as a
 // bar, a half model's doubled for the whole car, its walls on opening it and the check against its run's total, the
 // card scrolled into view from #parts; pitzDaily's, a wall pushing each way, their lift's bars on either side of the
-// zero line; and at its results page's foot, doubled by its switch as its numbers are.
+// zero line; at its results page's foot, doubled by its switch as its numbers are; and its walls grouped into parts
+// in the demo, what a part takes shown as it is typed, with the command that keeps it.
 import { expect, test, type Page } from "@playwright/test";
 
 /** The Forces per part card: the section under its heading. */
@@ -27,6 +28,28 @@ test("the demo's case page shows each part's forces with its share, opens its wa
   await expect(table.getByRole("list", { name: "Walls of ahmed" }).getByRole("listitem"))
     .toHaveText([/^ahmed drag 30\.59\sN · lift 43\.79\sN$/]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("the demo's walls grouped into parts: what a part takes as it is typed, and the command that keeps it", async ({ page }) => {
+  await page.goto("/demo/cases/ahmed-25-coarse#parts");
+  await card(page).getByRole("button", { name: "Group its walls…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Parts of ahmed-25-coarse" });
+  await expect(dialog.getByText("Each wall no part takes is a part of its own: ahmed.")).toBeVisible();
+  await dialog.getByLabel("Name of part 1").fill("Body");
+  await dialog.getByLabel("Walls or patterns of part 1").fill("AHM*");
+  await expect(dialog.getByText("Takes 1 wall: ahmed.")).toBeVisible();
+  await expect(dialog.getByText("Every wall is in a part: 1 wall.")).toBeVisible();
+  await expect(dialog.getByText(`printf '%s' '{"groups":[{"name":"Body","patterns":["AHM*"]}]}' | meshdoctor parts `
+    + "ahmed-25-coarse --set-groups /dev/stdin")).toBeVisible();
+  // a part added, the focus on its name, and removed again
+  await dialog.getByRole("button", { name: "Add a part" }).click();
+  await expect(dialog.getByLabel("Name of part 2")).toBeFocused();
+  await dialog.getByRole("button", { name: "Remove Part 2" }).click();
+  await expect(dialog.getByLabel("Name of part 2")).toHaveCount(0);
+  await expect(dialog.getByLabel("Name of part 1")).toBeFocused();
+  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 });
 
 test("pitzDaily's walls push either way: their lift's bars stand on each side of the zero line", async ({ page }) => {

@@ -310,6 +310,10 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
         if (/^\/cases\/[^/]+\/axles(\/delete)?$/.test(route)) {
           throw new EngineError("forbidden", "The demo can't set a case's axles. Connect your own engine to set them.", 403);
         }
+        if (/^\/parts\/[^/]+\/groups(\/delete)?$/.test(route)) {
+          throw new EngineError("forbidden", "The demo can't group a case's walls into parts. Connect your own engine to "
+            + "group them.", 403);
+        }
         const m = /^\/jobs\/([^/]+)\/cancel$/.exec(route);
         if (!m) throw new EngineError("forbidden", "The demo can't start jobs. Connect your own engine to run Mesh Doctor.", 403);
         const id = decodeURIComponent(m[1] ?? "");

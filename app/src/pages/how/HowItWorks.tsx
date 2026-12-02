@@ -430,8 +430,10 @@ export function HowItWorks() {
                 run&apos;s own total, within 1&nbsp;%; a transient run&apos;s comes from its mean flow, within
                 5&nbsp;%. It only reads the case. In the web app, a case&apos;s own page shows each part&apos;s drag
                 and downforce or lift with its share as a bar, its walls on opening it and the check, with Work out
-                forces per part to start the job, and its results page shows them at its foot; a half model&apos;s are
-                doubled for the whole car, as its results are.
+                forces per part to start the job and Group its walls… to set its parts (each a name and its
+                walls&apos; names or patterns, what each takes shown as you type), taken at once with no new run;
+                its results page shows them at its foot; a half model&apos;s are doubled for the whole car, as its
+                results are.
               </p>
 
               <Sub>Pictures of the flow</Sub>

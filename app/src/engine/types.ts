@@ -134,6 +134,11 @@ export type YPlusPatch = YPlus["patches"][number];
 export type Parts = Json<operations["parts_of"]["responses"][200]>;
 export type PartsGroup = Parts["groups"][number];
 export type PartsPatch = Parts["patches"][number];
+/** How a case's walls group into parts (POST /parts/{case}/groups, API 1.33): each part a name and its walls' names
+ *  or patterns on them, a wall going to the first that fits it; kept in the workspace, never in the case. */
+export type PartsGroupsBody = Json<operations["set_parts_groups"]["requestBody"]>;
+export type PartsGroupsSaved = Json<operations["set_parts_groups"]["responses"][200]>;
+export type PartsGroupsCleared = Json<operations["clear_parts_groups"]["responses"][200]>;
 /** Two runs' results compared over the same window (GET /compare, API 1.25): each force group's drag and vertical
  *  force in both, b's difference from a, its noise and whether it is real (in a mesh study, also whether it moves less
  *  between the meshes than it swings); each side's cells, window, verdict and what it was made from; plain warnings. */

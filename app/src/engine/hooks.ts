@@ -12,7 +12,8 @@ import { asEngineError } from "./errors";
 import {
   isActive, type AbtestDetail, type AxlesBody, type AxlesCleared, type AxlesSaved, type CaseResults, type CompareAsk, type Comparison, type DiskJobKind, type ForceHistory,
   type Job, type JobList,
-  type JobRequest, type Parts, type PictureSet, type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail,
+  type JobRequest, type Parts, type PartsGroupsBody, type PartsGroupsCleared, type PartsGroupsSaved, type PictureSet,
+  type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail,
   type Walls, type YPlus,
 } from "./types";
 
@@ -576,6 +577,22 @@ export function useAxles() {
     },
     onSettled: () => Promise.all(["cases", "results", "compare", "abtest", "abtest-forces"].map((k) =>
       qc.invalidateQueries({ queryKey: [transport?.scope, k] }))),
+  });
+}
+
+/** Sets how a case's walls group into parts (POST /parts/{case}/groups, API 1.33), or clears it (`clear`), back to
+ *  the parts guessed from their names: its forces per part are asked for again, which the engine groups as it is
+ *  now, with no new run. */
+export function usePartsGroups() {
+  const { transport } = useEngine();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { name: string; groups: PartsGroupsBody } | { name: string; clear: true }):
+      Promise<PartsGroupsSaved | PartsGroupsCleared> => {
+      if (!transport) throw new Error("not connected");
+      return "clear" in a ? api.clearPartsGroups(transport, a.name) : api.setPartsGroups(transport, a.name, a.groups);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: [transport?.scope, "parts"] }),
   });
 }
 

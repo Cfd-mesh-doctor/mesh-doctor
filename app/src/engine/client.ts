@@ -7,7 +7,8 @@ import type {
   AbtestDetail, AbtestList, AbtestLive, AxlesBody, AxlesCleared, AxlesSaved, CaseJudge, CaseList, ClusterShape, DiskInfo, DiskJob, DiskJobKind, EngineInfo, Job,
   JobList, JobRequest, JudgeAnswer, MachineInfo, PictureSet, PictureSetList, PicturesDeleted, Readiness, RepairList,
   ResultsList, ResultsWindow, RunDetail, RunList, RunLive, RunValidation, TemplateList, TransientPlan, VariantList,
-  CaseResults, CompareAsk, Comparison, ForceHistory, Parts, Walls, YPlus,
+  CaseResults, CompareAsk, Comparison, ForceHistory, Parts, PartsGroupsBody, PartsGroupsCleared, PartsGroupsSaved,
+  Walls, YPlus,
 } from "./types";
 import { API_MAJOR } from "./types";
 import type { Report } from "@/report/read";
@@ -258,6 +259,12 @@ export const api = {
   /** Forces per part of a case, as its newest parts job worked them out (API 1.33); not-found before one has. */
   parts: (t: Transport, name: string, signal?: AbortSignal) =>
     t.request<Parts>("GET", `/parts/${encodeURIComponent(name)}`, undefined, signal),
+  /** Sets how a case's walls group into parts (API 1.33): GET /parts/{case} groups its forces by it at once. */
+  setPartsGroups: (t: Transport, name: string, body: PartsGroupsBody) =>
+    t.request<PartsGroupsSaved>("POST", `/parts/${encodeURIComponent(name)}/groups`, body),
+  /** Clears it: its parts are guessed from its walls' names again. */
+  clearPartsGroups: (t: Transport, name: string) =>
+    t.request<PartsGroupsCleared>("POST", `/parts/${encodeURIComponent(name)}/groups/delete`),
   /** One run of an A/B test's force history for charts (API 1.26): its original mesh's (base) or its repaired mesh's
    *  (fixed), named as its comparison names the run; an older engine answers not-found. */
   abtestForces: (t: Transport, name: string, side: "base" | "fixed", signal?: AbortSignal) =>
