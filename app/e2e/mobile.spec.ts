@@ -752,9 +752,12 @@ test("on a phone a repair report's numbers go two by two, the first four on the 
   for (const label of ["checkMesh numbers improved", "Numbers made worse", "Problem clusters", "Largest point move"]) {
     await expect(page.getByText(label, { exact: true }).first(), label).toBeInViewport({ ratio: 1 });
   }
+  // Once the grid is laid out: measured at once, in a busy full run, the first two now and then weren't yet.
   const tiles = page.locator("main section");
-  const [a, b] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()];
-  expect(a && b && Math.abs(a.y - b.y) < 1 && b.x > a.x + a.width, "the first two side by side").toBe(true);
+  await expect.poll(async () => {
+    const [a, b] = [await tiles.nth(0).boundingBox(), await tiles.nth(1).boundingBox()];
+    return !!(a && b && Math.abs(a.y - b.y) < 1 && b.x > a.x + a.width);
+  }, { message: "the first two side by side" }).toBe(true);
   // back to the list a report belongs to
   await page.getByRole("main").getByRole("link", { name: "Repairs", exact: true }).tap();
   await expect(page).toHaveURL(/\/demo\/repairs$/);
