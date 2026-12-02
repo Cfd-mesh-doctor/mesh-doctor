@@ -3,15 +3,17 @@
 // judge's window, the cases not averaged yet, and an engine too old to say; a case's page (GET /results/{case}), its
 // numbers first: what they are over, its headline numbers, its warnings under them, every force group's forces and
 // coefficients and its residuals, and another window asked for in its address, which the engine (or the demo, which
-// can't) answers. On a phone, each case a card, and on a case's page each force group's forces and coefficients.
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+// can't) answers. On a phone, each case a card, and on a case's page each force group's forces and coefficients. Its
+// wall y+ at its foot, as its case's page has it, the walls out of range said with its warnings.
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_RESULTS_NOTE } from "@/demo/results";
+import recordedYplus from "@/demo/yplus.json";
 import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
-import type { CaseResults, ForceHistory, ResultForce, ResultsList } from "@/engine/types";
+import type { CaseResults, ForceHistory, ResultForce, ResultsList, YPlus } from "@/engine/types";
 import { formatDateTime } from "@/lib/format";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
@@ -78,11 +80,12 @@ function balanced(name: string, more: Partial<CaseResults> = {}): CaseResults {
 
 /** Your own engine with these results; `waiting`: the cases it can't average yet; `old`: one before API 1.23, which
  * has no results routes; `oldForces`: one of API 1.23, with no force histories; `refuse`: what it answers for a case;
- * `holdForces`: a force history is answered only once it settles.
+ * `holdForces`: a force history is answered only once it settles; `yplus`: it works out y+ (API 1.30), and this is
+ * every case's, or why there is none.
  * A window asked for is averaged as given, with 20 N of drag, unless it starts at or after the forces' end. */
 function engine(o: {
   docs?: CaseResults[]; waiting?: ResultsList["waiting"]; old?: boolean; oldForces?: boolean; refuse?: Record<string, EngineError>;
-  holdForces?: Promise<void>;
+  holdForces?: Promise<void>; yplus?: YPlus | EngineError;
 } = {}) {
   const asked: string[] = [];
   const transport: Transport = {
@@ -93,6 +96,12 @@ function engine(o: {
       const [route = "", query = ""] = path.split("?");
       if (o.old) throw new EngineError("not-found", "no such API route", 404);
       if (route === "/results") return { items: o.docs ?? [], waiting: o.waiting ?? [] } as T;
+      if (o.yplus && route === "/") return { apiVersion: "1.31", version: "0.5.0", jobKinds: ["solve", "yplus"] } as T;
+      if (o.yplus && route === "/jobs") return { items: [] } as T;
+      if (o.yplus && route.startsWith("/yplus/")) {
+        if (o.yplus instanceof EngineError) throw o.yplus;
+        return structuredClone(o.yplus) as T;
+      }
       const m = /^\/results\/([^/]+)(\/forces)?$/.exec(route);
       if (!m || (m[2] && o.oldForces)) throw new EngineError("not-found", `no such API route ${route}`, 404);
       const name = decodeURIComponent(m[1]!);
@@ -126,6 +135,9 @@ const page = (name: string, e = engine(), query = "") => ({
   ...e,
 });
 const row = (name: string) => screen.getByRole("link", { name }).closest("tr")!;
+
+/** The demo's coarse Ahmed body's y+, as its yplus job worked it out: its ground partly in range, its body in range. */
+const COARSE_YPLUS = (recordedYplus as unknown as Record<string, YPlus>)["ahmed-25-coarse"]!;
 
 describe("the Results screen's words", () => {
   it("puts a window in the page's address and reads it back, refusing what isn't one", () => {
@@ -550,7 +562,7 @@ describe("a case's results", () => {
     expect(screen.getByText("From must come before To.")).toBeInTheDocument();
     expect(screen.getByLabelText("From (iteration)")).toHaveAttribute("aria-invalid", "true");
     await user.click(screen.getByRole("button", { name: "Average" }));
-    expect(asked.filter((p) => p.includes("?"))).toEqual([]);
+    expect(asked.filter((p) => p.startsWith("/results/") && p.includes("?"))).toEqual([]); // no window asked for
     expect(screen.getByLabelText("From (iteration)")).toHaveFocus(); // the field to fix, which says what's wrong
   });
 
@@ -680,6 +692,36 @@ describe("a case's results", () => {
     expect(link.parentElement).toHaveTextContent(/^Set its axles on its case's page$/);
   });
 
+  it("says the walls whose y+ is out of range with its warnings, and its Wall y+ at its foot, as its case's page has it", async () => {
+    page("car", engine({ docs: [results("car")], yplus: { ...structuredClone(COARSE_YPLUS), case: "car", time: "1500" } }));
+    const warning = await screen.findByText(/^Wall y\+ is out of range on part of ground \(76\.8\s% of its area in range\): /);
+    expect(warning.closest("[role=note]")).toHaveTextContent(/^Before you compare it/);
+    const table = await screen.findByRole("table", { name: "Wall y+ of car" });
+    expect(within(table).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0]!.textContent))
+      .toEqual(["ground", "ahmed"]);
+    // at its foot, after its residuals
+    expect(screen.getByText("1.9 orders").compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // of iteration 1,500: worked out before its window's end, which Work out again catches up with
+    expect(screen.getByText("Worked out at iteration 1,500, before this window's end at 2,000: Work out again reads its "
+      + "latest result.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work out again" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("shows no Wall y+ from an engine that can't work it out; one that hasn't says so, and warns of nothing", async () => {
+    page("car", engine({ docs: [results("car")] }));
+    expect(await screen.findByText("0.01672 m²")).toBeInTheDocument();
+    expect(screen.queryByText("Wall y+")).not.toBeInTheDocument();
+    cleanup();
+    page("car", engine({ docs: [results("car")], yplus: new EngineError("not-found", "no y+ of car: a yplus job works it out", 404) }));
+    expect(await screen.findByText(/^Not worked out yet\. Work out y\+ runs OpenFOAM's yPlus on its latest result/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work out y+" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    cleanup();
+    page("car", engine({ docs: [results("car")], yplus: { ...structuredClone(COARSE_YPLUS), case: "car" } }));
+    expect(await screen.findByRole("table", { name: "Wall y+ of car" })).toBeInTheDocument();
+    expect(screen.queryByText(/^Worked out at /)).not.toBeInTheDocument(); // of iteration 2,000, where its window ends
+  });
+
   it("in the demo, shows its recorded results and says it can't average over another window", async () => {
     const user = userEvent.setup();
     renderScreen(<CaseResultsPage />, { path: "/demo/results/:name", at: "/demo/results/ahmed-25-coarse", transport: demoTransport(undefined, 0) });
@@ -687,7 +729,15 @@ describe("a case's results", () => {
     expect(screen.getByText(/recorded demo/)).toBeInTheDocument();
     // half a model: doubled, as its line says instead of the engine's warning of its symmetry plane
     expect(screen.getByRole("checkbox", { name: /^Double it for the whole car/ })).toBeChecked();
-    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    // its recorded y+: its ground partly out of range, the one thing to know before you compare it (the engine's
+    // warning of its symmetry plane is that line), and its Wall y+ at its foot
+    const warning = await screen.findByText(/^Wall y\+ is out of range on part of ground \(76\.8\s% of its area in range\): /);
+    const note = warning.closest<HTMLElement>("[role=note]")!;
+    expect(note).toHaveTextContent(/^Before you compare it/);
+    expect(within(note).getAllByRole("listitem")).toEqual([warning]);
+    expect(await screen.findByRole("table", { name: "Wall y+ of ahmed-25-coarse" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work out again" })).toHaveAccessibleDescription(
+      "The demo can't work it out again: with your own engine paired, this reads the case's latest result.");
     // its aero balance, from the real run's moments about the body's nose and tail: its axle loads doubled, its share not
     expect(screen.getAllByText("24.6 %")).toHaveLength(2);
     expect(screen.getByText("± 0.027 points · centre of pressure 0.787 m behind the front axle")).toBeInTheDocument();

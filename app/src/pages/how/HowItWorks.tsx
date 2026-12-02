@@ -386,7 +386,9 @@ export function HowItWorks() {
                 <InlineCode text="snappyHexMeshDict" /> asks for. It says in plain words where they fell short: none
                 grew, mostly missing (under half the layers asked for), or thin (under 90&nbsp;% of them, or under
                 60&nbsp;% of the thickness). Layers missing on a wing&apos;s trailing edge or in a ground gap can move its
-                forces with no other sign. A case&apos;s own page shows them, a badge on each wall. It only reads the case.
+                forces with no other sign. A case&apos;s own page shows them, a badge on each wall, and before a first
+                solve, or a copy&apos;s, the Solve dialog names the walls where they are missing or thin. It only reads
+                the case.
               </p>
 
               <Sub>Its walls&apos; y+</Sub>
@@ -399,8 +401,9 @@ export function HowItWorks() {
                 from nut&apos;s condition on it: 30 to 300 for wall functions, under 300 for Spalding&apos;s, and under 1
                 for a low-Re treatment (nut 0 at the wall) or with a transition model. A warning says which way a wall is
                 out: first cells too thin for wall functions, or too tall. A transient run&apos;s y+ comes from its mean
-                flow. It only reads the case. In the web app, a case&apos;s own page shows each wall&apos;s y+ beside its
-                layers, with Work out y+ to start the job.
+                flow. It only reads the case. In the web app, a case&apos;s own page shows each wall&apos;s y+
+                beside its layers, with Work out y+ to start the job, and its results page shows it at its foot,
+                naming the walls out of range among what to know before comparing it.
               </p>
 
               <Sub>Pictures of the flow</Sub>

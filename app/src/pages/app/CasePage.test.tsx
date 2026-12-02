@@ -549,3 +549,22 @@ describe("a case's aero balance on its own page", () => {
     await waitFor(() => expect(scrolled).toEqual([part]));
   });
 });
+
+describe("where a link to a case's wall layers or y+ leads", () => {
+  afterEach(() => { delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView; });
+
+  it.each([["walls", "Wall layers"], ["yplus", "Wall y+"]])("#%s: its %s, which scrolls itself into view once it is there",
+    async (id, title) => {
+      const scrolled: HTMLElement[] = [];
+      Object.defineProperty(Element.prototype, "scrollIntoView", {
+        configurable: true,
+        value(this: HTMLElement) { scrolled.push(this); },
+      });
+      renderScreen(<CasePage />, { path: "/app/cases/:name", at: `/app/cases/wing#${id}`,
+        transport: engine({ ...WING, "/walls/wing": WING_WALLS, "/yplus/wing": WING_YPLUS }) });
+      const part = await screen.findByRole("region", { name: title });
+      expect(part).toHaveAttribute("id", id);
+      expect(part).toHaveAttribute("tabindex", "-1");
+      await waitFor(() => expect(scrolled).toEqual([part]));
+    });
+});

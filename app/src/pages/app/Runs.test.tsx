@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
-import type { Job, MachineInfo, Made, PictureSetBrief, Run, RunValidation } from "@/engine/types";
+import type { Job, MachineInfo, Made, PictureSetBrief, Run, RunValidation, WallPatch, Walls } from "@/engine/types";
 import { demoTransport } from "@/demo/transport";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
@@ -108,6 +108,8 @@ function engine(o: {
   yours?: string[];
   /** its sets of pictures (API 1.17); none, as an older engine, unless given */
   pictures?: PictureSetBrief[];
+  /** its cases' wall layers (API 1.29), by name; none, as an older engine, unless given */
+  walls?: Record<string, Walls>;
 } = {}) {
   const posted: { path: string; body?: unknown }[] = [];
   const judged: string[] = [];
@@ -152,6 +154,9 @@ function engine(o: {
         const of = new URLSearchParams(path.split("?")[1] ?? "").get("case");
         return { items: o.pictures.filter((s) => s.case === of) } as T;
       }
+      const walls = /^\/walls\/([^/]+)$/.exec(route);
+      const wallsOf = walls && o.walls?.[decodeURIComponent(walls[1]!)];
+      if (wallsOf) return structuredClone(wallsOf) as T;
       if (route === "/judge") {
         judged.push(path);
         return {
@@ -194,6 +199,13 @@ const runPage = (name: string, o: Parameters<typeof engine>[0]) => {
   };
 };
 const dialog = () => within(screen.getByRole("dialog"));
+
+/** A case's wall layers (API 1.29), each wall's state as given: 3 layers asked for, 90 % of the thickness. */
+const layers = (...states: WallPatch["state"][]): Walls => ({
+  case: "c", log: "log.snappyHexMesh", updated: "2026-12-01T10:00:00Z", state: "added", note: null, settings: null,
+  percent: 90, warnings: [],
+  patches: states.map((state, i) => ({ name: `w${i}`, faces: 100, layers: 3, asked: 3, thickness: 0.01, percent: 90, state })),
+});
 /** A run's page's card that compares it with the accuracy check. */
 const COMPARED = "Against the accuracy check";
 const compared = () => within(screen.getByRole("heading", { name: COMPARED }).closest("section")!);
@@ -267,6 +279,27 @@ describe("the Solve screen's runs", () => {
     expect(posted).toEqual([{ path: "/jobs", body: { kind: "solve", params: { name: "c", to: 2000, np: 2 } } }]);
   });
 
+  it("says first, before a first solve, where its wall layers are missing, with its case's page; nothing without their table", async () => {
+    const user = userEvent.setup();
+    const missing = layers("full", "missing");
+    Object.assign(missing.patches[1]!, { name: "endplate", layers: 1.2 });
+    solvePage({ made: { c: { template: "ahmed-body" }, d: { template: "ahmed-body" } }, walls: { c: missing } });
+    await user.click(await screen.findByRole("button", { name: "Solve c…" }));
+    const note = await dialog().findByText(/^Its wall layers are missing on endplate \(1\.2 of 3 grew\): /);
+    expect(note).toHaveTextContent("Its wall layers are missing on endplate (1.2 of 3 grew): there the cells at the wall "
+      + "are the mesh's own, not thin layers along it, so y+ is whatever their size makes it, and the forces on that wall "
+      + "are less sure. Its case's page has each wall's.");
+    expect(dialog().getByRole("link", { name: "Its case's page" })).toHaveAttribute("href", "/app/cases/c#walls");
+    // the first of its notes, before the memory's
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent(/The solve needs about \d+(\.\d)? GB of memory/));
+    expect(screen.getByRole("dialog").textContent!.indexOf("Its wall layers"))
+      .toBeLessThan(screen.getByRole("dialog").textContent!.indexOf("The solve needs"));
+    await user.click(dialog().getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Solve d…" }));
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("The solve needs about 212 MB of disk space"));
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("wall layers");
+  });
+
   it("won't start a solve while another job runs, and says why", async () => {
     const user = userEvent.setup();
     solvePage({ made: { c: { template: "ahmed-body" } }, jobs: [job("wing-fix", "running", "repair")] });
@@ -326,6 +359,17 @@ describe("solving a copy of a case you made", () => {
     await user.click(dialog().getByRole("button", { name: "Solve a copy" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/app/solve/mine-fine"));
     expect(posted).toEqual([{ path: "/jobs", body: { kind: "solve", params: { name: "mine-fine", source: "mine", to: 2000, np: 4 } } }]);
+  });
+
+  it("says what the wall layers of the case it copies say: where they are thin", async () => {
+    const user = userEvent.setup();
+    const thin = layers("full", "thin");
+    Object.assign(thin.patches[1]!, { name: "flap", layers: 2.4, percent: 72.3 });
+    solvePage({ walls: { mine: thin } });
+    await user.click(await screen.findByRole("button", { name: "Solve a case you made…" }));
+    expect(await dialog().findByText(/^Its wall layers are thin on flap/)).toHaveTextContent("Its wall layers are thin on "
+      + "flap (2.4 of 3 grew, 72.3 % of the thickness asked for). Its case's page has each wall's."); // its space a plain one
+    expect(dialog().getByRole("link", { name: "Its case's page" })).toHaveAttribute("href", "/app/cases/mine#walls");
   });
 
   it("opens from an address with a case of yours picked, as the Cases screen's plan of one links it", async () => {

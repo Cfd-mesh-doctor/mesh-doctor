@@ -12,8 +12,11 @@
 // coefficients, and how far its residuals fell. While another window is being averaged, the last one's numbers stay,
 // dimmed. Compare… opens the Compare screen with this case as a, to pick the case to compare it with; Its run opens
 // the page of its solve, when the engine lists one (GET /runs: a case Mesh Doctor made), as that page's Results leads
-// here; the header says what such a case was made from, with the settings that differ from its template's own. On a phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are,
-// and its residuals a table without First.
+// here; the header says what such a case was made from, with the settings that differ from its template's own. On a
+// phone each force group's forces and coefficients are a card, two by two, as the Results list's cases are, and its
+// residuals a table without First. At its foot, its wall y+ (API 1.30) as its case's page has it (WallYplus), with Work
+// out y+, and a line when it is of a time before the window ends; the walls whose y+ is out of range are said with its
+// warnings, under its numbers.
 import { ArrowLeft, ArrowLeftRight, ChartLine, FolderOpen, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -40,6 +43,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { coordText } from "./axles";
 import { AXLES_ID, casePath } from "./caseView";
+import { useCaseYplus } from "./caseYplus";
 import { comparePagePath } from "./compareView";
 import { ForceCharts, type WindowMeans } from "./ForceCharts";
 import {
@@ -48,10 +52,12 @@ import {
 } from "./raceNumbers";
 import { DriftBadge } from "./Results";
 import {
-  chartWindow, driftText, driftWarns, newtons, ordersText, plusMinus, resultsPagePath, spanText, verticalWord,
+  at, chartWindow, driftText, driftWarns, newtons, ordersText, plusMinus, resultsPagePath, spanText, verticalWord,
   windowNumber, windowOf, windowProblem, windowText,
 } from "./resultsView";
 import { madeFrom } from "./solveStart";
+import { WallYplus } from "./WallYplus";
+import { yplusBehind, yplusWarning } from "./yplusView";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -659,6 +665,8 @@ export function CaseResultsPage() {
   const made = cases.data?.made?.[name];
   const templates = useTemplates(made != null);
   const from = madeFrom(made, templates.data?.items);
+  // Its wall y+, as its case's page has it (API 1.30): the walls out of range are said with its warnings too.
+  const yplus = useCaseYplus(name);
   const formId = useId();
   // A half model's numbers are the whole car's, doubled, unless you say it isn't half a car.
   const [doubled, setDoubled] = useState(true);
@@ -764,9 +772,15 @@ export function CaseResultsPage() {
     );
   }
 
-  // A half model's line says what the engine's warning of its symmetry plane does, with the choice: not both.
+  // A half model's line says what the engine's warning of its symmetry plane does, with the choice: not both. The walls
+  // whose y+ is out of range follow the engine's warnings.
   const half = halfModel(doc);
-  const warnings = half ? doc.warnings.filter((x) => !x.startsWith(SYMMETRY_WARNING)) : doc.warnings;
+  const ydoc = yplus.q.data;
+  const yWarning = ydoc ? yplusWarning(ydoc) : null;
+  const warnings = [
+    ...(half ? doc.warnings.filter((x) => !x.startsWith(SYMMETRY_WARNING)) : doc.warnings),
+    ...(yWarning ? [yWarning] : []),
+  ];
   return (
     <>
       {header}
@@ -792,6 +806,19 @@ export function CaseResultsPage() {
         <CoefficientsCard doc={doc} />
         <ResidualsCard doc={doc} />
       </Dim>
+      {/* its wall y+ at its foot, where the engine can work it out */}
+      {yplus.can && (
+        <div className="mt-4">
+          <WallYplus name={name} solved>
+            {ydoc && yplusBehind(ydoc, doc.window.to) && (
+              <p className="text-[0.8125rem] text-muted-foreground">
+                Worked out at {doc.transient ? "" : "iteration "}{at(doc, Number(ydoc.time))}, before this
+                window&apos;s end at {at(doc, doc.window.to)}: Work out again reads its latest result.
+              </p>
+            )}
+          </WallYplus>
+        </div>
+      )}
     </>
   );
 }

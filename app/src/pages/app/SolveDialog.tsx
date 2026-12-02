@@ -9,10 +9,12 @@
 // latest result: its name, DDES or URANS, the largest Courant number with the plan's time step and hours at it, the
 // time in s to solve to and the processes, then the same; a transient run continues by time. A transient run writes
 // four times a stretch, or the times written asked for, each kept (API 1.10; an older engine writes four and isn't
-// asked). The demo can't start jobs: it says so and gives the command that does the same in a terminal.
+// asked). Before a first solve, or a copy's, what the case's wall layers say (API 1.29): the walls they are missing
+// on, else thin on, else that they grew. The demo can't start jobs: it says so and gives the command that does the same
+// in a terminal.
 import { CopyPlus, FastForward, Play, ShieldCheck, Waves } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { CopyCommand } from "@/components/shared/CopyCommand";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { Term } from "@/components/shared/Term";
@@ -21,12 +23,14 @@ import { DialogActions, DialogClose, DialogDescription, DialogTitle } from "@/co
 import { Input, Segmented } from "@/components/ui/misc";
 import { useAppPath, useEngine } from "@/engine/context";
 import {
-  useCases, useDisk, useEngineInfo, useJobs, useMachine, useRuns, useStartJob, useTemplateDisk,
+  useCases, useDisk, useEngineInfo, useJobs, useMachine, useRuns, useStartJob, useTemplateDisk, useWalls,
 } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Run, type RunDetail, type TransientPlan } from "@/engine/types";
 import { machineFields } from "@/estimate/machine";
 import { formatCellCount, formatInt } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { LINK } from "./casePart";
+import { WALLS_ID, casePath } from "./caseView";
 import { FIELD, GB, JobDialog, Note, Space, StartButton } from "./dialogParts";
 import { busyWhy, firstWhy, FIX, onStart } from "./startWhy";
 import { stepMemory } from "./repairStart";
@@ -40,6 +44,7 @@ import {
 } from "./transientStart";
 import { planIteration, planStale } from "./tplan";
 import { VERIFY, VERIFY_CELLS, verifyCommand, verifyName, verifyNameProblem, verifyProcs, verifyTaken } from "./verify";
+import { layersNote } from "./wallsView";
 
 /** What the dialog solves: a case Mesh Doctor made, and its run once it has one (then the solve continues it). */
 export interface SolveTarget {
@@ -203,17 +208,37 @@ function ProcsField({ id, np, onPick, s }: { id: string; np: number; onPick: (np
   );
 }
 
+/** What the wall layers of case `name` say before its first solve (wallsView.layersNote, API 1.29): the walls they
+ * are missing on, else thin on, else that they grew, with its case's page for each wall's (#walls). Nothing without
+ * their table (no snappyHexMesh log, layers off), or from an engine older than API 1.29. */
+function LayersNote({ name }: { name: string }) {
+  const to = useAppPath();
+  const walls = useWalls(name);
+  const note = walls.data ? layersNote(walls.data) : null;
+  if (!note) return null;
+  return (
+    <Note tone={note.tone}>
+      {note.text}{" "}
+      <Link to={to(`${casePath(name)}#${WALLS_ID}`)} className={LINK}>Its case&apos;s page</Link> has each
+      wall&apos;s.
+    </Note>
+  );
+}
+
 /** Whether the solve (or, for a case it makes from a template, its mesh: `step` snappy) fits in the memory of the
  * engine's computer, and on the disk its cases are on (`disk`, for what `spends` says needs it: the engine's disk
- * guard, API 1.7; nothing when the engine doesn't say), and the big job it runs now, if any. */
-function Notes({ s, cells, what, step = "solver", disk = null, spends = "The solve needs" }: {
+ * guard, API 1.7; nothing when the engine doesn't say), and the big job it runs now, if any. First, for a first solve
+ * of a meshed case (`layers`: its name, or the case a copy is of), what its wall layers say. */
+function Notes({ s, cells, what, step = "solver", disk = null, spends = "The solve needs", layers = null }: {
   s: SolveStart; cells: number | null; what: string; step?: "solver" | "snappy"; disk?: DiskCheck | null; spends?: string;
+  layers?: string | null;
 }) {
   const memory = stepMemory(step, cells, s.machine.data);
   const { busy, computer, Computer } = s;
   const needs = step === "snappy" ? "Its mesh, more than its solve, needs" : "The solve needs";
   return (
     <div className="space-y-2">
+      {layers != null && <LayersNote name={layers} />}
       {memory ? (
         memory.fits ? (
           <Note tone="ok">
@@ -357,7 +382,7 @@ function SolveForm({ target, onDone }: { target: SolveTarget; onDone: () => void
         {first && <ProcsField id={id} np={np} onPick={setPicked} s={s} />}
         <Notes s={s} cells={s.cases.data?.cells?.[name] ?? null} what="solve this case"
           disk={writesBad ? null : diskCheck(disk.data, null, first, first ? np : procs ?? 1)}
-          spends={first ? "The solve needs" : "The continuation needs"} />
+          spends={first ? "The solve needs" : "The continuation needs"} layers={first ? name : null} />
         {s.demo && !problem && !writesBad && (
           <DemoCommand verb={first ? "Solve" : "Continue"}
             command={solveCommand(name, Number(typed), first ? np : null, undefined, writes !== own ? writes : null)} />
@@ -527,7 +552,7 @@ function CopyForm({ source: asked, onDone }: { source?: string; onDone: () => vo
               hint="Where the solve ends. Stop ends it sooner, and Continue goes on from where it ended." />
             <ProcsField id={id} np={np} onPick={setPicks} s={s} />
             <Notes s={s} cells={cells} what="solve the copy" disk={diskCheck(disk.data, "copy", true, np)}
-              spends="The copy and its solve need" />
+              spends="The copy and its solve need" layers={source} />
             {s.demo && !problem && !nameProblem && (
               <DemoCommand verb="Solve a copy" command={solveCommand(name, Number(typed), np, source)} />
             )}

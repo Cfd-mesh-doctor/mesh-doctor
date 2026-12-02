@@ -2,6 +2,7 @@
 // A case's wall layers on its own page in a real browser (API 1.29): the demo's, each wall's layers beside what it
 // asked for; with your own engine, a wall whose layers are mostly missing and one with fewer than asked, each said in
 // words and in the card's badge, with the engine's warnings; and from an older engine, a line asking to update it.
+// Before a first solve, Solve…'s note names the wall missing its layers, and leads to them on its case's page.
 import { expect, test, type Page } from "@playwright/test";
 import { mockEngine, pairingLink, wallsDoc } from "./engine";
 
@@ -44,4 +45,18 @@ test("with your own engine, a wall missing its layers and one with fewer are sai
   await page.goto("/app/cases/motorBike");
   await expect(card(page).getByText("Your engine is older than wall layers (API 1.29): update Mesh Doctor to see them here."))
     .toBeVisible();
+});
+
+test("Solve… of a case missing its layers names the wall, and leads to its case's page, which scrolls to them", async ({ page }) => {
+  await mockEngine(page, { made: { "wheel-wing": { template: "wheel-wing" } }, runs: [], noJobs: true,
+    walls: { "wheel-wing": wallsDoc("wheel-wing") } });
+  await pair(page);
+  await page.goto("/app/solve");
+  await page.getByRole("table", { name: "Runs" }).getByRole("button", { name: "Solve wheel-wing…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Solve wheel-wing" });
+  await expect(dialog.getByText(/^Its wall layers are missing on endplate \(1\.2 of 3 grew\): /)).toBeVisible();
+  await dialog.getByRole("link", { name: "Its case's page" }).click();
+  await expect(page).toHaveURL(/\/app\/cases\/wheel-wing#walls$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Wall layers" })).toBeInViewport();
 });

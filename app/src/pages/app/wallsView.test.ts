@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A case's wall layers in words (wallsView.ts): the card's badge from its walls' states, and what its
-// snappyHexMeshDict asks of their thickness, as meshdoctor walls says it.
+// A case's wall layers in words (wallsView.ts): the card's badge from its walls' states, what its snappyHexMeshDict
+// asks of their thickness, as meshdoctor walls says it, and what they say before a first solve.
 import { describe, expect, it } from "vitest";
 import type { WallPatch, Walls } from "@/engine/types";
-import { askLine, mmText, wallsBadge, wallsOf } from "./wallsView";
+import { askLine, layersNote, mmText, wallsBadge, wallsOf } from "./wallsView";
 
 const wall = (name: string, state: WallPatch["state"]): WallPatch =>
   ({ name, faces: state === "empty" ? 0 : 100, layers: 3, asked: 3, thickness: 0.01, percent: 90, state });
@@ -36,5 +36,28 @@ describe("a case's wall layers in words", () => {
     expect(askLine({})).toBe("");
     expect(askLine(null)).toBe("");
     expect([mmText(0.0073), mmText(0.0248), mmText(7.73e-5), mmText(null)]).toEqual(["7.3", "24.8", "0.0773", "–"]);
+  });
+
+  it("says before a first solve where its layers are missing, else thin, else that they grew; nothing without a table", () => {
+    const missing = doc("full", "missing", "none");
+    Object.assign(missing.patches[1]!, { layers: 1.2, asked: 5 });
+    missing.patches[2]!.layers = 0;
+    expect(layersNote(missing)).toEqual({ tone: "warn", text: "Its wall layers are missing on w1 (1.2 of 5 grew) and w2 "
+      + "(none of 3 grew): there the cells at the wall are the mesh's own, not thin layers along it, so y+ is whatever "
+      + "their size makes it, and the forces on those walls are less sure." });
+    const one = doc("thin", "missing");
+    one.patches[1]!.layers = 1;
+    expect(layersNote(one)?.text).toMatch(/^Its wall layers are missing on w1 \(1 of 3 grew\): .+ forces on that wall are less sure\.$/);
+    const thin = doc("thin", "full", "thin");
+    Object.assign(thin.patches[0]!, { layers: 2.1, percent: 48 });
+    thin.patches[2]!.percent = 55;
+    expect(layersNote(thin)).toEqual({ tone: "info", text: "Its wall layers are thin on w0 (2.1 of 3 grew, 48\u00a0% of "
+      + "the thickness asked for) and w2 (3 of 3 grew, 55\u00a0% of the thickness asked for)." });
+    expect(layersNote(doc("full", "full"))).toEqual({ tone: "ok", text: "Its wall layers grew on both its walls: "
+      + "90\u00a0% of the thickness asked for." });
+    expect(layersNote(doc("full", "empty"))?.text).toBe("Its wall layers grew on its wall: 90\u00a0% of the thickness asked for.");
+    expect(layersNote({ ...doc("full", "full", "full"), percent: null })?.text).toBe("Its wall layers grew on all 3 of its walls.");
+    expect(layersNote({ ...doc(), state: "no-log", log: null })).toBeNull();
+    expect(layersNote(doc("empty"))).toBeNull();
   });
 });

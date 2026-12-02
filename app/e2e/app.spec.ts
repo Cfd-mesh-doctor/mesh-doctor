@@ -549,6 +549,8 @@ test("the site talks to nothing but itself and the engine", async ({ page }) => 
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page).toHaveURL(/\/app$/, { timeout: 5000 });
   await page.getByRole("link", { name: "Jobs" }).first().click();
+  // the Jobs screen, once there: the Overview lists the running job twice, in Running now and in Recent jobs
+  await expect(page.getByRole("heading", { level: 1, name: "Jobs" })).toBeVisible();
   await expect(page.getByRole("row", { name: /wing-fix/ })).toBeVisible();
   expect([...seen].sort()).toEqual([ENGINE, "http://localhost:4173"].sort());
 });

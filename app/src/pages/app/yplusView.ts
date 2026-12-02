@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A case's y+ in words (GET /yplus/{case}, API 1.30), for its own page: each wall's state and treatment as the engine
-// says them, the y+ its treatment needs, the card's badge (the worst of its walls'), and the newest yplus job of a case.
+// says them, the y+ its treatment needs, the card's badge (the worst of its walls'), and the newest yplus job of a case;
+// for its results page, the walls out of range in a warning, and whether its y+ is of a time before their window ends.
 import type { Job, YPlus, YPlusPatch } from "@/engine/types";
 import { formatNumber } from "@/lib/format";
+import { inWords } from "@/report/measures";
 import type { Shown } from "./wallsView";
 
 /** Each wall's state, as the engine judges it: good, at least 90 % of its area in the range its treatment needs; fair,
@@ -57,3 +59,27 @@ export function yplusBadge(doc: YPlus): Shown | null {
 /** The newest yplus job of case `name` (the jobs list is newest first). */
 export const yplusJobOf = (jobs: readonly Job[] | undefined, name: string) =>
   jobs?.find((j) => j.kind === "yplus" && j.name === name);
+
+/** A case's results' warning (Before you compare it) of its walls whose y+ is out of the range their treatment needs:
+ *  on most of their area (out of range) or on part of it (partly in range), each with the share of its area in range;
+ *  null when every wall it can judge is in range. */
+export function yplusWarning(doc: YPlus): string | null {
+  const walls = yplusWalls(doc);
+  const most = walls.filter((p) => p.state === "poor");
+  const part = walls.filter((p) => p.state === "fair");
+  if (!most.length && !part.length) return null;
+  let first = true;
+  const each = (ps: YPlusPatch[]) => inWords(ps.map((p) => {
+    const share = `${areaText(p.inRange)}${first ? " of its area in range" : ""}`;
+    first = false;
+    return `${p.name} (${share})`;
+  }));
+  const where = [most.length ? `most of ${each(most)}` : "", part.length ? `part of ${each(part)}` : ""]
+    .filter(Boolean).join(" and on ");
+  return `Wall y+ is out of range on ${where}: there the first cells are thinner or taller than the wall treatment `
+    + "assumes, which moves the shear, the drag and where the flow leaves the wall. Wall y+, below, has each wall's.";
+}
+
+/** Whether a y+ is of a time before `to`, the end of its results' window: worked out before the run went on. */
+export const yplusBehind = (doc: YPlus, to: number | null | undefined) =>
+  to != null && Number(doc.time) < to * (1 - 1e-9);
