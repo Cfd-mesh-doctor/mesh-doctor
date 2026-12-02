@@ -239,10 +239,13 @@ test("a transient run's page follows it in seconds with the transient judge, sto
   await pair(page);
   await page.goto("/app/solve");
   const runs = page.getByRole("table", { name: "Runs" });
-  await expect(runs.locator("tbody tr").filter({ hasText: "ahmed-coarse-ddes" }))
-    .toContainText("0.0005 s of 0.001 s (a transient run of ahmed-coarse)");
+  const ddes = runs.locator("tbody tr").filter({ hasText: "ahmed-coarse-ddes" });
+  await expect(ddes).toContainText("0.0005 s of 0.001 s (a transient run of ahmed-coarse)");
+  // What it is a transient run of: the link to that case's own page.
+  await expect(ddes.getByRole("link", { name: "ahmed-coarse", exact: true })).toHaveAttribute("href", "/app/cases/ahmed-coarse");
   // The steady run's page lists the transient runs made of it.
-  await runs.getByRole("link", { name: "ahmed-coarse", exact: true }).click();
+  await runs.locator("tbody tr").filter({ hasNotText: "ahmed-coarse-ddes" })
+    .getByRole("link", { name: "ahmed-coarse", exact: true }).click();
   await expect(page.getByText(/^Transient run of it:/)).toBeVisible();
   await page.getByRole("link", { name: "ahmed-coarse-ddes" }).click();
   await expect(page).toHaveURL(/\/app\/solve\/ahmed-coarse-ddes$/);

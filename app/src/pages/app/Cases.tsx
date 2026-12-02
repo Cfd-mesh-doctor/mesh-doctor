@@ -9,7 +9,7 @@
 // search boxes, so a reload or a link keeps it. On a phone each case is a card in the same order, which says which
 // numbers its latest run changed, as its verdict's hint doesn't open on a tap.
 import { Check, Copy, FolderOpen, Hourglass, Search, Wrench } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { CopyBlock } from "@/components/shared/CopyBlock";
 import { CopyCommand } from "@/components/shared/CopyCommand";
@@ -38,9 +38,8 @@ import { When } from "@/components/shared/When";
 import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
 import { casePath } from "./caseView";
+import { madeFromNode } from "./MadeFrom";
 import { useFilterSaid } from "./nameFilter";
-import { sentence } from "./readiness";
-import { madeFrom } from "./solveStart";
 import { StartRepairDialog } from "./StartRepair";
 import { CasePlanDialog } from "./TransientPlan";
 
@@ -56,8 +55,9 @@ interface Row {
    * before one, for an engine that doesn't say, and for a case Mesh Doctor made, whose run's page plans it */
   result: string | null;
   /** a case Mesh Doctor made: what from, in words, with the settings it was made with that differ from its
-   * template's own ("Made from the Wheel and front wing template (wing angle 8°)"); null for a case you made */
-  made: string | null;
+   * template's own ("Made from the Wheel and front wing template (wing angle 8°)"), and the case a copy was made from
+   * as the link to its page ("A copy of wing-8"); null for a case you made */
+  made: ReactNode;
 }
 
 const LINK = "font-medium text-primary hover:underline";
@@ -154,9 +154,8 @@ export function Cases() {
       // An engine older than API 1.2 doesn't say a case's size: its repairs counted the same mesh.
       const cells = cases.data?.cells?.[name] ?? runs.find((r) => r.nCells != null)?.nCells ?? null;
       const result = cases.data?.made?.[name] ? null : cases.data?.results?.[name] ?? null;
-      const from = madeFrom(cases.data?.made?.[name], templates.data?.items);
       return { name, runs, latest: runs[0], cells, command: repairs.data ? repairCommand(name, names) : null, result,
-               made: from && sentence(from) };
+               made: madeFromNode(cases.data?.made?.[name], templates.data?.items, true) };
     });
   }, [cases.data, repairs.data, templates.data]);
 

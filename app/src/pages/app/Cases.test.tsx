@@ -109,7 +109,10 @@ describe("a case Mesh Doctor made", () => {
     expect(await screen.findByText("Made from the Wheel and front wing template (wing angle 8°)")).toBeInTheDocument();
     expect(within(caseRow("wing-8")).getByText("Made from the Wheel and front wing template (wing angle 8°)"))
       .toBeInTheDocument();
-    expect(within(caseRow("wing-8-copy")).getByText("A copy of wing-8")).toBeInTheDocument();
+    // A copy names the case it copies as the link to that case's page.
+    const of = within(caseRow("wing-8-copy")).getByRole("link", { name: "wing-8" });
+    expect(of).toHaveAttribute("href", "/app/cases/wing-8");
+    expect(of.parentElement).toHaveTextContent(/^A copy of wing-8$/);
     expect(within(caseRow("mine")).queryByText(/^(Made from|A copy of) /)).toBeNull();          // a case you made
   });
 });

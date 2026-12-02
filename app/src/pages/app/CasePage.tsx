@@ -57,12 +57,12 @@ import { AXLES_ID, DOMAIN_ID, PARTS_ID, WALLS_ID, YPLUS_ID, casePath, caseRepair
 import { comparePagePath } from "./compareView";
 import { setHeading, setPath } from "./pictureSets";
 import { LeadCells } from "./LeadCells";
+import { joined, madeFromNode } from "./MadeFrom";
 import { carBalance, halfModel, percentText, uText } from "./raceNumbers";
-import { sentence } from "./readiness";
 import { resultsPagePath, spanText, verticalWord } from "./resultsView";
 import { RunLine } from "./RunLine";
 import { MakePicturesDialog } from "./MakePictures";
-import { madeFrom, runRows } from "./solveStart";
+import { runRows } from "./solveStart";
 import { StartRepairDialog } from "./StartRepair";
 import { CasePlanDialog } from "./TransientPlan";
 import {
@@ -357,15 +357,16 @@ export function CasePage() {
   const result = made ? null : cases.data?.results?.[name] ?? null;
   const exists = cases.data ? cases.data.items.includes(name) : null;
 
-  const origin = made ? madeFrom(made, templates.data?.items) : "a case you made";
+  // What it was made from, the case a copy or a transient run was made from the link to that case's page.
+  const origin = made ? madeFromNode(made, templates.data?.items, true) : "A case you made";
   const header = (
     <PageHeader
       title={name}
-      description={[
-        exists && origin && sentence(origin),
+      description={joined([
+        exists && origin,
         exists && cells != null && formatCellCount(cells),
         mode === "demo" && "recorded demo",
-      ].filter((x): x is string => typeof x === "string").join(" · ") || undefined}
+      ])}
       actions={(
         <Button variant="secondary" asChild>
           <Link to={to("/cases")}><ArrowLeft />Cases</Link>

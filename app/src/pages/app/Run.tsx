@@ -44,12 +44,13 @@ import { tableRun } from "@/report/abtest";
 import { judgeOf, type JudgeSummary } from "@/report/summary";
 import { ItsCaseButton } from "./CaseName";
 import { WINDOW_MEAN, type ForceMean } from "./ForceCharts";
+import { joined, madeFromNode } from "./MadeFrom";
 import { RunPicturesCard } from "./Pictures";
 import { SolveDialog } from "./SolveDialog";
 import { TransientPlanCard } from "./TransientPlan";
 import { RunComparison } from "./VerifyInstall";
 import {
-  atText, averagingText, current, formatTime, isTransient, keptText, madeFrom, madeOfJob, ofText, runShown,
+  atText, averagingText, current, formatTime, isTransient, keptText, madeOfJob, ofText, runShown,
   solveJobOf, solveStep, stretchFraction, stretchesText, timeNumber, totalForces, transientText,
 } from "./solveStart";
 import { formatStep } from "./tplan";
@@ -385,7 +386,7 @@ export function RunPage() {
   const [goingOn, setGoingOn] = useState(false);
 
   const made = cases.data?.made?.[name] ?? madeOfJob(job);
-  const from = madeFrom(made, templates.data?.items);
+  const from = madeFromNode(made, templates.data?.items);
   // A run of the Ahmed body template compares with the accuracy check once it has ended, as Verify install's does.
   const ahmed = made?.template === VERIFY.template || isVerifyName(name);
   const stopping = shown === "running" && run != null && stoppedAt === (run.started ?? "");
@@ -393,12 +394,12 @@ export function RunPage() {
   const outside = shown === "running" && run?.state === "running" && !working && jobs.data != null;
   const canStop = shown === "running" && run?.state === "running" && run.step === "solving" && !stopping;
   const canGoOn = run != null && !solving && !working;
-  const sub = [
+  const sub = joined([
     "Solve",
     from,
     run?.end != null && `to ${transient ? formatTime(run.end) : `iteration ${formatInt(run.end)}`}`,
     mode === "demo" && "recorded demo",
-  ].filter((x): x is string => typeof x === "string");
+  ]);
   const actions = (
     <div className="flex flex-wrap gap-2">
       <Button variant="secondary" asChild>
@@ -437,7 +438,7 @@ export function RunPage() {
   if (!run && job && missing) {
     return (
       <>
-        <PageHeader title={name} description={sub.join(" · ")} actions={actions} />
+        <PageHeader title={name} description={sub} actions={actions} />
         <Card>
           <CardHeader className="flex-wrap">
             <div>
@@ -470,7 +471,7 @@ export function RunPage() {
   if (!run) {
     return (
       <>
-        <PageHeader title={name} description={sub.join(" · ")} actions={actions} />
+        <PageHeader title={name} description={sub} actions={actions} />
         {first.isError ? (
           <>
             <ErrorPanel error={first.error} onRetry={() => void first.refetch()} retrying={first.isFetching} />
@@ -498,7 +499,7 @@ export function RunPage() {
 
   return (
     <>
-      <PageHeader title={name} description={sub.join(" · ")} actions={actions} />
+      <PageHeader title={name} description={sub} actions={actions} />
       {first.isError && (
         <ErrorPanel className="mb-4" compact error={first.error} onRetry={() => void first.refetch()} retrying={first.isFetching} />
       )}

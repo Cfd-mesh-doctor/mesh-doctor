@@ -336,7 +336,10 @@ describe("solving a copy of a case you made", () => {
   it("picks one of yours, suggests a free name for the copy, and starts the job that makes it and solves it", async () => {
     const user = userEvent.setup();
     const { posted, router } = solvePage({ made: { "mine-run": { copyOf: "mine" } } });
-    expect(await screen.findByText("A copy of mine")).toBeInTheDocument(); // its cells in their column
+    // What it copies, that case's name the link to its page; its cells in their column.
+    const mine = await screen.findByRole("link", { name: "mine" });
+    expect(mine).toHaveAttribute("href", "/app/cases/mine");
+    expect(mine.parentElement).toHaveTextContent(/^A copy of mine$/);
     await user.click(screen.getByRole("button", { name: "Solve a case you made…" }));
     expect(dialog().getByRole("heading", { name: "Solve a copy of a case you made" })).toBeInTheDocument();
     const which = dialog().getByRole("combobox", { name: "Case" });
@@ -448,7 +451,9 @@ describe("solving a copy of a case you made", () => {
     expect(table.getByRole("link", { name: "mine-run" })).toHaveAttribute("href", "/app/solve/mine-run");
     view.unmount();
     runPage("mine-run", { jobs: [copy] });
-    expect(await screen.findByText("Solve · a copy of mine")).toBeInTheDocument();
+    const mine = await screen.findByRole("link", { name: "mine" });       // what it copies, the link to its page
+    expect(mine).toHaveAttribute("href", "/app/cases/mine");
+    expect(mine.parentElement).toHaveTextContent(/^Solve · a copy of mine$/);
     expect(screen.getByRole("heading", { name: "Starting" })).toBeInTheDocument();
   });
 
@@ -458,7 +463,8 @@ describe("solving a copy of a case you made", () => {
       runs: [run("mine-run", { step: "copying", iteration: 0, written: 0 })],
     });
     expect(await screen.findByRole("heading", { name: "Copying your case" })).toBeInTheDocument();
-    expect(screen.getByText(/^Solve · a copy of mine · to iteration 200/)).toBeInTheDocument();
+    expect((await screen.findByRole("link", { name: "mine" })).parentElement)
+      .toHaveTextContent(/^Solve · a copy of mine · to iteration 200/);
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
 
@@ -622,7 +628,8 @@ describe("a run's page", () => {
     const off = { from: null, settled: null, written: null };                 // averaging, until its forces settle
     runPage("t", { made: { t: { transientOf: "s" } }, runs: [T({ averaging: off })], jobs: [job("t", "running")],
       live: transientLive });
-    expect(await screen.findByText("Solve · a transient run of s · to 0.001 s")).toBeInTheDocument();
+    // s, which the engine's cases folder hasn't, keeps its name as text, in a box of its own.
+    expect(await screen.findByText(/^Solve · a transient run of/)).toHaveTextContent("Solve · a transient run of s · to 0.001 s");
     expect(screen.getByRole("heading", { name: "Solving (foamRun)" })).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Progress of the solve of t" })).toHaveAttribute("aria-valuenow", "50");
     expect(await screen.findByText("50 % · 0.0005 s of 0.001 s · time step 17 µs · 1.40 s per time step · about 42 s left"))

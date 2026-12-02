@@ -188,6 +188,28 @@ describe("a case's own page", () => {
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
+  it("says what a copy or a transient run was made from, that case's name the link to its page", async () => {
+    const cases = {
+      items: ["wing", "wing-copy", "wing-tr", "gone-copy"],
+      cells: { wing: 2_400_000, "wing-copy": 2_400_000, "wing-tr": null, "gone-copy": null },
+      made: { "wing-copy": { copyOf: "wing" }, "wing-tr": { transientOf: "wing" }, "gone-copy": { copyOf: "gone" } },
+    };
+    const copy = open("wing-copy", { ...EMPTY, "/cases": cases });
+    const wing = await screen.findByRole("link", { name: "wing" });
+    expect(href(wing)).toBe("/app/cases/wing");
+    expect(wing.parentElement).toHaveTextContent(/^A copy of wing · .+ cells$/);
+    copy.unmount();
+
+    const transient = open("wing-tr", { ...EMPTY, "/cases": cases });
+    expect((await screen.findByRole("link", { name: "wing" })).parentElement).toHaveTextContent(/^A transient run of wing$/);
+    transient.unmount();
+
+    // A case renamed or deleted since keeps its name as text.
+    open("gone-copy", { ...EMPTY, "/cases": cases });
+    expect(await screen.findByText(/^A copy of/)).toHaveTextContent(/^A copy of gone$/);
+    expect(screen.queryByRole("link", { name: "gone" })).toBeNull();
+  });
+
   it("says which parts an older engine lacks and which failed, and shows the rest", async () => {
     open("wing", {
       ...EMPTY,

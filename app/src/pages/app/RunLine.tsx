@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What a run's line says under its name, on Solve's list and on its case's page: where it is, or where it ended and
 // when (the exact time said after it, as in the lists; not on Solve's list, whose rows give it a column of its own); a
-// transient run's, in seconds, and what it is a transient run of.
+// transient run's, in seconds, and what it is a transient run of, that case's name the link to its page (MadeFrom.tsx).
 import { When } from "@/components/shared/When";
 import type { Template } from "@/engine/types";
 import { formatCellCount } from "@/lib/format";
-import { sentence } from "./readiness";
-import { atText, current, isTransient, madeFrom, ofText, solveStep, type RunRow } from "./solveStart";
+import { joined, madeFromNode } from "./MadeFrom";
+import { atText, current, isTransient, ofText, solveStep, type RunRow } from "./solveStart";
 
 export function RunLine({ row, cells, templates, origin = true, time = true }: {
   row: RunRow;
@@ -21,22 +21,23 @@ export function RunLine({ row, cells, templates, origin = true, time = true }: {
 }) {
   const { run, shown } = row;
   const now = current(run, shown);
-  const from = madeFrom(row.made, templates);
-  const made = origin ? [from && sentence(from), cells != null && formatCellCount(cells)]
-    .filter((x): x is string => typeof x === "string").join(", ") : "";
+  const made = origin ? joined([madeFromNode(row.made, templates, true), cells != null && formatCellCount(cells)], ", ")
+    : null;
   const transient = isTransient(run) || row.made?.transientOf != null;
   const at = (n: number) => atText(n, transient);
   const when = time && run?.finished ? <>, <When iso={run.finished} /></> : null;
-  const of = transient && from ? ` (${from})` : "";
+  const from = transient ? madeFromNode(row.made, templates) : null;
+  const of = from != null ? <>{" ("}{from})</> : null;
   switch (shown) {
-    case "unsolved": return <>{made || "Not solved yet"}</>;
+    case "unsolved": return <>{made ?? "Not solved yet"}</>;
     case "queued": return <>Waiting to start</>;
     case "running":
       return (
         <>
           {[solveStep(now?.step) ?? "Starting",
             now?.iteration != null && now.end != null && ofText(now.iteration, now.end, transient)]
-            .filter(Boolean).join(" · ") + of}
+            .filter(Boolean).join(" · ")}
+          {of}
         </>
       );
     case "done": return <>Solved to {at(run?.written ?? 0)}{when}{of}</>;

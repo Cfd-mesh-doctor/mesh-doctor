@@ -53,6 +53,7 @@ import { comparePagePath } from "./compareView";
 import { DomainCheck } from "./DomainCheck";
 import { checksDomain } from "./domainView";
 import { ForceCharts, type WindowMeans } from "./ForceCharts";
+import { joined, madeFromNode } from "./MadeFrom";
 import {
   DEFAULT_SPEEDS, MAX_SPEEDS, SPEEDS_TEXT, atSpeeds, carBalance, copText, halfModel, leadNumbers, parseSpeeds, percentText,
   powerText, uText, type LeadWhy, type SpeedRow,
@@ -62,7 +63,6 @@ import {
   at, chartWindow, driftText, driftWarns, newtons, ordersText, plusMinus, resultsPagePath, spanText, verticalWord,
   windowNumber, windowOf, windowProblem, windowText,
 } from "./resultsView";
-import { madeFrom } from "./solveStart";
 import { PartsForces } from "./PartsForces";
 import { WallYplus } from "./WallYplus";
 import { yplusBehind, yplusWarning } from "./yplusView";
@@ -676,7 +676,7 @@ export function CaseResultsPage() {
   const cases = useCases();
   const made = cases.data?.made?.[name];
   const templates = useTemplates(made != null);
-  const from = madeFrom(made, templates.data?.items);
+  const from = madeFromNode(made, templates.data?.items);
   // Its wall y+, as its case's page has it (API 1.30): the walls out of range are said with its warnings too.
   const yplus = useCaseYplus(name);
   // Its forces per part, as its case's page has them (API 1.33).
@@ -707,7 +707,7 @@ export function CaseResultsPage() {
     fromAgain.current = drawnFor.current !== name;
   }
 
-  const sub = [
+  const sub = joined([
     "Results",
     doc && `${doc.transient ? "Transient" : "Steady"}, ${spanText(doc)}`,
     doc?.cells != null && formatCellCount(doc.cells),
@@ -715,11 +715,11 @@ export function CaseResultsPage() {
     // The exact time too, as a run's page gives it: a touch screen or the keyboard can't hover for it.
     doc?.updated && `forces written ${formatRelative(doc.updated)} (${formatDateTime(doc.updated)})`,
     mode === "demo" && "recorded demo",
-  ].filter((x): x is string => typeof x === "string");
+  ]);
   const header = (
     <PageHeader
       title={name}
-      description={sub.join(" · ")}
+      description={sub}
       actions={(
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" asChild>
