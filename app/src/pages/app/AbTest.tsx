@@ -33,6 +33,7 @@ import {
   abJobOf, abState, abWords, lastIteration, liveHistory, outcome, settingsOf, stepSide, stepText, type AbState,
 } from "@/report/abtest";
 import { abSummary, judgeOf } from "@/report/summary";
+import { ItsCaseButton } from "./CaseName";
 import { comparePagePath } from "./compareView";
 import { ExtendAbTestDialog, type ExtendTarget } from "./StartAbTest";
 import { secondRunAt } from "./abStart";
@@ -261,6 +262,7 @@ export function AbTest() {
       <Button variant="secondary" asChild>
         <Link to={to("/abtests")}><ArrowLeft />A/B tests</Link>
       </Button>
+      <ItsCaseButton name={caseName(detail?.result?.source)} />
       {report && (
         <Button variant="secondary" asChild>
           <Link to={to(`/repairs/${encodeURIComponent(name)}/report`)}><FileText />Repair report</Link>

@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
 import { abRows, outcomeText, stepText } from "@/report/abtest";
 import { changeText } from "@/pages/report/tone";
+import { CaseName } from "./CaseName";
 import { StartAbTestDialog } from "./StartAbTest";
 import { testableRuns } from "./abStart";
 
@@ -79,10 +80,18 @@ export function AbTests() {
   const parts = (r: (typeof rows)[number]) => {
     const path = `/abtests/${encodeURIComponent(r.name)}`;
     const doing = r.state === "running" || r.state === "unfinished" ? stepText(r.step ?? r.job?.progress?.step, r.settings) : null;
+    // After its case, the link to its page: what it is doing, or the settings its second run has.
+    const rest = doing ?? (r.settings ? `${r.settings} settings` : null);
     return {
       path,
       name: <Link to={to(path)} className={ROW_NAME_LINK}>{r.name}</Link>,
-      line: withVariant([r.caseName, doing ?? (r.settings && `${r.settings} settings`)].filter(Boolean).join(" · ") || "–", r.settings),
+      line: r.caseName || rest ? (
+        <>
+          {r.caseName && <CaseName name={r.caseName} />}
+          {r.caseName && rest && " · "}
+          {rest && withVariant(rest, r.settings)}
+        </>
+      ) : "–",
       badge: <AbStateBadge state={r.state} queued={r.job?.state === "queued"} />,
       result: r.outcome && (
         <><span className={changeText(r.outcome.change)}>{r.outcome.ratio.toFixed(2)}×</span>

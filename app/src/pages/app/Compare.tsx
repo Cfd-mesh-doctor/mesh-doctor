@@ -40,6 +40,7 @@ import {
   KIND_TEXT, askOf, comparePagePath, compareWindowText, meshCheck, named, sideText, sideWindowText, signed,
   signedPercent, verdictOf,
 } from "./compareView";
+import { ItsCaseLink } from "./CaseName";
 import { ComparePicturesCard } from "./ComparePictures";
 import { FIELD } from "./dialogParts";
 import { RUNNING_SHARE, SHARE_CHART, WINDOW_MEAN } from "./ForceCharts";
@@ -204,8 +205,9 @@ function CompareWindow({ ask, doc }: { ask: CompareAsk; doc: Comparison | undefi
   );
 }
 
-/** One side: its name (a link to its results, for a case), whether it is steady, its cells, what it was made from,
- *  its values in the window and the judge's verdict; its own window where they share none. */
+/** One side: its name (a link to its results, for a case, with Its case at the end of its line), whether it is steady,
+ *  its cells, what it was made from, its values in the window and the judge's verdict; its own window where they share
+ *  none. */
 function Side({ tag, s, link, own, hue }: {
   tag: "a" | "b"; s: ComparedSide; link: boolean; own: boolean;
   /** the colour of the group its charts show: a's lines are in it */
@@ -221,6 +223,7 @@ function Side({ tag, s, link, own, hue }: {
         <span className="text-xs font-semibold text-muted-foreground">{tag}</span>
         {link ? <Link to={to(resultsPagePath(s.case))} className={cn(LINK, "wrap-anywhere")}>{s.case}</Link>
           : <span className="font-medium wrap-anywhere">{s.case}</span>}
+        {link && <ItsCaseLink name={s.case} className="ml-auto" />}
       </div>
       <p className="mt-1 text-[0.8125rem] text-muted-foreground">{sideText(s, templates.data?.items)}</p>
       {own && <p className="mt-1 text-[0.8125rem] text-muted-foreground">Averaged over {sideWindowText(s)}</p>}

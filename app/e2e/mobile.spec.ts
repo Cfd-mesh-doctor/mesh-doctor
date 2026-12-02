@@ -828,9 +828,10 @@ test("on a phone a list's row opens wherever it's tapped, not just on its name",
 });
 
 test("on a phone a repair run's card says which numbers changed, and a tap anywhere on it, its verdict too, opens it", async ({ page }) => {
-  for (const [path, list, link] of [
-    ["/demo/repairs", "Repair runs", "pitzdaily-fix"],
-    ["/demo", "Repair runs", "Report of pitzdaily-fix"],
+  // Its two links in the card's order: its own, which covers the card, and its case's, the way to its page.
+  for (const [path, list, link, stops] of [
+    ["/demo/repairs", "Repair runs", "pitzdaily-fix", ["pitzdaily-fix", "pitzDaily"]],
+    ["/demo", "Repair runs", "Report of pitzdaily-fix", ["pitzDaily", "Report of pitzdaily-fix"]],
   ] as const) {
     await page.goto(path);
     const card = page.getByRole("list", { name: list }).getByRole("listitem").filter({ hasText: "pitzdaily-fix" });
@@ -838,13 +839,20 @@ test("on a phone a repair run's card says which numbers changed, and a tap anywh
     await expect(card).toContainText("Better: max skewness and min volume ratio. Worse: max non-orthogonality.");
     const own = card.getByRole("link", { name: link, exact: true });
     const href = (await own.getAttribute("href"))!;
-    // The Tab goes from its link out of the card, either way: its badge is no stop of its own.
+    // Once the engine's cases are in, the case it names is a link of its own.
+    const stop = (name: string) => card.getByRole("link", { name, exact: true });
+    await expect(stop("pitzDaily")).toHaveAttribute("href", "/demo/cases/pitzDaily");
+    // The Tab goes through its two links, then out of the card, either way: its badge is no stop of its own.
     const inCard = () => card.evaluate((li) => li.contains(document.activeElement));
-    await own.focus();
+    await stop(stops[0]).focus();
+    await page.keyboard.press("Tab");
+    await expect(stop(stops[1])).toBeFocused();
     await page.keyboard.press("Tab");
     expect(await inCard(), `${path}: the Tab left the card`).toBe(false);
     await page.keyboard.press("Shift+Tab");
-    await expect(own).toBeFocused();
+    await expect(stop(stops[1])).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(stop(stops[0])).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     expect(await inCard(), `${path}: the Tab back left the card`).toBe(false);
     // A tap on its verdict, under the link that covers the card, opens it as a tap anywhere else on it does.

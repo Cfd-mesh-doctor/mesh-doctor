@@ -12,5 +12,5 @@ export const PHONE_CARD = "relative px-4 py-3.5 transition-colors hover:bg-surfa
 export const OPENS_ON_PHONE = "max-sm:relative";
 
 /** The row's or card's one link: on a phone, its ::after covers the card. A button in the card that does something
- *  else sits above it (`relative`). */
+ *  else sits above it (`relative`), as does the case its line names, a link to the case's page (CaseName.tsx). */
 export const CARD_LINK = "max-sm:after:absolute max-sm:after:inset-0";

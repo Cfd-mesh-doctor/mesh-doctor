@@ -29,7 +29,7 @@ import { repairCommand } from "@/engine/commands";
 import { useAppPath, useEngine, usePairing } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useEngineInfo, useJobs, usePictureSets, useRepairs, useResultsList, useRuns } from "@/engine/hooks";
-import { JOB_KIND_LABEL, isActive, type CaseResults, type Job, type JobKind } from "@/engine/types";
+import { isActive, type CaseResults, type Job, type JobKind } from "@/engine/types";
 import { caseName, improvedCleanly, madeWorse, newestFirst, runStep, runUpdated, verdictWhy } from "@/engine/verdict";
 import { formatCellCount, formatCount } from "@/lib/format";
 import { DOCS } from "@/lib/site";
@@ -37,8 +37,9 @@ import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { FIRST_RUN_SETUP } from "@/pages/install/commands";
+import { CaseName } from "./CaseName";
 import { AXLES_ID, casePath } from "./caseView";
-import { ProgressCell, RunLink } from "./JobParts";
+import { JobLine, ProgressCell, RunLink } from "./JobParts";
 import { NewCaseDialog } from "./NewCase";
 import { picturesHint, solvedHint } from "./overviewText";
 import { makingPictures } from "./pictureSets";
@@ -377,7 +378,6 @@ function RunningNow({ active, jobs }: { active: readonly Job[]; jobs: readonly J
   const id = useId();
   const shown = active.slice(0, ACTIVE_SHOWN);
   const details = (j: Job) => to(`/jobs?job=${encodeURIComponent(j.id)}`);
-  const kind = (j: Job) => JOB_KIND_LABEL[j.kind] ?? j.kind;
   return (
     <Card className="mb-6" aria-labelledby={id}>
       <CardHeader className="block">
@@ -395,7 +395,7 @@ function RunningNow({ active, jobs }: { active: readonly Job[]; jobs: readonly J
         <ul className="divide-y divide-border border-t border-border" aria-label="Running now">
           {shown.map((j) => (
             <RowCard key={j.id} name={<Link to={details(j)} className={ROW_NAME_LINK}>{j.name}</Link>}
-              line={kind(j)} badge={<JobStateBadge state={j.state} />} facts={[since(j)]}>
+              line={<JobLine job={j} />} badge={<JobStateBadge state={j.state} />} facts={[since(j)]}>
               <div className="mt-2.5"><ProgressCell job={j} jobs={jobs} /></div>
             </RowCard>
           ))}
@@ -415,7 +415,7 @@ function RunningNow({ active, jobs }: { active: readonly Job[]; jobs: readonly J
             {shown.map((j) => (
               <TR key={j.id}>
                 <TD>
-                  <RowName line={kind(j)} name={(
+                  <RowName line={<JobLine job={j} />} name={(
                     <Link to={details(j)} className={cn(ROW_NAME, "underline-offset-4 hover:underline")}>{j.name}</Link>
                   )} />
                 </TD>
@@ -630,7 +630,7 @@ export function Overview() {
                         className={`font-medium wrap-anywhere underline-offset-4 hover:underline ${CARD_LINK}`}>
                         {j.name}
                       </Link>
-                      <div className="text-xs text-muted-foreground">{JOB_KIND_LABEL[j.kind] ?? j.kind}</div>
+                      <div className="text-xs text-muted-foreground wrap-anywhere"><JobLine job={j} /></div>
                     </div>
                     <JobStateBadge state={j.state} />
                   </div>
@@ -654,7 +654,7 @@ export function Overview() {
                       <Link to={to(`/jobs?job=${encodeURIComponent(j.id)}`)} className="font-medium underline-offset-4 hover:underline">
                         {j.name}
                       </Link>
-                      <div className="text-xs text-muted-foreground">{JOB_KIND_LABEL[j.kind] ?? j.kind}</div>
+                      <div className="text-xs text-muted-foreground wrap-anywhere"><JobLine job={j} /></div>
                     </TD>
                     <TD className="sm:w-48">
                       <JobStateBadge state={j.state} />
@@ -720,7 +720,7 @@ export function Overview() {
                   <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                     <div className="text-sm font-medium wrap-anywhere">{r.name}</div>
                     <div className="text-xs text-muted-foreground wrap-anywhere">
-                      {r.source ? caseName(r.source) : (runStep(r) ?? "Starting")}
+                      {r.source ? <CaseName name={caseName(r.source)} /> : (runStep(r) ?? "Starting")}
                       {/* The size or the time stays on one line with its dot. */}
                       {r.source
                         ? r.nCells != null && <>{" "}<span className="whitespace-nowrap">· {formatCellCount(r.nCells)}</span></>

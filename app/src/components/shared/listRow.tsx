@@ -4,7 +4,8 @@
 // right-aligned in tabular figures, with their unit in the column's heading; its time; and its action last. On a
 // phone, which has no room for the columns, each row is a card in the same order (RowCard): its name and line with
 // its badge beside them, what its badge says in words where a tap can't open its hint, its numbers and time on a line
-// under them, and its actions last, above the link that covers the card (listCard.ts).
+// under them, and its actions last, above the link that covers the card (listCard.ts). A case its line names is a
+// link of its own to the case's page (pages/app/CaseName.tsx), over the card's link on a phone too.
 import { Fragment, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { CARD_LINK, PHONE_CARD } from "./listCard";

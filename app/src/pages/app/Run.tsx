@@ -14,7 +14,7 @@
 // times it keeps (`times`, `joined`, API 1.10: every one, the times each stretch writes), and its judge is the
 // transient judge, in time steps, which the live page answers while it solves and once it has ended. Once a run has
 // ended, its page lists its sets of pictures and makes more (Pictures.tsx's RunPicturesCard).
-import { ArrowLeft, ChartLine, CircleStop, FastForward, FolderOpen, ListChecks, Play } from "lucide-react";
+import { ArrowLeft, ChartLine, CircleStop, FastForward, ListChecks, Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ChartKey, KeyItem } from "@/components/charts/ChartKey";
@@ -42,7 +42,7 @@ import { JudgeCard, LegendLine } from "@/pages/report/AbCards";
 import { Section } from "@/pages/report/Section";
 import { tableRun } from "@/report/abtest";
 import { judgeOf, type JudgeSummary } from "@/report/summary";
-import { casePath } from "./caseView";
+import { ItsCaseButton } from "./CaseName";
 import { WINDOW_MEAN, type ForceMean } from "./ForceCharts";
 import { RunPicturesCard } from "./Pictures";
 import { SolveDialog } from "./SolveDialog";
@@ -405,11 +405,7 @@ export function RunPage() {
         <Link to={to("/solve")}><ArrowLeft />Solve</Link>
       </Button>
       {/* Not for a run whose case was cut short while it was meshed: its folder is kept, but it isn't a case. */}
-      {cases.data?.items.includes(name) && (
-        <Button variant="ghost" asChild>
-          <Link to={to(casePath(name))}><FolderOpen />Its case</Link>
-        </Button>
-      )}
+      <ItsCaseButton name={name} />
       {job && (
         <Button variant="ghost" asChild>
           <Link to={to(`/jobs?job=${encodeURIComponent(job.id)}`)}><ListChecks />Job details</Link>

@@ -3,8 +3,8 @@
 // has finished, and the job of a run the engine is making; Start a repair… starts one (StartRepair.tsx). The filter lives
 // in the address (?show=worse), so a reload or a link keeps it, and counts each choice's runs once the list is in;
 // so does the filter by name beside it (?q=), which the counts follow. Its rows as every list's (listRow.tsx): a run
-// and its case, its verdict, its cells, its limits, when it finished and Open last; on a phone each run is a card in
-// that order.
+// and its case (the link to its page, CaseName.tsx), its verdict, its cells, its limits, when it finished and Open
+// last; on a phone each run is a card in that order, its case a link of its own over it.
 import { FolderOpen, Search, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -26,6 +26,7 @@ import { formatCellCount, formatCells, formatCount, formatRelative } from "@/lib
 import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
+import { CaseName } from "./CaseName";
 import { useFilterSaid, useNameFilter } from "./nameFilter";
 import { RUN_FILTERS, jobOf, runGroup, runLink, shownJobState, type RunFilter } from "./runs";
 import { StartRepairDialog } from "./StartRepair";
@@ -102,8 +103,8 @@ export function Repairs() {
       name: link ? <Link to={to(link.path)} className={ROW_NAME_LINK}>{r.name}</Link> : <span className={ROW_NAME}>{r.name}</span>,
       line: (
         <>
-          {/* A finished run names its case; one under way says its last step and when it was. */}
-          {r.source ? caseName(r.source) : (step ?? "Starting")}
+          {/* A finished run names its case, the link to its page; one under way says its last step and when it was. */}
+          {r.source ? <CaseName name={caseName(r.source)} /> : (step ?? "Starting")}
           {!r.source && updated && <>{" "}<span className="whitespace-nowrap">· <When iso={updated} /></span></>}
         </>
       ),

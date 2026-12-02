@@ -11,8 +11,10 @@
 // with the y+ it gives by a flat-plate estimate before a run (API 1.32; the Solve dialogs' note on them leads here,
 // #walls). Then its y+ (API 1.30, WallYplus.tsx, which its results page shows too): each wall's against the range
 // its treatment needs, as a yplus job worked it out, which Work out y+ starts (#yplus).
-// The Cases screen's names lead here, as do a run's, a case's results' and a set of pictures' pages (Its case). Each
-// part asks the engine for its own list, so one an older engine lacks, or that fails, leaves the others as they are.
+// The Cases screen's names lead here, as does the case named under a repair run, a repair job and an A/B test, and
+// Its case on a run's, a case's results', a set of pictures', a repair's report's and an A/B test's pages and on each
+// side Compare compares (CaseName.tsx). Each part asks the engine for its own list, so one an older engine lacks, or
+// that fails, leaves the others as they are.
 import {
   ArrowLeft, ArrowLeftRight, ChartLine, FlaskConical, FolderOpen, Hourglass, Image, Layers, Play, Ruler, Scale, Wrench,
 } from "lucide-react";

@@ -1,18 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A job's link to where its run shows, and its progress, as the Jobs screen's rows and cards show them and the
-// Overview's Running now does.
+// A job's line, its link to where its run shows, and its progress, as the Jobs screen's rows and cards show them and
+// the Overview's Running now and Recent jobs do.
 import { Link } from "react-router";
 import { When } from "@/components/shared/When";
 import { withVariant } from "@/components/shared/withVariant";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/misc";
 import { useAppPath } from "@/engine/context";
-import { isActive, type Job } from "@/engine/types";
+import { JOB_KIND_LABEL, isActive, type Job } from "@/engine/types";
 import { formatPercent } from "@/lib/format";
 import { settingsOf, stepText } from "@/report/abtest";
+import { CaseName } from "./CaseName";
 import { caseStep } from "./caseStart";
 import { isAbJob, runPath } from "./jobView";
 import { pictureStep } from "./pictureSets";
+
+/** A job's line under its name: its kind, and a repair's case, the link to its page ("Repair of ahmed-25-medium"). From
+ *  768 px the case's name keeps its line, as the job's own does: where the column is narrow, the line breaks before
+ *  it, not at one of its hyphens. */
+export function JobLine({ job }: { job: Job }) {
+  const kind = JOB_KIND_LABEL[job.kind] ?? job.kind;
+  const source = job.kind === "repair" && typeof job.params?.source === "string" ? job.params.source : null;
+  return source ? <>{kind} of <CaseName name={source} className="md:whitespace-nowrap" /></> : <>{kind}</>;
+}
 
 /** The table's link to where a job's run shows, named like the Overview's report links and the A/B tests list's
  * buttons, or nothing. Left out on phones, where the row opens the details and they have it too, so the table keeps

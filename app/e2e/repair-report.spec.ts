@@ -57,8 +57,10 @@ test("a repair's report saves as the file meshdoctor report makes, and the viewe
 
 test("the demo's Jobs page opens a finished run's report, from its row or from its details", async ({ page }) => {
   await page.goto("/demo/jobs");
-  // The cancelled repair has no report, so its row has no link.
-  await expect(page.getByRole("row", { name: /ahmed25-fine-strict/ }).getByRole("link")).toHaveCount(0);
+  // The cancelled repair has no report, so its row's only link is its case's, once the engine's cases are in.
+  const cancelled = page.getByRole("row", { name: /ahmed25-fine-strict/ });
+  await expect(cancelled.getByRole("link", { name: "ahmed-25-fine", exact: true })).toHaveAttribute("href", "/demo/cases/ahmed-25-fine");
+  await expect(cancelled.getByRole("link")).toHaveCount(1);
   await page.getByRole("row", { name: /pitzdaily-fix/ }).getByRole("link", { name: "Report of pitzdaily-fix" }).click();
   await expect(page).toHaveURL(/\/demo\/repairs\/pitzdaily-fix\/report$/);
   await expect(page.getByRole("heading", { level: 1, name: "pitzdaily-fix" })).toBeVisible();

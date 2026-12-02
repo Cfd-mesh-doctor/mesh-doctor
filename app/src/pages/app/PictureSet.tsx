@@ -12,7 +12,7 @@
 // asks again every 3 s. A dark page shows each picture's dark twin (API 1.31) where its set has one, two across from
 // 640 px.
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, Download, FolderOpen, Image, ListChecks, Pause, Play, Trash2,
+  ArrowLeft, ChevronLeft, ChevronRight, Download, Image, ListChecks, Pause, Play, Trash2,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -36,7 +36,7 @@ import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { Section } from "@/pages/report/Section";
 import { saveFile } from "@/report/save";
-import { casePath } from "./caseView";
+import { ItsCaseButton } from "./CaseName";
 import { jobOfSet, kindInfo, parseSet, pictureFileName, pictureStep, setTitle, shownFile, swings } from "./pictureSets";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
@@ -362,9 +362,7 @@ export function PictureSetPage() {
       <Button variant="secondary" asChild>
         <Link to={to("/pictures")}><ArrowLeft />Pictures</Link>
       </Button>
-      <Button variant="ghost" asChild>
-        <Link to={to(casePath(name))}><FolderOpen />Its case</Link>
-      </Button>
+      <ItsCaseButton name={name} />
       {job && (
         <Button variant="ghost" asChild>
           <Link to={to(jobPath(job))}><ListChecks />Job details</Link>

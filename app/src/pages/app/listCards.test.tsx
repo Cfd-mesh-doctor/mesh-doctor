@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // On a phone, a list's row is a card that opens as a whole, as the Jobs screen's: one link in it, which stretches over
-// the card (its ::after), so a finger can tap anywhere on it rather than on a name 17 px tall.
-import { screen, within } from "@testing-library/react";
+// the card (its ::after), so a finger can tap anywhere on it rather than on a name 17 px tall. A case it names is a
+// second link, over that one and 24 px tall (CaseName.tsx).
+import { screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoTransport } from "@/demo/transport";
@@ -17,13 +18,22 @@ import { Solve } from "./Solve";
 
 const open = (ui: ReactNode, path: string) => renderScreen(ui, { path, transport: demoTransport(undefined, 0) });
 
-/** The cards of the list named `name`, once it's in, each checked: one link, which stretches over its card. */
+/** A card's own link: the one that stretches over it. */
+const own = (card: HTMLElement) => within(card).getAllByRole("link").filter((a) => a.className.includes("max-sm:after:inset-0"));
+
+/** Once the engine's cases are in, as the case a card names is a link only then. */
+const casesIn = () => waitFor(() => expect(document.querySelector('a[href^="/demo/cases/"]')).not.toBeNull());
+
+/** The cards of the list named `name`, once it's in, each checked: one link, which stretches over its card, and the
+ *  case it names, if any, a link of its own over it, 24 px tall. */
 async function cards(name: string): Promise<HTMLElement[]> {
   const items = within(await screen.findByRole("list", { name })).getAllByRole("listitem");
   for (const card of items) {
-    const links = within(card).getAllByRole("link");
-    expect(links, card.textContent ?? "").toHaveLength(1);
-    expect(links[0]!.className).toContain("max-sm:after:inset-0");
+    expect(own(card), card.textContent ?? "").toHaveLength(1);
+    for (const other of within(card).getAllByRole("link").filter((a) => !own(card).includes(a))) {
+      expect(other.getAttribute("href"), card.textContent ?? "").toMatch(/^\/demo\/cases\/[^/]+$/);
+      expect(other).toHaveClass("max-sm:relative", "max-sm:min-h-6");
+    }
     expect(card.className).toMatch(/(^|\s)(max-sm:)?relative(\s|$)/);
     // Anything else in it that takes the focus sits above the link, so a tap reaches it (listCard.ts): under it, a
     // finger can't, and the Tab stops on something a touch screen never shows.
@@ -42,13 +52,16 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
   it("on Repairs: each run's name is the link of its card, with its case and verdict, and no table", async () => {
     stubPhone();
     open(<Repairs />, "/demo/repairs");
+    await casesIn();
     const runs = await cards("Repair runs");
     expect(runs).toHaveLength(6);
     expect(screen.queryByRole("table")).toBeNull();
-    const run = within(runs.find((c) => c.textContent?.includes("ahmed25-medium-fix"))!);
-    expect(run.getByRole("link")).toHaveAccessibleName("ahmed25-medium-fix");
-    expect(run.getByRole("link")).toHaveAttribute("href", "/demo/repairs/ahmed25-medium-fix/report");
-    expect(run.getByText("ahmed-25-medium")).toBeInTheDocument(); // its case
+    const card = runs.find((c) => c.textContent?.includes("ahmed25-medium-fix"))!;
+    const run = within(card);
+    expect(own(card)[0]).toHaveAccessibleName("ahmed25-medium-fix");
+    expect(own(card)[0]).toHaveAttribute("href", "/demo/repairs/ahmed25-medium-fix/report");
+    // its case, the way to its page
+    expect(run.getByRole("link", { name: "ahmed-25-medium" })).toHaveAttribute("href", "/demo/cases/ahmed-25-medium");
     expect(run.getByText("Unchanged")).toBeInTheDocument();
     // its numbers and time on a line of their own, as on every list's card: its cells, its limits and when it finished
     expect(facts(runs.find((c) => c.textContent?.includes("ahmed25-medium-fix"))!))
@@ -63,8 +76,9 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
   it("on A/B tests: each test's name is the link of its card, with its state", async () => {
     stubPhone();
     open(<AbTests />, "/demo/abtests");
+    await casesIn();
     const tests = await cards("A/B tests");
-    expect(tests.map((c) => within(c).getByRole("link").getAttribute("href"))).toEqual(
+    expect(tests.map((c) => own(c)[0]!.getAttribute("href"))).toEqual(
       expect.arrayContaining(["/demo/abtests/ahmed25-coarse-fix", "/demo/abtests/ahmed25-medium-fix"]),
     );
     expect(screen.queryByRole("table")).toBeNull();
@@ -130,13 +144,18 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
   it("on the Overview: a recent job opens its details, a repair run its report or its job", async () => {
     stubPhone();
     open(<Overview />, "/demo");
+    await casesIn();
     const jobs = await cards("Recent jobs");
     expect(jobs.length).toBeGreaterThan(0);
-    for (const job of jobs) expect(within(job).getByRole("link").getAttribute("href")).toMatch(/^\/demo\/jobs\?job=/);
+    for (const job of jobs) expect(own(job)[0]!.getAttribute("href")).toMatch(/^\/demo\/jobs\?job=/);
+    // a repair's names its case, the way to its page
+    const repair = jobs.find((c) => c.textContent?.startsWith("ahmed25-fine-strict"))!;
+    expect(within(repair).getByRole("link", { name: "ahmed-25-fine" }).parentElement).toHaveTextContent(/^Repair of ahmed-25-fine$/);
     const runs = await cards("Repair runs");
     expect(runs).toHaveLength(6);
-    expect(within(runs.find((c) => c.textContent?.includes("ahmed25-medium-fix"))!).getByRole("link"))
-      .toHaveAccessibleName("Report of ahmed25-medium-fix");
+    const run = runs.find((c) => c.textContent?.includes("ahmed25-medium-fix"))!;
+    expect(own(run)[0]).toHaveAccessibleName("Report of ahmed25-medium-fix");
+    expect(within(run).getByRole("link", { name: "ahmed-25-medium" })).toHaveAttribute("href", "/demo/cases/ahmed-25-medium");
     expect(within(runs.find((c) => c.textContent?.includes("ahmed35-medium-fix"))!)
       .getByText("Better: concave cells, max non-orthogonality, min face weight and min volume ratio.")).toBeInTheDocument();
   });

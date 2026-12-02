@@ -27,6 +27,7 @@ import { checkReport } from "@/report/read";
 import { RECORDED } from "@/report/samples";
 import { saveReport } from "@/report/save";
 import { summarize } from "@/report/summary";
+import { ItsCaseButton } from "./CaseName";
 import { StartAbTestDialog } from "./StartAbTest";
 
 const link = "font-medium text-primary underline-offset-4 hover:underline";
@@ -107,6 +108,7 @@ export function RepairReport() {
     const actions = (
       <div className="flex flex-wrap gap-2">
         {back}
+        <ItsCaseButton name={summary.caseName} />
         {summary.ab && (
           <Button variant="secondary" asChild>
             <Link to={to(`/abtests/${encodeURIComponent(name)}`)}><FlaskConical />A/B test</Link>

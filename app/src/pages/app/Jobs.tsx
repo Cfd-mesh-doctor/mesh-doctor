@@ -3,8 +3,9 @@
 // finished repair's run, an A/B job's test page, a new case on Cases, a solve's or a transient plan's run page, and a
 // picture job's set of pictures. The filter lives in the address (?show=failed), so a reload or a link keeps it, and
 // counts each choice's jobs once the list is in; so does the filter by name beside it (?q=), which the counts follow.
-// Its rows as every list's (listRow.tsx): a job, its state, its progress, how long it took, when it started and its
-// action last; on a phone each job is a card in that order, which opens its details.
+// Its rows as every list's (listRow.tsx): a job and its kind (a repair's with its case, the link to its page), its
+// state, its progress, how long it took, when it started and its action last; on a phone each job is a card in that
+// order, which opens its details.
 import { FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play, Search } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -30,7 +31,7 @@ import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
 import { isAbJob, runPath } from "./jobView";
-import { ProgressCell, RunLink } from "./JobParts";
+import { JobLine, ProgressCell, RunLink } from "./JobParts";
 import { useFilterSaid, useNameFilter } from "./nameFilter";
 
 const FILTERS = ["all", "active", "done", "failed", "cancelled"] as const;
@@ -363,7 +364,7 @@ export function Jobs() {
                     {j.name}
                   </button>
                 )}
-                line={JOB_KIND_LABEL[j.kind] ?? j.kind}
+                line={<JobLine job={j} />}
                 badge={<JobStateBadge state={j.state} />}
                 facts={jobFacts(j)}>
                 {isActive(j.state) ? (
@@ -386,11 +387,12 @@ export function Jobs() {
                     right-aligned), when it started, its actions. A column shows from the width where the card has
                     room for it, so the table never scrolls its Cancel and Report out of sight: Progress from sm,
                     Duration from md, Started from xl (at lg the sidebar takes the room). At 640 and 1024 px the table
-                    was 25 and 37 px wider than its card. Progress takes a third of the table only from xl: below
-                    that, a job's name has its line first. */}
+                    was 25 and 37 px wider than its card. Progress takes 28 % of the table only from xl (a third left
+                    "Repair of ahmed-35-medium" no room for its line at 1280 px): below that, a job's name has its
+                    line first. */}
                 <TH>Job</TH>
                 <TH>State</TH>
-                <TH className="hidden sm:table-cell xl:w-[32%]">Progress</TH>
+                <TH className="hidden sm:table-cell xl:w-[28%]">Progress</TH>
                 {/* Not "Took": a running job's time is how long it has run so far. */}
                 <TH className={cn(NUMBERS, "hidden md:table-cell")}>Duration</TH>
                 <TH className="hidden xl:table-cell">Started</TH>
@@ -419,7 +421,7 @@ export function Jobs() {
                           {j.name}
                         </button>
                       )}
-                      line={JOB_KIND_LABEL[j.kind] ?? j.kind}
+                      line={<JobLine job={j} />}
                     />
                   </TD>
                   <TD><JobStateBadge state={j.state} /></TD>

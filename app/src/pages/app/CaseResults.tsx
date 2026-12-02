@@ -17,7 +17,7 @@
 // residuals a table without First. At its foot, its wall y+ (API 1.30) as its case's page has it (WallYplus), with Work
 // out y+, and a line when it is of a time before the window ends; the walls whose y+ is out of range are said with its
 // warnings, under its numbers.
-import { ArrowLeft, ArrowLeftRight, ChartLine, FolderOpen, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ChartLine, Hourglass, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { useCallback, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { GroupSwatch } from "@/components/charts/ChartKey";
@@ -42,6 +42,7 @@ import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { coordText } from "./axles";
+import { ItsCaseButton } from "./CaseName";
 import { AXLES_ID, casePath } from "./caseView";
 import { useCaseYplus } from "./caseYplus";
 import { comparePagePath } from "./compareView";
@@ -709,9 +710,7 @@ export function CaseResultsPage() {
           <Button variant="secondary" asChild>
             <Link to={to("/results")}><ArrowLeft />Results</Link>
           </Button>
-          <Button variant="ghost" asChild>
-            <Link to={to(casePath(name))}><FolderOpen />Its case</Link>
-          </Button>
+          <ItsCaseButton name={name} />
           <Button variant="secondary" asChild>
             <Link to={to(comparePagePath({ a: name }))}><ArrowLeftRight />Compare…</Link>
           </Button>

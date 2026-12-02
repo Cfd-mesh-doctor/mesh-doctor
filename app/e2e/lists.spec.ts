@@ -43,3 +43,37 @@ test("a case's name on the Results list keeps its line from 768 px up, as a job'
     }
   }
 });
+
+test("a case's name under a run or a job leads to its page: on a phone, a link of its own over its card", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("md-tour-seen", "1"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/demo/repairs");
+  const card = page.getByRole("list", { name: "Repair runs" }).getByRole("listitem").filter({ hasText: "ahmed35-medium-fix" });
+  const link = card.getByRole("link", { name: "ahmed-35-medium" });
+  await expect(link).toHaveAttribute("href", "/demo/cases/ahmed-35-medium");
+  // As tall as a finger needs, and over the link that covers the rest of the card: a tap on it opens the case's page,
+  // not the run's report.
+  await link.scrollIntoViewIfNeeded();
+  const box = (await link.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(24);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/\/demo\/cases\/ahmed-35-medium$/);
+  await expect(page.getByRole("heading", { level: 1, name: "ahmed-35-medium" })).toBeVisible();
+  // a tap beside it on the card still opens the report
+  await page.goBack();
+  await card.scrollIntoViewIfNeeded();
+  const rest = (await card.boundingBox())!;
+  await page.mouse.click(rest.x + rest.width - 24, rest.y + rest.height - 12);
+  await expect(page).toHaveURL(/\/demo\/repairs\/ahmed35-medium-fix\/report$/);
+
+  // On Jobs, whose rows open a job's details: a click on a repair's case opens the case's page, and no details.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/demo/jobs");
+  const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "ahmed35-medium-fix", exact: true }) });
+  await expect(row).toContainText("Repair of ahmed-35-medium");
+  // its line on one line at 1280 px, the case's name whole
+  expect(await lineBreaks(row.getByRole("link", { name: "ahmed-35-medium" }).locator(".."))).toEqual([]);
+  await row.getByRole("link", { name: "ahmed-35-medium" }).click();
+  await expect(page).toHaveURL(/\/demo\/cases\/ahmed-35-medium$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
