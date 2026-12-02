@@ -59,7 +59,7 @@ describe("demo transport", () => {
     expect([doc.case, doc.patches.map((p) => `${p.name} ${p.state}`)]).toEqual(["ahmed-25-coarse", ["ground fair", "ahmed good"]]);
     await expect(t.request("GET", "/yplus/nothing")).rejects.toMatchObject({ code: "not-found" });
     const info = await t.request<{ apiVersion: string; jobKinds: string[] }>("GET", "/");
-    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.34", true]);
+    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.35", true]);
   });
 
   it("answers its cases' forces per part as recorded, and as the engine words a case it doesn't have", async () => {
@@ -335,11 +335,21 @@ describe("demo transport", () => {
     expect([drag.real, drag.meshOk]).toEqual([true, false]);
     const design = await ask({ a: coarse, b: medium });
     expect(design.kind).toBe("design");
-    expect(design.warnings[0]).toMatch(/^Their meshes differ by 74\.5 % in cells \(478,901 and 835,565\)/);
+    expect(design.warnings[0]).toMatch(/^Their meshes differ by 74\.5 % in cells \(478,901 and 835,565\) and are made differently, in their background cells: /);
+    // API 1.35: both ran at 40 m/s in the same air, so they are compared in N; and how they are meshed, by setting
+    expect([design.basis, design.a.Uinf, design.a.rho, design.a.q, design.b.q]).toEqual(["forces", 40, 1.205, 964, 964]);
+    const cells = { kind: "cells", what: "Background cells", a: "104 x 12 x 12, each 0.125 m", b: "130 x 15 x 15, each 0.1 m" };
+    for (const c of [mesh, design]) {
+      expect(c.meshing?.differ).toEqual([cells]);
+      expect(c.meshing?.same).toEqual(["the domain", "the surfaces' levels", "the refinement regions' levels",
+                                       "the feature edges' levels", "the cells between levels", "the layers"]);
+    }
+    expect(mesh.warnings).toEqual([]);                  // a mesh study changes only the cells, as this one does
     const ab = await ask({ abtest: RECORDED_COMPARE_AB });
     expect(ab).toMatchObject({ kind: "abtest", a: { case: `${RECORDED_COMPARE_AB} (original mesh)`, made: null },
                                b: { case: `${RECORDED_COMPARE_AB} (repaired mesh)` } });
     expect(ab.groups.every((g) => g.drag?.diff === 0 && g.drag.real === false)).toBe(true);
+    expect([ab.basis, ab.meshing]).toEqual(["forces", null]);    // one mesh, repaired: nothing to compare in how
 
     // the rest isn't in the demo, and what the engine refuses it refuses the same way
     const refused = (q: Partial<CompareAsk>, code: string, message?: string) =>

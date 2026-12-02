@@ -113,7 +113,7 @@ export function withAxles(answers: Answers): Answers {
 
 /** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
  *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
-export const DEMO_API_VERSION = "1.34";
+export const DEMO_API_VERSION = "1.35";
 
 /** The kinds of job an engine of that version runs, as GET / lists them. */
 export const DEMO_JOB_KINDS = ["abextend", "abtest", "case", "parts", "pictures", "repair", "solve", "tplan", "yplus"];

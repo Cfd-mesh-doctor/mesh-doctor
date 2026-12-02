@@ -5,7 +5,8 @@
 // (GET /abtests/{name}/forces, API 1.26; an engine of API 1.25 told it can't chart them); refusals and an engine too old
 // to compare; the same picture of each, side by side (ComparePictures.tsx); and the screen's words and numbers
 // (compareView.ts). With both cases' axles (API 1.28), their aero balance: its rows, and the share on the front axle
-// charted for both runs.
+// charted for both runs. Each side's air, two runs at two speeds compared in CdA and ClA, in m², and how two cases are
+// meshed, side by side (API 1.35).
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,8 +20,8 @@ import { catchDownloads } from "@/test/downloads";
 import { renderScreen } from "@/test/render";
 import { ComparePage } from "./Compare";
 import {
-  askOf, comparePagePath, compareWindowText, firstSets, madeSets, meshCheck, pictureChoices, shownPicture, sideText,
-  sideWindowText, signed, signedPercent, verdictOf,
+  airText, andList, askOf, comparePagePath, compareWindowText, firstSets, forceName, forceUnit, inCoefficients, madeSets,
+  meshCheck, pictureChoices, shownPicture, sideText, sideWindowText, signed, signedPercent, verdictOf,
 } from "./compareView";
 
 const MESH = recorded.mesh as unknown as Comparison;
@@ -28,14 +29,38 @@ const DESIGN = recorded.design as unknown as Comparison;
 /** A comparison's number, but for a mesh study's check. */
 const noMesh = <T extends Compared | null>(x: T): T => (x && { ...x, meshOk: null }) as T;
 
-/** Your own engine's A/B test wing-fix: the mesh study's numbers, as its two runs. */
+/** Your own engine's A/B test wing-fix: the mesh study's numbers, as its two runs, one mesh and its repair, so with no
+ *  meshing compared. */
 const AB: Comparison = {
-  ...MESH, kind: "abtest",
+  ...MESH, kind: "abtest", meshing: null,
   a: { ...MESH.a, case: "wing-fix (original mesh)", made: null }, b: { ...MESH.b, case: "wing-fix (repaired mesh)", made: null },
   groups: MESH.groups.map((g) => ({
     ...g, drag: noMesh(g.drag), vertical: noMesh(g.vertical),
     balance: g.balance && { front: noMesh(g.balance.front), rear: noMesh(g.balance.rear), share: noMesh(g.balance.share) },
   })),
+};
+
+/** A force of both over each run's own q (`qa`, `qb`), as the engine compares two runs in coefficients; its noise and
+ *  swing over the smaller q, roughly. */
+const perQ = <T extends Compared | null>(x: T, qa: number, qb: number): T => (x && {
+  ...x, a: x.a / qa, b: x.b / qb, diff: x.b / qb - x.a / qa, pct: (x.b / qb / (x.a / qa) - 1) * 100,
+  noise: x.noise == null ? null : x.noise / qa, swing: x.swing / qa,
+}) as T;
+
+/** Your own engine's two designs at two speeds, 30 and 40 m/s in the same air (API 1.35), so compared in CdA and ClA:
+ *  the design comparison's forces, each over its own run's q (551.25 and 980 Pa), the share on the front axle a ratio
+ *  as it is. */
+const SPEEDS: Comparison = {
+  ...DESIGN, basis: "coefficients", meshing: null,
+  a: { ...DESIGN.a, case: "wing-30", Uinf: 30, rho: 1.225, q: 551.25 },
+  b: { ...DESIGN.b, case: "wing-40", Uinf: 40, rho: 1.225, q: 980 },
+  groups: DESIGN.groups.map((g) => ({
+    ...g, drag: perQ(g.drag, 551.25, 980), vertical: perQ(g.vertical, 551.25, 980),
+    balance: g.balance && { ...g.balance, front: perQ(g.balance.front, 551.25, 980), rear: perQ(g.balance.rear, 551.25, 980) },
+  })),
+  warnings: ["wing-30 runs at 30 m/s and wing-40 at 40 m/s, so they are compared in CdA and ClA (each force over its "
+    + "own run's q = 1/2 rho U^2), not in N. A coefficient still moves a little with the speed, as its Reynolds number "
+    + "does, so part of a small difference may be the speed's."],
 };
 
 /** A force history named `name` whose groups' drag settles to `drag` N. */
@@ -148,6 +173,8 @@ describe("the Compare screen", () => {
     expect(a).toHaveAttribute("href", "/demo/results/ahmed-25-coarse");
     expect(screen.getByText("Steady · 0.48 M cells · 400 values")).toBeVisible();
     expect(screen.getByText("Steady · 0.84 M cells · 400 values")).toBeVisible();
+    // and each one's air (API 1.35): both at 40 m/s in the same air, so they are compared in N
+    expect(screen.getAllByText("Air 40 m/s · ρ 1.205 kg/m³ · q 964 Pa")).toHaveLength(2);
     // the table: the total group's drag 6.2 % lower on the finer mesh, real and more than it swings; its lift inside the
     // noise and less than it swings; the second group says the same
     expect(within(screen.getByRole("table", { name: "Differences" })).getByRole("columnheader", { name: "Between the meshes" }))
@@ -168,6 +195,16 @@ describe("the Compare screen", () => {
     expect(screen.getByText("How each run's lift splits between its axles: b's less a's, as for the forces.")).toBeVisible();
     expect(screen.getByText(/^The share on the front axle is of its lift, a ratio of the window's means;/))
       .toHaveTextContent("Both runs' axles are the same. Between the meshes: whether each moves less than it swings.");
+    // how they are meshed (API 1.35): only their background cells differ, as a mesh study's should, each value kept
+    // with its unit
+    expect(within(screen.getByRole("table", { name: "How they are meshed" })).getAllByRole("columnheader")
+      .map((h) => h.textContent)).toEqual(["Setting", "a", "b"]);
+    expect(rowsOf("How they are meshed"))
+      .toEqual(["Background cells104 x 12 x 12, each 0.125\u00a0m130 x 15 x 15, each 0.1\u00a0m"]);
+    expect(screen.getByText("Each setting that differs, side by side. A mesh study changes only the cells, its "
+      + "background cells or its levels, and keeps the domain.")).toBeVisible();
+    expect(screen.getByText("The same in both: the domain, the surfaces' levels, the refinement regions' levels, the "
+      + "feature edges' levels, the cells between levels and the layers.")).toBeVisible();
     // both runs' forces, a's line solid and b's dashed, each chart with the window shaded: forcesTotal's first, as
     // the group its balance is of (the total group, forceCoeffs, has none), with their shares on the front axle
     expect(await screen.findByRole("img", { name: "Drag of forcesTotal in both runs, in N" })).toBeVisible();
@@ -228,6 +265,10 @@ describe("the Compare screen", () => {
       "Before you trust a differenceTheir meshes differ by 74.5 % in cells (478,901 and 835,565)");
     expect(screen.queryByRole("columnheader", { name: "Between the meshes" })).toBeNull();
     expect(forceRows()[0]).toMatch(/Real$/);
+    // meshed differently, in their background cells: a design comparison wants both meshed the same way
+    expect(rowsOf("How they are meshed")).toEqual([expect.stringMatching(/^Background cells104 x 12 x 12/)]);
+    expect(screen.getByText("Each setting that differs, side by side. A design comparison wants both meshed the same "
+      + "way, or part of the difference is the mesh's.")).toBeVisible();
     await userEvent.type(screen.getByLabelText("From (iteration)"), "1000");
     await userEvent.click(screen.getByRole("button", { name: "Average" }));
     expect(router.state.location.search).toBe("?a=ahmed-25-coarse&b=ahmed-25-medium&from=1000");
@@ -291,6 +332,7 @@ describe("the Compare screen", () => {
     expect(screen.queryByRole("img", { name: /on the front axle/ })).toBeNull();
     expect(rowsOf("Aero balance")).toHaveLength(3);
     expect(screen.getByRole("list", { name: "Runs" })).toHaveTextContent("a: wing-fix (original mesh)b: wing-fix (repaired mesh)");
+    expect(screen.queryByRole("heading", { name: "How they are meshed" })).toBeNull();   // one mesh and its repair
     expect(new Set(e.asked)).toEqual(new Set([
       "/compare?abtest=wing-fix", "/abtests/wing-fix/forces?side=base", "/abtests/wing-fix/forces?side=fixed",
     ]));
@@ -330,6 +372,61 @@ describe("the Compare screen", () => {
     expect(screen.getByRole("img", { name: "Lift of forcesTotal in both runs, in N" })).toBeVisible();
     expect(screen.getByRole("img", { name: "The share of forcesTotal's lift on the front axle in both runs, in %" })).toBeVisible();
     expect(screen.getAllByRole("slider", { name: "Start of the averaged part" })[0]).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.queryByRole("heading", { name: "How they are meshed" })).toBeNull();
+  });
+
+  it("compares two runs at two speeds in CdA and ClA, in m²: its tables, each side's air and both runs' charts", async () => {
+    own("?a=wing-30&b=wing-40", engine({ answer: () => SPEEDS }));
+    expect(await screen.findByRole("heading", { level: 1, name: "wing-30 against wing-40" })).toBeVisible();
+    expect(screen.getByRole("note")).toHaveTextContent(/so they are compared in CdA and ClA \(each force over its own run's q/);
+    expect(screen.getByText("Air 30 m/s · ρ 1.225 kg/m³ · q 551 Pa")).toBeVisible();
+    expect(screen.getByText("Air 40 m/s · ρ 1.225 kg/m³ · q 980 Pa")).toBeVisible();
+    // the table in m², each force named as its coefficient, each symbol in the mono font (else ClA reads as CIA)
+    const table = screen.getByRole("table", { name: "Differences" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
+      .toEqual(["Force group", "Force", "a (m²)", "b (m²)", "b − a (m²)", "%", "Noise (m²)", "Verdict"]);
+    const rows = forceRows();
+    expect(rows[0]).toMatch(/^forceCoeffsTotalCdA0\.029\d+0\.015/);           // 16.1 N over 551 Pa, 15.1 N over 980 Pa
+    expect(rows[1]).toMatch(/^ClA \(lift\)0\.029\d+0\.016/);
+    expect(within(table).getAllByText("ClA", { selector: ".sym" })).toHaveLength(2);
+    expect(screen.getByText(/^b's mean less a's, for each force group in both, as/)).toHaveTextContent("b's mean less a's, "
+      + "for each force group in both, as CdA and ClA in m² (each force over its own run's q, as they ran at different "
+      + "speeds or in different air) and in % of a's.");
+    // each axle's share as its ClA too; the share on the front axle a ratio, in %
+    expect(rowsOf("Aero balance").map((r) => /(On the front axle \(%\)|Front axle \(m²\)|Rear axle \(m²\))/.exec(r)?.[1]))
+      .toEqual(["On the front axle (%)", "Front axle (m²)", "Rear axle (m²)"]);
+    // both runs' forces, each over its own q: about 0.05 to 0.1 m² of drag, not 50 N
+    const drag = await screen.findByRole("img", { name: "Drag of forcesTotal as CdA in both runs, in m²" });
+    expect(drag.closest("figure")?.querySelector("figcaption")).toHaveTextContent("Drag, as CdA (m²)");
+    expect(screen.getByRole("img", { name: "Lift of forcesTotal as ClA in both runs, in m²" })).toBeVisible();
+    const ticks = [...drag.querySelectorAll("text")].map((t) => t.textContent ?? "");
+    expect(ticks.filter((t) => /^0\.0\d+$/.test(t)).length).toBeGreaterThan(1);
+    expect(ticks).not.toContain("50");
+    expect(screen.getByText(/^The forcesTotal group's forces over each run, as/)).toHaveTextContent("The forcesTotal "
+      + "group's forces over each run, as CdA and ClA in m² (each over its own run's q).");
+  });
+
+  it("says how two designs are meshed: each setting that differs side by side, what is the same and what it can't read", async () => {
+    const meshing: Comparison["meshing"] = {
+      differ: [{ kind: "domain", what: "Domain", a: "15 x 4 x 3 m from (-5 -2 0)", b: "20 x 4 x 3 m from (-5 -2 0)" }],
+      same: ["the background cells"],
+      notes: ["Their refinement and layers aren't compared: wing-v2 has no system/snappyHexMeshDict."],
+    };
+    const first = own("?a=wing&b=wing-v2", engine({ answer: () => ({ ...DESIGN, meshing }) }));
+    expect(await screen.findByRole("heading", { name: "How they are meshed" })).toBeVisible();
+    expect(rowsOf("How they are meshed")).toEqual(["Domain15 x 4 x 3\u00a0m from (-5 -2 0)20 x 4 x 3\u00a0m from (-5 -2 0)"]);
+    expect(screen.getByText("The same in both: the background cells.")).toBeVisible();
+    expect(screen.getByText("Their refinement and layers aren't compared: wing-v2 has no system/snappyHexMeshDict."))
+      .toBeVisible();
+    first.unmount();
+
+    // the same in every setting read: no table, what was read in both
+    own("?a=wing&b=wing-v2", engine({
+      answer: () => ({ ...DESIGN, meshing: { differ: [], same: ["the domain", "the background cells"], notes: [] } }),
+    }));
+    expect(await screen.findByText("The same in every setting read in both.")).toBeVisible();
+    expect(screen.queryByRole("table", { name: "How they are meshed" })).toBeNull();
+    expect(screen.getByText("Read in both: the domain and the background cells.")).toBeVisible();
   });
 
   it("puts the same picture of each side by side: of a set of the same written time first, another picked of either", async () => {
@@ -428,6 +525,20 @@ describe("the Compare screen's words and numbers", () => {
       .toBe("Steady · 0.48\u00a0M\u00a0cells · made from wheel-wing (medium; wing angle 8°) · 400 values");
     expect(sideText(wing)).toBe("Steady · 0.48\u00a0M\u00a0cells · made from wheel-wing (medium) · 400 values");
     expect(sideWindowText(MESH.a)).toBe("its judge's window: after iteration 1,600, up to 2,000");
+  });
+
+  it("words what the forces are compared in, each side's air and a list", () => {
+    const n = { basis: "forces", vertical: "downforce" } as const;
+    const c = { basis: "coefficients", vertical: "lift" } as const;
+    expect([forceUnit(n), forceUnit(c), forceUnit({})]).toEqual(["N", "m²", "N"]);   // an older engine's are in N
+    expect([inCoefficients(n), inCoefficients(c)]).toEqual([false, true]);
+    expect([forceName(n, "drag"), forceName(n, "vertical"), forceName(c, "drag"), forceName(c, "vertical")])
+      .toEqual(["Drag", "Downforce", "CdA", "ClA (lift)"]);
+    expect(forceName({ basis: "coefficients", vertical: "downforce" }, "vertical")).toBe("ClA (downforce)");
+    expect(airText({ Uinf: 40, rho: 1.205, q: 964.0125 })).toBe("40\u00a0m/s · ρ 1.205\u00a0kg/m³ · q 964\u00a0Pa");
+    expect(airText({ Uinf: 25, rho: null, q: null })).toBe("25\u00a0m/s");            // no rhoInf: its speed alone
+    expect([airText({ Uinf: null, rho: 1.2, q: null }), airText({})]).toEqual([null, null]);
+    expect([andList([]), andList(["a"]), andList(["a", "b"]), andList(["a", "b", "c"])]).toEqual(["", "a", "a and b", "a, b and c"]);
   });
 
   it("picks the sets and the pictures to put side by side", () => {

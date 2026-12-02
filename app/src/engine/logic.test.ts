@@ -138,8 +138,12 @@ describe("formats", () => {
       + "0.056 m\u00b2, 1.1 m\u00b3, 72.3 \u00b0, 50 Hz"))
       .toBe(nb("needs 12.5~GB, 3~GB free; 0.002~s, 4~min, 2~h; 3~L, 1.57~M cells, 200~N, 300~K, 101325~Pa, 0.056~m\u00b2, "
         + "1.1~m\u00b3, 72.3~\u00b0, 50~Hz"));
+    // the engine's plain text for an area, a volume and a density (API 1.35's compare: each run's air, CdA in m2)
+    expect(keepUnits("a runs at 40 m/s in air of 1.205 kg/m3 and b at 30 m/s; 0.52 m2 of CdA, 2.5 m3"))
+      .toBe(nb("a runs at 40~m/s in air of 1.205~kg/m3 and b at 30~m/s; 0.52~m2 of CdA, 2.5~m3"));
     // a word that starts as a unit does is no unit; nor is a number's next number, or its noun in words
-    const plain = "3 models, 2 hours, 5 steps, 3 of 3 layers, 1600 x 900, 30 to 300, 1 Mesh, 4.7 model lengths";
+    const plain = "3 models, 2 hours, 5 steps, 3 of 3 layers, 1600 x 900, 30 to 300, 1 Mesh, 4.7 model lengths, "
+      + "2 kgs, 3 m23";
     expect(keepUnits(plain)).toBe(plain);
   });
 

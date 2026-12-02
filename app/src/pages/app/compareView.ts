@@ -48,6 +48,35 @@ export const KIND_TEXT: Record<Comparison["kind"], string> = {
   abtest: "An A/B test's two runs",
 };
 
+/** Whether two runs are compared in coefficients (API 1.35): CdA and ClA in m², each force over its own run's q, as
+ *  two runs at different speeds or in air of different densities are; else, and from an older engine, in N. */
+export const inCoefficients = (doc: Pick<Comparison, "basis">) => doc.basis === "coefficients";
+
+/** The unit its forces are compared in: "m²" in coefficients, else "N". */
+export const forceUnit = (doc: Pick<Comparison, "basis">) => (inCoefficients(doc) ? "m²" : "N");
+
+/** A force's name as it is compared: "Drag" and "Downforce" in N; "CdA" and "ClA (downforce)" in coefficients. */
+export function forceName(doc: Pick<Comparison, "basis" | "vertical">, force: "drag" | "vertical"): string {
+  const word = doc.vertical === "downforce" ? "downforce" : "lift";
+  if (inCoefficients(doc)) return force === "drag" ? "CdA" : `ClA (${word})`;
+  return force === "drag" ? "Drag" : word === "downforce" ? "Downforce" : "Lift";
+}
+
+/** A side's air, where its results know its speed (API 1.35): "40 m/s · ρ 1.205 kg/m³ · q 964 Pa". */
+export function airText(s: Pick<ComparedSide, "Uinf" | "rho" | "q">): string | null {
+  if (s.Uinf == null) return null;
+  return [
+    `${formatNumber(s.Uinf, 3)}\u00a0m/s`,
+    s.rho != null ? `ρ ${formatNumber(s.rho, 4)}\u00a0kg/m³` : null,
+    s.q != null ? `q ${formatNumber(s.q, 3)}\u00a0Pa` : null,
+  ].filter((x): x is string => x != null).join(" · ");
+}
+
+/** Words in a list: "a", "a and b", "a, b and c". */
+export function andList(words: readonly string[]): string {
+  return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
+
 /** A number with its sign: "+6.89", "−0.994", "0". */
 export function signed(x: number | null | undefined, digits = 3): string {
   if (x == null || !Number.isFinite(x)) return "–";

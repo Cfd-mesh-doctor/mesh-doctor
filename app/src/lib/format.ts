@@ -105,10 +105,10 @@ export function formatDateTime(iso: string | null | undefined): string {
 }
 
 /** A unit the engine writes after a number and a plain space: % or ‰, degrees, a length, an area or a volume (mm,
- *  m², m³), a speed's or a rate's first part (m/s, rad/s), a time, a force, a pressure, a temperature, a size in
- *  bytes, a frequency, revolutions, model lengths (L) or millions (M); a whole word only, so "3 mm" but not
- *  "3 models". */
-const UNIT_AFTER = /(\d) (%|‰|°C?|[kcmµ]?m[²³]?|ms|min|s|h|[kM]?N|k?Pa|K|[kKMGT]i?B|k?Hz|rad|rpm|L|M)(?![\p{L}\d])/gu;
+ *  m², m³, or as it writes them in plain text, m2 and m3), a speed's, a rate's or a density's first part (m/s, rad/s,
+ *  kg/m3), a time, a force, a pressure, a temperature, a size in bytes, a frequency, revolutions, model lengths (L) or
+ *  millions (M); a whole word only, so "3 mm" but not "3 models". */
+const UNIT_AFTER = /(\d) (%|‰|°C?|[kcmµ]?m[²³23]?|kg|ms|min|s|h|[kM]?N|k?Pa|K|[kKMGT]i?B|k?Hz|rad|rpm|L|M)(?![\p{L}\d])/gu;
 
 /** The engine's own sentences as the app shows them (its warnings, notes and messages, which it writes with plain
  *  spaces): each number kept with the % sign or unit after it by a no-break space, as every format here keeps its

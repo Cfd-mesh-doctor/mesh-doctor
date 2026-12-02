@@ -73,7 +73,7 @@ const PATH: { icon: LucideIcon; title: string; text: string; commands: string[];
   {
     icon: ArrowLeftRight,
     title: "Compare",
-    text: "Two designs, or two meshes of one: each difference, and whether it is bigger than the noise.",
+    text: "Two designs, or two meshes of one: each difference, whether it is bigger than the noise, and how they are meshed.",
     commands: ["meshdoctor compare"],
     more: { label: "How two runs are compared", to: { hash: "#compare" } },
   },
@@ -438,9 +438,17 @@ export function HowItWorks() {
                 mesh sizes are a mesh study (as any two are with <InlineCode text="--mesh" trail=")," /> which also says whether each
                 force moves less between the meshes than it swings. It warns when a design comparison's meshes differ
                 by more than 2&nbsp;% in cells, when only one is a half model, when their vertical forces point
-                opposite ways, and when one is still drifting. With both cases' axles it compares their balance the
-                same way: the front and rear axles' shares in N, and the share on the front axle in points; an A/B
-                test's two runs take the axles of the case it was made from.
+                opposite ways, and when one is still drifting. Two runs at different speeds or air densities are
+                compared in <Sym text="CdA" /> and <Sym text="ClA" />, each force over its own run's q = ½ρU², not in
+                N, and it says so: a coefficient still moves a little with the speed, as its Reynolds number does. Two
+                designs, and two meshes of one, are also compared by how they are meshed, from their{" "}
+                <InlineCode text="system/blockMeshDict" /> and <InlineCode text="system/snappyHexMeshDict" trail=":" /> the
+                domain, the background cells, each surface's and refinement region's levels, the feature edges, the
+                cells between levels and the layers, each setting that differs side by side. It warns when two designs
+                are meshed differently, whatever their cell counts, and when a mesh study's domains differ. With both
+                cases' axles it compares their balance the same way: the front and rear axles' shares, in N or as each
+                axle's <Sym text="ClA" /> as the forces are, and the share on the front axle in points; an A/B test's
+                two runs take the axles of the case it was made from.
               </p>
               <p>
                 In the web app, the Results screen lists each solved case's <Sym text="ClA" />,{" "}
@@ -451,8 +459,9 @@ export function HowItWorks() {
                 share on the front axle over the whole run with the averaging window shaded (drag its edges to average
                 over another; tick several force groups to draw them together, each one&apos;s running mean in its
                 colour), and Compare…, which puts another case beside it; an A/B test's page has Compare forces
-                for its two runs. The Compare screen shows the table and the balance's, both sides' forces and shares
-                on one chart for each, and the same picture of each side by side.
+                for its two runs. The Compare screen shows each side's air (its speed, density and q), the table and
+                the balance's, how the two are meshed side by side, both sides' forces and shares on one chart for
+                each, and the same picture of each side by side.
               </p>
 
               <Sub>Is the box big enough?</Sub>

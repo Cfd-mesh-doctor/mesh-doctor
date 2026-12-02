@@ -12,6 +12,7 @@ import { CopyCommand } from "@/components/shared/CopyCommand";
 import { Trailing } from "@/components/shared/Trailing";
 import { Button } from "@/components/ui/button";
 import { InlineCode } from "@/components/shared/InlineCode";
+import { Symbols } from "@/components/shared/Sym";
 import { usePairing } from "@/engine/context";
 import { BROWSERS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
@@ -55,7 +56,8 @@ const STEPS: { icon: LucideIcon; title: string; text: string; demo: { to: string
   {
     icon: ArrowLeftRight,
     title: "Compare",
-    text: "Two designs, or two meshes of one: each difference in N and in %, and whether it is bigger than the noise.",
+    text: "Two designs, or two meshes of one: each difference in N (or in CdA and ClA, at two speeds) and in %, whether "
+      + "it is bigger than the noise, and how they are meshed.",
     demo: { to: "/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true", label: "The demo's mesh study" },
   },
 ];
@@ -168,7 +170,7 @@ export function Landing() {
                   <span className="font-mono text-xs text-muted-foreground" aria-hidden>0{i + 1}</span>
                 </div>
                 <h3 className="mt-4 font-semibold">{s.title}</h3>
-                <p className="mt-1.5 flex-1 text-[0.84375rem] leading-relaxed text-muted-foreground">{s.text}</p>
+                <p className="mt-1.5 flex-1 text-[0.84375rem] leading-relaxed text-muted-foreground"><Symbols text={s.text} /></p>
                 <Link to={s.demo.to}
                   className="mt-3 inline-flex min-h-6 items-center self-start text-[0.8125rem] font-medium text-primary underline-offset-4 hover:underline">
                   <Trailing text={s.demo.label} />

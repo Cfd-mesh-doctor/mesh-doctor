@@ -9,7 +9,10 @@
 // first. Both runs' forces are drawn on one chart for each force (two cases' from GET /results/{case}/forces, an A/B
 // test's two runs' from GET /abtests/{name}/forces, API 1.26), and their shares on the front axle on one more, the
 // window shaded: dragging its edges asks for another, as From and To do; then two cases' same picture of each, side by
-// side (ComparePictures.tsx). A case's results page opens it with that case as a (Compare…), to pick b.
+// side (ComparePictures.tsx). A case's results page opens it with that case as a (Compare…), to pick b. Two runs at
+// different speeds or air densities are compared in CdA and ClA, in m², each force over its own run's q (API 1.35):
+// the tables and the charts say so, and each side its air. How the two are meshed, from their dictionaries, comes
+// after the tables: each setting that differs side by side, what is the same and what couldn't be read.
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ArrowLeft, ArrowLeftRight, Hourglass, RotateCcw, TriangleAlert } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
@@ -20,11 +23,13 @@ import { LineChart, type Band, type Level } from "@/components/charts/LineChart"
 import { NEUTRAL, groupHues, hueOf, type Hue } from "@/components/charts/palette";
 import { meanWidth } from "@/components/charts/scale";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
+import { TextWithCode } from "@/components/shared/InlineCode";
 import { CamelCaseName, EmptyState, PageHeader } from "@/components/shared/page";
 import { JudgeBadge } from "@/components/shared/badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardMore } from "@/components/shared/More";
+import { Symbols } from "@/components/shared/Sym";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/misc";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
@@ -37,8 +42,8 @@ import { formatInt, formatNumber, keepUnits } from "@/lib/format";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import {
-  KIND_TEXT, askOf, comparePagePath, compareWindowText, meshCheck, named, sideText, sideWindowText, signed,
-  signedPercent, verdictOf,
+  KIND_TEXT, airText, andList, askOf, comparePagePath, compareWindowText, forceName, forceUnit, inCoefficients, meshCheck,
+  named, sideText, sideWindowText, signed, signedPercent, verdictOf,
 } from "./compareView";
 import { ItsCaseLink } from "./CaseName";
 import { ComparePicturesCard } from "./ComparePictures";
@@ -216,6 +221,7 @@ function Side({ tag, s, link, own, hue }: {
   const to = useAppPath();
   // The engine's templates, for the settings a side made from one was made with: asked for only then.
   const templates = useTemplates(s.made != null);
+  const air = airText(s);
   return (
     <div className="min-w-0 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +232,8 @@ function Side({ tag, s, link, own, hue }: {
         {link && <ItsCaseLink name={s.case} className="ml-auto" />}
       </div>
       <p className="mt-1 text-[0.8125rem] text-muted-foreground">{sideText(s, templates.data?.items)}</p>
-      {own && <p className="mt-1 text-[0.8125rem] text-muted-foreground">Averaged over {sideWindowText(s)}</p>}
+      {air && <p className="mt-1 text-[0.8125rem] text-muted-foreground">Air {air}</p>}
+      {own &&<p className="mt-1 text-[0.8125rem] text-muted-foreground">Averaged over {sideWindowText(s)}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
         The judge&apos;s verdict <JudgeBadge verdict={s.verdict} why />
       </div>
@@ -264,9 +271,9 @@ function GroupCell({ g, span, hue }: { g: ComparedGroup; span: number; hue: Hue 
  *  mesh study whether it moves less between the meshes than it swings. */
 function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue> }) {
   const mesh = doc.kind === "mesh";
-  const word = doc.vertical === "downforce" ? "Downforce" : "Lift";
+  const unit = forceUnit(doc);
   const rows = doc.groups.flatMap((g) => {
-    const forces = ([["drag", "Drag", g.drag], ["vertical", word, g.vertical]] as const)
+    const forces = ([["drag", forceName(doc, "drag"), g.drag], ["vertical", forceName(doc, "vertical"), g.vertical]] as const)
       .flatMap(([key, label, x]) => (x ? [{ key, label, x }] : []));
     return forces.map((f, i) => ({ g, ...f, first: i === 0, span: forces.length }));
   });
@@ -274,12 +281,20 @@ function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue
     <Card className="mb-4">
       <CardHeader className="block">
         <CardTitle>Differences</CardTitle>
-        <CardDescription>b&apos;s mean less a&apos;s, for each force group in both, in N and in % of a&apos;s.</CardDescription>
+        <CardDescription>
+          {inCoefficients(doc)
+            ? <>b&apos;s mean less a&apos;s, for each force group in both, as <Symbols text="CdA" /> and{" "}
+              <Symbols text="ClA" /> in m² (each force over its own run&apos;s q, as they ran at different speeds or in
+              different air) and in % of a&apos;s.</>
+            : "b's mean less a's, for each force group in both, in N and in % of a's."}
+        </CardDescription>
         <CardMore>
           A difference is real when it is larger than its noise: each mean&apos;s uncertainty (the 95 % interval of 5
           batch means) or its drift between the window&apos;s two halves, whichever is larger, the two added in
           quadrature; else it is inside the noise. A force under 1 % of the total drag is marked small: judge it by its
-          N, not its %.
+          {unit === "N" ? " N" : " m²"}, not its %.
+          {inCoefficients(doc) && " A coefficient still moves a little with the speed, as its Reynolds number does, so "
+            + "part of a small difference may be the speed's."}
           {mesh && " Between the meshes: whether each force moves less than it swings (the larger standard deviation), "
             + "the test of mesh independence."}
         </CardMore>
@@ -289,11 +304,11 @@ function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue
           <TR className="hover:bg-transparent">
             <TH>Force group</TH>
             <TH>Force</TH>
-            <TH className="hidden text-right sm:table-cell">a (N)</TH>
-            <TH className="hidden text-right sm:table-cell">b (N)</TH>
-            <TH className="text-right">b − a (N)</TH>
+            <TH className="hidden text-right sm:table-cell">a ({unit})</TH>
+            <TH className="hidden text-right sm:table-cell">b ({unit})</TH>
+            <TH className="text-right">b − a ({unit})</TH>
             <TH className="text-right">%</TH>
-            <TH className="hidden text-right md:table-cell">Noise (N)</TH>
+            <TH className="hidden text-right md:table-cell">Noise ({unit})</TH>
             <TH>Verdict</TH>
             {mesh && <TH>Between the meshes</TH>}
           </TR>
@@ -306,7 +321,7 @@ function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue
               <TR key={`${g.name}:${key}`}>
                 {first && <GroupCell g={g} span={span} hue={hueOf(hues, g.name)} />}
                 <TD className="whitespace-nowrap">
-                  {label}{x.small && <Badge className="ml-2">small</Badge>}
+                  <Symbols text={label} />{x.small && <Badge className="ml-2">small</Badge>}
                 </TD>
                 <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(x.a)}</TD>
                 <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(x.b)}</TD>
@@ -333,13 +348,14 @@ function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue
 function BalanceCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue> }) {
   const mesh = doc.kind === "mesh";
   const word = doc.vertical === "downforce" ? "downforce" : "lift";
+  const unit = forceUnit(doc);
   const rows = doc.groups.flatMap((g) => {
     const b = g.balance;
     if (!b) return [];
     const parts = ([
       ["share", "On the front axle (%)", b.share, 100],
-      ["front", "Front axle (N)", b.front, 1],
-      ["rear", "Rear axle (N)", b.rear, 1],
+      ["front", `Front axle (${unit})`, b.front, 1],
+      ["rear", `Rear axle (${unit})`, b.rear, 1],
     ] as const).flatMap(([key, label, x, k]) => (x ? [{ key, label, x, k }] : []));
     return parts.map((f, i) => ({ g, ...f, first: i === 0, span: parts.length }));
   });
@@ -355,8 +371,9 @@ function BalanceCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue> })
         </CardDescription>
         <CardMore>
           The share on the front axle is of its {word}, a ratio of the window&apos;s means; its difference and noise are
-          in points: from 25.0 % to 23.5 % is −1.5 points. The front and rear axles&apos; shares are in N, from its moments
-          about the front tyres&apos; line on the ground, so its drag&apos;s pitching moment counts.
+          in points: from 25.0 % to 23.5 % is −1.5 points. The front and rear axles&apos; shares are
+          {inCoefficients(doc) ? <> each axle&apos;s <Symbols text="ClA" />, in m² (over its own run&apos;s q),</> : " in N,"}{" "}
+          from its moments about the front tyres&apos; line on the ground, so its drag&apos;s pitching moment counts.
           {same ? " Both runs' axles are the same." : " Each run's balance is about its own axles."}
           {mesh && " Between the meshes: whether each moves less than it swings."}
         </CardMore>
@@ -403,6 +420,62 @@ function BalanceCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue> })
   );
 }
 
+/** How the two are meshed, from their dictionaries (API 1.35): each setting that differs, side by side, what was read in
+ *  both and found the same, and what couldn't be compared. None for an A/B test's two runs (one mesh and its repair),
+ *  or from an older engine. */
+function MeshingCard({ doc }: { doc: Comparison }) {
+  const m = doc.meshing;
+  if (!m) return null;
+  const want = doc.kind === "mesh"
+    ? "A mesh study changes only the cells, its background cells or its levels, and keeps the domain."
+    : "A design comparison wants both meshed the same way, or part of the difference is the mesh's.";
+  return (
+    <Card className="mb-4">
+      <CardHeader className="block">
+        <CardTitle>How they are meshed</CardTitle>
+        <CardDescription>
+          {m.differ.length
+            ? `Each setting that differs, side by side. ${want}`
+            : m.same.length ? "The same in every setting read in both." : "Their dictionaries couldn't be compared."}
+        </CardDescription>
+        <CardMore>
+          <TextWithCode text={"Read from each case's `system/blockMeshDict` and `system/snappyHexMeshDict`: the domain "
+            + "(the background box), the background cells, each surface's, refinement region's and feature edge file's "
+            + "levels, the cells between levels and the layers. Their cell counts are on each side's line above."} />
+        </CardMore>
+      </CardHeader>
+      {m.differ.length > 0 && (
+        <Table aria-label="How they are meshed" className="table-fixed">
+          <THead>
+            <TR className="hover:bg-transparent">
+              {/* wide enough on a phone for a whole word ("Background"): a word breaks only where it can't fit */}
+              <TH className="w-[36%] max-sm:px-3 sm:w-[30%]">Setting</TH>
+              <TH className="max-sm:px-3">a</TH>
+              <TH className="max-sm:px-3">b</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {m.differ.map((r, i) => (
+              <TR key={`${r.kind}:${r.what}:${i}`}>
+                <TD className="align-top font-medium wrap-break-word max-sm:px-3"><CamelCaseName name={r.what} /></TD>
+                <TD className="align-top wrap-break-word max-sm:px-3">{keepUnits(r.a)}</TD>
+                <TD className="align-top wrap-break-word max-sm:px-3">{keepUnits(r.b)}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
+      {(m.same.length > 0 || m.notes.length > 0) && (
+        <CardContent className={cn("space-y-1.5 text-[0.8125rem] text-muted-foreground", m.differ.length > 0 && "pt-4")}>
+          {m.same.length > 0 && m.differ.length > 0 && <p>The same in both: {andList(m.same)}.</p>}
+          {m.same.length > 0 && !m.differ.length && <p>Read in both: {andList(m.same)}.</p>}
+          {m.notes.map((n) => <p key={n}>{keepUnits(n)}</p>)}
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
 type ChartsProps = {
   doc: Comparison;
   onWindow: (from: number, to: number | null) => void;
@@ -430,6 +503,10 @@ function CompareCharts({ doc, onWindow, picked, onPick, ha, hb }: ChartsProps & 
   const gb = hb.data?.groups.find((x) => x.name === g.nameB);
   if (!ga || !gb) return null;                          // one of them can't chart its forces: the table still says
   const word = doc.vertical === "downforce" ? "Downforce" : "Lift";
+  // Compared in coefficients (API 1.35), each run's forces over its own q, as the tables' means are: CdA and ClA, in m².
+  const coeffs = inCoefficients(doc) && doc.a.q && doc.b.q ? { a: doc.a.q, b: doc.b.q } : null;
+  const unit = coeffs ? "m²" : "N";
+  const over = (y: readonly (number | null)[], q: number | undefined) => (q ? y.map((v) => (v == null ? null : v / q)) : y);
   const w = doc.window;
   const band: Band | undefined = w?.from != null ? { from: w.from, to: w.to, label: "averaged", onChange: onWindow } : undefined;
   const t0 = Math.min(ga.t[0] ?? 0, gb.t[0] ?? 0);
@@ -446,11 +523,14 @@ function CompareCharts({ doc, onWindow, picked, onPick, ha, hb }: ChartsProps & 
   ] as const).flatMap(([tag, y, h]) => (y == null ? [] : [{
     name: `${tag}'s ${WINDOW_MEAN}`, y, from: w.from!, to: w.to, stroke: h.stroke, fill: h.fill,
   }])));
+  // A chart of `what` (a force, or the share on the front axle), `as` the coefficient it is drawn as, if one.
   const chart = (what: string, unit: string, label: string, ya: readonly (number | null)[], yb: readonly (number | null)[],
-                 lv: Level[], running?: { a: readonly (number | null)[]; b: readonly (number | null)[] }) => (
+                 lv: Level[], running?: { a: readonly (number | null)[]; b: readonly (number | null)[] }, as?: string) => (
     <figure className="min-w-0">
-      <figcaption className="mb-1 text-sm font-medium">{what} ({unit})</figcaption>
-      <LineChart height={220} label={`${label} in both runs, in ${unit}`} band={band}
+      <figcaption className="mb-1 text-sm font-medium">
+        {what}{as && <>, as <Symbols text={as} /></>} ({unit})
+      </figcaption>
+      <LineChart height={220} label={`${label}${as ? ` as ${as}` : ""} in both runs, in ${unit}`} band={band}
         yFrom={t1 > t0 ? t0 + (t1 - t0) / 10 : undefined}
         xLabel={transient ? "time (s)" : "iteration"} xFormat={transient ? timeNumber : formatInt}
         empty={running ? `No share: their ${vertical} is under ${SHARE_MIN * 100} % of their drag`
@@ -469,7 +549,8 @@ function CompareCharts({ doc, onWindow, picked, onPick, ha, hb }: ChartsProps & 
       <CardHeader className="block">
         <CardTitle>Both runs&apos; forces</CardTitle>
         <CardDescription>
-          {g.total ? "The total group's" : `The ${g.name} group's`} forces over each run, in N
+          {g.total ? "The total group's" : `The ${g.name} group's`} forces over each run,{" "}
+          {coeffs ? <>as <Symbols text="CdA" /> and <Symbols text="ClA" /> in m² (each over its own run&apos;s q)</> : "in N"}
           {shares ? `, and the share of its ${vertical} on the front axle, in %.` : "."}
         </CardDescription>
         {(band || shares) && (
@@ -507,9 +588,10 @@ function CompareCharts({ doc, onWindow, picked, onPick, ha, hb }: ChartsProps & 
           </div>
         </div>
         <div className={cn("grid gap-6 lg:grid-cols-2", shares && "2xl:grid-cols-3")}>
-          {chart("Drag", "N", `Drag of ${g.name}`, ga.drag, gb.drag, levels(g.drag?.a, g.drag?.b))}
-          {doc.vertical && chart(word, "N", `${word} of ${g.name}`, ga.vertical, gb.vertical,
-            levels(g.vertical?.a, g.vertical?.b))}
+          {chart("Drag", unit, `Drag of ${g.name}`, over(ga.drag, coeffs?.a), over(gb.drag, coeffs?.b),
+            levels(g.drag?.a, g.drag?.b), undefined, coeffs ? "CdA" : undefined)}
+          {doc.vertical && chart(word, unit, `${word} of ${g.name}`, over(ga.vertical, coeffs?.a),
+            over(gb.vertical, coeffs?.b), levels(g.vertical?.a, g.vertical?.b), undefined, coeffs ? "ClA" : undefined)}
           {shares && chart(SHARE_CHART, "%", `The share of ${g.name}'s ${vertical} on the front axle`, shares.a.y,
             shares.b.y, levels(share && share.a * 100, share && share.b * 100), { a: shares.a.running, b: shares.b.running })}
         </div>
@@ -683,6 +765,7 @@ export function ComparePage() {
         <DifferencesCard doc={doc} hues={hues} />
         <BalanceCard doc={doc} hues={hues} />
       </Dim>
+      <MeshingCard doc={doc} />
       {ask.abtest == null ? (
         <>
           <CaseCharts {...charts} />

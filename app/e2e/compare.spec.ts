@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Compare screen in a real browser: in the demo, Compare… on a case's results page, the medium mesh picked as a
-// mesh study, its tables (the forces' and the aero balance's), both runs' forces and shares on the front axle on one
-// chart each and its pictures (the coarse case has none), and its finished
+// mesh study, its tables (the forces', the aero balance's and how they are meshed), each side's air, both runs'
+// forces and shares on the front axle on one chart each and its pictures (the coarse case has none), and its finished
 // A/B test's two runs and their forces from the test's own page; with your own engine, two cases picked from the
 // Results screen and compared with the pairing key, the same picture of each side by side, another window asked for
 // from the charts and kept in the address, and an engine too old to compare told so.
@@ -43,6 +43,11 @@ test("the demo's mesh study: Compare… on a case's results, the finer mesh pick
   await expect(share).toContainText("−1.37");
   await expect(share).toContainText("Real");
   await expect(share).toContainText("Moves less than it swings");
+  // how they are meshed: only their background cells differ, as a mesh study's should; and each side's air
+  const cells = page.getByRole("table", { name: "How they are meshed" }).getByRole("row", { name: /Background cells/ });
+  await expect(cells).toContainText("104 x 12 x 12, each 0.125 m");
+  await expect(cells).toContainText("130 x 15 x 15, each 0.1 m");
+  await expect(page.getByText(/^Air 40\sm\/s/)).toHaveCount(2);
   // both runs' forces and shares on one chart each, their judges' window shaded: of forcesTotal, whose balance it is
   await expect(page.getByRole("img", { name: "Drag of forcesTotal in both runs, in N" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Lift of forcesTotal in both runs, in N" })).toBeVisible();

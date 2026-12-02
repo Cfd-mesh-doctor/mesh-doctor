@@ -6,7 +6,7 @@ Race-car aero in OpenFOAM, from mesh to downforce. Mesh Doctor makes a case from
 2. **Check and repair its mesh**: it finds the cells OpenFOAM's own checks call bad, shows where they are, and corrects them **inside the mesh**: mesh points are moved, and faces that point moves cannot fix are collapsed. Your CAD and meshing settings are never touched. An A/B solver test runs the case on the original and the repaired mesh to show whether the repair helped.
 3. **Solve it**, steady or as a transient DDES run, on the cores you give it; a convergence judge reads its residuals and forces and says when they have settled.
 4. **Read its numbers**: its downforce, drag, their ratio and the balance between the axles, each with how sure it is; whether its box is big enough, its wall layers and y+, the forces on each part, and pictures of its flow (ParaView).
-5. **Compare** two designs, or two meshes of one: each difference, and whether it is bigger than the noise.
+5. **Compare** two designs, or two meshes of one: each difference, whether it is bigger than the noise, and how they are meshed.
 
 Your own case is never modified: every job works on a copy, or reads it through links. A local dashboard shows all of it, and so does the [web app](https://mesh-doctor.vercel.app), which is only the screens: the work stays on your PC.
 
