@@ -2,8 +2,9 @@
 // The same picture of each of two cases, side by side, on the Compare screen: each case's sets of pictures (GET
 // /pictures?case=, API 1.17), the set each shows (one both have by name first, so the same written time of each; a
 // list picks another) and a picture both sets have, picked from a list: a's beside b's, a above b on a phone. Each
-// picture is fetched with the engine's key once its place comes near the screen and shown through a blob: URL. A case
-// with no set says so, with Make pictures… of it, and the other case's pictures show alone.
+// picture is fetched with the engine's key once its place comes near the screen and shown through a blob: URL (on a
+// dark page its dark twin, where its set has one). A case with no set says so, with Make pictures… of it, and the
+// other case's pictures show alone.
 import { ImagePlus } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -17,11 +18,12 @@ import { asEngineError } from "@/engine/errors";
 import { useJobs, usePicture, usePictureSet, usePictureSets } from "@/engine/hooks";
 import { isActive, type Picture, type PictureKind, type PictureSet, type PictureSetBrief } from "@/engine/types";
 import { useBlobSrc, useSeen } from "@/lib/blobImage";
+import { useDarkPage } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { firstSets, madeSets, pictureChoices, shownPicture } from "./compareView";
 import { FIELD } from "./dialogParts";
 import { MakePicturesDialog } from "./MakePictures";
-import { kindInfo, makingPictures, setHeading, setPath, setTitle } from "./pictureSets";
+import { kindInfo, makingPictures, setHeading, setPath, setTitle, shownFile } from "./pictureSets";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -31,7 +33,8 @@ const NOT_MAKING = () => false;
 /** One side's picture: a grey frame until its place comes near the screen and it loads, then the picture. */
 function SidePicture({ s, picture }: { s: PictureSet; picture: Picture }) {
   const [near, seen] = useSeen<HTMLDivElement>();
-  const q = usePicture(s.case, s.set, s.made, picture.file, seen);
+  const dark = useDarkPage();
+  const q = usePicture(s.case, s.set, s.made, shownFile(picture, dark), seen);
   const img = useBlobSrc(q.data);
   const [state, setState] = useState<"loading" | "shown" | "broken">("loading");
   return (

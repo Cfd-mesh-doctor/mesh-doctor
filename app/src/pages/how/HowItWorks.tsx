@@ -439,15 +439,18 @@ export function HowItWorks() {
                 run Mesh Doctor made that is still split onto its processes: it is joined first{" "}
                 <InlineCode lead="(" text="reconstructPar -time" trail=")" /> into the run's own folder, as its solve would. A case you made is
                 read as it is, split. The scripts' cameras need the flow toward -x with z up, so a case in other axes
-                is refused with the reason. A computer's first set starts with a self test, a test vortex that must
-                come out red, which catches ParaView drawing nothing offscreen. Before a job starts, the engine checks
+                is refused with the reason. Each picture is made twice, on white and on a dark background, and each
+                view fits the model with a small margin whatever its size. A computer's first set starts with a self
+                test, a test vortex that must come out red, which catches ParaView drawing nothing offscreen. Before a
+                job starts, the engine checks
                 the free memory (about 0.6 GB a million cells, more for a time read split or a cut over time) and disk
                 space.
               </p>
               <p>
                 In the web app, the Pictures screen lists the sets, and Make pictures… starts one: a run or a case, its
                 time, the kinds and the mean flow, with the memory and disk space it needs shown first. A set's page
-                shows its pictures by kind, each opening large with Download; a cut over time plays through its times.
+                shows its pictures by kind, two across, each opening large with Download, and in the dark theme the
+                ones made on a dark background; a cut over time plays through its times.
                 A solved run's page lists its own sets.
               </p>
 

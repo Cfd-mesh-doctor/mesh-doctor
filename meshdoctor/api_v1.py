@@ -32,7 +32,7 @@ import version
 import walls
 import yplus
 
-API_VERSION = "1.30"
+API_VERSION = "1.31"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -1083,7 +1083,11 @@ PICTURE_SET = {"type": "object", "required": list(_SET) + ["notes", "pictures"],
         "title": {"type": "string", "description": "what it shows"},
         "time": {"type": "string", "pattern": pictures.TIME_NAME.pattern,
                  "description": "the written time a picture of a cut over time (times) shows, as its folder names "
-                                "it; its set lists them oldest first (API 1.20)"}}}}})}
+                                "it; its set lists them oldest first (API 1.20)"},
+        "dark": {"type": "string", "pattern": f"^({'|'.join(pictures.ALL_KINDS)})/" + pictures.FILE.pattern[1:],
+                 "description": "the same picture on a dark background with light ink, for a page in a dark "
+                                "theme: <kind>/<its file's name>.dark.png, which GET /pictures/{case}/{set}/{kind}/"
+                                "{file} serves too; none in a set made before API 1.31"}}}}})}
 
 
 def _set(v):
@@ -1117,8 +1121,8 @@ def picture_set(p, q, b):
 
 
 @route("GET", "/pictures/{case}/{set}/{kind}/{file}", "One picture of a set: the PNG file ParaView made (image/png, "
-       "the one answer that isn't JSON).  Only a picture its set lists is read, in the set's own folders and never "
-       "through a link, and only a PNG file (API 1.17)",
+       "the one answer that isn't JSON).  Only a picture its set lists (or its dark twin: API 1.31) is read, in the "
+       "set's own folders and never through a link, and only a PNG file (API 1.17)",
        ok={"type": "string", "contentMediaType": "image/png", "description": "the PNG file"}, ctype="image/png",
        params={"set": SET_NAME, "kind": {"enum": list(pictures.ALL_KINDS)},
                "file": {"type": "string", "pattern": pictures.FILE.pattern, "description": "a plain .png name"}})

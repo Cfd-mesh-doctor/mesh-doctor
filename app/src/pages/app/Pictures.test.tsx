@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Pictures screen (GET /pictures, API 1.17): the sets, and Make pictures… with its job; a set's page with its
 // pictures by kind and its notes after them, each picture fetched with the key as it comes near the screen and shown
-// through a blob: URL, a picture open large with Download, Delete… after a confirmation, and a set being made, made
-// again or not made; and a run's own sets on its page.
+// through a blob: URL (on a dark page its dark twin), a picture open large with Download, Delete… after a
+// confirmation, and a set being made, made again or not made; and a run's own sets on its page.
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -421,6 +421,37 @@ describe("a set of pictures", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("button", { name: TITLES[2] })).toHaveFocus();
+  });
+
+  it("on a dark page shows each picture's dark twin where its set has one, saves the one shown, and follows the theme", async () => {
+    const user = userEvent.setup();
+    const twin = (file: string) => file.replace(/\.png$/, ".dark.png");
+    const twins = { ...SET, pictures: SET.pictures.map((p, i) => (i < 2 ? { ...p, dark: twin(p.file) } : p)) };
+    document.documentElement.classList.add("dark");
+    try {
+      const { fetched } = setPage("ahmed", "2000", { sets: [twins] });
+      await waitFor(() => expect(fetched).toHaveLength(3));
+      expect(fetched).toEqual([
+        "/pictures/ahmed/2000/cuts/c1_side_U.dark.png", "/pictures/ahmed/2000/cuts/c3_wake_Cpt.dark.png",
+        "/pictures/ahmed/2000/vortices/Q20000_rear34.png",                       // listed with no twin: as it is
+      ]);
+      await user.click(screen.getByRole("button", { name: TITLES[0] }));
+      const big = await screen.findByRole("dialog", { name: TITLES[0] });
+      await waitFor(() => expect(within(big).getByRole("button", { name: "Download" })).toBeEnabled());
+      await user.click(within(big).getByRole("button", { name: "Download" }));
+      expect(files.saved).toEqual([expect.objectContaining({ name: "ahmed_2000_cuts_c1_side_U.dark.png", type: "image/png" })]);
+      await user.keyboard("{Escape}");
+      await act(async () => {                                // light again: the pictures as they are
+        document.documentElement.classList.remove("dark");
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(fetched).toEqual(expect.arrayContaining([
+        "/pictures/ahmed/2000/cuts/c1_side_U.png", "/pictures/ahmed/2000/cuts/c3_wake_Cpt.png",
+      ])));
+      expect(fetched).toHaveLength(5);                       // the one with no twin isn't asked for again
+    } finally {
+      document.documentElement.classList.remove("dark");
+    }
   });
 
   it("fetches a picture only once it comes near the screen", async () => {

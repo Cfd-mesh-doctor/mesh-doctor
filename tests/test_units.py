@@ -6094,6 +6094,8 @@ elif script == "cut_views.py" and "--mean" in a and os.path.exists(os.path.join(
     names = names + [names[0][:-2] + "_Urms"]                   # how much the mean flow's speed swings
 for n in names:
     open(os.path.join(out, n + ".png"), "wb").close()
+    if "--dark" in a:                                           # its dark twin, as the scripts make it
+        open(os.path.join(out, n + ".dark.png"), "wb").close()
 """
     FRAME = {"total": "forcesTotal", "flowAxis": 0, "flowSign": -1, "upAxis": 2, "Uinf": 40.0, "rho": 1.205}
 
@@ -6308,7 +6310,7 @@ for n in names:
         ws, launched, _, post = self.jobs_here(case)
         get = lambda **q: api_v1.handle("GET", "/api/v1/disk/pictures", {k: str(v) for k, v in q.items()})
         st, doc, _ = get(name="ahmedP", time="150")
-        self.assertEqual((st, doc["needMb"], doc["join"]), (200, 7, None))    # a case you made is read as it is
+        self.assertEqual((st, doc["needMb"], doc["join"]), (200, 13, None))   # a case you made is read as it is
         self.ours(case)
         st, doc, _ = get(name="ahmedP")                                      # its latest: split
         self.assertEqual(st, 200, doc)
@@ -6318,10 +6320,10 @@ for n in names:
         self.assertEqual(schema.check(doc, api_v1.DISK_PICTURES), [])
         self.assertIsNone(get(name="ahmedP", time="100")[1]["join"])        # joined already
         with mock.patch.object(diskguard, "free_mb", lambda path: diskguard.KEEP_MB + 12):
-            st, err, _ = post({"name": "ahmedP"})                            # 7 + 8 MB on one disk: counted together
+            st, err, _ = post({"name": "ahmedP"})                            # 13 + 8 MB on one disk: counted together
         self.assertEqual((st, err["error"]["code"], launched), (409, "not-enough-disk", []))
         self.assertIn("the set of about 19 pictures of ahmedP and joining its written time 150 from its 2 processes "
-                      "into its folder need about 15 MB, and the disk has 1.0 GB free", err["error"]["message"])
+                      "into its folder need about 21 MB, and the disk has 1.0 GB free", err["error"]["message"])
         with mock.patch.object(diskguard, "free_mb", lambda path: diskguard.KEEP_MB + 14), \
                 mock.patch.object(diskguard, "same_disk", lambda a, b: False):
             st, job, _ = post({"name": "ahmedP"})                            # on two disks: each fits its own
@@ -6366,6 +6368,9 @@ for n in names:
         self.assertEqual(doc["pictures"][5]["title"],
                          "The worst spot of unphysical pressure (Cp below -5), close up, with the surface mesh")
         self.assertEqual((doc["case"], doc["time"], doc["notes"]), ("ahmedP", "200", []))
+        self.assertEqual([p["dark"] for p in doc["pictures"]],                   # each with its dark twin
+                         [p["file"][:-4] + ".dark.png" for p in doc["pictures"]])
+        self.assertTrue(os.path.isfile(os.path.join(out, "vortices", "Q21000_top.dark.png")))
         with open(os.path.join(out, "pictures.json")) as f:
             self.assertEqual(json.load(f), doc)
         with open(os.path.join(out, "seen")) as f:
@@ -6385,7 +6390,8 @@ for n in names:
         self.assertEqual(doc["notes"], ["cuts made from the model's size: ahmedP has no cut list (cuts.json at its "
                                         "root)"])
         self.assertEqual(doc["pictures"][0], {"file": "cuts/a1_side_centre_U.png", "kind": "cuts",
-                                              "title": "Side cut on the model's centre plane: speed"})   # its list's
+                                              "title": "Side cut on the model's centre plane: speed",   # its list's
+                                              "dark": "cuts/a1_side_centre_U.dark.png"})
         self.assertEqual({p["kind"] for p in doc["pictures"]}, {"cuts", "vortices"})
         with mock.patch.dict(os.environ, {"MD_TEST_PV_FAILS": "cut_views.py"}), \
                 self.assertRaisesRegex(RuntimeError, r"^no picture was made: cuts made from the model's size: .*; "
@@ -6441,7 +6447,8 @@ for n in names:
         side = "Side cut on the centreline, seen from the side (+y), nose to the left"
         self.assertEqual([p for p in doc["pictures"] if p["kind"] == "times"],
                          [{"file": f"times/c1_side_centre_U_at_{t}.png", "kind": "times", "time": t,
-                           "title": f"{side}: speed, written time {t}"} for t in ("50", "100", "200")])   # by time
+                           "title": f"{side}: speed, written time {t}", "dark": f"times/c1_side_centre_U_at_{t}.dark.png"}
+                          for t in ("50", "100", "200")])                                             # by time
         self.assertEqual((doc["kinds"], doc["notes"]), (["cuts", "times"], []))
         with open(os.path.join(out, "seen")) as f:
             self.assertEqual(f.read().splitlines(),
@@ -6678,7 +6685,8 @@ os.execvp("foamToVTK", a[a.index("foamToVTK"):])
         self.assertEqual((self.p.listing(case, out), self.p._shown(doc)), (doc["pictures"], doc["pictures"]))
         cmds, _ = self.p.plan(case, "/view", "/set", ("fastest",), "pvbatch", fastest=("/vtk", "/set/fastest.json"))
         self.assertEqual(cmds["fastest"][2:], [os.path.join(self.p.SCRIPTS, "fastest_cells.py"), "/view/case.foam",
-                                               "reconstructed", "/set/fastest", "/vtk", "--walls", "ahmed", "--places",
+                                               "reconstructed", "/set/fastest", "/vtk", "--dark", "--walls", "ahmed",
+                                               "--places",
                                                "/set/fastest.json", "--note", "ahmedP, written time {it}"])
         self.assertEqual(self.p.plan(case, "/view", "/set", ("fastest",), "pvbatch")[0], {})    # none found: none
         self.assertEqual(self.p.plan(case, "/view", "/set", ("fastest",), "pvbatch", mean=True,
@@ -6917,11 +6925,12 @@ os.execvp("foamToVTK", a[a.index("foamToVTK"):])
         ws, launched, _, post = self.jobs_here(case)
         self.assertEqual(self.p.how_many(case, self.p.KINDS), 7 + 9 + 3)     # the Ahmed cut list's 7 colours
         self.assertEqual(diskguard.pictures_mb(19), 7)                        # 19 x 0.3 MB and 1 MB, rounded up
+        self.assertEqual(self.p.TWINS, 2)                                     # each picture and its dark twin
         get = lambda **q: api_v1.handle("GET", "/api/v1/disk/pictures", {k: str(v) for k, v in q.items()})
         st, doc, _ = get(name="ahmedP")
-        self.assertEqual((st, doc["needMb"], doc["keepMb"], doc["folder"]), (200, 7, diskguard.KEEP_MB, "workspace"))
+        self.assertEqual((st, doc["needMb"], doc["keepMb"], doc["folder"]), (200, 13, diskguard.KEEP_MB, "workspace"))
         self.assertIsInstance(doc["freeMb"], int)
-        self.assertEqual(get(name="ahmedP", kinds="vortices", time="100", mean="false")[1]["needMb"], 4)   # 9 x 0.3 + 1
+        self.assertEqual(get(name="ahmedP", kinds="vortices", time="100", mean="false")[1]["needMb"], 7)   # 18 x 0.3 + 1
         for q, status, code in (({"name": "ahmedP", "mean": "true"}, 409, "not-ready"),     # it has no mean flow
                                 ({"name": "ahmedP", "mean": "yes"}, 400, "bad-request"),
                                 ({"name": "ahmedP", "time": "300"}, 400, "bad-request"),
@@ -6935,7 +6944,7 @@ os.execvp("foamToVTK", a[a.index("foamToVTK"):])
         with mock.patch.object(diskguard, "free_mb", lambda path: 500):       # the job's start counts it too
             st, err, _ = post({"name": "ahmedP"})
         self.assertEqual((st, err["error"]["code"], launched), (409, "not-enough-disk", []))
-        self.assertIn("the set of about 19 pictures of ahmedP needs about 7 MB, and the disk has 500 MB free",
+        self.assertIn("the set of about 19 pictures of ahmedP needs about 13 MB, and the disk has 500 MB free",
                       err["error"]["message"])
         self.assertEqual(post({"name": "ahmedP"})[0], 202)
 
@@ -7001,6 +7010,14 @@ os.execvp("foamToVTK", a[a.index("foamToVTK"):])
             f.write(png)
         st, raw, _ = get("ahmedP/200/vortices/Q21000_top.png")
         self.assertEqual((st, raw.ctype, raw.data), (200, "image/png", png))
+        self.assertEqual(one["pictures"][3]["dark"], "vortices/Q21000_top.dark.png")      # its dark twin
+        with open(os.path.join(out, "vortices", "Q21000_top.dark.png"), "wb") as f:
+            f.write(png + b", dark")
+        st, raw, _ = get("ahmedP/200/vortices/Q21000_top.dark.png")
+        self.assertEqual((st, raw.data), (200, png + b", dark"))
+        bad = {"pictures": [dict(one["pictures"][3], dark="vortices/Q21000_rear34.png"),    # another picture
+                            dict(one["pictures"][3], dark="../x.dark.png")]}
+        self.assertEqual(["dark" in p for p in self.p._shown(bad)], [False, False])
         with open(os.path.join(out, "vortices", "secret.png"), "wb") as f:   # there, but not in the set's list
             f.write(png)
         elsewhere = os.path.join(self.tmp, "elsewhere.png")
@@ -7012,6 +7029,7 @@ os.execvp("foamToVTK", a[a.index("foamToVTK"):])
         for path, status, code, text in (
                 ("ahmedP/200/vortices/secret.png", 404, "not-found", "the set 200 of ahmedP lists no picture "
                                                                      "vortices/secret.png"),
+                ("ahmedP/200/vortices/secret.dark.png", 404, "not-found", "lists no picture"),
                 ("ahmedP/200/cuts/c1_side_centre_U.png", 404, "not-found", "isn't there"),
                 ("ahmedP/250/vortices/Q21000_top.png", 404, "not-found", "no set of pictures 250 of ahmedP"),
                 ("ahmedP/200/vortices/Q21000_rear34.png", 422, "unsupported", "isn't a PNG file of at most 32 MB"),
@@ -7066,7 +7084,7 @@ os.execvp("foamToVTK", a[a.index("foamToVTK"):])
             self.assertEqual((st, err["error"]["code"]), (status, code), at)
             self.assertIn(text, err["error"]["message"], at)
         self.assertEqual(sorted(os.listdir(top)), ["100", "100.log", "100.status.json", "300", "400"])  # as it was
-        self.assertEqual(len(os.listdir(os.path.join(top, "100", "vortices"))), 3)
+        self.assertEqual(len(os.listdir(os.path.join(top, "100", "vortices"))), 6)       # 3 and their dark twins
         jobs.update(jobs.path_of(job["id"]), state="done")                        # once its job has ended
         os.rmdir(os.path.join(top, "300"))
         os.unlink(os.path.join(top, "400"))

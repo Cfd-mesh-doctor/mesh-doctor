@@ -519,7 +519,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One picture of a set: the PNG file ParaView made (image/png, the one answer that isn't JSON).  Only a picture its set lists is read, in the set's own folders and never through a link, and only a PNG file (API 1.17) */
+        /** One picture of a set: the PNG file ParaView made (image/png, the one answer that isn't JSON).  Only a picture its set lists (or its dark twin: API 1.31) is read, in the set's own folders and never through a link, and only a PNG file (API 1.17) */
         get: operations["picture"];
         put?: never;
         post?: never;
@@ -3492,6 +3492,8 @@ export interface operations {
                         /** @description what was left out, and why */
                         notes: string[];
                         pictures: {
+                            /** @description the same picture on a dark background with light ink, for a page in a dark theme: <kind>/<its file's name>.dark.png, which GET /pictures/{case}/{set}/{kind}/{file} serves too; none in a set made before API 1.31 */
+                            dark?: string;
                             /** @description <kind>/<file>, which GET /pictures/{case}/{set}/{kind}/{file} serves */
                             file: string;
                             /** @enum {unknown} */

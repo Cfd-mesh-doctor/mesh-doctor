@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Light, dark or follow the system. public/theme.js applies the saved choice before the first paint;
-// this keeps every control that shows the theme in step.
+// this keeps every control that shows the theme in step, and what has a dark twin (a picture made on a dark
+// background) on the side the page shows.
 import { useSyncExternalStore } from "react";
 import { readItem, writeItem } from "./storage";
 
@@ -47,4 +48,22 @@ function subscribe(l: () => void): () => void {
 export function useTheme(): [Theme, (t: Theme) => void] {
   const theme = useSyncExternalStore(subscribe, () => current, () => current);
   return [theme, setTheme];
+}
+
+/** Whether the page is dark now: the class on <html> that applyTheme (or public/theme.js, before the first paint)
+ * puts there, whichever choice put it. */
+function darkNow(): boolean {
+  return typeof document !== "undefined" && document.documentElement.classList.contains("dark");
+}
+
+function onDarkChange(l: () => void): () => void {
+  const o = new MutationObserver(l);
+  o.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => o.disconnect();
+}
+
+/** Whether the page shows dark, kept in step as the theme or the system's choice changes: for what has a dark twin,
+ * such as a picture made on a dark background. */
+export function useDarkPage(): boolean {
+  return useSyncExternalStore(onDarkChange, darkNow, () => false);
 }

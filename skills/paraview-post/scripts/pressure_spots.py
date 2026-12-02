@@ -1,8 +1,11 @@
 # Find surface faces with unphysical pressure (Cp below LIM) on a solved OpenFOAM case, say how much
 # extra force each spot carries against its surroundings, and render close-ups of the worst spot.
 #   pvbatch --force-offscreen-rendering pressure_spots.py <case.foam> decomposed|reconstructed OUTDIR PREFIX
-#       --walls p1,p2,... [--uinf 15] [--rho 1.205] [--mean]   (--mean: a transient run's mean pressure, pMean)
+#       --walls p1,p2,... [--uinf 15] [--rho 1.205] [--mean] [--dark]
+#       (--mean: a transient run's mean pressure, pMean)
 # Axes: x forward (flow toward -x), z up. Read-only on the case. Forces use OpenFOAM's sign convention: drag = -Fx, downforce = -Fz.
+# --dark: each picture twice, as it is (on white, with dark ink) and as NAME.dark.png on a dark background with light
+# ink, for a page in a dark theme.
 import math
 import os
 import sys
@@ -38,6 +41,8 @@ LIM, NEAR = -5.0, 0.05        # Cp below LIM is a spot; spot faces within NEAR (
 CAR = opt('--walls').split(',')
 W, H = 1920, 1080
 INK = [0.12, 0.12, 0.14]
+PAPER, NIGHT, NIGHT_INK = [1.0, 1.0, 1.0], [0.13, 0.14, 0.16], [0.90, 0.91, 0.93]   # --dark's background, ink
+TWIN = '--dark' in sys.argv[5:]         # each picture also as NAME.dark.png, on NIGHT with NIGHT_INK
 
 
 def setp(proxy, **kw):
@@ -143,7 +148,7 @@ else:
 V = CreateView('RenderView')
 V.ViewSize = [W, H]
 setp(V, OrientationAxesVisibility=0, UseColorPaletteForBackground=0)
-setp(V, Background=[1.0, 1.0, 1.0], UseFXAA=1)
+setp(V, Background=list(PAPER), UseFXAA=1)
 try:
     _DisableFirstRenderCameraReset()
 except Exception:
@@ -176,6 +181,28 @@ Render(V)
 NOTE = NOTE1.replace('{it}', '%g' % t) + ': Cp%s on the model (cell values).\n' % FLOW + NOTE2
 
 
+def theme(dark):
+    """The view's background, its title's ink and every colour bar's: on white with dark ink, or (`dark`) on NIGHT
+    with NIGHT_INK."""
+    ink, paper = (NIGHT_INK, NIGHT) if dark else (INK, PAPER)
+    setp(V, Background=list(paper))
+    setp(TD, Color=list(ink))
+    for r in V.Representations:
+        if r.GetXMLName() == 'ScalarBarWidgetRepresentation':
+            setp(r, TitleColor=list(ink), LabelColor=list(ink))
+
+
+def save(name):
+    """The view as OUT/name.png, and with --dark also as OUT/name.dark.png, on the dark background (theme)."""
+    SaveScreenshot(os.path.join(OUT, name + '.png'), V, ImageResolution=[W, H])
+    if TWIN:
+        theme(True)
+        try:
+            SaveScreenshot(os.path.join(OUT, name + '.dark.png'), V, ImageResolution=[W, H])
+        finally:
+            theme(False)
+
+
 def look(name, title, dirn, dist, edges=False):
     dirn = np.array(dirn, float)
     dirn = dirn / np.linalg.norm(dirn)
@@ -190,7 +217,7 @@ def look(name, title, dirn, dist, edges=False):
     V.CameraParallelProjection = 0
     TXT.Text = title + '\n' + NOTE
     Render(V)
-    SaveScreenshot(os.path.join(OUT, name + '.png'), V, ImageResolution=[W, H])
+    save(name)
     print('saved', name)
 
 

@@ -9,7 +9,8 @@
 // job makes the set, or makes it again, its step and how far it is show with a bar, on an engine that says them.
 // Delete… deletes the set (POST /pictures/{case}/{set}/delete) after a confirmation. A set being made shows its job;
 // one being made again keeps the pictures made before until its job has finished. While a job makes it the screen
-// asks again every 3 s.
+// asks again every 3 s. A dark page shows each picture's dark twin (API 1.31) where its set has one, two across from
+// 640 px.
 import {
   ArrowLeft, ChevronLeft, ChevronRight, Download, FolderOpen, Image, ListChecks, Pause, Play, Trash2,
 } from "lucide-react";
@@ -28,6 +29,7 @@ import { asEngineError } from "@/engine/errors";
 import { useDeletePictures, useJobs, usePicture, usePictureSet } from "@/engine/hooks";
 import { isActive, type Job, type Picture, type PictureSet } from "@/engine/types";
 import { useBlobSrc, useSeen } from "@/lib/blobImage";
+import { useDarkPage } from "@/lib/theme";
 import { formatCount, formatDateTime, formatPercent, formatRelative, toMillis } from "@/lib/format";
 import { useFocusBack } from "@/lib/useFocusBack";
 import { useTitle } from "@/lib/useTitle";
@@ -35,7 +37,7 @@ import { cn } from "@/lib/utils";
 import { Section } from "@/pages/report/Section";
 import { saveFile } from "@/report/save";
 import { casePath } from "./caseView";
-import { jobOfSet, kindInfo, parseSet, pictureFileName, pictureStep, setTitle, swings } from "./pictureSets";
+import { jobOfSet, kindInfo, parseSet, pictureFileName, pictureStep, setTitle, shownFile, swings } from "./pictureSets";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 
@@ -47,7 +49,8 @@ function Thumb({ s, picture, id, onOpen, label }: {
   s: PictureSet; picture: Picture; id: string; onOpen: () => void; label?: string;
 }) {
   const [near, seen] = useSeen<HTMLLIElement>();
-  const q = usePicture(s.case, s.set, s.made, picture.file, seen);
+  const dark = useDarkPage();
+  const q = usePicture(s.case, s.set, s.made, shownFile(picture, dark), seen);
   const img = useBlobSrc(q.data);
   const [state, setState] = useState<"loading" | "shown" | "broken">("loading");
   return (
@@ -110,8 +113,9 @@ function OverTime({ s, frames, at, onAt, idOf, onOpen }: {
   const shown = Math.min(Math.max(at, 0), last);
   const { p, i } = frames[shown]!;
   const next = frames[shown + 1];
-  const q = usePicture(s.case, s.set, s.made, p.file, seen, true);
-  usePicture(s.case, s.set, s.made, next?.p.file ?? "", seen && next != null);      // the next one, ready to show
+  const dark = useDarkPage();
+  const q = usePicture(s.case, s.set, s.made, shownFile(p, dark), seen, true);
+  usePicture(s.case, s.set, s.made, next ? shownFile(next.p, dark) : "", seen && next != null);   // the next, ready
   const img = useBlobSrc(q.data);
   const loaded = q.data != null && !q.isPlaceholderData;
   useEffect(() => {
@@ -206,7 +210,8 @@ function LargePicture({ blob, title, error, onRetry, retrying }: {
 }
 
 /** A picture open large: its title, its place in the set, the ones before and after it (also with ← and →), and
- * Download, which saves the PNG the engine served. On closing, the focus goes to the last picture shown in the grid. */
+ * Download, which saves the PNG shown (on a dark page its dark twin, where the set has one). On closing, the focus goes
+ * to the last picture shown in the grid. */
 function Viewer({ s, index, onIndex, onClose, idOf }: {
   s: PictureSet;
   index: number | null;
@@ -215,7 +220,9 @@ function Viewer({ s, index, onIndex, onClose, idOf }: {
   idOf: (i: number) => string;
 }) {
   const picture = index == null ? undefined : s.pictures[index];
-  const q = usePicture(s.case, s.set, s.made, picture?.file ?? "", picture != null);
+  const dark = useDarkPage();
+  const file = picture ? shownFile(picture, dark) : "";
+  const q = usePicture(s.case, s.set, s.made, file, picture != null);
   const shown = useRef<number | null>(null);
   const last = s.pictures.length - 1;
   const go = (i: number) => {
@@ -246,7 +253,7 @@ function Viewer({ s, index, onIndex, onClose, idOf }: {
             <DialogDescription>
               {kind} · picture {index + 1} of {s.pictures.length} · {s.case}, {setTitle(s)}
             </DialogDescription>
-            <LargePicture key={picture.file} blob={q.data} title={picture.title} error={q.isError ? q.error : null}
+            <LargePicture key={file} blob={q.data} title={picture.title} error={q.isError ? q.error : null}
               onRetry={() => void q.refetch()} retrying={q.isFetching} />
             <div className="mt-6 flex flex-wrap justify-between gap-2">
               <div className="flex gap-2">
@@ -258,7 +265,7 @@ function Viewer({ s, index, onIndex, onClose, idOf }: {
                 </Button>
               </div>
               <Button size="sm" disabled={!q.data}
-                onClick={() => q.data && saveFile(q.data, pictureFileName(s.case, s.set, picture.file))}>
+                onClick={() => q.data && saveFile(q.data, pictureFileName(s.case, s.set, file))}>
                 <Download aria-hidden /> Download
               </Button>
             </div>
@@ -545,7 +552,7 @@ export function PictureSetPage() {
                   ) : k === "times" ? (
                     <OverTime key={s.made} s={s} frames={of} at={frame} onAt={setFrame} idOf={idOf} onOpen={open} />
                   ) : (
-                    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       {of.map(({ p, i }) => (
                         // A set made again starts each picture grey, until its new one has loaded.
                         <Thumb key={`${s.made}:${p.file}`} s={s} picture={p} id={idOf(i)} onOpen={() => open(i)} />
@@ -572,7 +579,7 @@ export function PictureSetPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {rows.map((r) => (
-                  <ul key={r.cut} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <ul key={r.cut} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {r.mean != null && (
                       <Thumb key={`${s.made}:mean`} s={s} picture={s.pictures[r.mean]!} id={`${base}-mean-${r.mean}`}
                         onOpen={() => open(r.mean!, `${base}-mean-${r.mean}`)} label="Its mean speed" />

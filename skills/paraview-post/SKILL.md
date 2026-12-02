@@ -43,14 +43,18 @@ rotated: chart those from the original case with `plot_convergence.py --drag/--d
 
 | Script | Does |
 |---|---|
-| `cut_views.py CASE.foam decomposed\|reconstructed OUTDIR CUTS.json "note {it}" --walls a,b [--uinf 15] [--mean]` | plane cuts from a JSON list (`cuts_example.json`), or `auto` for three made from the walls' bounds (written to OUTDIR/cuts.json), coloured by U, Cp, Cp,t; the model cut away on the camera side |
-| `vortex_views.py CASE.foam OUTDIR "3000,10000,30000" --walls a,b [--zoom PATCH] [--note ...] [--mean]` | Q-criterion iso-surfaces coloured by x-vorticity; `--selftest OUTDIR` checks the pipeline: the test vortex must come out red, its verdict in OUTDIR/selftest.json (exit 3 when it didn't pass) |
-| `pressure_spots.py CASE.foam kind OUTDIR PREFIX --walls a,b [--uinf] [--rho] [--note ...] [--mean]` | finds wall faces with Cp < -5, clusters them, prints each spot's extra force, renders the worst |
-| `fastest_cells.py CASE.foam decomposed\|reconstructed OUTDIR CELLS_DIR --walls a,b [--places places.json] [--note ...]` | the cells that set the time step (the cell set `fastestCells` that a transient plan writes, as `foamToVTK -cellSet fastestCells` writes it alone: the `*.vtk` files in CELLS_DIR) drawn red with the walls from the side, above and the front, each with a dot at its centre that keeps its size on the screen; and each place in places.json close up, with the walls' surface mesh |
+| `cut_views.py CASE.foam decomposed\|reconstructed OUTDIR CUTS.json "note {it}" --walls a,b [--uinf 15] [--mean] [--dark]` | plane cuts from a JSON list (`cuts_example.json`), or `auto` for three made from the walls' bounds (written to OUTDIR/cuts.json), coloured by U, Cp, Cp,t; the model cut away on the camera side |
+| `vortex_views.py CASE.foam OUTDIR "3000,10000,30000" --walls a,b [--zoom PATCH] [--note ...] [--mean] [--dark]` | Q-criterion iso-surfaces coloured by x-vorticity, each view fitted to the model and its near wake (0.4 of its length behind it) with a margin of 3 % of its size, whatever its size, the flat views clear of the title and the colour bar; `--selftest OUTDIR` checks the pipeline: the test vortex must come out red, its verdict in OUTDIR/selftest.json (exit 3 when it didn't pass) |
+| `pressure_spots.py CASE.foam kind OUTDIR PREFIX --walls a,b [--uinf] [--rho] [--note ...] [--mean] [--dark]` | finds wall faces with Cp < -5, clusters them, prints each spot's extra force, renders the worst |
+| `fastest_cells.py CASE.foam decomposed\|reconstructed OUTDIR CELLS_DIR --walls a,b [--places places.json] [--note ...] [--dark]` | the cells that set the time step (the cell set `fastestCells` that a transient plan writes, as `foamToVTK -cellSet fastestCells` writes it alone: the `*.vtk` files in CELLS_DIR) drawn red with the walls from the side, above and the front, each with a dot at its centre that keeps its size on the screen; and each place in places.json close up, with the walls' surface mesh |
 | `plot_convergence.py CASE OUTDIR PREFIX "subtitle" [--total FO] [--parts FO:Label,...] [--drag -x --down -z] [--uinf] [--rho]` | residual, total-force and per-part force charts + summary CSV and Markdown tables (python3 + matplotlib, no ParaView) |
 | `make_contact.py OUTDIR PREFIX sheet.png` | one contact sheet of many renders, for a quick look |
 
 `--mean` (the three ParaView scripts) reads a transient run's mean flow, UMean and pMean (written by its fieldAverage once the averaging is on), in place of U and p; the pictures say so.
+
+`--dark` (the four ParaView scripts) saves each picture twice: as it is, on white with dark ink, and as
+`NAME.dark.png` on a dark grey background with light ink (the title and the colour bars), for a page in a dark theme.
+Only the background and the ink change, so the colours read the same in both.
 
 Wall patch names come from `constant/polyMesh/boundary`. Pick Q levels by trying a few: on a 15 m/s car, 3,000
 showed the whole vortex system, 10,000 the main vortices, 30,000 only the strongest cores; 1,000 was clutter.

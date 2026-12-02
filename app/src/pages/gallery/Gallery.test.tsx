@@ -2,6 +2,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { SEARCH_INDEX } from "@/pages/docs/searchIndex";
+import { GALLERY } from "./pictures";
 import { renderScreen } from "@/test/render";
 import { Gallery } from "./Gallery";
 
@@ -26,6 +27,19 @@ describe("Gallery", () => {
     }
     const main = within(screen.getByRole("main"));
     expect(main.getByRole("link", { name: "Accuracy check" })).toHaveAttribute("href", "/accuracy");
+  });
+
+  it("shows each render's dark twin on a dark page, which its link opens, and the charts as they are", () => {
+    document.documentElement.classList.add("dark");
+    try {
+      renderScreen(<Gallery />, { path: "/gallery" });
+      const shown = screen.getAllByRole("img").map((i) => i.getAttribute("src"));
+      expect(shown).toEqual(GALLERY.flatMap((s) => s.pictures).map((p) => p.dark ?? p.src));
+      expect(shown.filter((src, i) => src !== GALLERY.flatMap((s) => s.pictures)[i]!.src)).toHaveLength(5);
+      for (const img of screen.getAllByRole("img")) expect(img.closest("a")).toHaveAttribute("href", img.getAttribute("src"));
+    } finally {
+      document.documentElement.classList.remove("dark");
+    }
   });
 
   it("is found by the Docs page's search by the words each section shows, at its heading", () => {

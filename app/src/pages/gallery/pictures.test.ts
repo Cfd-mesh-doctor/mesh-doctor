@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The gallery shows docs/images with the doc's captions, at each picture's real size.
+// The gallery shows docs/images with the doc's captions, at each picture's real size, and each render's dark twin.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { docHref } from "@/pages/docs/entries";
 import { readDoc } from "@/test/markdown";
-import { GALLERY } from "./pictures";
+import { darkTwin, GALLERY } from "./pictures";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const doc = readDoc("gallery.md");
@@ -35,6 +35,17 @@ describe("the gallery", () => {
     for (const p of GALLERY.flatMap((s) => s.pictures)) {
       const png = readFileSync(resolve(here, "../../../../docs/images", p.file));
       expect([png.readUInt32BE(16), png.readUInt32BE(20)], p.file).toEqual([p.width, p.height]);
+    }
+  });
+
+  it("has each render's dark twin beside it in docs/images, the same size, and none for a chart or a screenshot", () => {
+    const all = GALLERY.flatMap((s) => s.pictures);
+    expect(all.filter((p) => p.dark).map((p) => p.file)).toEqual(
+      GALLERY.filter((s) => s.id === "vortices" || s.id === "cuts").flatMap((s) => s.pictures.map((p) => p.file)));
+    for (const p of all.filter((x) => x.dark)) {
+      const png = readFileSync(resolve(here, "../../../../docs/images", darkTwin(p.file)));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], darkTwin(p.file)).toEqual([p.width, p.height]);
+      expect(p.dark).not.toBe(p.src);
     }
   });
 });

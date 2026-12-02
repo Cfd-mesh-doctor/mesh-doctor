@@ -5,7 +5,7 @@
 #
 # Usage (WSL): PYTHONPATH=/usr/lib/python3/dist-packages pvbatch --force-offscreen-rendering fastest_cells.py \
 #              CASE.foam reconstructed|decomposed OUTDIR CELLS_DIR --walls p1,p2,... [--places places.json]
-#              [--note "text; {it}"]
+#              [--note "text; {it}"] [--dark]
 # CASE.foam: the case, for its walls (decomposed: split onto its processes, read as it is). CELLS_DIR: the *.vtk files
 # of the cells. places.json: {"cells": N, "places": [{"centre": [x, y, z], "bbox": [[x0, y0, z0], [x1, y1, z1]],
 # "h": a cell's size, "title": its words}, ...]}, the fastest place first.
@@ -13,6 +13,8 @@
 # front34: the walls in grey and the cells in red, each with a red dot at its centre that keeps its size on the screen,
 # so a cell far smaller than a pixel still shows; and OUTDIR/fastest_place<N>.png, a close-up of each place: its cells
 # and the walls' surface mesh around them, seen from outside the model. Read-only on the case.
+# --dark: each picture twice, as it is (on white, with dark ink) and as NAME.dark.png on a dark background with light
+# ink, for a page in a dark theme.
 import glob
 import json
 import math
@@ -38,6 +40,8 @@ NOTE = opt('--note', 'OpenFOAM result, written time {it}')
 GREY = [0.80, 0.80, 0.82]
 EDGE = [0.50, 0.50, 0.54]
 INK = [0.12, 0.12, 0.14]
+PAPER, NIGHT, NIGHT_INK = [1.0, 1.0, 1.0], [0.13, 0.14, 0.16], [0.90, 0.91, 0.93]   # --dark's background, ink
+TWIN = '--dark' in sys.argv          # each picture also as NAME.dark.png, on NIGHT with NIGHT_INK
 RED = [0.85, 0.10, 0.08]
 DARK_RED = [0.42, 0.03, 0.02]
 DOT, CLOSE_DOT = 14, 9              # the dots at the cells' centres, in pixels: the whole model's views, a close-up's
@@ -111,18 +115,42 @@ def unit(a):
 V = CreateView('RenderView')
 V.ViewSize = [W, H]
 setp(V, OrientationAxesVisibility=0, UseColorPaletteForBackground=0)
-setp(V, Background=[1.0, 1.0, 1.0], UseFXAA=1)
+setp(V, Background=list(PAPER), UseFXAA=1)
 TXT = Text(Text=' ')
 TD = Show(TXT, V)
 setp(TD, FontSize=22, Color=INK, Justification='Left')
 set_any(TD, 'WindowLocation', ['Upper Left Corner', 'UpperLeftCorner'])
-setp(TD, ShowBorder='Always', BackgroundColor=[1.0, 1.0, 1.0, 0.85], BorderColor=[1.0, 1.0, 1.0],
-     BorderThickness=0.0, Padding=6, CornerRadius=0.0)         # a white box: a close-up fills the picture
+setp(TD, ShowBorder='Always', BackgroundColor=list(PAPER) + [0.85], BorderColor=list(PAPER),
+     BorderThickness=0.0, Padding=6, CornerRadius=0.0)         # a box of the background's colour: a close-up
+                                                               # fills the picture
 try:
     _DisableFirstRenderCameraReset()
 except Exception:
     pass
 Render(V)
+
+
+def theme(dark):
+    """The view's background, its title's ink and every colour bar's: on white with dark ink, or (`dark`) on NIGHT
+    with NIGHT_INK."""
+    ink, paper = (NIGHT_INK, NIGHT) if dark else (INK, PAPER)
+    setp(V, Background=list(paper))
+    setp(TD, Color=list(ink))
+    setp(TD, BackgroundColor=list(paper) + [0.85], BorderColor=list(paper))
+    for r in V.Representations:
+        if r.GetXMLName() == 'ScalarBarWidgetRepresentation':
+            setp(r, TitleColor=list(ink), LabelColor=list(ink))
+
+
+def save(name):
+    """The view as OUT/name.png, and with --dark also as OUT/name.dark.png, on the dark background (theme)."""
+    SaveScreenshot(os.path.join(OUT, name + '.png'), V, ImageResolution=[W, H])
+    if TWIN:
+        theme(True)
+        try:
+            SaveScreenshot(os.path.join(OUT, name + '.dark.png'), V, ImageResolution=[W, H])
+        finally:
+            theme(False)
 
 
 def solid(d, colour):
@@ -189,7 +217,7 @@ def shot(name, title, *steps):
             s()
         TXT.Text = title + '\n' + NOTE
         Render(V)
-        SaveScreenshot(os.path.join(OUT, name + '.png'), V, ImageResolution=[W, H])
+        save(name)
         DONE.append(name)
         log('saved', name)
     except Exception:

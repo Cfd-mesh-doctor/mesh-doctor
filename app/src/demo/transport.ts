@@ -397,12 +397,12 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
       if (!(route in data)) throw new EngineError("not-found", "Not in the demo data", 404);
       return structuredClone(data[route]) as T;
     },
-    /** A picture of its set: the bundle's copy of the gallery's. */
+    /** A picture of its set, or its dark twin: the bundle's copy of the gallery's. */
     async blob(path: string, signal?: AbortSignal): Promise<Blob> {
       await wait(delayMs, signal);
       const set = setOf(path);
       const file = path.split("/").slice(4).map(decodeURIComponent).join("/");
-      if (!set.pictures.some((p) => p.file === file)) {
+      if (!set.pictures.some((p) => p.file === file || p.dark === file)) {
         throw new EngineError("not-found", `the set ${set.set} of ${set.case} lists no picture ${file}`, 404);
       }
       const res = await fetch(demoPictureSrc(file), { signal });

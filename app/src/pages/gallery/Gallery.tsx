@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The gallery: what the toolkit's scripts make, all from the public Ahmed-body example (docs/gallery.md). The
 // sections and pictures come from pictures.ts, which a test keeps equal to the doc and its images; the Docs page's
-// search reads them there too.
+// search reads them there too. A dark page shows each render's dark twin.
 import { Target } from "lucide-react";
 import { Link } from "react-router";
 import { PublicFooter, PublicHeader } from "@/components/layout/PublicChrome";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { DOCS } from "@/lib/site";
+import { useDarkPage } from "@/lib/theme";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,7 @@ const link = "font-medium text-primary underline-offset-4 hover:underline";
 
 export function Gallery() {
   useTitle("Gallery", aboutPage("/gallery"));
+  const dark = useDarkPage();
   return (
     <div className="flex min-h-dvh flex-col">
       <PublicHeader />
@@ -40,15 +42,18 @@ export function Gallery() {
                 {s.see && <> See the <Link to={s.see.page} className={link}>{s.see.label}</Link>.</>}
               </p>
               <div className={cn("mt-4 grid grid-cols-1 gap-4", s.pictures.length > 1 && "md:grid-cols-2")}>
-                {s.pictures.map((p) => (
-                  <figure key={p.file}>
-                    <a href={p.src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-border bg-surface shadow-card">
-                      <img src={p.src} alt={p.alt} width={p.width} height={p.height} loading="lazy" decoding="async"
-                        className="block h-auto w-full" />
-                    </a>
-                    <figcaption aria-hidden className="mt-2 text-[0.8125rem] text-muted-foreground">{p.alt}</figcaption>
-                  </figure>
-                ))}
+                {s.pictures.map((p) => {
+                  const src = (dark && p.dark) || p.src;
+                  return (
+                    <figure key={p.file}>
+                      <a href={src} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-border bg-surface shadow-card">
+                        <img src={src} alt={p.alt} width={p.width} height={p.height} loading="lazy" decoding="async"
+                          className="block h-auto w-full" />
+                      </a>
+                      <figcaption aria-hidden className="mt-2 text-[0.8125rem] text-muted-foreground">{p.alt}</figcaption>
+                    </figure>
+                  );
+                })}
               </div>
             </section>
           ))}

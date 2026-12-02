@@ -65,6 +65,9 @@ describe("demo transport", () => {
       const blob = await api.picture(t, "ahmed-25-medium", "2000", "cuts/c1_side_centre_U.png");
       expect(blob.size).toBe(2);
       expect(String((fetch.mock.calls[0] as unknown[])[0])).toMatch(/ahmed_c1_side_centre_U/);
+      expect(set.pictures.map((p) => p.dark)).toEqual(set.pictures.map((p) => p.file.replace(/\.png$/, ".dark.png")));
+      await api.picture(t, "ahmed-25-medium", "2000", "cuts/c1_side_centre_U.dark.png");        // its dark twin
+      expect(String((fetch.mock.calls[1] as unknown[])[0])).toMatch(/ahmed_c1_side_centre_U\.dark/);
       await expect(api.picture(t, "ahmed-25-medium", "2000", "cuts/nothing.png")).rejects.toMatchObject({ code: "not-found" });
       await expect(api.deletePictures(t, "ahmed-25-medium", "2000"))
         .resolves.toEqual({ case: "ahmed-25-medium", set: "2000", deleted: 5 });

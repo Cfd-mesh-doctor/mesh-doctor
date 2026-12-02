@@ -20,7 +20,9 @@ unless asked) are those with the highest Courant number at the time pictured, fo
 (tplan.py, Mesh Doctor's foamCourantCells, from that time's face flux) and written alone by foamToVTK -cellSet, through
 links of their own in the set's folder (on a split case without the whole mesh it was split from, each processor's own
 set, in parallel), then drawn with the walls: the whole model from three sides, and each of the fastest places close
-up.  The scripts' cameras need the flow toward -x and z up.  With --mean
+up.  The scripts' cameras need the flow toward -x and z up.  Each picture is made twice: on white, and on a dark
+background with light ink beside it (<name>.dark.png, the scripts' --dark), which its set lists as its dark twin,
+so that a page in a dark theme shows that one.  With --mean
 they picture a transient run's mean flow (UMean and pMean, written once its averaging is on) in place of the flow at
 that time, into .pictures/<case>/<time>_mean/, and each cut shows how much the speed swings about it too (from
 UPrime2Mean).  A computer's first set starts with the vortex script's self test (a test vortex that
@@ -64,6 +66,8 @@ SPOT_VIEWS = {"closeup": "close up, with the surface mesh", "normal": "further b
               "side": "from the side of the model"}
 SET = re.compile(r"^[0-9][0-9.eE+-]{0,39}(_mean)?$")              # a set's folder: the time pictured (_mean: its mean)
 FILE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\.png$")     # a picture's file, in its kind's folder of its set
+DARK = ".dark.png"              # a picture's dark twin: <name>.dark.png beside <name>.png (API 1.31)
+TWINS = 2                       # the files of each picture on the disk: it and its dark twin
 TIME_NAME = re.compile(r"^[0-9][0-9.eE+-]{0,39}$")                   # a written time, as its folder names it
 AT_TIME = re.compile(r"(.+)_U_at_([0-9][0-9.eE+-]{0,39})")           # a cut over time's picture: <cut>_U_at_<time>
 PNG = b"\x89PNG\r\n\x1a\n"      # the first bytes of every PNG file
@@ -344,7 +348,7 @@ def _disk(case, name, kinds, at, mean=False):
     folder, what needs it, with its verb)], the join (_join_of) or None).  Its set of how_many() pictures in the
     workspace, and a time it joins first in the run's own folder: one check of both when the two are on one disk."""
     n = how_many(case, kinds, at, mean)
-    pictures = (diskguard.pictures_mb(n), root(), f"the set of about {n} pictures of {name} needs")
+    pictures = (diskguard.pictures_mb(n * TWINS), root(), f"the set of about {n} pictures of {name} needs")
     join = _join_of(case, at)
     if join is None:
         return [pictures], None
@@ -364,7 +368,7 @@ def disk_of(name, at=None, kinds=KINDS, mean=False):
     case = tplan._case(name)
     at = at or latest(case, mean)
     n = how_many(case, kinds, at, mean)
-    return {"set": (diskguard.pictures_mb(n), root()), "join": _join_of(case, at), "time": at}, None
+    return {"set": (diskguard.pictures_mb(n * TWINS), root()), "join": _join_of(case, at), "time": at}, None
 
 
 def plan(case, view, out, kinds, pvbatch, mean=False, since=None, split=False, over_time=None, fastest=None):
@@ -386,8 +390,8 @@ def plan(case, view, out, kinds, pvbatch, mean=False, since=None, split=False, o
         if (kind == "times" and over_time is None) or (kind == "fastest" and (fastest is None or mean)):
             continue
         if kind == "fastest":
-            cmds[kind] = run + [script, foam, read, into, fastest[0], "--walls", w, "--places", fastest[1],
-                                "--note", note]
+            cmds[kind] = run + [script, foam, read, into, fastest[0], "--dark", "--walls", w, "--places",
+                                fastest[1], "--note", note]
             continue
         if kind in ("cuts", "times"):
             spec = os.path.join(case, CUTS)
@@ -397,14 +401,14 @@ def plan(case, view, out, kinds, pvbatch, mean=False, since=None, split=False, o
                 notes += [] if said in notes else [said]
             at_view, at_split = over_time if kind == "times" else (view, split)
             cmds[kind] = run + [script, os.path.join(at_view, "case.foam"), "decomposed" if at_split else
-                                "reconstructed", into, spec, note, "--walls", w, "--uinf", f"{uinf:g}"]
+                                "reconstructed", into, spec, note, "--dark", "--walls", w, "--uinf", f"{uinf:g}"]
             if kind == "times":
                 cmds[kind].append("--over-time")
         elif kind == "vortices":
-            cmds[kind] = run + [script, foam, into, ",".join(map(str, q_levels(uinf))), "--walls", w,
+            cmds[kind] = run + [script, foam, into, ",".join(map(str, q_levels(uinf))), "--dark", "--walls", w,
                                 "--views", ",".join(VIEWS), "--note", note] + (["--decomposed"] if split else [])
         else:
-            cmds[kind] = run + [script, foam, read, into, "spots", "--walls", w, "--uinf", f"{uinf:g}",
+            cmds[kind] = run + [script, foam, read, into, "spots", "--dark", "--walls", w, "--uinf", f"{uinf:g}",
                                 "--rho", f"{d['rho'] or 1.205:g}", "--note", note]
         if mean:
             cmds[kind].append("--mean")
@@ -449,16 +453,18 @@ def _time_order(f):
 
 
 def listing(case, folder, mean=False):
-    """The pictures in a set's folder, each {file, kind, title} (and a cut over time's, its time): each kind's PNGs,
-    titled from the cut list, the Q level and the view, the spot, the time (and the mean flow, with `mean`), or the
-    view and the place of the cells that set the time step (its FAST_DOC)."""
+    """The pictures in a set's folder, each {file, kind, title} (and a cut over time's, its time; and its dark twin's
+    file, dark, when it has one): each kind's PNGs, titled from the cut list, the Q level and the view, the spot,
+    the time (and the mean flow, with `mean`), or the view and the place of the cells that set the time step (its
+    FAST_DOC)."""
     cuts, fast = _cut_titles(case, folder), _fast_doc(folder)
     places = fast.get("places") if isinstance(fast.get("places"), list) else []
     count = fast.get("cells")
     out = []
     for kind in ALL_KINDS:
         d = os.path.join(folder, kind)
-        files = sorted(f for f in (os.listdir(d) if os.path.isdir(d) else []) if f.endswith(".png"))
+        pngs = {f for f in (os.listdir(d) if os.path.isdir(d) else []) if f.endswith(".png")}
+        files = sorted(f for f in pngs if not f.endswith(DARK))        # a twin goes with its picture
         order = {"vortices": _vortex_order, "times": _time_order, "fastest": _fast_order}.get(kind)
         for f in sorted(files, key=order) if order else files:
             stem, title, more = f[:-4], f[:-4], {}
@@ -493,7 +499,9 @@ def listing(case, folder, mean=False):
                 title = (f"The worst spot of unphysical pressure (Cp below {SPOT_CP})"
                          + (" in the mean flow" if mean else "") + ", "
                          + (SPOT_VIEWS.get(m.group(1), m.group(1)) if m else stem))
-            out.append(dict({"file": f"{kind}/{f}", "kind": kind, "title": title}, **more))
+            twin = f[:-len(".png")] + DARK
+            out.append(dict({"file": f"{kind}/{f}", "kind": kind, "title": title}, **more,
+                            **({"dark": f"{kind}/{twin}"} if twin in pngs else {})))
     return out
 
 
@@ -941,16 +949,19 @@ def _kinds(kinds):
 
 
 def _shown(doc):
-    """The pictures of a set that are served: each {file, kind, title}, its file <kind>/<a plain .png name>, and a
-    cut over time's, its time."""
+    """The pictures of a set that are served: each {file, kind, title}, its file <kind>/<a plain .png name>, a cut
+    over time's, its time, and its dark twin's file, dark: <kind>/<its own name>.dark.png, when its set has one."""
     out = []
     for p in doc["pictures"]:
         kind, file = (p.get("kind"), p.get("file")) if isinstance(p, dict) else (None, None)
         if kind in ALL_KINDS and isinstance(file, str) and file.startswith(kind + "/") \
                 and isinstance(p.get("title"), str) and FILE.match(file[len(kind) + 1:]):
             at = p.get("time") if kind == "times" else None
+            twin = file[:-len(".png")] + DARK
             out.append(dict({"file": file, "kind": kind, "title": p["title"]},
-                            **({"time": at} if isinstance(at, str) and TIME_NAME.match(at) else {})))
+                            **({"time": at} if isinstance(at, str) and TIME_NAME.match(at) else {}),
+                            **({"dark": twin} if p.get("dark") == twin and FILE.match(twin[len(kind) + 1:])
+                               else {})))
     return out
 
 
@@ -1023,13 +1034,14 @@ def one(name, at):
 
 def picture(name, at, kind, file):
     """GET /pictures/{case}/{set}/{kind}/{file}: (the PNG file's bytes, None), or (None, (code, message)).  Only a
-    picture its set lists is read, in the set's own folders (never through a link), and only if it is a PNG file."""
+    picture its set lists (or its dark twin) is read, in the set's own folders (never through a link), and only if
+    it is a PNG file."""
     if kind not in ALL_KINDS or not FILE.match(file):
         return None, ("bad-request", f"bad picture: its kind ({', '.join(ALL_KINDS)}), then its file, a plain .png name")
     doc, why = one(name, at)
     if why:
         return None, why
-    if f"{kind}/{file}" not in [p["file"] for p in doc["pictures"]]:
+    if f"{kind}/{file}" not in [f for p in doc["pictures"] for f in (p["file"], p.get("dark")) if f]:
         return None, ("not-found", f"the set {at} of {name} lists no picture {kind}/{file}")
     path, fd = _plain(name, at, kind, file), -1
     try:                                    # not through a link, and no pipe or device to wait on

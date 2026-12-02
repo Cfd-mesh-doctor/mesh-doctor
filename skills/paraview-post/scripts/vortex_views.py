@@ -8,10 +8,14 @@
 #
 # Usage (WSL): PYTHONPATH=/usr/lib/python3/dist-packages pvbatch --force-offscreen-rendering vortex_views.py \
 #              CASE.foam OUTDIR "Q1,Q2,..." --walls p1,p2,... [--views rear34,top,side,front34,zoom]
-#              [--zoom PATCH] [--note "text; {it}"] [--mean] [--decomposed]
+#              [--zoom PATCH] [--note "text; {it}"] [--mean] [--decomposed] [--dark]
 # Axes: x forward (the flow goes toward -x), z up, the model on a ground at z = 0. --zoom PATCH adds a close-up view
 # around that patch. --mean: the vortices of a transient run's mean flow (UMean, from its fieldAverage) in place of U.
 # --decomposed: a case split onto its processes, read as it is (its processor* folders: ParaView's Decomposed Case).
+# --dark: each picture twice, as it is (on white, with dark ink) and as NAME.dark.png on a dark background with light
+# ink, for a page in a dark theme.
+# Each view fits the model and its near wake (WAKE of its length behind it) with a small margin (MARGIN of its
+# size), whatever its size; the vortices are clipped just past it.
 #              vortex_views.py --selftest OUTDIR      (a synthetic vortex: checks the pipeline and the colour sign)
 # The self test's verdict goes in OUTDIR/selftest.json, {passed, reason, wx, drawn, red, blue}: its picture from
 # behind must show the test vortex, red (an offscreen renderer that draws nothing gives a blank picture); it exits 3
@@ -52,6 +56,10 @@ UF = 'UMean' if MEAN else 'U'          # the velocity read: a transient run's me
 DECOMPOSED = '--decomposed' in sys.argv
 GREY = [0.78, 0.78, 0.80]
 INK = [0.12, 0.12, 0.14]
+PAPER, NIGHT, NIGHT_INK = [1.0, 1.0, 1.0], [0.13, 0.14, 0.16], [0.90, 0.91, 0.93]   # --dark's background, ink
+TWIN = '--dark' in sys.argv          # each picture also as NAME.dark.png, on NIGHT with NIGHT_INK
+WAKE, MARGIN = 0.4, 0.03            # the views: the wake behind the model (of its length), a margin (of its size)
+TOP, RIGHT = 0.08, 0.06             # a flat view's bands kept clear: the title's (its 3 lines), the colour bar's
 T0 = time.time()
 TIME = None
 DONE, FAILED, SHOWN = [], [], []
@@ -130,7 +138,7 @@ def fmtq(q):
 V = CreateView('RenderView')
 V.ViewSize = [W, H]
 setp(V, OrientationAxesVisibility=0, UseColorPaletteForBackground=0)
-setp(V, Background=[1.0, 1.0, 1.0], UseFXAA=1)
+setp(V, Background=list(PAPER), UseFXAA=1)
 TXT = Text(Text=' ')
 TD = Show(TXT, V)
 setp(TD, FontSize=22, Color=INK, Justification='Left')
@@ -140,6 +148,28 @@ try:
 except Exception:
     pass
 Render(V)
+
+
+def theme(dark):
+    """The view's background, its title's ink and every colour bar's: on white with dark ink, or (`dark`) on NIGHT
+    with NIGHT_INK."""
+    ink, paper = (NIGHT_INK, NIGHT) if dark else (INK, PAPER)
+    setp(V, Background=list(paper))
+    setp(TD, Color=list(ink))
+    for r in V.Representations:
+        if r.GetXMLName() == 'ScalarBarWidgetRepresentation':
+            setp(r, TitleColor=list(ink), LabelColor=list(ink))
+
+
+def save(name):
+    """The view as OUT/name.png, and with --dark also as OUT/name.dark.png, on the dark background (theme)."""
+    SaveScreenshot(os.path.join(OUT, name + '.png'), V, ImageResolution=[W, H])
+    if TWIN:
+        theme(True)
+        try:
+            SaveScreenshot(os.path.join(OUT, name + '.dark.png'), V, ImageResolution=[W, H])
+        finally:
+            theme(False)
 
 
 def wx_lut(r):
@@ -182,7 +212,8 @@ def clear():
 
 
 def frame(b, d, up=(0, 0, 1), parallel=False, pad=1.04, angle=30.0, zoom=1.0):
-    """Point the camera along -d at the box b = [x0,x1,y0,y1,z0,z1] and fit the box's corners in the image."""
+    """Point the camera along -d at the box b = [x0,x1,y0,y1,z0,z1] and fit the box's corners in the image; a flat
+    (parallel) view fits it below the title's band and left of the colour bar's (TOP, RIGHT), as cut_views.py does."""
     c = [(b[0] + b[1]) / 2, (b[2] + b[3]) / 2, (b[4] + b[5]) / 2]
     d = unit(d)
     f = mul(d, -1)
@@ -196,9 +227,12 @@ def frame(b, d, up=(0, 0, 1), parallel=False, pad=1.04, angle=30.0, zoom=1.0):
         wr = max(abs(dot(sub(p, c), r)) for p in pts)
         hu = max(abs(dot(sub(p, c), u)) for p in pts)
         dep = max(dot(sub(p, c), d) for p in pts)
+        s = max(hu / (1 - TOP), wr / (ASPECT * (1 - RIGHT))) * pad / zoom      # half the frame's height
+        fc = add(c, add(mul(u, TOP * s), mul(r, RIGHT * s * ASPECT)))          # the box sits below and left of them
+        V.CameraFocalPoint = fc
         V.CameraParallelProjection = 1
-        V.CameraParallelScale = max(hu, wr / ASPECT) * pad / zoom
-        V.CameraPosition = add(c, mul(d, dep + 20.0))
+        V.CameraParallelScale = s
+        V.CameraPosition = add(fc, mul(d, dep + 20.0))
     else:
         t = math.tan(math.radians(angle / 2))
         D = max(dot(sub(p, c), d) + max(abs(dot(sub(p, c), u)) / t, abs(dot(sub(p, c), r)) / (ASPECT * t))
@@ -214,7 +248,7 @@ def shot(name, title, *steps):
             s()
         TXT.Text = title + '\n' + NOTE
         Render(V)
-        SaveScreenshot(os.path.join(OUT, name + '.png'), V, ImageResolution=[W, H])
+        save(name)
         DONE.append(name)
         log('saved', name)
     except Exception:
@@ -394,7 +428,9 @@ def main():
     NOTE = NOTE.replace('{it}', '%g' % TIME)
     car = MergeBlocks(Input=rs)
     cb = bounds(car)
-    boxes = {'car': [cb[0] - 1.2, cb[1] + 0.1, cb[2] - 0.1, cb[3] + 0.1, cb[4], cb[5] + 0.1]}
+    m = MARGIN * max(cb[1] - cb[0], cb[3] - cb[2], cb[5] - cb[4])      # of the model's size, whatever it is
+    wake = WAKE * (cb[1] - cb[0])
+    boxes = {'car': [cb[0] - wake, cb[1] + m, cb[2] - m, cb[3] + m, cb[4], cb[5] + m]}
     if opt('--zoom'):
         zr = reader(['patch/' + opt('--zoom')], [])
         zb = bounds(zr)
@@ -406,7 +442,7 @@ def main():
     update(ri)
     log('volume', ri.GetDataInformation().GetNumberOfCells(), 'cells' + (', the mean flow' if MEAN else ''), mem())
     g = qcriterion(ri, UF)
-    pictures(car, g, boxes, cb[0] - 1.25)
+    pictures(car, g, boxes, cb[0] - wake - m)
 
 
 PASSED = True

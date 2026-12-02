@@ -2,9 +2,10 @@
 // The Pictures screen's words and checks: the kinds a set has, a set's name, address and title, the set a picture job
 // makes, the written times of a run that can be pictured (the split ones too, on an engine that joins one first) and
 // those a cut over time reads, a mean flow's swings beside the same time's instant, the cells that set the time step,
-// whether a picture job fits in the memory of the engine's computer, and the step a picture job is at.
+// whether a picture job fits in the memory of the engine's computer, the step a picture job is at, and which file of
+// a picture a page shows (its dark twin on a dark page).
 import {
-  isActive, type Job, type MachineInfo, type PictureKind, type PictureSet, type PictureSetBrief, type Run,
+  isActive, type Job, type MachineInfo, type Picture, type PictureKind, type PictureSet, type PictureSetBrief, type Run,
 } from "@/engine/types";
 import { machineFields } from "@/estimate/machine";
 import type { MemoryCheck } from "./repairStart";
@@ -90,6 +91,10 @@ export function setHeading(s: { time: string; mean: boolean }): string {
 
 /** A picture's file when saved: its case, its set and its file in the set ("ahmed_2000_cuts_c1_side_centre_U.png"). */
 export const pictureFileName = (name: string, set: string, file: string) => `${name}_${set}_${file.replace(/\//g, "_")}`;
+
+/** The file of a picture that a page shows: on a dark page its dark twin, the same picture on a dark background with
+ * light ink (API 1.31), where its set lists one; else the picture itself. */
+export const shownFile = (p: Pick<Picture, "file" | "dark">, dark: boolean) => (dark && p.dark) || p.file;
 
 /** The set a picture job makes, once it says its time (the engine fills in the latest when it starts): its case and
  * its name. Null for another kind of job. */

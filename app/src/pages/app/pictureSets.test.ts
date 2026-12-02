@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Pictures screen's words and checks: a set's name, address and title, the set a picture job makes, the written
 // times a run can be pictured at (the split ones too, on an engine that joins one first) and those a cut over time
-// reads, a mean flow's swings beside the same time's instant, and the memory a picture job takes.
+// reads, a mean flow's swings beside the same time's instant, the memory a picture job takes, and the file a page
+// shows of a picture.
 import { describe, expect, it } from "vitest";
 import type { Job, MachineInfo, Run } from "@/engine/types";
 import {
   MAX_TIMES, drawsFastest, hasMeanFlow, jobOfSet, joinsTimes, kindInfo, kindsText, makesOverTime, makingPictures,
   overTimes, parseSet, pictureStep,
-  pictureFileName, pictureTimes, picturesMemory, setHeading, setName, setOfJob, setPath, setShown, setTitle, splitTimes,
-  swings, timeName,
+  pictureFileName, pictureTimes, picturesMemory, setHeading, setName, setOfJob, setPath, setShown, setTitle, shownFile,
+  splitTimes, swings, timeName,
 } from "./pictureSets";
 
 const job = (id: string, state: Job["state"], params: Record<string, unknown>, kind: Job["kind"] = "pictures") =>
@@ -54,6 +55,13 @@ describe("a set of pictures", () => {
 
   it("is saved under its case, its name and its file", () => {
     expect(pictureFileName("ahmed", "2000", "cuts/c1_side_centre_U.png")).toBe("ahmed_2000_cuts_c1_side_centre_U.png");
+  });
+
+  it("shows each picture's dark twin on a dark page, where its set lists one (API 1.31)", () => {
+    const p = { file: "cuts/c1_U.png", dark: "cuts/c1_U.dark.png" };
+    expect(shownFile(p, true)).toBe("cuts/c1_U.dark.png");
+    expect(shownFile(p, false)).toBe("cuts/c1_U.png");
+    expect(shownFile({ file: "cuts/c1_U.png" }, true)).toBe("cuts/c1_U.png");     // a set made before 1.31 has none
   });
 
   it("of a mean flow puts each cut's swing beside its mean speed and the speed at the same time, from that time's set", () => {

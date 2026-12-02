@@ -10,13 +10,15 @@
 # cut one model height behind it; they are written to OUTDIR/cuts.json, so their titles go with the pictures.
 # Usage (WSL): PYTHONPATH=/usr/lib/python3/dist-packages pvbatch --force-offscreen-rendering cut_views.py \
 #              CASE.foam decomposed|reconstructed OUTDIR CUTS.json "note under every title; {it} = iteration"
-#              --walls p1,p2,... [--uinf 15] [--mean] [--over-time]   (p must be kinematic, p/rho, as in
-#              incompressible solvers)
+#              --walls p1,p2,... [--uinf 15] [--mean] [--over-time] [--dark]   (p must be kinematic, p/rho, as
+#              in incompressible solvers)
 # --mean: a transient run's mean flow (UMean and pMean, from its fieldAverage) in place of U and p; each cut also
 # shows how much the speed swings about it (Urms: the rms of its fluctuations, from UPrime2Mean, over the free-stream
 # speed) when the case has UPrime2Mean.
 # --over-time: the first cut's speed at each time the case has, oldest first, one picture each, named
 # <cut>_U_at_<time>.png with the time as its folder names it, in place of each cut's colours at the latest time.
+# --dark: each picture twice, as it is (on white, with dark ink) and as NAME.dark.png on a dark background with light
+# ink, for a page in a dark theme.
 import json
 import math
 import os
@@ -43,6 +45,8 @@ PF, UF = ('pMean', 'UMean') if MEAN else ('p', 'U')
 OVER_TIME = '--over-time' in sys.argv  # the first cut's speed at each time, in place of each cut's colours
 QINF = 0.5 * UINF ** 2             # p is kinematic (p/rho): Cp = p / QINF
 INK, GREY = [0.12, 0.12, 0.14], [0.78, 0.78, 0.80]
+PAPER, NIGHT, NIGHT_INK = [1.0, 1.0, 1.0], [0.13, 0.14, 0.16], [0.90, 0.91, 0.93]   # --dark's background, ink
+TWIN = '--dark' in sys.argv          # each picture also as NAME.dark.png, on NIGHT with NIGHT_INK
 STEP = 0.002                        # probe spacing (m); a cut may set its own "step"
 TOP, RIGHT = 0.065, 0.06            # parts of the frame kept clear for the title (top) and the colour bar (right)
 AXIS = {'x': 0, 'y': 1, 'z': 2}
@@ -65,7 +69,7 @@ def setp(proxy, **kw):
 
 V = CreateView('RenderView')
 V.ViewSize = [W, H]
-setp(V, OrientationAxesVisibility=0, UseColorPaletteForBackground=0, Background=[1.0, 1.0, 1.0], UseFXAA=1)
+setp(V, OrientationAxesVisibility=0, UseColorPaletteForBackground=0, Background=list(PAPER), UseFXAA=1)
 TXT = Text(Text=' ')
 TD = Show(TXT, V)
 setp(TD, FontSize=22, Color=INK, Justification='Left')   # 5.10 draws no text background, so frame() keeps a band clear
@@ -80,6 +84,28 @@ try:
 except Exception:
     pass
 Render(V)
+
+
+def theme(dark):
+    """The view's background, its title's ink and every colour bar's: on white with dark ink, or (`dark`) on NIGHT
+    with NIGHT_INK."""
+    ink, paper = (NIGHT_INK, NIGHT) if dark else (INK, PAPER)
+    setp(V, Background=list(paper))
+    setp(TD, Color=list(ink))
+    for r in V.Representations:
+        if r.GetXMLName() == 'ScalarBarWidgetRepresentation':
+            setp(r, TitleColor=list(ink), LabelColor=list(ink))
+
+
+def save(name):
+    """The view as OUT/name.png, and with --dark also as OUT/name.dark.png, on the dark background (theme)."""
+    SaveScreenshot(os.path.join(OUT, name + '.png'), V, ImageResolution=[W, H])
+    if TWIN:
+        theme(True)
+        try:
+            SaveScreenshot(os.path.join(OUT, name + '.dark.png'), V, ImageResolution=[W, H])
+        finally:
+            theme(False)
 
 
 def reader(regions, arrays):
@@ -344,7 +370,7 @@ for cut in CUTS[:1] if OVER_TIME else CUTS:
             frame(bb, d, up)
             TXT.Text = '%s: %s\n%s' % (cut['title'], WORDS[name], NOTE if t is None else RAW_NOTE.replace('{it}', at))
             Render(V)
-            SaveScreenshot(os.path.join(OUT, out + '.png'), V, ImageResolution=[W, H])
+            save(out)
             done.append(out)
             log('saved', out)
         except Exception:

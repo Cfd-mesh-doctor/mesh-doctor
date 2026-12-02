@@ -2499,7 +2499,7 @@
       "name": "GPL-3.0-or-later"
     },
     "title": "Mesh Doctor API",
-    "version": "1.30"
+    "version": "1.31"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6918,6 +6918,11 @@
                     "pictures": {
                       "items": {
                         "properties": {
+                          "dark": {
+                            "description": "the same picture on a dark background with light ink, for a page in a dark theme: <kind>/<its file's name>.dark.png, which GET /pictures/{case}/{set}/{kind}/{file} serves too; none in a set made before API 1.31",
+                            "pattern": "^(cuts|vortices|spots|times|fastest)/[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\\.png$",
+                            "type": "string"
+                          },
                           "file": {
                             "description": "<kind>/<file>, which GET /pictures/{case}/{set}/{kind}/{file} serves",
                             "pattern": "^(cuts|vortices|spots|times|fastest)/[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\\.png$",
@@ -7136,7 +7141,7 @@
             "description": "Error (the code says which; see STATUS in api_v1.py)"
           }
         },
-        "summary": "One picture of a set: the PNG file ParaView made (image/png, the one answer that isn't JSON).  Only a picture its set lists is read, in the set's own folders and never through a link, and only a PNG file (API 1.17)"
+        "summary": "One picture of a set: the PNG file ParaView made (image/png, the one answer that isn't JSON).  Only a picture its set lists (or its dark twin: API 1.31) is read, in the set's own folders and never through a link, and only a PNG file (API 1.17)"
       }
     },
     "/repairs": {
