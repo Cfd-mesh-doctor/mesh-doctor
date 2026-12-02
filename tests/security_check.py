@@ -98,6 +98,7 @@ SOLVEJOB = b'{"kind": "solve", "params": {"name": ".."}}'
 COPYJOB = b'{"kind": "solve", "params": {"name": "copy", "source": ".."}}'
 TEMPLATEJOB = b'{"kind": "solve", "params": {"name": "verify-install", "template": ".."}}'
 TPLANJOB = b'{"kind": "tplan", "params": {"name": ".."}}'
+YPLUSJOB = b'{"kind": "yplus", "params": {"name": ".."}}'
 PICTURESJOB = b'{"kind": "pictures", "params": {"name": ".."}}'
 PICTURESTIME = b'{"kind": "pictures", "params": {"name": "ahmed", "time": "../0"}}'
 PICTURESMEAN = b'{"kind": "pictures", "params": {"name": "ahmed", "mean": "yes"}}'
@@ -157,6 +158,10 @@ CHECKS = [
     ("v1 a transient plan takes no bad name", "GET", "/api/v1/tplans/.x", {}, 400, '"code": "bad-request"'),
     ("v1 a transient plan refused to another site", "GET", "/api/v1/tplans/x", {"Origin": "http://evil.example"},
      403, "cross-site"),
+    ("v1 a case with no y+ has none", "GET", "/api/v1/yplus/nope", {}, 404, '"code": "not-found"'),
+    ("v1 y+ takes no bad name", "GET", "/api/v1/yplus/.x", {}, 400, '"code": "bad-request"'),
+    ("v1 y+ takes no other case name", "GET", "/api/v1/yplus/..", {}, 400, '"code": "bad-request"'),
+    ("v1 y+ refused to another site", "GET", "/api/v1/yplus/x", {"Origin": "http://evil.example"}, 403, "cross-site"),
     ("v1 picture sets list works", "GET", "/api/v1/pictures", {}, 200, '"items"'),
     ("v1 a picture job's disk check takes no bad case name", "GET", "/api/v1/disk/pictures?name=..", {}, 400,
      '"code": "bad-request"'),
@@ -250,6 +255,9 @@ CHECKS = [
      {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"', TPLANJOB),
     ("v1 a transient plan job without token refused", "POST", "/api/v1/jobs", {"Content-Type": JSON}, 403, "token",
      TPLANJOB),
+    ("v1 a y+ job takes no bad case name", "POST", "/api/v1/jobs",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"', YPLUSJOB),
+    ("v1 a y+ job without token refused", "POST", "/api/v1/jobs", {"Content-Type": JSON}, 403, "token", YPLUSJOB),
     ("v1 a picture job takes no bad case name", "POST", "/api/v1/jobs",
      {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"',
      PICTURESJOB),

@@ -156,4 +156,5 @@ export const JOB_KIND_LABEL: Record<JobKind, string> = {
   solve: "Solve",
   tplan: "Transient plan",
   pictures: "Pictures",
+  yplus: "Wall y+",
 };

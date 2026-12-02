@@ -30,8 +30,9 @@ import tplan
 import validate
 import version
 import walls
+import yplus
 
-API_VERSION = "1.29"
+API_VERSION = "1.30"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -675,6 +676,18 @@ def walls_of(p, q, b):
     return _answer(walls.of(_name(p["case"])))      # only reads the case's log and dictionaries
 
 
+@route("GET", "/yplus/{case}", "y+ on each wall of a case, as a yplus job worked it out at its latest result: each "
+       "wall's faces and area, its y+ weighted by area (mean, 95th percentile, highest), the share of its area in each "
+       "band (under 1, 1 to 5, 5 to 30, 30 to 300, over 300) and in the range its wall treatment needs (from nut's "
+       "condition on it and the case's turbulence model), with plain warnings where much of it is out of that range; a "
+       "transient run's from its mean flow (API 1.30)", ok=_ref("yplus"))
+def yplus_of(p, q, b):
+    doc, why = yplus.of(_name(p["case"]))
+    if why:
+        raise ApiError(*why)
+    return doc
+
+
 @route("GET", "/abtests/{name}/forces", "One run of an A/B test's force history for charts, as GET "
        "/results/{case}/forces gives a case's: its original mesh's run (base) or its repaired mesh's (fixed), or of a "
        "test of solver settings on one mesh its settings' and the variant's, named as GET /compare names that run. A "
@@ -1253,6 +1266,16 @@ JOBS = {
                                                           "(GET /runs), or a case you made (GET /cases)")}, ["name"]),
         "start": lambda a: tplan.start(a["name"]),
         "links": lambda n, p: {"tplan": f"{PREFIX}/tplans/{n}"},
+    },
+    "yplus": {
+        "summary": "work out y+ on each wall of a solved case at its latest result, with OpenFOAM's yPlus and foamToVTK "
+                   "of its walls: each wall's y+ weighted by area, against the range its wall treatment needs; a "
+                   "transient run's from its mean flow. The case is only read: OpenFOAM works in a throwaway shadow "
+                   "case of links to it, with every file it writes outside the case (API 1.30)",
+        "params": _params({"name": dict(NAME, description="a case in the cases folder with a solved result: a run "
+                                                          "(GET /runs), or a case you made (GET /cases)")}, ["name"]),
+        "start": lambda a: yplus.start(a["name"]),
+        "links": lambda n, p: {"yplus": f"{PREFIX}/yplus/{n}"},
     },
     "pictures": {
         "summary": "make pictures of a solved case's flow with ParaView, offscreen, at a written time, or of a "

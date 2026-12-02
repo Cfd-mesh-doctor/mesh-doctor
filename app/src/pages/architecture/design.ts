@@ -84,6 +84,11 @@ export const DESIGN: DocSection[] = [
               "the wall layers snappyHexMesh added to a case: `of_case()` reads the last layer table in its `log.snappyHexMesh` (each patch's faces, how many layers grew on average, and their thickness in m and as a share of the thickness asked for) and the layers its `snappyHexMeshDict` asks of each patch, as snappyHexMesh reads them (by its name, a regular expression or a group, a later entry overriding an earlier one), and gives each patch's state (full, thin, missing, none) with plain warnings where they are missing or thin, or why there is no table (`meshdoctor walls`, `GET /walls/{case}`); it only reads the case (API 1.29)"
             ],
             [
+              "`yplus.py`",
+              "core + CLI",
+              "y+ on each wall of a case at a written result: `of_case()` runs OpenFOAM's yPlus and foamToVTK of the walls in a throwaway shadow case of links to it (in parallel for a case split onto its processes), reads each wall's faces from the VTK files, and gives its y+ weighted by area (mean, 95th percentile, highest), the share of its area in each band and in the range its wall treatment needs (from nut's condition on it and the case's turbulence model), and plain warnings (`meshdoctor yplus`, a `yplus` job, `GET /yplus/{case}`); a transient run's from its mean flow; it only reads the case (API 1.30)"
+            ],
+            [
               "`repair.py`, `abtest.py`",
               "core + CLI",
               "the library functions (`full`, `fix`, `judge`, `run_one`, ...) are core; their `main()` is CLI"
@@ -175,6 +180,11 @@ export const DESIGN: DocSection[] = [
               "transient plan",
               "`transient-plan` (CLI), a `tplan` job",
               "people deciding on a transient run; the web app's run page"
+            ],
+            [
+              "wall y+",
+              "`yplus` (CLI), a `yplus` job",
+              "people checking a mesh's first cells against their wall treatment; the API (`GET /yplus/{case}`)"
             ],
             [
               "pictures",
@@ -400,7 +410,7 @@ export const DESIGN: DocSection[] = [
             [
               "`POST /jobs`",
               "`/api/md/start`, `abstart`, `abextend`",
-              "start a repair, A/B test, A/B extension, new case, solve or transient plan (202 Accepted, the job document)"
+              "start a repair, A/B test, A/B extension, new case, solve, transient plan, set of pictures or wall y+ (202 Accepted, the job document)"
             ],
             [
               "`GET /jobs?state=&limit=`, `GET /jobs/{job}`",
@@ -478,6 +488,11 @@ export const DESIGN: DocSection[] = [
               "the wall layers snappyHexMesh added to a case: its log's table, each patch's state and the layers it asked for, what its `snappyHexMeshDict` asks of their thickness, plain warnings, or why it has no table (`state`: `off`, `none`, `unfinished`, `failed`, `no-log`, with a `note`); `404` for a missing case (API 1.29)"
             ],
             [
+              "`GET /yplus/{case}`",
+              "(new)",
+              "y+ on each wall of a case, as a `yplus` job worked it out at its latest result (`yplus` schema): each wall's faces and area, its y+ weighted by area (mean, 95th percentile, highest), the share of its area in each band and in the range its wall treatment needs, its state, and plain warnings; a transient run's from its mean flow; `404` before a job has worked it out (API 1.30)"
+            ],
+            [
               "`GET /compare?a=&b=&from=&to=&mesh=`",
               "(new)",
               "two runs' results over the same window (`?abtest=`: an A/B test's original and repaired runs): each force group's drag and vertical force in both, b's difference in N and %, its noise and whether it is real; a mesh study's mesh check; each side's cells, window, verdict and what it was made from; a mesh study with `mesh=true`; plain warnings; `400` for a bad pair or window, `404` for a missing case, `409 not-ready` without forces to average (API 1.25); with both cases' axles, each group's `balance`: its front and rear axles' shares and the share on the front axle, each real or inside the noise, an A/B test's runs taking its source case's axles (API 1.28)"
@@ -494,7 +509,7 @@ export const DESIGN: DocSection[] = [
         "text": "A job request names its kind and its parameters, which are checked against a schema (also in the OpenAPI document) before anything starts. Unknown parameters are refused:"
       },
       {
-        "code": "{\"kind\": \"repair\", \"params\": {\"source\": \"motorBike\", \"name\": \"mb\", \"profile\": \"openfoam\"}}\n{\"kind\": \"abtest\", \"params\": {\"name\": \"mb\", \"iters\": 200, \"init\": \"0.warm\", \"variant\": \"\"}}\n{\"kind\": \"abextend\", \"params\": {\"name\": \"mb\", \"to\": 1000}}\n{\"kind\": \"case\", \"params\": {\"template\": \"ahmed-body\", \"size\": \"coarse\", \"name\": \"ahmed\"}}\n{\"kind\": \"case\", \"params\": {\"template\": \"wheel-wing\", \"name\": \"ww-low\", \"settings\": {\"aoa\": 8, \"clearance\": 35}}}\n{\"kind\": \"solve\", \"params\": {\"name\": \"ahmed\", \"to\": 2000, \"np\": 4}}\n{\"kind\": \"solve\", \"params\": {\"name\": \"mb-run\", \"source\": \"motorBike\", \"to\": 2000, \"np\": 4}}\n{\"kind\": \"solve\", \"params\": {\"name\": \"verify-install\", \"template\": \"ahmed-body\", \"size\": \"coarse\", \"to\": 2000, \"np\": 6}}\n{\"kind\": \"solve\", \"params\": {\"name\": \"ahmed-ddes\", \"steady\": \"ahmed\", \"maxCo\": 1, \"to\": 0.2088, \"np\": 6}}\n{\"kind\": \"tplan\", \"params\": {\"name\": \"ahmed\"}}",
+        "code": "{\"kind\": \"repair\", \"params\": {\"source\": \"motorBike\", \"name\": \"mb\", \"profile\": \"openfoam\"}}\n{\"kind\": \"abtest\", \"params\": {\"name\": \"mb\", \"iters\": 200, \"init\": \"0.warm\", \"variant\": \"\"}}\n{\"kind\": \"abextend\", \"params\": {\"name\": \"mb\", \"to\": 1000}}\n{\"kind\": \"case\", \"params\": {\"template\": \"ahmed-body\", \"size\": \"coarse\", \"name\": \"ahmed\"}}\n{\"kind\": \"case\", \"params\": {\"template\": \"wheel-wing\", \"name\": \"ww-low\", \"settings\": {\"aoa\": 8, \"clearance\": 35}}}\n{\"kind\": \"solve\", \"params\": {\"name\": \"ahmed\", \"to\": 2000, \"np\": 4}}\n{\"kind\": \"solve\", \"params\": {\"name\": \"mb-run\", \"source\": \"motorBike\", \"to\": 2000, \"np\": 4}}\n{\"kind\": \"solve\", \"params\": {\"name\": \"verify-install\", \"template\": \"ahmed-body\", \"size\": \"coarse\", \"to\": 2000, \"np\": 6}}\n{\"kind\": \"solve\", \"params\": {\"name\": \"ahmed-ddes\", \"steady\": \"ahmed\", \"maxCo\": 1, \"to\": 0.2088, \"np\": 6}}\n{\"kind\": \"tplan\", \"params\": {\"name\": \"ahmed\"}}\n{\"kind\": \"yplus\", \"params\": {\"name\": \"ahmed\"}}",
         "lang": "json"
       },
       {

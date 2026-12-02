@@ -389,6 +389,19 @@ export function HowItWorks() {
                 forces with no other sign. A case&apos;s own page shows them, a badge on each wall. It only reads the case.
               </p>
 
+              <Sub>Its walls&apos; y+</Sub>
+              <p>
+                <InlineCode text={"meshdoctor yplus <case> [--time T] [--json]"} /> works out y+ on each wall at a
+                written result: how far its first cells&apos; centres are from the wall, in wall units. It runs
+                OpenFOAM&apos;s yPlus, then foamToVTK of the walls, in a throwaway shadow case of links to the case, and
+                weights each face by its area: each wall&apos;s mean, 95th percentile and highest y+, and the share of its
+                area in each band, under 1 to over 300. It sets these against the range the wall&apos;s treatment needs,
+                from nut&apos;s condition on it: 30 to 300 for wall functions, under 300 for Spalding&apos;s, and under 1
+                for a low-Re treatment (nut 0 at the wall) or with a transition model. A warning says which way a wall is
+                out: first cells too thin for wall functions, or too tall. A transient run&apos;s y+ comes from its mean
+                flow. It only reads the case.
+              </p>
+
               <Sub>Pictures of the flow</Sub>
               <p>
                 <InlineCode text={"meshdoctor pictures <case> [--time T] [--kinds ...] [--mean]"} /> has ParaView's{" "}

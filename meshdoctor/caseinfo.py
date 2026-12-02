@@ -19,7 +19,7 @@ Nothing here knows any particular model.  Everything comes from the case
 
 Standard library only.
 """
-import os, re
+import gzip, os, re
 
 import config
 
@@ -251,6 +251,39 @@ def field_text(path):
             buf = buf[-32:] + more
             at = buf.find(b"boundaryField")
         return (head[:m.start()] + buf[at:at + CHUNK]).decode("utf-8", "replace")
+
+
+def boundary_field(path):
+    """(the bytes of a field file from its boundaryField to its end, whether it is binary, the size of its scalars
+    in bytes), every patch's entry whole: its internalField's list seeked over (binary) or scanned past in chunks
+    (ASCII), plain or .gz; None when it can't be read or has no boundaryField."""
+    try:
+        fh = (gzip.open if path.endswith(".gz") else open)(path, "rb")
+    except OSError:
+        return None
+    try:
+        with fh:
+            head = fh.read(CHUNK)
+            m = re.search(rb"internalField\s+nonuniform\s+List<(\w+)>\s*(\d+)\s*\(", head)
+            top = head[:m.start()] if m else head
+            binary = re.search(rb"\bformat\s+binary", top) is not None
+            size = 4 if re.search(rb"scalar\s*=\s*32", top) else 8
+            if m and binary:
+                fh.seek(m.end() + int(m.group(2)) * NCOMP.get(m.group(1), 3) * size)
+                buf = fh.read()
+            else:
+                buf, at = head, head.find(b"boundaryField", m.end() if m else 0)
+                while at < 0:
+                    more = fh.read(4 * CHUNK)
+                    if not more:
+                        return None
+                    buf = buf[-32:] + more
+                    at = buf.find(b"boundaryField")
+                buf = buf[at:] + fh.read()
+    except (OSError, EOFError):
+        return None
+    at = buf.find(b"boundaryField")
+    return (buf[at:], binary, size) if at >= 0 else None
 
 
 def _vector(txt, value, variables):

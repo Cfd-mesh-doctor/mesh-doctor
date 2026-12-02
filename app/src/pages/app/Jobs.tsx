@@ -53,7 +53,7 @@ const isRunJob = (job: Job) => job.kind === "solve" || job.kind === "tplan";
  * shows the plan (or that it is being made). A repair's is its run's report, once the repair is done
  * (GET /repairs/{name}/report). A new case's is the case on Cases, once it has its mesh. A picture job's is the page
  * of the set it makes, while it makes it and once it has (one that failed or was cancelled made none, or kept the one
- * made before). */
+ * made before). A y+ job's is its case's own page, once it is done. */
 function runPath(job: Job): string | null {
   if (isAbJob(job)) return `/abtests/${encodeURIComponent(job.name)}`;
   if (isRunJob(job)) return `/solve/${encodeURIComponent(job.name)}`;
@@ -63,6 +63,7 @@ function runPath(job: Job): string | null {
   }
   if (job.state !== "done") return null;
   if (job.kind === "case") return `/cases?q=${encodeURIComponent(job.name)}`;
+  if (job.kind === "yplus") return `/cases/${encodeURIComponent(job.name)}`;
   return job.kind === "repair" ? `/repairs/${encodeURIComponent(job.name)}/report` : null;
 }
 
@@ -78,6 +79,8 @@ function RunLink({ job }: { job: Job }) {
     ? ["Case", `The case ${job.name} on Cases`]
     : job.kind === "tplan"
     ? ["Plan", `The transient plan of ${job.name}`]
+    : job.kind === "yplus"
+    ? ["Case", `The case ${job.name}`]
     : job.kind === "pictures"
     ? (isActive(job.state) ? ["Follow", `Follow the pictures of ${job.name}`] : ["Pictures", `The pictures of ${job.name}`])
     : !isAbJob(job) && job.kind !== "solve"
@@ -286,6 +289,7 @@ function DetailsDialog({ job, jobs, onClose, onCancel, nameOf }: {
                       : job.kind === "case" ? <><FolderOpen /> Open on Cases</>
                       : job.kind === "solve" ? <><Play /> Open the run</>
                       : job.kind === "tplan" ? <><Hourglass /> Open the plan</>
+                      : job.kind === "yplus" ? <><FolderOpen /> Open the case</>
                       : job.kind === "pictures" ? <><Image /> Open the pictures</>
                       : <><FileText /> Open report</>}
                   </Link>

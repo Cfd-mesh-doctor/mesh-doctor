@@ -1,0 +1,320 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://meshdoctor.invalid/schemas/yplus/1",
+ "title": "Mesh Doctor y+",
+ "description": "output of meshdoctor yplus: y+ on each wall of a case at a written result, with its faces weighted by their area, against the range its wall treatment needs",
+ "type": "object",
+ "required": [
+  "schemaVersion",
+  "case",
+  "time",
+  "flow",
+  "walls",
+  "patches",
+  "warnings",
+  "notes"
+ ],
+ "$defs": {
+  "bands": {
+   "type": "array",
+   "description": "the share of the area in each band of y+: under 1 (the viscous sublayer), 1 to 5 (its edge), 5 to 30 (the buffer layer), 30 to 300 (the log layer) and over 300",
+   "items": {
+    "type": "object",
+    "required": [
+     "from",
+     "to",
+     "percent"
+    ],
+    "properties": {
+     "from": {
+      "type": "number",
+      "minimum": 0
+     },
+     "to": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "null: no upper end"
+     },
+     "percent": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "its share of the area, %; null where there is no area"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "properties": {
+  "schemaVersion": {
+   "type": "string",
+   "pattern": "^1\\.\\d+$",
+   "description": "major.minor; readers accept any 1.x"
+  },
+  "case": {
+   "type": "string",
+   "description": "the case folder's name (not its path)"
+  },
+  "time": {
+   "type": "string",
+   "description": "the written time it was worked out at, as its folder says it"
+  },
+  "decomposed": {
+   "type": "boolean",
+   "description": "whether it was read from the case's processors (processorN/), in parallel"
+  },
+  "processors": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "flow": {
+   "enum": [
+    "instant",
+    "mean"
+   ],
+   "description": "instant: the flow at that time; mean: its mean flow (UMean, a transient run's average), with U swapped for it"
+  },
+  "solver": {
+   "type": "string",
+   "description": "the solver module OpenFOAM's yPlus ran with (foamPostProcess -solver)"
+  },
+  "simulationType": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "RAS, LES or laminar, from constant/momentumTransport; null where it can't be read"
+  },
+  "model": {
+   "type": [
+    "string",
+    "null"
+   ],
+   "description": "its turbulence model (kOmegaSST, kOmegaSSTLM, ...); null where it has none or it can't be read"
+  },
+  "transition": {
+   "type": "boolean",
+   "description": "whether the model predicts transition (kOmegaSSTLM): then every wall needs y+ under 1"
+  },
+  "walls": {
+   "type": "object",
+   "description": "every wall read, together",
+   "required": [
+    "faces",
+    "area",
+    "mean",
+    "max",
+    "inRange",
+    "bands"
+   ],
+   "properties": {
+    "faces": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "area": {
+     "type": "number",
+     "minimum": 0,
+     "description": "m2"
+    },
+    "mean": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "description": "y+ weighted by area"
+    },
+    "max": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0
+    },
+    "inRange": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "minimum": 0,
+     "maximum": 100,
+     "description": "the share of the area of the walls that have a range that is in its own wall's range; null when none has one"
+    },
+    "bands": {
+     "$ref": "#/$defs/bands"
+    }
+   }
+  },
+  "patches": {
+   "type": "array",
+   "description": "each wall patch (type wall in the mesh's boundary file), in its order",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "faces",
+     "area",
+     "min",
+     "mean",
+     "p95",
+     "max",
+     "nut",
+     "treatment",
+     "range",
+     "inRange",
+     "below",
+     "above",
+     "bands",
+     "state"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "faces": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "area": {
+      "type": "number",
+      "minimum": 0,
+      "description": "m2"
+     },
+     "min": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0
+     },
+     "mean": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "y+ weighted by area"
+     },
+     "p95": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0,
+      "description": "95 % of its area has y+ up to this"
+     },
+     "max": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0
+     },
+     "nut": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "nut's condition on it at that time (nutkWallFunction, ...); null where there is none"
+     },
+     "treatment": {
+      "enum": [
+       "wall-functions",
+       "spalding",
+       "low-re",
+       "laminar",
+       "unknown"
+      ],
+      "description": "its wall treatment, from nut's condition: wall functions (nut...WallFunction), Spalding's (nutUSpaldingWallFunction), low-Re (nut 0 at the wall: nutLowReWallFunction, fixedValue, calculated), laminar (a laminar case), or one not known"
+     },
+     "range": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "the y+ its treatment needs: 30 to 300 for wall functions, under 300 for Spalding's, under 1 for a low-Re treatment and on every wall with a transition model; null for laminar flow or a treatment not known",
+      "required": [
+       "from",
+       "to"
+      ],
+      "properties": {
+       "from": {
+        "type": "number",
+        "minimum": 0
+       },
+       "to": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      "additionalProperties": false
+     },
+     "inRange": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "the share of its area with y+ in its range"
+     },
+     "below": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "under it"
+     },
+     "above": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "over it"
+     },
+     "bands": {
+      "$ref": "#/$defs/bands"
+     },
+     "state": {
+      "enum": [
+       "good",
+       "fair",
+       "poor",
+       "unknown",
+       "empty"
+      ],
+      "description": "good: at least 90 % of its area in its range; fair: at least 50 %; poor: less; unknown: no range to judge by; empty: no faces"
+     }
+    }
+   }
+  },
+  "warnings": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "plain warnings: a wall with much of its area out of its range, and wall functions with a transition model"
+  },
+  "notes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "seconds": {
+   "type": "number",
+   "minimum": 0
+  }
+ }
+}

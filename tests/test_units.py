@@ -1520,7 +1520,7 @@ class WallsTest(unittest.TestCase):
         self.assertEqual(self.api.handle("GET", "/api/v1/walls/nope", {})[:2],
                          (404, {"error": {"code": "not-found", "message": "no case nope in the cases folder"}}))
         self.assertEqual(self.api.handle("GET", "/api/v1/walls/..", {})[0], 400)
-        self.assertEqual(self.api.API_VERSION, "1.29")
+        self.assertGreaterEqual(tuple(map(int, self.api.API_VERSION.split("."))), (1, 29))
 
     def test_the_command_prints_its_table_and_warnings(self):
         case = self.case(log=layer_log(self.ROWS))
@@ -2243,6 +2243,513 @@ class TransientPlanJobTest(unittest.TestCase):
         for name, code, said in [("nope", 404, "no transient plan of nope: a tplan job makes one"),
                                  ("torn", 404, "no transient plan of torn: a tplan job makes one"),
                                  ("later", 409, "the transient plan of later: "), (".x", 400, None)]:
+            st, doc = self.get(name)
+            self.assertEqual(st, code, (name, doc))
+            if said:
+                self.assertIn(said, doc["error"]["message"])
+                self.assertNotIn(self.d, doc["error"]["message"])
+
+
+def write_vtk(path, points, polys, yplus, binary=False, scalars=False, wrap=9):
+    """A legacy VTK polydata file of one patch as foamToVTK writes it: POINTS, POLYGONS, then CELL_DATA as a FIELD of
+    patchID and yPlus (with `scalars`, yPlus as SCALARS), ASCII with `wrap` numbers a line, or binary (big-endian)."""
+    import struct
+    flat = [c for pt in points for c in pt]
+    conn = [x for poly in polys for x in (len(poly), *poly)]
+
+    def block(values, fmt):
+        if binary:
+            return struct.pack(f">{len(values)}{fmt}", *values) + b"\n"
+        rows = [" ".join(repr(float(v)) if fmt == "f" else str(v) for v in values[i:i + wrap])
+                for i in range(0, len(values), wrap)]
+        return "".join(r + "\n" for r in rows).encode()
+
+    out = [b"# vtk DataFile Version 2.0\n", b"patch\n", b"BINARY\n" if binary else b"ASCII\n", b"DATASET POLYDATA\n",
+           f"POINTS {len(points)} float\n".encode(), block(flat, "f"),
+           f"POLYGONS {len(polys)} {len(conn)}\n".encode(), block(conn, "i"), f"CELL_DATA {len(polys)}\n".encode()]
+    if scalars:
+        out += [b"SCALARS yPlus float 1\n", b"LOOKUP_TABLE default\n", block(yplus, "f")]
+    else:
+        out += [b"FIELD attributes 2\n", f"patchID 1 {len(polys)} float\n".encode(), block([6.0] * len(polys), "f"),
+                f"yPlus 1 {len(polys)} float\n".encode(), block(yplus, "f")]
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(b"".join(out))
+
+
+def write_nut(path, patches, binary=True, gz=False, ncells=5):
+    """nut as OpenFOAM writes it at a time: a nonuniform internalField, then each patch's entry, {name: (its type, its
+    values: a list, raw bytes for a binary list, or None for none)}."""
+    import array, gzip
+
+    def lst(vals):
+        if isinstance(vals, bytes):
+            return f"nonuniform List<scalar> \n{len(vals) // 8}\n(".encode() + vals + b")"
+        if binary:
+            return f"nonuniform List<scalar> \n{len(vals)}\n(".encode() + array.array("d", vals).tobytes() + b")"
+        return (f"nonuniform List<scalar> \n{len(vals)}\n(\n" + "".join(f"{v!r}\n" for v in vals) + ")\n").encode()
+
+    data = ('FoamFile\n{\n    format      %s;\n    arch        "LSB;label=32;scalar=64";\n    class       '
+            'volScalarField;\n    location    "500";\n    object      nut;\n}\n\ndimensions      [0 2 -1 0 0 0 0];\n\n'
+            'internalField   ' % ("binary" if binary else "ascii")).encode() + lst([1e-5] * ncells) + \
+        b";\n\nboundaryField\n{\n"
+    for name, (typ, vals) in patches.items():
+        data += f"    {name}\n    {{\n        type            {typ};\n".encode()
+        if vals is not None:
+            data += b"        value           " + lst(vals) + b";\n"
+        data += b"    }\n"
+    data += b"}\n\n\n// " + b"*" * 73 + b" //\n"
+    with (gzip.open(path + ".gz", "wb") if gz else open(path, "wb")) as f:
+        f.write(data)
+
+
+def write_boundary(poly, patches):
+    """A polyMesh boundary file: {name: (its type, its faces)}."""
+    os.makedirs(poly, exist_ok=True)
+    body = "".join(f"    {n}\n    {{\n        type            {t};\n        nFaces          {k};\n"
+                   f"        startFace       0;\n    }}\n" for n, (t, k) in patches.items())
+    with open(os.path.join(poly, "boundary"), "w") as f:
+        f.write('FoamFile\n{\n    format      ascii;\n    class       polyBoundaryMesh;\n    location    '
+                f'"constant/polyMesh";\n    object      boundary;\n}}\n\n{len(patches)}\n(\n{body})\n')
+
+
+# Four faces of known area (1, 1, 0.5 and 3 m2: a square, a rectangle upright, a triangle and a pentagon) for y+ files
+SQUARE = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+UPRIGHT = [(0, 0, 1), (2, 0, 1), (2, 0, 1.5), (0, 0, 1.5)]
+PENTAGON = [(0, 2, 0), (2, 2, 0), (2, 2, 1), (1, 2, 2), (0, 2, 1)]
+POINTS = SQUARE + UPRIGHT + PENTAGON
+POLYS = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 3], [8, 9, 10, 11, 12]]
+AREAS = [1.0, 1.0, 0.5, 3.0]
+EVIL = b"zz{type evil;   " + bytes(8)        # a binary list whose bytes read as a patch's entry
+
+
+class YPlusTest(unittest.TestCase):
+    """y+ on each wall (yplus.py, item 326b): foamToVTK's files, nut's conditions and the case's model, the numbers
+    each wall gets and its warnings, the shadow case, and the whole of it with OpenFOAM stood in for."""
+
+    def setUp(self):
+        import schema, yplus
+        self.y, self.schema = yplus, schema
+        self.d = tempfile.mkdtemp(prefix="yplus_test_")
+        self.addCleanup(shutil.rmtree, self.d, True)
+        patcher = mock.patch.object(yplus.ramguard, "check", lambda case, kind: (True, ""))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def path(self, *parts):
+        return os.path.join(self.d, *parts)
+
+    def test_a_patch_file_gives_each_face_its_area_and_y_plus_ascii_or_binary(self):
+        for binary, scalars, wrap in [(False, False, 9), (True, False, 9), (False, True, 4), (False, False, 1)]:
+            with self.subTest(binary=binary, scalars=scalars, wrap=wrap):
+                f = self.path(f"p{binary}{scalars}{wrap}.vtk")
+                write_vtk(f, POINTS, POLYS, [0.5, 10.0, 50.0, 400.0], binary=binary, scalars=scalars, wrap=wrap)
+                areas, values = self.y.read_vtk(f)
+                self.assertEqual(len(areas), 4)
+                for got, want in zip(areas, AREAS):
+                    self.assertAlmostEqual(got, want, places=9)
+                self.assertEqual(list(values), [0.5, 10.0, 50.0, 400.0])
+        empty = self.path("empty.vtk")                   # a processor's part of a patch that has none of its faces
+        write_vtk(empty, [], [], [], binary=True)
+        self.assertEqual([list(a) for a in self.y.read_vtk(empty)], [[], []])
+
+    def test_a_patch_file_it_cant_read_says_why(self):
+        bad = self.path("bad.vtk")
+        for polys in ([[0, 1, 99]], [[0, 1]]):
+            write_vtk(bad, SQUARE, polys, [1.0])
+            with self.subTest(polys), self.assertRaisesRegex(ValueError, "a face's corner isn't one of its points"):
+                self.y.read_vtk(bad)
+        with open(bad, "w") as f:                       # one face, two values
+            f.write("# vtk DataFile Version 2.0\nx\nASCII\nDATASET POLYDATA\nPOINTS 3 float\n0 0 0 1 0 0 0 1 0\n"
+                    "POLYGONS 1 4\n3 0 1 2\nCELL_DATA 2\nFIELD attributes 1\nyPlus 1 2 float\n1 2\n")
+        with self.assertRaisesRegex(ValueError, "^1 faces and 2 values of yPlus, not 1$"):
+            self.y.read_vtk(bad)
+        with open(bad, "w") as f:
+            f.write("# vtk DataFile Version 2.0\nx\nASCII\nDATASET UNSTRUCTURED_GRID\n")
+        with self.assertRaisesRegex(ValueError, "not polygons"):
+            self.y.read_vtk(bad)
+        with open(bad, "w") as f:
+            f.write("not VTK\n")
+        with self.assertRaisesRegex(ValueError, "not a legacy VTK file"):
+            self.y.read_vtk(bad)
+        write_vtk(bad, SQUARE, [[0, 1, 2, 3]], [1.0], binary=True)
+        with open(bad, "rb") as f:
+            raw = f.read()
+        with open(bad, "wb") as f:
+            f.write(raw[:-3])                            # cut short in its y+
+        with self.assertRaisesRegex(ValueError, "cut short"):
+            self.y.read_vtk(bad)
+
+    def test_nut_gives_each_patch_its_condition_past_lists_of_any_bytes(self):
+        patches = {"inlet": ("calculated", [0.0, 0.0]), "ground": ("nutkWallFunction", EVIL),
+                   "body": ("nutLowReWallFunction", None), "lip": ("nutUSpaldingWallFunction", [1e-6] * 30),
+                   "sym": ("symmetryPlane", None), "procBoundary0to1": ("processor", [2e-6] * 3)}
+        want = {k: t for k, (t, _) in patches.items()}
+        for binary, gz in [(True, False), (False, False), (True, True)]:
+            with self.subTest(binary=binary, gz=gz):
+                d = self.path(f"c{binary}{gz}", "500")
+                os.makedirs(d)
+                ps = dict(patches, ground=("nutkWallFunction", EVIL if binary else [3e-5, 4e-5]))
+                write_nut(os.path.join(d, "nut"), ps, binary=binary, gz=gz, ncells=100000)
+                self.assertEqual(self.y.nut_types(os.path.dirname(d), "500"), want)
+        self.assertEqual(self.y.nut_types(self.path("none"), "500"), {})
+        self.assertEqual(self.y.treatment("nutkWallFunction"), "wall-functions")
+        self.assertEqual(self.y.treatment("nutkRoughWallFunction"), "wall-functions")
+        self.assertEqual(self.y.treatment("nutUSpaldingWallFunction"), "spalding")
+        for low in ("nutLowReWallFunction", "fixedValue", "calculated"):
+            self.assertEqual(self.y.treatment(low), "low-re")
+        for odd in (None, "", "zeroGradient", "slip"):
+            self.assertEqual(self.y.treatment(odd), "unknown")
+
+    def test_the_model_and_solver_come_from_the_case_settings(self):
+        case = self.path("case")
+        os.makedirs(os.path.join(case, "constant"))
+        os.makedirs(os.path.join(case, "system"))
+        mt = os.path.join(case, "constant", "momentumTransport")
+        for text, want in [("simulationType RAS;\nRAS\n{\n    model kOmegaSSTLM;\n    turbulence on;\n}\n",
+                            ("RAS", "kOmegaSSTLM")),
+                           ("simulationType  RAS; // was LES\nRAS { RASModel kEpsilon; }\n", ("RAS", "kEpsilon")),
+                           ("simulationType LES;\nLES\n{\n    model kOmegaSSTDES;\n    delta cubeRootVol;\n}\n",
+                            ("LES", "kOmegaSSTDES")),
+                           ("simulationType laminar;\n", ("laminar", None)), ("", (None, None))]:
+            with open(mt, "w") as f:
+                f.write(text)
+            self.assertEqual(self.y.model_of(case), want, text)
+        self.assertTrue(self.y.transition("kOmegaSSTLM"))
+        self.assertFalse(self.y.transition("kOmegaSST") or self.y.transition(None))
+        self.assertEqual(self.y.solver_of(case), "incompressibleFluid")          # no controlDict: the default
+        with open(os.path.join(case, "system", "controlDict"), "w") as f:
+            f.write("// solver fluid;\nsolver          incompressibleVoF;\ndeltaT 1;\n")
+        self.assertEqual(self.y.solver_of(case), "incompressibleVoF")
+
+    def test_each_wall_is_weighed_by_area_banded_and_judged_by_its_range(self):
+        s = self.y.stats(AREAS, [0.5, 10.0, 50.0, 400.0], (30.0, 300.0))
+        self.assertEqual((s["faces"], s["area"], s["min"], s["p95"], s["max"]), (4, 5.5, 0.5, 400.0, 400.0))
+        self.assertAlmostEqual(s["mean"], (0.5 + 10 + 25 + 1200) / 5.5)
+        self.assertEqual((s["inRange"], s["below"], s["above"]), (9.09, 36.36, 54.55))
+        self.assertEqual([b["percent"] for b in self.y.bands_of(s["band"], s["area"])],
+                         [18.18, 0.0, 18.18, 9.09, 54.55])
+        self.assertEqual([(b["from"], b["to"]) for b in self.y.bands_of(s["band"], s["area"])],
+                         [(0.0, 1.0), (1.0, 5.0), (5.0, 30.0), (30.0, 300.0), (300.0, None)])
+        self.assertEqual(self.y.state(s), "poor")
+        self.assertEqual(self.y.warning("ground", "wall-functions", (30.0, 300.0), s, False),
+                         "ground: only 9 % of its area has y+ from 30 to 300, where wall functions work. 36 % is under "
+                         "30, where the first cells are too thin for wall functions. 55 % is over 300, where they are "
+                         "too tall.")
+        low = self.y.stats([1.0, 0.5], [0.8, 3.0], (0.0, 1.0))
+        self.assertEqual((low["inRange"], low["below"], low["above"], self.y.state(low)), (66.67, 0.0, 33.33, "fair"))
+        self.assertEqual(self.y.warning("body", "low-re", (0.0, 1.0), low, False),
+                         "body: only 67 % of its area has y+ under 1, as nut 0 at the wall needs, to resolve the "
+                         "viscous sublayer. 33 % is over 1, where they are too tall.")
+        self.assertEqual(self.y.warning("wing", "wall-functions", (0.0, 1.0), low, True),
+                         "wing: only 67 % of its area has y+ under 1, as a transition model needs. 33 % is over 1, "
+                         "where they are too tall.")
+        good = self.y.stats([1.0, 1.0], [40.0, 299.0], (30.0, 300.0))     # the 95th percentile: where 95 % is reached
+        self.assertEqual((self.y.state(good), good["p95"], self.y.warning("x", "wall-functions", (30.0, 300.0), good,
+                                                                          False)), ("good", 299.0, None))
+        self.assertEqual(self.y.state(self.y.stats([1.0], [5.0], None)), "unknown")
+        none = self.y.stats([], [], (30.0, 300.0))
+        self.assertEqual((self.y.state(none), none["mean"], none["inRange"]), ("empty", None, None))
+
+    def case(self, name="car", procs=0, model="kOmegaSST", mean=False, walls=True):
+        """A solved case at 500 in the cases folder of this test, split on `procs` processes (0: not split): a wall
+        ground (nutkWallFunction), a wall body (nutLowReWallFunction), an empty wall lip (Spalding's), a wall named
+        .hidden, an inlet and a symmetry plane, and the yPlus the solver wrote at 500 (never linked)."""
+        case = self.path("cases", name)
+        os.makedirs(os.path.join(case, "system"))
+        with open(os.path.join(case, "system", "controlDict"), "w") as f:
+            f.write("solver          incompressibleFluid;\ndeltaT          1;\n")
+        os.makedirs(os.path.join(case, "constant"))
+        with open(os.path.join(case, "constant", "momentumTransport"), "w") as f:
+            f.write(f"simulationType RAS;\nRAS\n{{\n    model {model};\n}}\n")
+        patches = {"inlet": ("patch", 4), "ground": ("wall", 4), "body": ("wall", 2), "lip": ("wall", 0),
+                   "sym": ("symmetryPlane", 9), ".hidden": ("wall", 1)} if walls else {"inlet": ("patch", 4)}
+        nut = {"inlet": ("calculated", [0.0]), "ground": ("nutkWallFunction", EVIL),
+               "body": ("nutLowReWallFunction", [0.0, 0.0]), "lip": ("nutUSpaldingWallFunction", None),
+               "sym": ("symmetryPlane", None), ".hidden": ("nutkWallFunction", [0.0])}
+        roots = [os.path.join(case, f"processor{k}") for k in range(procs)] or [case]
+        for root in roots:
+            write_boundary(os.path.join(root, "constant", "polyMesh"),
+                           dict(patches, **({"procBoundary0to1": ("processor", 3)} if procs else {})))
+            t = os.path.join(root, "500")
+            os.makedirs(os.path.join(t, "uniform"))
+            for field in ("U", "phi", "p", "k", "omega", "yPlus") + (("UMean",) if mean else ()):
+                with open(os.path.join(t, field), "w") as f:
+                    f.write(field)
+            write_nut(os.path.join(t, "nut"), nut)
+        return case
+
+    def fake_run(self, calls, faces=None, code=0):
+        """yplus.run as OpenFOAM would: foamToVTK's file of each wall in each root of the shadow (ground's four faces
+        of known area split across the processors, body's two, lip's none), after checking the shadow's links."""
+        faces = faces or {"ground": ([[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 3], [8, 9, 10, 11, 12]], [0.5, 10, 50, 400]),
+                          "body": ([[0, 1, 2, 3], [0, 1, 3]], [0.8, 3.0]), "lip": ([], [])}
+
+        def run(into, t, nproc, solver, skip):
+            calls.append((t, nproc, solver, skip))
+            roots = [os.path.join(into, f"processor{k}") for k in range(nproc)] if nproc > 1 else [into]
+            for root in roots:
+                linked = sorted(os.listdir(os.path.join(root, t)))
+                calls.append(linked)
+                self.assertTrue(all(os.path.islink(os.path.join(root, t, n)) for n in linked))
+            if code:
+                log = os.path.join(into, "log.foamToVTK")
+                with open(log, "w") as f:
+                    f.write("--> FOAM FATAL ERROR:\ncannot find yPlus\n")
+                return code, log, "foamToVTK"
+            for wall, (polys, values) in faces.items():
+                for k, root in enumerate(roots):                    # processor k gets every nproc-th face
+                    mine = list(range(k, len(polys), len(roots)))
+                    write_vtk(os.path.join(root, "VTK", wall, f"{wall}_0.vtk"), POINTS, [polys[i] for i in mine],
+                              [values[i] for i in mine], binary=True)
+            return 0, None, None
+        return run
+
+    def snapshot(self, case):
+        out = {}
+        for root, _, files in os.walk(case):
+            for name in files:
+                with open(os.path.join(root, name), "rb") as f:
+                    out[os.path.relpath(os.path.join(root, name), case)] = f.read()
+        return out
+
+    def test_a_case_gets_each_wall_s_y_plus_read_through_a_shadow_it_leaves_as_it_was(self):
+        case, calls = self.case(), []
+        before = self.snapshot(case)
+        shadows = []
+        real = tempfile.mkdtemp
+        with mock.patch.object(self.y, "run", self.fake_run(calls)), \
+                mock.patch.object(self.y.tempfile, "mkdtemp", lambda prefix: shadows.append(real(prefix=prefix,
+                                                                                                  dir=self.d)) or shadows[-1]):
+            doc = self.y.of_case(case)
+        self.assertEqual(self.schema.validate(doc, "yplus"), [])
+        self.assertEqual(calls[0], ("500", 1, "incompressibleFluid", ["inlet", "sym"]))
+        self.assertEqual(calls[1], ["U", "k", "nut", "omega", "p", "phi"])     # not yPlus, which OpenFOAM writes
+        self.assertEqual(self.snapshot(case), before)
+        self.assertFalse(os.path.exists(shadows[0]))
+        self.assertEqual({k: doc[k] for k in ("case", "time", "decomposed", "processors", "flow", "solver",
+                                              "simulationType", "model", "transition")},
+                         {"case": "car", "time": "500", "decomposed": False, "processors": 1, "flow": "instant",
+                          "solver": "incompressibleFluid", "simulationType": "RAS", "model": "kOmegaSST",
+                          "transition": False})
+        ground, body, lip = doc["patches"]
+        self.assertEqual({k: ground[k] for k in ("name", "faces", "area", "min", "mean", "p95", "max", "nut",
+                                                 "treatment", "range", "inRange", "below", "above", "state")},
+                         {"name": "ground", "faces": 4, "area": 5.5, "min": 0.5, "mean": 224.6, "p95": 400.0,
+                          "max": 400.0, "nut": "nutkWallFunction", "treatment": "wall-functions",
+                          "range": {"from": 30.0, "to": 300.0}, "inRange": 9.09, "below": 36.36, "above": 54.55,
+                          "state": "poor"})
+        self.assertEqual((body["treatment"], body["range"], body["inRange"], body["state"], body["mean"]),
+                         ("low-re", {"from": 0.0, "to": 1.0}, 66.67, "fair", 1.533))
+        self.assertEqual((lip["faces"], lip["treatment"], lip["state"], lip["mean"], lip["inRange"]),
+                         (0, "spalding", "empty", None, None))
+        self.assertEqual(doc["walls"], {"faces": 6, "area": 7.0, "mean": 176.8, "max": 400.0, "inRange": 21.43,
+                                        "bands": [{"from": 0.0, "to": 1.0, "percent": 28.57},
+                                                  {"from": 1.0, "to": 5.0, "percent": 7.14},
+                                                  {"from": 5.0, "to": 30.0, "percent": 14.29},
+                                                  {"from": 30.0, "to": 300.0, "percent": 7.14},
+                                                  {"from": 300.0, "to": None, "percent": 42.86}]})
+        self.assertEqual(doc["warnings"], [
+            "ground: only 9 % of its area has y+ from 30 to 300, where wall functions work. 36 % is under 30, where the "
+            "first cells are too thin for wall functions. 55 % is over 300, where they are too tall.",
+            "body: only 67 % of its area has y+ under 1, as nut 0 at the wall needs, to resolve the viscous sublayer. "
+            "33 % is over 1, where they are too tall."])
+        self.assertEqual(doc["notes"], ["Not read: .hidden, a name that can't go on foamToVTK's command line as it "
+                                        "is."])
+        self.assertIn("ground: 4 faces, y+ 225 on average, 95 % under 400, highest 400; wall functions; from 30 to 300 "
+                      "on 9 % of its area (poor)", self.y.text(doc))
+
+    def test_a_split_case_is_read_in_parallel_its_mean_flow_swapped_in_for_u(self):
+        case, calls = self.case("split", procs=2, mean=True), []
+        before = self.snapshot(case)
+        with mock.patch.object(self.y, "run", self.fake_run(calls)):
+            doc = self.y.of_case(case)
+        self.assertEqual(self.snapshot(case), before)
+        self.assertEqual(calls[0], ("500", 2, "incompressibleFluid", ["inlet", "sym", '"procBoundary.*"']))
+        self.assertEqual(calls[1], ["U", "UMean", "k", "nut", "omega", "p", "phi"])
+        self.assertEqual((doc["decomposed"], doc["processors"], doc["flow"]), (True, 2, "mean"))
+        self.assertEqual([p["faces"] for p in doc["patches"]], [4, 2, 0])       # each processor's faces together
+        self.assertEqual(doc["patches"][0]["area"], 5.5)
+        self.assertIn("y+ comes from the mean flow (UMean) of time 500; where wall functions take it from k, as "
+                      "nutkWallFunction does, from k at that time.", doc["notes"])
+        into = self.path("shadow")
+        os.makedirs(into)
+        roots = self.y.shadow(case, "500", True, into, mean=True)
+        self.assertEqual(roots, [os.path.join(into, "processor0"), os.path.join(into, "processor1")])
+        self.assertEqual(os.readlink(os.path.join(into, "processor1", "500", "U")),
+                         os.path.join(case, "processor1", "500", "UMean"))
+        self.assertEqual(os.readlink(os.path.join(into, "processor0", "constant")),
+                         os.path.join(case, "processor0", "constant"))
+        self.assertEqual(os.readlink(os.path.join(into, "system")), os.path.join(case, "system"))
+
+    def test_a_transition_model_needs_y_plus_under_1_on_every_wall(self):
+        case = self.case("lm", model="kOmegaSSTLM")
+        with mock.patch.object(self.y, "run", self.fake_run([])):
+            doc = self.y.of_case(case)
+        self.assertTrue(doc["transition"])
+        self.assertEqual([p["range"] for p in doc["patches"]], [{"from": 0.0, "to": 1.0}] * 3)
+        self.assertEqual(doc["warnings"][0], "kOmegaSSTLM predicts transition, which needs a low-Re treatment and y+ "
+                                             "under 1 on every wall, but ground and lip have wall functions.")
+        self.assertEqual(doc["patches"][0]["inRange"], 18.18)
+
+    def test_what_it_cant_work_out_it_says_and_the_shadow_goes(self):
+        case = self.case()
+        shadows = []
+        real = tempfile.mkdtemp
+        with mock.patch.object(self.y, "run", self.fake_run([], code=1)), \
+                mock.patch.object(self.y.tempfile, "mkdtemp", lambda prefix: shadows.append(real(prefix=prefix,
+                                                                                                  dir=self.d)) or shadows[-1]), \
+                self.assertRaisesRegex(RuntimeError, r"^foamToVTK failed \(exit 1\): --> FOAM FATAL ERROR: / cannot "
+                                                     r"find yPlus$"):
+            self.y.of_case(case)
+        self.assertFalse(os.path.exists(shadows[0]))
+        with mock.patch.object(self.y, "run", self.fake_run([], faces={"ground": ([[0, 1, 2]], [1.0])})), \
+                self.assertRaisesRegex(ValueError, "foamToVTK wrote nothing of wall body"):
+            self.y.of_case(case)
+        for t, said in [("../500", "not a time"), ("600", "car has no result at time 600")]:
+            with self.subTest(t), self.assertRaisesRegex(ValueError, said):
+                self.y.of_case(case, t)
+        with self.assertRaisesRegex(ValueError, "bare has no walls"):
+            self.y.of_case(self.case("bare", walls=False))
+        fresh = self.path("cases", "fresh")
+        os.makedirs(os.path.join(fresh, "0"))
+        with self.assertRaisesRegex(ValueError, "fresh has no solved result to work out y\\+ from"):
+            self.y.of_case(fresh)
+        with mock.patch.object(self.y.ramguard, "check", lambda case, kind: (False, "not enough memory")), \
+                self.assertRaisesRegex(MemoryError, "not enough memory"):
+            self.y.of_case(case)
+
+
+class YPlusJobTest(unittest.TestCase):
+    """y+ as a job (POST /api/v1/jobs, kind "yplus") and its answer (GET /api/v1/yplus/{case}), with the job runner
+    and OpenFOAM stood in for."""
+
+    def setUp(self):
+        import api_v1, jobs, yplus
+        self.api, self.jobs, self.y = api_v1, jobs, yplus
+        self.d = tempfile.mkdtemp(prefix="yplus_job_test_")
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.cases, self.ws = os.path.join(self.d, "cases"), os.path.join(self.d, "work")
+        os.makedirs(self.cases)
+        env = mock.patch.dict(os.environ, {"MESHDOCTOR_CASES": self.cases, "MESHDOCTOR_WORKSPACE": self.ws})
+        env.start()
+        self.addCleanup(env.stop)
+        self.launched, self.ram = [], []
+        for obj, attr, value in ((jobs, "_spawn", lambda argv: self.launched.append(argv) or 2 ** 22 + 9),
+                                 (jobs, "solver_running", lambda: False),
+                                 (jobs.ramguard, "check", lambda case, kind: self.ram.append((case, kind)) or (True, ""))):
+            patcher = mock.patch.object(obj, attr, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def solved(self, name):
+        """A case solved to 500: a wall ground with nutkWallFunction, its fields written there."""
+        case = os.path.join(self.cases, name)
+        os.makedirs(os.path.join(case, "system"))
+        with open(os.path.join(case, "system", "controlDict"), "w") as f:
+            f.write("solver incompressibleFluid;\n")
+        write_boundary(os.path.join(case, "constant", "polyMesh"), {"inlet": ("patch", 1), "ground": ("wall", 4)})
+        os.makedirs(os.path.join(case, "500"))
+        for field in ("U", "phi"):
+            open(os.path.join(case, "500", field), "w").close()
+        write_nut(os.path.join(case, "500", "nut"), {"inlet": ("calculated", None), "ground": ("nutkWallFunction", None)})
+        return case
+
+    def post(self, params):
+        return self.api.handle("POST", "/api/v1/jobs", {}, json.dumps({"kind": "yplus", "params": params}).encode(),
+                               "application/json")
+
+    def get(self, name):
+        st, doc, _ = self.api.handle("GET", f"/api/v1/yplus/{name}", {})
+        return st, doc
+
+    def test_a_yplus_job_works_from_a_solved_case_and_needs_memory_for_it(self):
+        case = self.solved("ahmed")
+        st, job, _ = self.post({"name": "ahmed"})
+        self.assertEqual(st, 202, job)
+        self.assertEqual((job["kind"], job["name"], job["params"]), ("yplus", "ahmed", {"name": "ahmed"}))
+        self.assertEqual((job["log"], job["result"]), (".yplus/ahmed.log", ".yplus/ahmed.json"))
+        self.assertEqual(job["links"]["yplus"], "/api/v1/yplus/ahmed")
+        self.assertGreaterEqual(tuple(map(int, self.api.API_VERSION.split("."))), (1, 30))
+        self.assertEqual(self.ram, [(case, "post")])                  # foamPostProcess's memory, on its mesh
+        argv = self.launched[0]
+        self.assertEqual(argv[argv.index("--") + 1:], [sys.executable, os.path.join(self.y.PKG, "yplus.py"), case,
+                                                       "-o", os.path.join(self.ws, ".yplus", "ahmed.json")])
+        import schema
+        self.assertEqual(schema.validate(self.jobs.get(job["id"]), "job"), [])
+        self.solved("wing")
+        st, doc, _ = self.post({"name": "wing"})                          # one big job at a time
+        self.assertEqual((st, doc["error"]["code"]), (409, "busy"))
+        self.assertEqual(len(self.launched), 1)
+
+    def test_a_case_with_no_result_or_none_there_is_refused_and_nothing_starts(self):
+        fresh = os.path.join(self.cases, "fresh")
+        for sub in ("system", "0"):
+            os.makedirs(os.path.join(fresh, sub))
+        with open(os.path.join(fresh, "system", "controlDict"), "w") as f:
+            f.write("deltaT 1;\n")
+        for params, code, said in [
+                ({"name": "fresh"}, 409, "fresh has no solved result to work out y+ from (a written time with its "
+                                         "face flux, phi): solve it first"),
+                ({"name": "nope"}, 404, "no case nope in the cases folder"),
+                ({"name": "../x"}, 400, None), ({}, 400, None), ({"name": "fresh", "time": "1"}, 400, None)]:
+            st, doc, _ = self.post(params)
+            self.assertEqual(st, code, (params, doc))
+            if said:
+                self.assertEqual(doc["error"]["message"], said)
+        self.assertEqual(self.launched, [])
+
+    def test_the_command_writes_it_whole_the_route_answers_it_and_a_failed_one_keeps_it(self):
+        case = self.solved("ahmed")
+        self.assertEqual(self.get("ahmed"), (404, {"error": {"code": "not-found",
+                                                             "message": "no y+ of ahmed: a yplus job works it out"}}))
+        os.makedirs(os.path.join(self.ws, ".yplus"))
+        out = self.y.out_file("ahmed")
+
+        def run(into, t, nproc, solver, skip):
+            write_vtk(os.path.join(into, "VTK", "ground", "ground_0.vtk"), POINTS, POLYS, [40.0, 50.0, 60.0, 70.0])
+            return 0, None, None
+
+        err = io.StringIO()
+        with mock.patch.object(self.y, "run", run), contextlib.redirect_stderr(err):
+            self.y.main([case, "-o", out])
+        self.assertIn("ahmed: y+ on its walls at time 500", err.getvalue())
+        self.assertEqual(sorted(os.listdir(os.path.dirname(out))), ["ahmed.json"])    # nothing half-written beside it
+        st, doc = self.get("ahmed")
+        self.assertEqual(st, 200, doc)
+        import schema
+        self.assertEqual(schema.validate(doc, "yplus"), [])
+        self.assertEqual((doc["case"], doc["patches"][0]["state"], doc["warnings"]), ("ahmed", "good", []))
+
+        def failing(into, t, nproc, solver, skip):
+            log = os.path.join(into, "log.foamPostProcess")
+            with open(log, "w") as f:
+                f.write("--> FOAM FATAL ERROR:\nUnknown solver\n")
+            return 1, log, "foamPostProcess"
+
+        with open(out) as f:
+            before = f.read()
+        with mock.patch.object(self.y, "run", failing), contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaisesRegex(SystemExit, "yplus: foamPostProcess failed"):
+            self.y.main([case, "-o", out])
+        with open(out) as f:
+            self.assertEqual(f.read(), before)
+        self.assertEqual(sorted(os.listdir(os.path.dirname(out))), ["ahmed.json"])
+        with mock.patch.object(self.y, "run", run), contextlib.redirect_stdout(io.StringIO()) as printed:
+            self.y.main(["ahmed", "--json"])                              # a name in the cases folder
+        self.assertEqual(json.loads(printed.getvalue())["case"], "ahmed")
+        with self.assertRaisesRegex(SystemExit, "yplus: no case nope in the cases folder"):
+            self.y.main(["nope"])
+
+    def test_the_route_says_plainly_when_there_is_none_a_torn_one_a_newer_one_or_a_bad_name(self):
+        os.makedirs(os.path.join(self.ws, ".yplus"))
+        with open(self.y.out_file("later"), "w") as f:
+            json.dump({"schemaVersion": "2.0", "case": "later"}, f)
+        with open(self.y.out_file("torn"), "w") as f:
+            f.write('{"schemaVersion": "1.0", "ca')
+        for name, code, said in [("nope", 404, "no y+ of nope: a yplus job works it out"),
+                                 ("torn", 404, "no y+ of torn: a yplus job works it out"),
+                                 ("later", 409, "the y+ of later: "), (".x", 400, None), ("..", 400, None)]:
             st, doc = self.get(name)
             self.assertEqual(st, code, (name, doc))
             if said:
@@ -6587,7 +7094,7 @@ class CommandHelpTest(unittest.TestCase):
         return out.getvalue()
 
     def test_each_command_names_itself(self):
-        import jobs, pairing, report, schema, server, tplan, walls
+        import jobs, pairing, report, schema, server, tplan, walls, yplus
         from experimental import polish, ratchet
         cases = [
             ("meshdoctor full    <srcCase> <name>", lambda: repair.main([])),
@@ -6604,6 +7111,7 @@ class CommandHelpTest(unittest.TestCase):
             ("usage: meshdoctor serve", lambda: server.main(["--help"])),
             ("usage: meshdoctor pair", lambda: pairing.main(["--help"])),
             ("usage: meshdoctor walls", lambda: walls.main(["--help"])),
+            ("usage: meshdoctor yplus", lambda: yplus.main(["--help"])),
         ]
         for want, call in cases:
             with self.subTest(want):

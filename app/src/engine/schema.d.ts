@@ -852,6 +852,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/yplus/{case}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** y+ on each wall of a case, as a yplus job worked it out at its latest result: each wall's faces and area, its y+ weighted by area (mean, 95th percentile, highest), the share of its area in each band (under 1, 1 to 5, 5 to 30, 30 to 300, over 300) and in the range its wall treatment needs (from nut's condition on it and the case's turbulence model), with plain warnings where much of it is out of that range; a transient run's from its mean flow (API 1.30) */
+        get: operations["yplus_of"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -963,7 +980,7 @@ export interface components {
             /** @description local start time (yyyymmdd-hhmmss), kind, run name and a random suffix */
             id: string;
             /** @enum {unknown} */
-            kind: "repair" | "abtest" | "abextend" | "case" | "solve" | "tplan" | "pictures";
+            kind: "repair" | "abtest" | "abextend" | "case" | "solve" | "tplan" | "pictures" | "yplus";
             /** @description added by the API: where to follow the job and its run */
             links?: Record<string, unknown>;
             log: string;
@@ -1457,6 +1474,95 @@ export interface components {
             /** @description how many of the fastest cells were located */
             top: number;
         };
+        /**
+         * Mesh Doctor y+
+         * @description output of meshdoctor yplus: y+ on each wall of a case at a written result, with its faces weighted by their area, against the range its wall treatment needs
+         */
+        Yplus: {
+            /** @description the case folder's name (not its path) */
+            case: string;
+            /** @description whether it was read from the case's processors (processorN/), in parallel */
+            decomposed?: boolean;
+            /**
+             * @description instant: the flow at that time; mean: its mean flow (UMean, a transient run's average), with U swapped for it
+             * @enum {unknown}
+             */
+            flow: "instant" | "mean";
+            /** @description its turbulence model (kOmegaSST, kOmegaSSTLM, ...); null where it has none or it can't be read */
+            model?: string | null;
+            notes: string[];
+            /** @description each wall patch (type wall in the mesh's boundary file), in its order */
+            patches: {
+                /** @description over it */
+                above: number | null;
+                /** @description m2 */
+                area: number;
+                bands: components["schemas"]["Yplus_bands"];
+                /** @description under it */
+                below: number | null;
+                faces: number;
+                /** @description the share of its area with y+ in its range */
+                inRange: number | null;
+                max: number | null;
+                /** @description y+ weighted by area */
+                mean: number | null;
+                min: number | null;
+                name: string;
+                /** @description nut's condition on it at that time (nutkWallFunction, ...); null where there is none */
+                nut: string | null;
+                /** @description 95 % of its area has y+ up to this */
+                p95: number | null;
+                /** @description the y+ its treatment needs: 30 to 300 for wall functions, under 300 for Spalding's, under 1 for a low-Re treatment and on every wall with a transition model; null for laminar flow or a treatment not known */
+                range: {
+                    from: number;
+                    to: number;
+                } | null;
+                /**
+                 * @description good: at least 90 % of its area in its range; fair: at least 50 %; poor: less; unknown: no range to judge by; empty: no faces
+                 * @enum {unknown}
+                 */
+                state: "good" | "fair" | "poor" | "unknown" | "empty";
+                /**
+                 * @description its wall treatment, from nut's condition: wall functions (nut...WallFunction), Spalding's (nutUSpaldingWallFunction), low-Re (nut 0 at the wall: nutLowReWallFunction, fixedValue, calculated), laminar (a laminar case), or one not known
+                 * @enum {unknown}
+                 */
+                treatment: "wall-functions" | "spalding" | "low-re" | "laminar" | "unknown";
+            }[];
+            processors?: number;
+            /** @description major.minor; readers accept any 1.x */
+            schemaVersion: string;
+            seconds?: number;
+            /** @description RAS, LES or laminar, from constant/momentumTransport; null where it can't be read */
+            simulationType?: string | null;
+            /** @description the solver module OpenFOAM's yPlus ran with (foamPostProcess -solver) */
+            solver?: string;
+            /** @description the written time it was worked out at, as its folder says it */
+            time: string;
+            /** @description whether the model predicts transition (kOmegaSSTLM): then every wall needs y+ under 1 */
+            transition?: boolean;
+            /** @description every wall read, together */
+            walls: {
+                /** @description m2 */
+                area: number;
+                bands: components["schemas"]["Yplus_bands"];
+                faces: number;
+                /** @description the share of the area of the walls that have a range that is in its own wall's range; null when none has one */
+                inRange: number | null;
+                max: number | null;
+                /** @description y+ weighted by area */
+                mean: number | null;
+            };
+            /** @description plain warnings: a wall with much of its area out of its range, and wall functions with a transition model */
+            warnings: string[];
+        };
+        /** @description the share of the area in each band of y+: under 1 (the viscous sublayer), 1 to 5 (its edge), 5 to 30 (the buffer layer), 30 to 300 (the log layer) and over 300 */
+        Yplus_bands: {
+            from: number;
+            /** @description its share of the area, %; null where there is no area */
+            percent: number | null;
+            /** @description null: no upper end */
+            to: number | null;
+        }[];
     };
     responses: never;
     parameters: never;
@@ -2838,6 +2944,13 @@ export interface operations {
                 } | {
                     /** @enum {unknown} */
                     kind: "tplan";
+                    params: {
+                        /** @description a case in the cases folder with a solved result: a run (GET /runs), or a case you made (GET /cases) */
+                        name: string;
+                    };
+                } | {
+                    /** @enum {unknown} */
+                    kind: "yplus";
                     params: {
                         /** @description a case in the cases folder with a solved result: a run (GET /runs), or a case you made (GET /cases) */
                         name: string;
@@ -4315,7 +4428,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "abtest" | "job" | "judge" | "map" | "repair" | "report" | "results" | "tplan";
+                kind: "abtest" | "job" | "judge" | "map" | "repair" | "report" | "results" | "tplan" | "yplus";
             };
             cookie?: never;
         };
@@ -4532,6 +4645,37 @@ export interface operations {
                         /** @description plain warnings: where layers are missing or thin, and a snappyHexMeshDict changed after the mesh was made */
                         warnings: string[];
                     };
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    yplus_of: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Yplus"];
                 };
             };
             /** @description Error (the code says which; see STATUS in api_v1.py) */

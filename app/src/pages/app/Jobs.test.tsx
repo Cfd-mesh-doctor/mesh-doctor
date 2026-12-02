@@ -308,6 +308,29 @@ describe("the Jobs screen", () => {
     expect(within(details).queryByRole("link", { name: "Open report" })).toBeNull();
   });
 
+  it("names a y+ job, and links it to its case's own page once it is done, from its row or its details", async () => {
+    const answers = structuredClone(DEMO_ANSWERS);
+    const items = (answers["/jobs"] as JobList).items;
+    const running = items.find((j) => j.state === "running")!;
+    const done = items.find((j) => j.state === "done")!;
+    const id = "20261202-030000-yplus-ahmed-coarse-0006";
+    items.unshift(
+      { ...running, id: "20261202-031000-yplus-wheel-wing-0007", kind: "yplus", name: "wheel-wing",
+        params: { name: "wheel-wing" }, progress: null },
+      { ...done, id, kind: "yplus", name: "ahmed-coarse", params: { name: "ahmed-coarse" } },
+    );
+    const view = renderScreen(<Jobs />, { path, at: path, transport: demoTransport(answers, 0) });
+    expect(await screen.findAllByText("Wall y+")).toHaveLength(2);                    // their kind
+    expect(screen.getByRole("link", { name: "The case ahmed-coarse" })).toHaveAttribute("href", "/demo/cases/ahmed-coarse");
+    expect(screen.queryByRole("link", { name: "The case wheel-wing" })).toBeNull();      // still working it out
+    expect(screen.queryByRole("link", { name: "Report of ahmed-coarse" })).toBeNull();   // a repair's, not its
+    view.unmount();
+    renderScreen(<Jobs />, { path, at: `${path}?job=${id}`, transport: demoTransport(answers, 0) });
+    const details = await screen.findByRole("dialog", { name: "ahmed-coarse" });
+    expect(within(details).getByText("Wall y+")).toBeInTheDocument();
+    expect(within(details).getByRole("link", { name: "Open the case" })).toHaveAttribute("href", "/demo/cases/ahmed-coarse");
+  });
+
   it("shows a picture job's step in plain words and how far it is, as its status file says", async () => {
     const answers = structuredClone(DEMO_ANSWERS);
     const items = (answers["/jobs"] as JobList).items;
