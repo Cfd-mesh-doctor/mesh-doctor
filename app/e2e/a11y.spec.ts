@@ -32,7 +32,7 @@ async function open(page: Page, path: string) {
 }
 
 /** Hands `look` each screen, and then the app's menu and the site's, open, where their buttons show: under the
- *  sidebar's breakpoint (64rem) and the site's links' (48rem), which in rem move with the browser's own text size.
+ *  sidebar's breakpoint and the site's menu button's (both 64rem), which in rem move with the browser's own text size.
  *  Says how many menus it opened. */
 async function everyScreen(page: Page, look: (where: string) => Promise<void>): Promise<number> {
   for (const path of SCREENS) {
@@ -40,7 +40,7 @@ async function everyScreen(page: Page, look: (where: string) => Promise<void>): 
     await look(path);
   }
   let menus = 0;
-  for (const [path, button, under] of [["/demo/jobs", "Open navigation", "64rem"], ["/", "Open menu", "48rem"]] as const) {
+  for (const [path, button, under] of [["/demo/jobs", "Open navigation", "64rem"], ["/", "Open menu", "64rem"]] as const) {
     await open(page, path);
     if (!(await page.evaluate((under) => matchMedia(`(width < ${under})`).matches, under))) continue;
     await page.getByRole("button", { name: button }).click();
@@ -399,7 +399,7 @@ test("the sweep finds what it looks for", async ({ page }) => {
 // sidebar and the site's links (with a menu open, the page behind it is hidden from the sweep, as from a screen reader).
 for (const width of [1280, 390] as const) {
   for (const theme of ["light", "dark"] as const) {
-    test(`in ${theme} mode in a ${width} px window, every piece of text on every screen${width < 768 ? " and in its menus" : ""} reads at 4.5:1 or more (3:1 when large), but a disabled control's`, async ({ page }) => {
+    test(`in ${theme} mode in a ${width} px window, every piece of text on every screen${width < 1024 ? " and in its menus" : ""} reads at 4.5:1 or more (3:1 when large), but a disabled control's`, async ({ page }) => {
       test.setTimeout(180_000);
       await page.addInitScript((t) => window.localStorage.setItem("md-theme", t), theme);
       await page.setViewportSize({ width, height: 900 });
@@ -408,7 +408,7 @@ for (const width of [1280, 390] as const) {
         for (const p of await lowContrast(page)) found.push(`${where}: ${p}`);
       });
       expect(found).toEqual([]);
-      expect(menus, "the app's menu and the site's, on the phone").toBe(width < 768 ? 2 : 0);
+      expect(menus, "the app's menu and the site's, on the phone").toBe(width < 1024 ? 2 : 0);
     });
   }
 }
@@ -761,9 +761,63 @@ for (const width of [1280, 390] as const) {
       for (const p of [...(await spills(page)), ...(await cutBelow(page))]) found.push(`${where}: ${p}`);
     });
     expect(found).toEqual([]);
-    expect(menus, "the app's menu and the site's, on the phone").toBe(width < 768 ? 2 : 0);
+    expect(menus, "the app's menu and the site's, on the phone").toBe(width < 1024 ? 2 : 0);
   });
 }
+
+/** The widths at which the page's style sheets change its layout, from 320 px up: each width where one of their media
+ *  queries starts or stops applying (Tailwind's breakpoints and the app's own, read from the page, so a new one joins
+ *  by itself), in px at the browser's own text size of 16 px. A layout is the same from one to the next, only with more
+ *  room, so a page that fits at the narrowest width of each fits all through it. */
+async function layoutWidths(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const edges = new Set<number>([320]);
+    const px = (n: string, unit: string) => parseFloat(n) * (unit === "px" ? 1 : 16);
+    // (min-width: X), (width >= X), (width < X) and "not all and (min-width: X)" change at X; (max-width: X),
+    // (width <= X) and (width > X) just past it.
+    const RANGE = /\(\s*(min-width|max-width|width\s*(?:>=|<=|<|>))\s*:?\s*([\d.]+)(px|rem|em)\s*\)/g;
+    const walk = (rules: CSSRuleList) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSMediaRule) {
+          for (const [, how, n, unit] of rule.media.mediaText.matchAll(RANGE)) {
+            const x = px(n!, unit!);
+            edges.add(/max-width|<=|^width\s*>$/.test(how!.replace(/\s+/g, " ")) ? Math.floor(x) + 1 : Math.ceil(x));
+          }
+        }
+        if ("cssRules" in rule) walk((rule as CSSGroupingRule).cssRules);
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      try {
+        walk(sheet.cssRules);
+      } catch { /* another origin's sheet, as a font's: it can't be read, nor does the app lay out with it */ }
+    }
+    return [...edges].filter((w) => w >= 320).sort((a, b) => a - b);
+  });
+}
+
+// No page wider than the window at any width from 320 px up (WCAG 1.4.10, and past it): every screen at the
+// narrowest width of each of its layouts, and halfway to the next for what grows with the window. The site's header
+// was 28 px too wide from 768 px, where all its links showed with its buttons, to about 795 px.
+test("at the narrowest width of each layout from 320 px up, and halfway to the next, no screen scrolls sideways", async ({ page }) => {
+  test.setTimeout(240_000);
+  await open(page, "/");
+  const edges = await layoutWidths(page);
+  expect(edges, "Tailwind's breakpoints and the app's own").toEqual(expect.arrayContaining([320, 360, 400, 640, 768, 1024, 1280, 1536]));
+  const widths = edges.flatMap((w, i) => (i + 1 < edges.length ? [w, Math.round((w + edges[i + 1]!) / 2)] : [w]));
+  const found: string[] = [];
+  for (const path of SCREENS) {
+    await page.setViewportSize({ width: widths[0]!, height: 800 });
+    await open(page, path);
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      if (sideways > 0) found.push(`${path} at ${width} px: ${(await spills(page)).join("; ")}`);
+    }
+  }
+  expect(found).toEqual([]);
+});
 
 test("the spill sweep finds a box past the edge and words cut off, and leaves out a box that scrolls sideways", async ({ page }) => {
   await open(page, "/docs");

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The header and footer of the public pages (home, how it works, report viewer, estimator). The app screens have
 // their own sidebar.
-// Below tablet width the header's links move into a menu that slides in from the left, as the app's sidebar does.
+// Under a laptop's width (64rem, as the app's sidebar) a menu that slides in from the left holds the site's links, as
+// the app's does; from a tablet's (48rem) the three most used show beside it in the header, and from a laptop's all
+// six: at 48rem all six didn't fit with the buttons, so the page scrolled sideways up to about 50rem.
 import {
   BookOpen, Calculator, CirclePlay, Download, FileSearch, Images, Menu as MenuIcon, Rocket, ShieldCheck, Target,
   Workflow,
@@ -17,10 +19,12 @@ import { DOCS, REPO_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 const navLink = "hover:text-foreground";
+/** A header link shown only from a laptop's width: under it, it is in the menu. */
+const wideOnly = "hidden lg:inline";
 const menuItem = "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors " +
   "hover:bg-surface-2 hover:text-foreground [&_svg]:size-4 [&_svg]:shrink-0";
 
-/** The header's links, for small screens. */
+/** The site's links, every one, in the menu under a laptop's width, where the header shows some of them or none. */
 function PhoneMenu({ onNavigate }: { onNavigate: () => void }) {
   const page = ({ isActive }: { isActive: boolean }) => cn(menuItem, isActive && "bg-surface-2 text-foreground");
   return (
@@ -51,7 +55,7 @@ export function PublicHeader() {
     <header className="sticky top-0 z-30 border-b border-border/70 bg-background/80 backdrop-blur print:hidden">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 md:gap-6">
         <div className="flex items-center gap-1.5">
-          <Button variant="ghost" size="icon-sm" className="-ml-1.5 md:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
+          <Button variant="ghost" size="icon-sm" className="-ml-1.5 lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}>
             <MenuIcon />
           </Button>
           <Link to="/" className="rounded-md"><Logo className="whitespace-nowrap" inBar /></Link>
@@ -60,12 +64,12 @@ export function PublicHeader() {
           <NavLink to="/how-it-works" className={({ isActive }) => cn(navLink, isActive && "font-medium text-foreground")}>
             How it works
           </NavLink>
-          <Link to="/#privacy" className={navLink}>Privacy</Link>
+          <Link to="/#privacy" className={cn(navLink, wideOnly)}>Privacy</Link>
           <Link to="/#start" className={navLink}>Get started</Link>
-          <NavLink to="/report" className={({ isActive }) => cn(navLink, isActive && "font-medium text-foreground")}>
+          <NavLink to="/report" className={({ isActive }) => cn(navLink, wideOnly, isActive && "font-medium text-foreground")}>
             Report viewer
           </NavLink>
-          <NavLink to="/estimate" className={({ isActive }) => cn(navLink, isActive && "font-medium text-foreground")}>
+          <NavLink to="/estimate" className={({ isActive }) => cn(navLink, wideOnly, isActive && "font-medium text-foreground")}>
             Estimator
           </NavLink>
           <NavLink to="/docs" className={({ isActive }) => cn(navLink, isActive && "font-medium text-foreground")}>

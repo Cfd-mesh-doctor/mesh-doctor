@@ -6,7 +6,19 @@ import { renderScreen } from "@/test/render";
 import { PublicFooter, PublicHeader } from "./PublicChrome";
 
 describe("public header", () => {
-  it("has a menu with every link for small screens, which closes when one is picked", async () => {
+  it("shows its three most used links from a tablet's width, beside the menu, and all six from a laptop's", () => {
+    renderScreen(<PublicHeader />, { path: "/" });
+    // the menu's button under a laptop's width (64rem); at 48rem all six links didn't fit with the buttons
+    expect(screen.getByRole("button", { name: "Open menu" })).toHaveClass("lg:hidden");
+    const site = within(screen.getByRole("navigation", { name: "Site" }));
+    const links = ["How it works", "Privacy", "Get started", "Report viewer", "Estimator", "Docs"];
+    expect(links.map((name) => [name, site.getByRole("link", { name }).classList.contains("lg:inline")])).toEqual([
+      ["How it works", false], ["Privacy", true], ["Get started", false], ["Report viewer", true], ["Estimator", true],
+      ["Docs", false],
+    ]);
+  });
+
+  it("has a menu with every link for screens under a laptop's width, which closes when one is picked", async () => {
     renderScreen(<PublicHeader />, { path: "/report" });
     await userEvent.click(screen.getByRole("button", { name: "Open menu" }));
     const menu = within(screen.getByRole("dialog", { name: "Menu" }));
