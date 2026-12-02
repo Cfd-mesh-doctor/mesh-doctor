@@ -668,9 +668,9 @@ test("on a phone a case's results lead with its numbers: all four on the first s
     await page.goto("/demo/results/ahmed-25-coarse");
     await expect(page.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)")).toBeInViewport();
     // the total group's ClA and CdA, doubled for the whole body, and the labels of its ClA/CdA (each force group's
-    // card has an L/D too) and its aero balance
+    // card has an L/D too) and its aero balance; the first ClA/CdA is its tile's, the half model's line names it too
     for (const text of ["0.03333 m²", "0.03344 m²", "ClA/CdA", "Aero balance (front)"]) {
-      await expect(page.getByText(text, { exact: true }), `${text} at ${width} px`).toBeInViewport();
+      await expect(page.getByText(text, { exact: true }).first(), `${text} at ${width} px`).toBeInViewport();
     }
     await expect(page.getByRole("form", { name: "Averaging window" })).not.toBeInViewport();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

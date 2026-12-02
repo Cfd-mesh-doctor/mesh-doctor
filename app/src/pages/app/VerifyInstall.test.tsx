@@ -8,6 +8,7 @@ import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { Job, MachineInfo, Run, RunValidation } from "@/engine/types";
 import { renderScreen } from "@/test/render";
+import { wholeText } from "@/test/text";
 import { OLD_ENGINE_VERIFY, VerifyInstall } from "./VerifyInstall";
 
 const MACHINE: MachineInfo = { cpus: 8, cores: 8, memoryMb: 16_000, ramLimitMb: null };
@@ -170,12 +171,12 @@ describe("Verify install", () => {
   it("solved to 2,000: the same answer as the accuracy check, beside its run on that check's chart", async () => {
     const { card } = show({ runs: [run("verify-install")], validation: MATCHING });
     expect(await card().findByText("Same answer")).toBeInTheDocument();
-    expect(card().getByText(/^Its drag is within 2 % of the accuracy check's run of the same mesh \(Cd 0\.299\)/))
+    expect(card().getByText(wholeText(/^Its drag is within 2 % of the accuracy check's run of the same mesh \(Cd 0\.299\)/)))
       .toBeInTheDocument();
     expect(card().getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAccessibleName(
       "Drag coefficient of each case, the Mesh Doctor run against the wind tunnel: Accuracy check, coarse mesh, 0.299 "
       + "against 0.285 (+4.8 %); Your install, coarse mesh, 0.299 against 0.285 (+4.8 %).");
-    expect(card().getByText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations, −0\.15 % from/))
+    expect(card().getByText(wholeText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations, −0\.15 % from/)))
       .toBeInTheDocument();
     expect(card().getByRole("link", { name: "The whole accuracy check" })).toHaveAttribute("href", "/accuracy");
     // its run's page, which shows the same comparison, beside it

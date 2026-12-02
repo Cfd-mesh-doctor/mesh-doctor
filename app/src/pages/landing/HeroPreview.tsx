@@ -6,6 +6,7 @@ import vorticesDark from "../../../../docs/images/ahmed_Q20000_rear34.dark.png";
 import vortices from "../../../../docs/images/ahmed_Q20000_rear34.png";
 import recorded from "@/demo/results.json";
 import type { CaseResults } from "@/engine/types";
+import { Symbols } from "@/components/shared/Sym";
 import { useDarkPage } from "@/lib/theme";
 import { halfModel, leadNumbers } from "@/pages/app/raceNumbers";
 import { windowSpan } from "@/pages/app/resultsView";
@@ -57,7 +58,7 @@ export function HeroPreview() {
           {NUMBERS.map((n) => (
             <div key={n.label} className="row-span-3 grid grid-rows-subgrid gap-0 bg-surface p-2.5">
               {/* Wraps rather than being cut off, when the browser's text is made larger. */}
-              <div className="text-[0.65625rem] leading-snug wrap-break-word text-muted-foreground">{n.label}</div>
+              <div className="text-[0.65625rem] leading-snug wrap-break-word text-muted-foreground"><Symbols text={n.label} /></div>
               <div className="mt-0.5 text-base font-semibold tracking-tight tabular-nums">{n.value}</div>
               <div className="text-[0.625rem] wrap-break-word text-muted-foreground tabular-nums">{n.sure}</div>
             </div>

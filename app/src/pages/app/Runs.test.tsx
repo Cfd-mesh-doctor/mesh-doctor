@@ -11,6 +11,7 @@ import type { Job, MachineInfo, Made, PictureSetBrief, Run, RunValidation, WallP
 import { demoTransport } from "@/demo/transport";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
+import { wholeText } from "@/test/text";
 import { RunPage } from "./Run";
 import { Solve } from "./Solve";
 import { OLD_ENGINE_RUNS } from "./solveStart";
@@ -739,12 +740,12 @@ describe("a run's page", () => {
     expect(compared().getByText("Verify install's answer, against the accuracy check's run solved to iteration 2,000."))
       .not.toBeVisible(); // under How to read it
     expect(await compared().findByText("Same answer")).toBeInTheDocument();
-    expect(compared().getByText(/^Its drag is within 2 % of the accuracy check's run of the same mesh \(Cd 0\.299\): your install gives/))
+    expect(compared().getByText(wholeText(/^Its drag is within 2 % of the accuracy check's run of the same mesh \(Cd 0\.299\): your install gives/)))
       .toBeInTheDocument();
     expect(compared().getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAccessibleName(
       "Drag coefficient of each case, the Mesh Doctor run against the wind tunnel: Accuracy check, coarse mesh, 0.299 "
       + "against 0.285 (+4.8 %); Your install, coarse mesh, 0.299 against 0.285 (+4.8 %).");
-    expect(compared().getByText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations, −0\.15 % from/))
+    expect(compared().getByText(wholeText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations, −0\.15 % from/)))
       .toBeInTheDocument();
     expect(compared().getByRole("link", { name: "The whole accuracy check" })).toHaveAttribute("href", "/accuracy");
     expect(first.validated).toEqual(["verify-install"]);
@@ -756,11 +757,11 @@ describe("a run's page", () => {
     expect(await screen.findByText("Not comparable yet")).toBeInTheDocument();
     expect(compared().getByText("Made from the Ahmed body template, it compares as Verify install does, against the "
       + "accuracy check's run solved to iteration 2,000.")).not.toBeVisible(); // under How to read it
-    expect(compared().getByText("Solved to iteration 1,000, and the accuracy check's run of the same mesh (Cd 0.299) "
-      + "went to 2,000: continue it there to compare.")).toBeInTheDocument();
+    expect(compared().getByText(wholeText("Solved to iteration 1,000, and the accuracy check's run of the same mesh (Cd 0.299) "
+      + "went to 2,000: continue it there to compare."))).toBeInTheDocument();
     expect(compared().getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAccessibleName(
       /; This run, coarse mesh, 0\.305 against 0\.285 \(\+7\.0 %\)\.$/);
-    expect(compared().getByText(/^Cd 0\.3049 and Cl 0\.2902 over the last 250 of its 1,000 iterations, \+1\.97 % from/))
+    expect(compared().getByText(wholeText(/^Cd 0\.3049 and Cl 0\.2902 over the last 250 of its 1,000 iterations, \+1\.97 % from/)))
       .toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue…" })).toBeInTheDocument();     // to 2,000, to compare
   });
@@ -824,7 +825,7 @@ describe("a run's page", () => {
     // The engine's judge on the whole run, and the accuracy check's run of the same mesh, which it is
     expect(await screen.findByText("The judge on the whole run")).toBeInTheDocument();
     expect(await compared().findByText("Same answer")).toBeInTheDocument();
-    expect(compared().getByText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations/)).toBeInTheDocument();
+    expect(compared().getByText(wholeText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations/))).toBeInTheDocument();
     // Its transient plan, from its 6 processes' result; the demo plans nothing again
     expect(await screen.findByText("At a largest Courant number of 1, which DES and LES need, the time step is 18 µs: "
       + "11,371 steps for 0.21 s of flow (8 body lengths), about 3.8 h on 6 processes.")).toBeInTheDocument();

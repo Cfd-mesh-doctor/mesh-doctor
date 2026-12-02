@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { api } from "@/engine/client";
 import type { CompareAsk, Job } from "@/engine/types";
 import { DEMO_CLUSTERS_NOTE, RECORDED_CLUSTERS, recordedCluster } from "./clusters";
@@ -367,6 +367,10 @@ describe("demo transport", () => {
   });
 
   it("has its cases' wall layers, each meshed before its run, and refuses a case it doesn't have", async () => {
+    // One moment for the whole test: the runs and the wall layers each move the demo's times from the clock, to the
+    // second, and a second that turns between the two would part them by a second less
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+    onTestFinished(() => { vi.useRealTimers(); });
     const t = demoTransport(undefined, 0);
     const live = (await api.runs(t)).items;
     for (const name of ["ahmed-25-coarse", "ahmed-25-medium"]) {

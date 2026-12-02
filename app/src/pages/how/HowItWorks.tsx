@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { DocTableView } from "@/components/shared/DocTable";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InlineCode } from "@/components/shared/InlineCode";
+import { Sym } from "@/components/shared/Sym";
 import { DOCS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
@@ -331,7 +332,8 @@ export function HowItWorks() {
                   the mean from batch means, in N;
                 </li>
                 <li>
-                  CdA and ClA (the forces over q = ½ρU²), L/D, and Cd and Cl for a group that a{" "}
+                  <Sym text="CdA" /> and <Sym text="ClA" /> (the forces over q = ½ρU²), L/D, and <Sym text="Cd" />{" "}
+                  and <Sym text="Cl" /> for a group that a{" "}
                   <InlineCode text="forceCoeffs" /> function object covers, with that object's own reference area;
                 </li>
                 <li>each residual's first and final level and how many orders it fell, with the judge's verdict;</li>
@@ -370,8 +372,9 @@ export function HowItWorks() {
               </p>
               <p>
                 In the web app, the Results screen lists each solved case's drag, downforce or lift, L/D and aero
-                balance with its verdict and drift. A case's own page sets its axles. Its results page leads with ClA,
-                CdA, ClA/CdA and the share on the front axle, and has the table, the aero balance, its forces and its
+                balance with its verdict and drift. A case's own page sets its axles. Its results page leads with{" "}
+                <Sym text="ClA" />, <Sym text="CdA" />, <Sym text="ClA/CdA" /> and the share on the front axle, and
+                has the table, the aero balance, its forces and its
                 share on the front axle over the whole run with the averaging window shaded (drag its edges to average
                 over another), and Compare…, which puts another case beside it; an A/B test's page has Compare forces
                 for its two runs. The Compare screen shows the table and the balance's, both sides' forces and shares

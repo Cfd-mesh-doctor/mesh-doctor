@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Text as the docs write it, for the pages that show a doc: `code` (in double backticks when it holds a backtick),
-// **bold** (which may hold code), *italics* and [links](file.md). A link to another doc opens this site's page for it
+// **bold** (which may hold code), *italics* and [links](file.md), and a force coefficient's symbol (ClA) in the mono
+// font (Symbols). A link to another doc opens this site's page for it
 // when there is one, otherwise the doc on GitHub (docHref).
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { InlineCode } from "@/components/shared/InlineCode";
+import { Symbols } from "@/components/shared/Sym";
 import { attached } from "@/lib/attached";
 import { docHref } from "./entries";
 
@@ -38,9 +40,9 @@ export function DocText({ text }: { text: string }) {
     } else if (bold != null) node = <strong key={m.index} className="font-semibold"><DocText text={bold} /></strong>;
     else if (italic != null) node = <em key={m.index}><DocText text={italic} /></em>;
     else node = <DocLink key={m.index} target={target ?? ""}><DocText text={label ?? ""} /></DocLink>;
-    if (before) out.push(before);
+    if (before) out.push(<Symbols key={`t${m.index}`} text={before} />);
     out.push(node);
   }
-  if (at < text.length) out.push(text.slice(at));
+  if (at < text.length) out.push(<Symbols key="end" text={text.slice(at)} />);
   return <>{out}</>;
 }

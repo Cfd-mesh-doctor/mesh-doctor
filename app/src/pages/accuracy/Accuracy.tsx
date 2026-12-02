@@ -11,6 +11,7 @@ import { PageHeader, StatTile } from "@/components/shared/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InlineCode } from "@/components/shared/InlineCode";
+import { Sym, Symbols } from "@/components/shared/Sym";
 import { DOCS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
@@ -55,10 +56,10 @@ export function Accuracy() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {medium && (
             <StatTile label="25° slant, medium mesh" value={medium.difference} icon={CircleCheck} tone="success"
-              hint={`Cd ${medium.cd.toFixed(3)} against ${medium.tunnel} in the tunnel`} />
+              hint={<Symbols text={`Cd ${medium.cd.toFixed(3)} against ${medium.tunnel} in the tunnel`} />} />
           )}
           <StatTile label="Mesh study" value={<>&lt;&nbsp;0.5&nbsp;%</>} icon={Layers}
-            hint="Cd change, medium to fine mesh" />
+            hint={<><Sym text="Cd" /> change, medium to fine mesh</>} />
           {steep && (
             <StatTile label="35° slant" value={steep.difference} icon={TriangleAlert} tone="danger"
               hint="steady RANS misses the separation" />
@@ -75,7 +76,7 @@ export function Accuracy() {
               <div>
                 <CardTitle>Drag: the Mesh Doctor run against the wind tunnel</CardTitle>
                 <CardDescription>
-                  Cd is the mean over the last 500 of 2000 iterations. The three 25° meshes differ only in cell size.
+                  <Sym text="Cd" /> is the mean over the last 500 of 2000 iterations. The three 25° meshes differ only in cell size.
                 </CardDescription>
               </div>
             </CardHeader>
@@ -86,9 +87,10 @@ export function Accuracy() {
             <CardHeader><CardTitle>What it shows</CardTitle></CardHeader>
             <CardContent className="space-y-5">
               <Finding icon={CircleCheck} tone="success" title="The mesh is fine enough at 0.84 M cells">
-                Going from the medium to the fine mesh (twice the cells) changes Cd by less than 0.5&nbsp;% and Cl by
-                1&nbsp;%. The coarse mesh is 7&nbsp;% higher: too coarse for numbers, fine for a quick look. Do the
-                same on your own car: run two meshes and only quote numbers that stop changing.
+                Going from the medium to the fine mesh (twice the cells) changes <Sym text="Cd" /> by less than
+                0.5&nbsp;% and <Sym text="Cl" /> by 1&nbsp;%. The coarse mesh is 7&nbsp;% higher: too coarse for
+                numbers, fine for a quick look. Do the same on your own car: run two meshes and only quote numbers that
+                stop changing.
               </Finding>
               <Finding icon={CircleCheck} tone="success" title="25°: within 2 % of the wind tunnel">
                 Better than steady RANS usually manages on this shape, and partly luck: the real flow separates at the
@@ -97,10 +99,10 @@ export function Accuracy() {
               </Finding>
               <Finding icon={TriangleAlert} tone="warning" title="35°: steady RANS gets it wrong">
                 In the wind tunnel the flow leaves the slant completely above about 30° and the drag drops to 0.26.
-                Here the flow stays on the slant, the edge vortices grow, and Cd rises to 0.408 (the high lift, 0.445,
-                shows the same). A settled, smooth-looking result can still be wrong: where a part sits near a
-                separation point (a steep diffuser, a highly loaded flap), check with a transient DDES run or a test,
-                and compare designs rather than trusting the absolute number.
+                Here the flow stays on the slant, the edge vortices grow, and <Sym text="Cd" /> rises to 0.408 (the
+                high lift, 0.445, shows the same). A settled, smooth-looking result can still be wrong: where a part
+                sits near a separation point (a steep diffuser, a highly loaded flap), check with a transient DDES run
+                or a test, and compare designs rather than trusting the absolute number.
               </Finding>
             </CardContent>
           </Card>

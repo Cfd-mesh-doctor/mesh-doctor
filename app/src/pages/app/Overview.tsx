@@ -17,6 +17,7 @@ import { CopyCommand } from "@/components/shared/CopyCommand";
 import { DashboardLink } from "@/components/shared/DashboardLink";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
+import { Symbols } from "@/components/shared/Sym";
 import { NoJobsYet } from "@/components/shared/NoJobsYet";
 import { JobStateBadge, JudgeBadge, VerdictBadge } from "@/components/shared/badges";
 import { CARD_LINK, OPENS_ON_PHONE, PHONE_CARD } from "@/components/shared/listCard";
@@ -297,7 +298,7 @@ function LeadCell({ n, name }: { n: LeadNumber; name: string }) {
   return (
     <div className="min-w-0">
       <dt className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-muted-foreground">
-        {n.label}
+        <span><Symbols text={n.label} /></span>
         {n.warn && (
           <>
             <TriangleAlert className="size-3.5 shrink-0 text-warning" aria-hidden />

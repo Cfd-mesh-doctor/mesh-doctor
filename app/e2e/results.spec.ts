@@ -92,3 +92,37 @@ test("with your own engine, the results come with the key, and another window is
   await expect(page.getByText(/Averaged over the window asked for: after iteration 1,400, up to 1,\d\d0/)).toBeVisible();
   await expect(page.getByLabel("To (iteration)")).toHaveValue(/^1\d\d0$/);
 });
+
+/** The space between the first symbol named `name` on the page and the word after it, in px: the label of a row of
+ *  items (a tile's, a number's on the Overview) is one item, so its space isn't dropped at an item's start. */
+async function spaceAfter(page: Page, name: string): Promise<number> {
+  return page.evaluate((n) => {
+    const sym = [...document.querySelectorAll(".sym")].find((e) => e.textContent === n)!;
+    const range = document.createRange();
+    range.setStart(sym.nextSibling!, 1);
+    range.setEnd(sym.nextSibling!, 2);
+    return range.getBoundingClientRect().left - sym.getBoundingClientRect().right;
+  }, name);
+}
+
+test("ClA can't be read as CIA: the force coefficients' symbols are in the mono font, whose l has a tail", async ({ page }) => {
+  await page.goto("/demo/results/ahmed-25-coarse");
+  await expect(page.getByRole("heading", { level: 1, name: "ahmed-25-coarse" })).toBeVisible();
+  // the numbers it leads with, its half model's line and its coefficients, each symbol in the mono font, whole
+  await expect(page.getByText("ClA (lift)", { exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "ClA (m²)" })).toBeVisible();
+  const syms = page.locator(".sym");
+  expect(await syms.evaluateAll((els) => [...new Set(els.map((e) => e.textContent))].sort()))
+    .toEqual(["Cd", "CdA", "Cl", "ClA", "ClA/CdA"]);
+  expect(await syms.evaluateAll((els) => [...new Set(els.map((e) => {
+    const s = getComputedStyle(e);
+    return `${s.fontFamily.split(",")[0]} ${s.whiteSpace}`;
+  }))])).toEqual(['"JetBrains Mono Variable" nowrap']);
+  expect(await page.evaluate(() => document.fonts.check('12px "JetBrains Mono Variable"', "ClA"))).toBe(true);
+  expect(await spaceAfter(page, "ClA")).toBeGreaterThan(2); // "ClA (lift)", its tile's label
+
+  // the Overview's newest results, as the results page leads with them
+  await page.goto("/demo");
+  await expect(page.getByRole("region", { name: "Newest results" }).getByText("ClA (lift)", { exact: true })).toBeVisible();
+  expect(await spaceAfter(page, "ClA")).toBeGreaterThan(2);
+});

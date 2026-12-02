@@ -12,6 +12,7 @@ import { Link } from "react-router";
 import { RunStateBadge } from "@/components/shared/badges";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode, TextWithCode } from "@/components/shared/InlineCode";
+import { Sym, Symbols } from "@/components/shared/Sym";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CardMore } from "@/components/shared/More";
@@ -83,11 +84,12 @@ function Comparison({ v, time, label, meshed }: { v: RunValidation; time: string
       <p className="flex gap-2 text-sm">
         <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${verdict.tone === "success" ? "text-success"
           : verdict.tone === "warning" ? "text-warning" : "text-muted-foreground"}`} />
-        <span>{verdict.said}</span>
+        <span><Symbols text={verdict.said} /></span>
       </p>
       <CdChart cases={all} />
       <p className="text-[0.8125rem] text-muted-foreground">
-        Cd {v.cd.toFixed(4)} and Cl {v.cl.toFixed(4)} over the last {formatInt(v.window)} of its{" "}
+        <Sym text="Cd" /> {v.cd.toFixed(4)} and <Sym text="Cl" /> {v.cl.toFixed(4)} over the last{" "}
+        {formatInt(v.window)} of its{" "}
         {formatInt(v.iterations)} iterations, {signedPercent(v.published.difference, 2)} from the accuracy
         check&apos;s run; drift {signedPercent(v.drift, 2)} between that window&apos;s halves (under 1&nbsp;% means
         settled). The wind tunnel&apos;s {v.tunnel.cd} is the one Ahmed, Ramm and Faltin measured at a {v.slant}°

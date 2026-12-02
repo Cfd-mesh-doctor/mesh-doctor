@@ -37,7 +37,7 @@ export function PageHeader({ title, description, more, actions }: {
  * link's colour under the pointer. A tile that links has no link of its own inside it: its note says what it opens.
  */
 export function StatTile({ label, value, hint, icon: Icon, loading, tone, to, className }: {
-  label: string; value: ReactNode; hint?: ReactNode; icon?: LucideIcon; loading?: boolean;
+  label: ReactNode; value: ReactNode; hint?: ReactNode; icon?: LucideIcon; loading?: boolean;
   tone?: "primary" | "success" | "warning" | "danger"; to?: string;
   /** its place in a grid (the columns it spans), on the tile or on the link around it */
   className?: string;
@@ -47,7 +47,8 @@ export function StatTile({ label, value, hint, icon: Icon, loading, tone, to, cl
     <Card className={cn("p-4", to ? "h-full transition-colors group-hover:border-primary/50" : className)}>
       <div className="flex items-center justify-between gap-3">
         <span className="inline-flex items-center gap-0.5 text-[0.8125rem] font-medium text-muted-foreground">
-          {label}
+          {/* A label with a symbol in it (Sym) is one item of the row, so the space after the symbol stays */}
+          {typeof label === "string" ? label : <span>{label}</span>}
           {to && <ChevronRight className="size-3.5 shrink-0 transition-colors group-hover:text-primary" aria-hidden />}
         </span>
         {Icon && <Icon className={cn("size-4", ring)} aria-hidden />}
@@ -107,7 +108,7 @@ export function TableSkeleton({ rows = 4, cols = 4 }: { rows?: number; cols?: nu
  * its column. A mono value (a path, an address, a key) does too, as its end is often the part that tells it apart; it
  * breaks at its hyphens or slashes first, and inside a word only where a part doesn't fit on a line.
  */
-export function Field({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
+export function Field({ label, children, mono }: { label: ReactNode; children: ReactNode; mono?: boolean }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>

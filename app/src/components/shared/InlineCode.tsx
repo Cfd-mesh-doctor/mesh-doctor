@@ -3,8 +3,10 @@
 import type { ReactNode } from "react";
 import { attached } from "@/lib/attached";
 import { cn } from "@/lib/utils";
+import { Symbols } from "./Sym";
 
-/** Text with the commands, settings and file names it names (in backticks) as code, as the docs show them, each kept
+/** Text with the commands, settings and file names it names (in backticks) as code, as the docs show them (and its
+ *  force coefficients' symbols in the mono font, Symbols), each kept
  *  whole on a line where it fits (index.css): split over two lines ("meshdoctor pair", then "--new"), a command
  *  wouldn't read as one. */
 export function TextWithCode({ text }: { text: string }) {
@@ -15,11 +17,11 @@ export function TextWithCode({ text }: { text: string }) {
   let rest = parts[0] ?? "";
   for (let i = 1; i < parts.length; i += 2) {
     const near = attached(rest, parts[i + 1] ?? "");
-    if (near.before) out.push(near.before);
+    if (near.before) out.push(<Symbols key={`t${i}`} text={near.before} />);
     out.push(<InlineCode key={i} text={parts[i] ?? ""} lead={near.lead} trail={near.trail} />);
     rest = near.after;
   }
-  if (rest) out.push(rest);
+  if (rest) out.push(<Symbols key="end" text={rest} />);
   return <>{out}</>;
 }
 

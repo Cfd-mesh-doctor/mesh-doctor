@@ -152,6 +152,11 @@
      (e2e/a11y.spec.ts) sweeps every screen for a squeezed picture. */
   svg.lucide { flex-shrink: 0; }
   code, kbd, samp, pre { font-family: var(--font-mono); font-size: 0.92em; }
+  /* A force coefficient's symbol (Sym.tsx: Cd, Cl, CdA, ClA) in the mono font, whose l has a tail: in the app's font,
+     ClA reads as "CIA". At the words' own size, not code's: the two fonts' capitals and x-heights are the same height
+     (0.74 and 0.55 of the size), so a symbol stands as tall as the words around it, a little wider. Whole on its line,
+     as ClA/CdA split at its slash wouldn't read as one. */
+  .sym { font-family: var(--font-mono); white-space: nowrap; }
   /* Code in running text (InlineCode: a command, a flag, a file name) stays whole on a line whenever the line can hold
      it: as an inline box at most as wide as the line, it goes to the next line whole rather than split at a space or a
      hyphen ("meshdoctor" at a line's end and "serve" on the next doesn't read as one command). Code longer than the

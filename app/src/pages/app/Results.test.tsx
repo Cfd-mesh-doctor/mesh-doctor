@@ -18,6 +18,7 @@ import { formatDateTime } from "@/lib/format";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { said } from "@/test/said";
+import { wholeText } from "@/test/text";
 import { CaseResultsPage } from "./CaseResults";
 import { Results } from "./Results";
 import { chartWindow, headlineDrift, resultsPagePath, waitingParts, windowOf, windowProblem } from "./resultsView";
@@ -306,7 +307,8 @@ describe("Results on a phone", () => {
     page("car", engine({ docs: [doc] }));
     const card = async (title: string) => (await screen.findByRole("heading", { name: title })).closest("section")!;
     const groups = (c: HTMLElement) => within(c).getAllByRole("listitem");
-    const value = (li: HTMLElement, label: string) => within(li).getByText(label, { selector: "dt" }).nextElementSibling as HTMLElement;
+    const value = (li: HTMLElement, label: string) =>
+      within(li).getByText((_, el) => el?.tagName === "DT" && el.textContent === label).nextElementSibling as HTMLElement;
     const warns = (el: HTMLElement) => within(el).queryByTitle(/run it longer/) !== null;
 
     // its forces: the drag's on the left and the lift's on the right, then L/D; the standard deviation from md, as in
@@ -367,7 +369,7 @@ describe("a case's results", () => {
     expect(screen.getByRole("link", { name: "judge's verdict" })).toHaveAttribute("href", "/glossary#the-judges-verdict");
     expect(screen.queryByRole("link", { name: "Its run" })).toBeNull();    // a case you made, with no run listed
     // its race-car numbers: ClA, CdA and ClA/CdA, each ± how sure it is, with its force's drift
-    expect(screen.getByText("ClA (lift)")).toBeInTheDocument();
+    expect(screen.getByText(wholeText("ClA (lift)"))).toBeInTheDocument();
     expect(screen.getByText("0.01667 m²")).toBeInTheDocument();
     expect(screen.getByText("± 0.00010 m² · drift 0.8 %")).toBeInTheDocument();
     expect(screen.getByText("± 0.000010 m² · drift 0.2 %")).toBeInTheDocument();
@@ -393,7 +395,8 @@ describe("a case's results", () => {
     expect(screen.getAllByText("mirrorL, mirrorR")).toHaveLength(2);
     // the mirrors are too small for their drift to warn of
     expect(screen.getByText("30.0 %").closest("[title]")).toBeNull();
-    expect(screen.getByText(/CdA and ClA are each force over q, ½ ρ U² = 964 Pa \(ρ 1\.205 kg\/m³, U 40 m\/s\)/)).toBeInTheDocument();
+    expect(screen.getByText(wholeText(/CdA and ClA are each force over q, ½ ρ U² = 964 Pa \(ρ 1\.205 kg\/m³, U 40 m\/s\)/)))
+      .toBeInTheDocument();
     expect(screen.getByText("p")).toBeInTheDocument();
     expect(screen.getByText("1.9 orders")).toBeInTheDocument();
     expect(screen.getByText("0.00645")).toBeInTheDocument();

@@ -25,6 +25,7 @@ import { groupHues, hueOf, type Hue } from "@/components/charts/palette";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { CamelCaseName, EmptyState, Field, PageHeader, StatTile } from "@/components/shared/page";
 import { JudgeBadge } from "@/components/shared/badges";
+import { Sym, Symbols } from "@/components/shared/Sym";
 import { Term } from "@/components/shared/Term";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -114,7 +115,7 @@ function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
   return (
     <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       {leadNumbers(doc, doubled).map((n) => (
-        <StatTile key={n.label} label={n.label} value={n.value} hint={n.note ?? why(n.why)}
+        <StatTile key={n.label} label={<Symbols text={n.label} />} value={n.value} hint={n.note ?? why(n.why)}
           tone={n.warn ? "warning" : undefined} icon={n.warn ? TriangleAlert : undefined} />
       ))}
     </div>
@@ -132,9 +133,10 @@ function HalfCar({ doc, doubled, onDoubled }: { doc: CaseResults; doubled: boole
       <span className="min-w-0">
         <span className="font-medium">Double it for the whole car</span>
         <span className="block text-xs wrap-break-word text-muted-foreground">
-          Its mesh has a symmetry plane ({doc.symmetry[0]}), so it may be half a car: doubled, its ClA and CdA above and
-          its forces at other speeds below are the whole car&apos;s. Its ClA/CdA and aero balance are the same either
-          way, and its forces and coefficients by group are the half&apos;s, as its run gives them.
+          Its mesh has a symmetry plane ({doc.symmetry[0]}), so it may be half a car: doubled, its{" "}
+          <Sym text="ClA" /> and <Sym text="CdA" /> above and its forces at other speeds below are the whole
+          car&apos;s. Its <Sym text="ClA/CdA" /> and aero balance are the same either way, and its forces and
+          coefficients by group are the half&apos;s, as its run gives them.
         </span>
       </span>
     </label>
@@ -541,10 +543,13 @@ function CoefficientsCard({ doc }: { doc: CaseResults }) {
       <CardHeader>
         <div>
           <CardTitle>Coefficients</CardTitle>
-          <CardDescription>{doc.q == null ? q : "Each force group's CdA and ClA, and its Cd and Cl."}</CardDescription>
+          <CardDescription>
+            <Symbols text={doc.q == null ? q : "Each force group's CdA and ClA, and its Cd and Cl."} />
+          </CardDescription>
           <CardMore>
-            {doc.q != null && `${q} `}Cd and Cl are over ½ ρ U² Aref of the forceCoeffs function object that covers its
-            patches; ClA and Cl are of its {word.toLowerCase()}.
+            {doc.q != null && <Symbols text={`${q} `} />}<Sym text="Cd" /> and <Sym text="Cl" /> are over ½ ρ U² Aref
+            of the forceCoeffs function object that covers its patches; <Sym text="ClA" /> and <Sym text="Cl" /> are
+            of its {word.toLowerCase()}.
           </CardMore>
         </div>
       </CardHeader>
@@ -552,10 +557,10 @@ function CoefficientsCard({ doc }: { doc: CaseResults }) {
       {phone ? (
         <GroupCards doc={doc} fields={(g) => (
           <>
-            <Field label="CdA (m²)">{num(g.CdA)}</Field>
-            <Field label="ClA (m²)">{num(g.ClA)}</Field>
-            <Field label="Cd">{num(g.Cd)}</Field>
-            <Field label="Cl">{num(g.Cl)}</Field>
+            <Field label={<><Sym text="CdA" /> (m²)</>}>{num(g.CdA)}</Field>
+            <Field label={<><Sym text="ClA" /> (m²)</>}>{num(g.ClA)}</Field>
+            <Field label={<Sym text="Cd" />}>{num(g.Cd)}</Field>
+            <Field label={<Sym text="Cl" />}>{num(g.Cl)}</Field>
             <Field label="Aref (m²)">{num(g.Aref)}</Field>
           </>
         )} />
@@ -564,11 +569,11 @@ function CoefficientsCard({ doc }: { doc: CaseResults }) {
           <THead>
             <TR className="hover:bg-transparent">
               <TH>Force group</TH>
-              <TH className="text-right">CdA (m²)</TH>
-              <TH className="text-right">ClA (m²)</TH>
+              <TH className="text-right"><Sym text="CdA" /> (m²)</TH>
+              <TH className="text-right"><Sym text="ClA" /> (m²)</TH>
               <TH className="hidden text-right sm:table-cell">Aref (m²)</TH>
-              <TH className="text-right">Cd</TH>
-              <TH className="text-right">Cl</TH>
+              <TH className="text-right"><Sym text="Cd" /></TH>
+              <TH className="text-right"><Sym text="Cl" /></TH>
             </TR>
           </THead>
           <TBody>

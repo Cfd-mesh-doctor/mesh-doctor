@@ -4,6 +4,7 @@
 // gap. Pointing at or tapping a case gives all its numbers; the table under the chart is the same data as text.
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Sym } from "@/components/shared/Sym";
 import { cn } from "@/lib/utils";
 import type { Case } from "./results";
 
@@ -101,7 +102,7 @@ export function CdChart({ cases }: { cases: Case[] }) {
                   </g>
                 ))}
                 <text x={M.left + (w - M.left - M.right) / 2} y={height - 3 * f} textAnchor="middle" className="fill-muted-foreground">
-                  drag coefficient Cd
+                  drag coefficient <tspan className="sym">Cd</tspan>
                 </text>
               </g>
               {laid.map(({ c, i, top: y0, row }) => {
@@ -138,8 +139,9 @@ export function CdChart({ cases }: { cases: Case[] }) {
       <p aria-hidden className="mt-2 min-h-10 text-[0.8125rem] text-muted-foreground">
         {a ? (
           <>
-            <span className="font-medium text-foreground">{a.name}</span> ({a.cells} cells): Cd {a.cd.toFixed(3)} against{" "}
-            {a.tunnel} in the wind tunnel, {a.difference}. Lift Cl {a.cl.toFixed(3)}; drift over the last {a.window ?? 500}{" "}
+            <span className="font-medium text-foreground">{a.name}</span> ({a.cells} cells): <Sym text="Cd" />{" "}
+            {a.cd.toFixed(3)} against {a.tunnel} in the wind tunnel, {a.difference}. Lift <Sym text="Cl" />{" "}
+            {a.cl.toFixed(3)}; drift over the last {a.window ?? 500}{" "}
             iterations {a.drift}{a.time && <>; solved in {a.time}</>}.
             {a.miss && " Steady RANS keeps the flow on the slant here, while in the tunnel it separates."}
           </>

@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { renderScreen } from "@/test/render";
+import { wholeText } from "@/test/text";
 import { Accuracy } from "./Accuracy";
 import { VERIFY } from "./results";
 
@@ -20,7 +21,7 @@ describe("Accuracy check", () => {
     await userEvent.hover(container.querySelector('[data-row="3"]') as Element);
     expect(screen.getByText(/Steady RANS keeps the flow on the slant here/)).toBeInTheDocument();
     await userEvent.hover(container.querySelector('[data-row="1"]') as Element);
-    expect(screen.getByText(/Cd 0\.280 against 0\.285 in the wind tunnel, −1\.7 %\. Lift Cl 0\.295/)).toBeInTheDocument();
+    expect(screen.getByText(wholeText(/Cd 0\.280 against 0\.285 in the wind tunnel, −1\.7 %\. Lift Cl 0\.295/))).toBeInTheDocument();
     expect(screen.queryByText(/Steady RANS keeps the flow/)).not.toBeInTheDocument();
   });
 
