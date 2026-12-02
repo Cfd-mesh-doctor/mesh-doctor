@@ -20,6 +20,7 @@ import {
 } from "./runs";
 import templates from "./templates.json";
 import { demoWalls } from "./walls";
+import { demoYplus } from "./yplus";
 
 type Answers = Record<string, unknown>;
 
@@ -110,10 +111,10 @@ export function withAxles(answers: Answers): Answers {
 
 /** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
  *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
-export const DEMO_API_VERSION = "1.29";
+export const DEMO_API_VERSION = "1.31";
 
 /** The kinds of job an engine of that version runs, as GET / lists them. */
-export const DEMO_JOB_KINDS = ["abextend", "abtest", "case", "pictures", "repair", "solve", "tplan"];
+export const DEMO_JOB_KINDS = ["abextend", "abtest", "case", "pictures", "repair", "solve", "tplan", "yplus"];
 
 /**
  * What the demo engine says of itself (GET /): the recording's answer, made at API 1.0 when its engine ran repairs and
@@ -384,6 +385,11 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
       if (walls) {
         const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
         return (await demoWalls(decodeURIComponent(walls[1] ?? ""), cases)) as T;
+      }
+      const yplus = /^\/yplus\/([^/]+)$/.exec(route);
+      if (yplus) {
+        const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
+        return (await demoYplus(decodeURIComponent(yplus[1] ?? ""), cases)) as T;
       }
       if (route === "/compare") {
         const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];

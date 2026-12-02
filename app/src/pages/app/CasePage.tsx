@@ -7,12 +7,13 @@
 // Under its results, its aero balance: where its axles are, set here (Set axles…, API 1.28), and the share of its
 // downforce or lift on the front axle once its results give it; its results' balance tile leads here (#axles). Then
 // its wall layers (API 1.29): on each wall that asked for layers, how many grew and how thick, beside what its
-// snappyHexMeshDict asks for, with the engine's plain warnings where they are missing or thin.
+// snappyHexMeshDict asks for, with the engine's plain warnings where they are missing or thin. Then its y+ (API 1.30):
+// each wall's against the range its treatment needs, as a yplus job worked it out, which Work out y+ starts.
 // The Cases screen's names lead here, as do a run's, a case's results' and a set of pictures' pages (Its case). Each
 // part asks the engine for its own list, so one an older engine lacks, or that fails, leaves the others as they are.
 import {
-  ArrowLeft, ArrowLeftRight, ChartLine, FlaskConical, FolderOpen, Hourglass, Image, Layers, Play, Ruler, Scale,
-  TriangleAlert, Wrench, type LucideIcon,
+  ArrowLeft, ArrowLeftRight, ChartLine, FlaskConical, FolderOpen, Gauge, Hourglass, Image, Layers, ListChecks, Play,
+  Ruler, Scale, TriangleAlert, Wrench, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
@@ -28,8 +29,8 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError, explain } from "@/engine/errors";
 import {
-  IDLE_POLL_MS, useAbtests, useCases, useJobs, usePictureSets, useRepairs, useResultsList, useRuns, useTemplates,
-  useVariants, useWalls,
+  IDLE_POLL_MS, useAbtests, useCases, useEngineInfo, useJobs, usePictureSets, useRepairs, useResultsList, useRuns,
+  useStartJob, useTemplates, useVariants, useWalls, useYplus,
 } from "@/engine/hooks";
 import { isActive, type CaseResults } from "@/engine/types";
 import { caseName } from "@/engine/verdict";
@@ -55,6 +56,9 @@ import { madeFrom, runRows } from "./solveStart";
 import { StartRepairDialog } from "./StartRepair";
 import { CasePlanDialog } from "./TransientPlan";
 import { WALL_STATES, askLine, mmText, wallsBadge, wallsOf } from "./wallsView";
+import {
+  TREATMENTS, YPLUS_STATES, areaText, rangeText, yplusBadge, yplusJobOf, yplusText, yplusWalls,
+} from "./yplusView";
 
 const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 /** A link of its own in a list or a line: 24 px tall for a finger (WCAG 2.5.8). */
@@ -109,6 +113,21 @@ function Go({ to, icon: Icon, children, primary }: { to: string; icon: LucideIco
     <Button variant={primary ? "secondary" : "ghost"} size="sm" asChild>
       <Link to={to}><Icon aria-hidden />{children}</Link>
     </Button>
+  );
+}
+
+/** The engine's plain warnings, in a note. */
+function Warnings({ items }: { items: readonly string[] }) {
+  if (!items.length) return null;
+  return (
+    <div role="note" className="rounded-lg border border-warning/25 bg-warning-soft/60 p-3">
+      <div className="flex gap-2.5">
+        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+        <ul className="min-w-0 space-y-1 text-[0.8125rem] text-muted-foreground">
+          {items.map((w) => <li key={w}>{w}</li>)}
+        </ul>
+      </div>
+    </div>
   );
 }
 
@@ -310,16 +329,7 @@ function WallsPart({ name }: { name: string }) {
                     </Table>
                   </div>
                 )}
-                {doc.warnings.length > 0 && (
-                  <div role="note" className="rounded-lg border border-warning/25 bg-warning-soft/60 p-3">
-                    <div className="flex gap-2.5">
-                      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-                      <ul className="min-w-0 space-y-1 text-[0.8125rem] text-muted-foreground">
-                        {doc.warnings.map((w) => <li key={w}>{w}</li>)}
-                      </ul>
-                    </div>
-                  </div>
-                )}
+                <Warnings items={doc.warnings} />
                 {asked && <p className={LINE}>Asked for: {asked}.</p>}
                 <More label="How to read it">
                   Read from the table snappyHexMesh writes at the end of its log once it has added the layers. Layers:
@@ -331,6 +341,157 @@ function WallsPart({ name }: { name: string }) {
                 </More>
               </>
             )}
+    </Part>
+  );
+}
+
+/** y+ on each wall at its latest result (API 1.30), as its newest yplus job worked it out: each wall's state, its
+ *  treatment and the y+ that needs, its y+ by area (mean, 95th percentile, highest) and the share of its area in, under
+ *  and over that range, with the engine's plain warnings; on a phone a card per wall. Work out y+ starts a yplus job,
+ *  which only reads the case; while it works, or when it failed, the card says so. `solved`: it has a written result. */
+function YplusPart({ name, solved }: { name: string; solved: boolean }) {
+  const { mode } = useEngine();
+  const to = useAppPath();
+  const info = useEngineInfo();
+  const jobs = useJobs();
+  const start = useStartJob();
+  const phone = usePhone();
+  const whyId = useId();
+  const can = info.data?.jobKinds?.includes("yplus") ?? false;
+  const job = yplusJobOf(jobs.data?.items, name);
+  const working = job != null && isActive(job.state);
+  const q = useYplus(name, can, job ? `${job.id}:${job.state}` : null);
+  const doc = q.data;
+  const code = q.isError ? asEngineError(q.error).code : null;
+  const shown = doc ? yplusWalls(doc) : [];
+  const badge = doc ? yplusBadge(doc) : null;
+  const failed = !working && job?.state === "failed" ? job : undefined;
+  const demo = mode === "demo";
+  const why = demo
+    ? `The demo can't work it out${doc ? " again" : ""}: with your own engine paired, this reads the case's latest result.`
+    : info.isPending ? "Waiting for your engine's answer."
+      : !can ? "Your engine can't work it out yet: update it, as said above."
+        : !solved ? "Solve it first: y+ comes from a solved result."
+          : working ? "It's being worked out: it shows here once done." : undefined;
+  const ready = why == null && !start.isPending;
+  const label = `Wall y+ of ${name}`;
+  const jobLink = job && <Link to={to(`/jobs?job=${encodeURIComponent(job.id)}`)} className={LINK}>its job</Link>;
+  return (
+    <Part
+      icon={Gauge}
+      title="Wall y+"
+      badge={badge ? <ToneBadge shown={badge} /> : undefined}
+      line={doc ? (
+        <>
+          {formatCount(shown.length, "wall")}
+          {doc.walls.inRange != null && <> · {formatNumber(doc.walls.inRange, 3)}&nbsp;% of their area in range</>}
+          {" · "}written time {doc.time}{doc.flow === "mean" && ", its mean flow"}
+          {doc.model && <> · {doc.model}</>}
+          {job?.state === "done" && job.finished && <> · worked out <When iso={job.finished} /></>}
+        </>
+      ) : undefined}
+      actions={(
+        <>
+          <Button variant="secondary" size="sm" aria-disabled={!ready || undefined}
+            aria-describedby={why ? whyId : undefined} onClick={() => {
+              if (ready) start.mutate({ kind: "yplus", params: { name } });
+            }}>
+            <Gauge aria-hidden />{start.isPending ? "Starting…" : doc ? "Work out again" : "Work out y+"}
+          </Button>
+          {job && <Go to={to(`/jobs?job=${encodeURIComponent(job.id)}`)} icon={ListChecks}>Its job</Go>}
+          {why && <p id={whyId} className={cn(LINE, "basis-full")}>{why}</p>}
+        </>
+      )}
+    >
+      {working && (
+        <p className={LINE}>
+          Being worked out at its latest result{job.started && <>, started <When iso={job.started} /></>}: see {jobLink}.
+        </p>
+      )}
+      {failed && (
+        <p className="text-[0.8125rem] text-danger">
+          The last try stopped with an error: {failed.error || `exit code ${failed.exitCode ?? "?"}`}. See {jobLink} for
+          its log.
+        </p>
+      )}
+      {start.isError && <ErrorPanel compact error={start.error} />}
+      {!can && !demo ? (
+        info.isPending ? <p className={LINE}>…</p>
+          : <p className={LINE}>Your engine is older than wall y+ (API 1.30): update Mesh Doctor to see it here.</p>
+      ) : q.isPending && !working ? <p className={LINE}>…</p>
+        : !doc ? (
+          code === "not-found" ? (
+            !working && (
+              <p className={LINE}>
+                Not worked out yet.{" "}
+                {solved ? "Work out y+ runs OpenFOAM's yPlus on its latest result in a throwaway folder of links to it, "
+                  + "so the case is only read; it takes seconds."
+                  : "It comes from a solved result: solve it first."}
+              </p>
+            )
+          ) : q.isError && <p className={LINE}>Its y+ didn&apos;t load. {explain(asEngineError(q.error)).title}.</p>
+        ) : (
+          <>
+            {phone ? (
+              <ul aria-label={label} className="-mx-5 divide-y divide-border border-y border-border">
+                {shown.map((w) => (
+                  <RowCard key={w.name} opens={false} name={<span className={ROW_NAME}>{w.name}</span>}
+                    badge={<ToneBadge shown={YPLUS_STATES[w.state]} />}
+                    facts={[
+                      `${TREATMENTS[w.treatment]}, needs ${rangeText(w.range)}`,
+                      `mean ${yplusText(w.mean)}, 95 % ${yplusText(w.p95)}, highest ${yplusText(w.max)}`,
+                      `${areaText(w.inRange)} in range, ${areaText(w.below)} under, ${areaText(w.above)} over`,
+                    ]} />
+                ))}
+              </ul>
+            ) : (
+              <div className="-mx-5">
+                <Table aria-label={label}>
+                  <THead className="border-t">
+                    <TR className="hover:bg-transparent">
+                      <TH>Wall</TH>
+                      <TH>y+</TH>
+                      <TH className="hidden xl:table-cell">Treatment</TH>
+                      <TH>Needs</TH>
+                      <TH className={NUMBERS}>Mean</TH>
+                      <TH className={cn(NUMBERS, "hidden lg:table-cell")}>95 %</TH>
+                      <TH className={cn(NUMBERS, "hidden lg:table-cell")}>Highest</TH>
+                      <TH className={NUMBERS}>In range (%)</TH>
+                      <TH className={cn(NUMBERS, "hidden md:table-cell")}>Under (%)</TH>
+                      <TH className={cn(NUMBERS, "hidden md:table-cell")}>Over (%)</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {shown.map((w) => (
+                      <TR key={w.name}>
+                        <TD className={ROW_NAME}>{w.name}</TD>
+                        <TD><ToneBadge shown={YPLUS_STATES[w.state]} /></TD>
+                        <TD className="hidden xl:table-cell">{TREATMENTS[w.treatment]}</TD>
+                        <TD className="whitespace-nowrap">{rangeText(w.range)}</TD>
+                        <TD className={NUMBERS}>{yplusText(w.mean)}</TD>
+                        <TD className={cn(NUMBERS, "hidden lg:table-cell")}>{yplusText(w.p95)}</TD>
+                        <TD className={cn(NUMBERS, "hidden lg:table-cell")}>{yplusText(w.max)}</TD>
+                        <TD className={NUMBERS}>{formatNumber(w.inRange, 3)}</TD>
+                        <TD className={cn(NUMBERS, "hidden md:table-cell")}>{formatNumber(w.below, 3)}</TD>
+                        <TD className={cn(NUMBERS, "hidden md:table-cell")}>{formatNumber(w.above, 3)}</TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              </div>
+            )}
+            <Warnings items={doc.warnings} />
+            {doc.notes.map((n) => <p key={n} className={LINE}>{n}</p>)}
+            <More label="How to read it">
+              Worked out by OpenFOAM&apos;s yPlus at the written time shown, each face weighted by its area. Needs: the
+              y+ the wall&apos;s treatment needs, from nut&apos;s condition on it: 30 to 300 for wall functions, under
+              300 for Spalding&apos;s, which bridges the two, and under 1 where the boundary layer is resolved to the
+              wall (a low-Re treatment, or any wall with a transition model). A wall is in range with 90&nbsp;% of its
+              area there, and partly with half. Under the range its first cells are thinner than wall functions
+              assume, over it they are too tall: either moves its shear, its drag and where the flow leaves it.
+            </More>
+          </>
+        )}
     </Part>
   );
 }
@@ -433,6 +594,7 @@ export function CasePage() {
           solved={made ? hasPage : null} />
         <AxlesPart name={name} all={cases.data?.axles} doc={doc} onSet={() => setAxling(true)} />
         <WallsPart name={name} />
+        <YplusPart name={name} solved={pictured} />
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Part

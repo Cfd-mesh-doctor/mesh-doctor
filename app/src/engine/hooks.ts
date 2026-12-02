@@ -13,6 +13,7 @@ import {
   isActive, type AbtestDetail, type AxlesBody, type AxlesCleared, type AxlesSaved, type CaseResults, type CompareAsk, type Comparison, type DiskJobKind, type ForceHistory,
   type Job, type JobList,
   type JobRequest, type PictureSet, type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail, type Walls,
+  type YPlus,
 } from "./types";
 
 export function makeQueryClient(): QueryClient {
@@ -382,6 +383,20 @@ export function useWalls(name: string) {
     queryFn: transport ? ({ signal }) => api.walls(transport, name, signal) : skipToken,
     retry: false,
     refetchInterval: (q) => (q.state.data?.state === "unfinished" ? IDLE_POLL_MS : false),
+  });
+}
+
+/** y+ on each wall of a case (GET /yplus/{case}, API 1.30), as its newest yplus job worked it out: asked for once the
+ * engine can work it out (`enabled`), and again as that job moves on (`version`: its id and state), as a transient plan
+ * is. A refusal (not-found before a job has worked it out) isn't asked again until then. */
+export function useYplus(name: string, enabled: boolean, version: string | null = null) {
+  const { transport } = useEngine();
+  return useQuery<YPlus>({
+    queryKey: [transport?.scope, "yplus", name, version],
+    enabled,
+    queryFn: transport ? ({ signal }) => api.yplus(transport, name, signal) : skipToken,
+    retry: false,
+    staleTime: 5 * 60_000,
   });
 }
 

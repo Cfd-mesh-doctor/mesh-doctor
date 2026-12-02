@@ -399,7 +399,8 @@ export function HowItWorks() {
                 from nut&apos;s condition on it: 30 to 300 for wall functions, under 300 for Spalding&apos;s, and under 1
                 for a low-Re treatment (nut 0 at the wall) or with a transition model. A warning says which way a wall is
                 out: first cells too thin for wall functions, or too tall. A transient run&apos;s y+ comes from its mean
-                flow. It only reads the case.
+                flow. It only reads the case. In the web app, a case&apos;s own page shows each wall&apos;s y+ beside its
+                layers, with Work out y+ to start the job.
               </p>
 
               <Sub>Pictures of the flow</Sub>

@@ -1,0 +1,731 @@
+{
+ "ahmed-25-coarse": {
+  "schemaVersion": "1.0",
+  "case": "ahmed-25-coarse",
+  "time": "2000",
+  "decomposed": false,
+  "processors": 1,
+  "flow": "instant",
+  "solver": "incompressibleFluid",
+  "simulationType": "RAS",
+  "model": "kOmegaSST",
+  "transition": false,
+  "walls": {
+   "faces": 28226,
+   "area": 20.2632,
+   "mean": 154.4,
+   "max": 761.4,
+   "inRange": 77.46,
+   "bands": [
+    {
+     "from": 0.0,
+     "to": 1.0,
+     "percent": 0.0
+    },
+    {
+     "from": 1.0,
+     "to": 5.0,
+     "percent": 0.0
+    },
+    {
+     "from": 5.0,
+     "to": 30.0,
+     "percent": 6.48
+    },
+    {
+     "from": 30.0,
+     "to": 300.0,
+     "percent": 77.46
+    },
+    {
+     "from": 300.0,
+     "to": null,
+     "percent": 16.06
+    }
+   ]
+  },
+  "patches": [
+   {
+    "name": "ground",
+    "faces": 10716,
+    "area": 19.5,
+    "min": 6.878,
+    "mean": 158.1,
+    "p95": 541.3,
+    "max": 761.4,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 76.75,
+    "below": 6.56,
+    "above": 16.69,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 0.0
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 6.56
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 76.75
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 16.69
+     }
+    ],
+    "state": "fair"
+   },
+   {
+    "name": "ahmed",
+    "faces": 17510,
+    "area": 0.763235,
+    "min": 1.116,
+    "mean": 58.89,
+    "p95": 101.9,
+    "max": 269.3,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 95.67,
+    "below": 4.33,
+    "above": 0.0,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 0.0
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 4.33
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 95.67
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 0.0
+     }
+    ],
+    "state": "good"
+   }
+  ],
+  "warnings": [
+   "ground: only 77 % of its area has y+ from 30 to 300, where wall functions work. 7 % is under 30, where the first cells are too thin for wall functions. 17 % is over 300, where they are too tall."
+  ],
+  "notes": [],
+  "seconds": 4.0
+ },
+ "ahmed-25-fine": {
+  "schemaVersion": "1.0",
+  "case": "ahmed-25-fine",
+  "time": "2000",
+  "decomposed": false,
+  "processors": 1,
+  "flow": "instant",
+  "solver": "incompressibleFluid",
+  "simulationType": "RAS",
+  "model": "kOmegaSST",
+  "transition": false,
+  "walls": {
+   "faces": 66011,
+   "area": 20.2632,
+   "mean": 91.56,
+   "max": 526.1,
+   "inRange": 70.81,
+   "bands": [
+    {
+     "from": 0.0,
+     "to": 1.0,
+     "percent": 0.0
+    },
+    {
+     "from": 1.0,
+     "to": 5.0,
+     "percent": 0.0
+    },
+    {
+     "from": 5.0,
+     "to": 30.0,
+     "percent": 22.37
+    },
+    {
+     "from": 30.0,
+     "to": 300.0,
+     "percent": 70.81
+    },
+    {
+     "from": 300.0,
+     "to": null,
+     "percent": 6.82
+    }
+   ]
+  },
+  "patches": [
+   {
+    "name": "ground",
+    "faces": 26228,
+    "area": 19.5,
+    "min": 5.58,
+    "mean": 93.45,
+    "p95": 348.8,
+    "max": 526.1,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 70.24,
+    "below": 22.67,
+    "above": 7.08,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 0.0
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 22.67
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 70.24
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 7.08
+     }
+    ],
+    "state": "fair"
+   },
+   {
+    "name": "ahmed",
+    "faces": 39783,
+    "area": 0.76325,
+    "min": 2.011,
+    "mean": 43.44,
+    "p95": 73.42,
+    "max": 247.0,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 85.21,
+    "below": 14.79,
+    "above": 0.0,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 0.13
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 14.67
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 85.21
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 0.0
+     }
+    ],
+    "state": "fair"
+   }
+  ],
+  "warnings": [
+   "ground: only 70 % of its area has y+ from 30 to 300, where wall functions work. 23 % is under 30, where the first cells are too thin for wall functions. 7 % is over 300, where they are too tall.",
+   "ahmed: only 85 % of its area has y+ from 30 to 300, where wall functions work. 15 % is under 30, where the first cells are too thin for wall functions."
+  ],
+  "notes": [],
+  "seconds": 6.4
+ },
+ "ahmed-25-medium": {
+  "schemaVersion": "1.0",
+  "case": "ahmed-25-medium",
+  "time": "2000",
+  "decomposed": false,
+  "processors": 1,
+  "flow": "instant",
+  "solver": "incompressibleFluid",
+  "simulationType": "RAS",
+  "model": "kOmegaSST",
+  "transition": false,
+  "walls": {
+   "faces": 41170,
+   "area": 20.2632,
+   "mean": 120.3,
+   "max": 645.4,
+   "inRange": 76.19,
+   "bands": [
+    {
+     "from": 0.0,
+     "to": 1.0,
+     "percent": 0.0
+    },
+    {
+     "from": 1.0,
+     "to": 5.0,
+     "percent": 0.0
+    },
+    {
+     "from": 5.0,
+     "to": 30.0,
+     "percent": 12.23
+    },
+    {
+     "from": 30.0,
+     "to": 300.0,
+     "percent": 76.19
+    },
+    {
+     "from": 300.0,
+     "to": null,
+     "percent": 11.59
+    }
+   ]
+  },
+  "patches": [
+   {
+    "name": "ground",
+    "faces": 16542,
+    "area": 19.5,
+    "min": 9.553,
+    "mean": 123.1,
+    "p95": 438.0,
+    "max": 645.4,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 76.08,
+    "below": 11.88,
+    "above": 12.04,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 0.0
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 11.88
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 76.08
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 12.04
+     }
+    ],
+    "state": "fair"
+   },
+   {
+    "name": "ahmed",
+    "faces": 24628,
+    "area": 0.763247,
+    "min": 4.226,
+    "mean": 48.28,
+    "p95": 84.77,
+    "max": 271.1,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 78.96,
+    "below": 21.04,
+    "above": 0.0,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 0.02
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 21.02
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 78.96
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 0.0
+     }
+    ],
+    "state": "fair"
+   }
+  ],
+  "warnings": [
+   "ground: only 76 % of its area has y+ from 30 to 300, where wall functions work. 12 % is under 30, where the first cells are too thin for wall functions. 12 % is over 300, where they are too tall.",
+   "ahmed: only 79 % of its area has y+ from 30 to 300, where wall functions work. 21 % is under 30, where the first cells are too thin for wall functions."
+  ],
+  "notes": [],
+  "seconds": 4.2
+ },
+ "ahmed-35-medium": {
+  "schemaVersion": "1.0",
+  "case": "ahmed-35-medium",
+  "time": "2000",
+  "decomposed": false,
+  "processors": 1,
+  "flow": "instant",
+  "solver": "incompressibleFluid",
+  "simulationType": "RAS",
+  "model": "kOmegaSST",
+  "transition": false,
+  "walls": {
+   "faces": 41156,
+   "area": 20.2584,
+   "mean": 141.1,
+   "max": 763.2,
+   "inRange": 74.95,
+   "bands": [
+    {
+     "from": 0.0,
+     "to": 1.0,
+     "percent": 0.0
+    },
+    {
+     "from": 1.0,
+     "to": 5.0,
+     "percent": 0.0
+    },
+    {
+     "from": 5.0,
+     "to": 30.0,
+     "percent": 10.05
+    },
+    {
+     "from": 30.0,
+     "to": 300.0,
+     "percent": 74.95
+    },
+    {
+     "from": 300.0,
+     "to": null,
+     "percent": 15.0
+    }
+   ]
+  },
+  "patches": [
+   {
+    "name": "ground",
+    "faces": 16542,
+    "area": 19.5,
+    "min": 9.009,
+    "mean": 144.7,
+    "p95": 523.6,
+    "max": 763.2,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 74.81,
+    "below": 9.61,
+    "above": 15.58,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 0.0
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 9.61
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 74.81
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 15.58
+     }
+    ],
+    "state": "fair"
+   },
+   {
+    "name": "ahmed",
+    "faces": 24614,
+    "area": 0.758362,
+    "min": 5.7,
+    "mean": 48.52,
+    "p95": 83.92,
+    "max": 424.6,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 78.66,
+    "below": 21.34,
+    "above": 0.0,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 0.0
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 21.34
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 78.66
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 0.0
+     }
+    ],
+    "state": "fair"
+   }
+  ],
+  "warnings": [
+   "ground: only 75 % of its area has y+ from 30 to 300, where wall functions work. 10 % is under 30, where the first cells are too thin for wall functions. 16 % is over 300, where they are too tall.",
+   "ahmed: only 79 % of its area has y+ from 30 to 300, where wall functions work. 21 % is under 30, where the first cells are too thin for wall functions."
+  ],
+  "notes": [],
+  "seconds": 4.3
+ },
+ "pitzDaily": {
+  "schemaVersion": "1.0",
+  "case": "pitzDaily",
+  "time": "285",
+  "decomposed": false,
+  "processors": 1,
+  "flow": "instant",
+  "solver": "incompressibleFluid",
+  "simulationType": "RAS",
+  "model": "kEpsilon",
+  "transition": false,
+  "walls": {
+   "faces": 473,
+   "area": 0.000647519,
+   "mean": 11.88,
+   "max": 26.51,
+   "inRange": 0.0,
+   "bands": [
+    {
+     "from": 0.0,
+     "to": 1.0,
+     "percent": 0.43
+    },
+    {
+     "from": 1.0,
+     "to": 5.0,
+     "percent": 25.5
+    },
+    {
+     "from": 5.0,
+     "to": 30.0,
+     "percent": 74.07
+    },
+    {
+     "from": 30.0,
+     "to": 300.0,
+     "percent": 0.0
+    },
+    {
+     "from": 300.0,
+     "to": null,
+     "percent": 0.0
+    }
+   ]
+  },
+  "patches": [
+   {
+    "name": "upperWall",
+    "faces": 223,
+    "area": 0.00031106,
+    "min": 2.821,
+    "mean": 5.418,
+    "p95": 7.231,
+    "max": 7.242,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 0.0,
+    "below": 100.0,
+    "above": 0.0,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.0
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 39.2
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 60.8
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 0.0
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 0.0
+     }
+    ],
+    "state": "poor"
+   },
+   {
+    "name": "lowerWall",
+    "faces": 250,
+    "area": 0.00033646,
+    "min": 0.3337,
+    "mean": 17.85,
+    "p95": 26.39,
+    "max": 26.51,
+    "nut": "nutkWallFunction",
+    "treatment": "wall-functions",
+    "range": {
+     "from": 30.0,
+     "to": 300.0
+    },
+    "inRange": 0.0,
+    "below": 100.0,
+    "above": 0.0,
+    "bands": [
+     {
+      "from": 0.0,
+      "to": 1.0,
+      "percent": 0.83
+     },
+     {
+      "from": 1.0,
+      "to": 5.0,
+      "percent": 12.84
+     },
+     {
+      "from": 5.0,
+      "to": 30.0,
+      "percent": 86.33
+     },
+     {
+      "from": 30.0,
+      "to": 300.0,
+      "percent": 0.0
+     },
+     {
+      "from": 300.0,
+      "to": null,
+      "percent": 0.0
+     }
+    ],
+    "state": "poor"
+   }
+  ],
+  "warnings": [
+   "upperWall: only 0 % of its area has y+ from 30 to 300, where wall functions work. 100 % is under 30, where the first cells are too thin for wall functions.",
+   "lowerWall: only 0 % of its area has y+ from 30 to 300, where wall functions work. 100 % is under 30, where the first cells are too thin for wall functions."
+  ],
+  "notes": [],
+  "seconds": 2.4
+ }
+}

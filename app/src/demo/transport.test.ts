@@ -52,6 +52,15 @@ describe("demo transport", () => {
     await expect(api.cancelJob(t, "20261121-110000-repair-b-0002")).rejects.toMatchObject({ code: "finished" });
   });
 
+  it("answers its cases' y+ as recorded, and as the engine words a case it doesn't have", async () => {
+    const t = demoTransport(undefined, 0);
+    const doc = await t.request<{ case: string; patches: { name: string; state: string }[] }>("GET", "/yplus/ahmed-25-coarse");
+    expect([doc.case, doc.patches.map((p) => `${p.name} ${p.state}`)]).toEqual(["ahmed-25-coarse", ["ground fair", "ahmed good"]]);
+    await expect(t.request("GET", "/yplus/nothing")).rejects.toMatchObject({ code: "not-found" });
+    const info = await t.request<{ apiVersion: string; jobKinds: string[] }>("GET", "/");
+    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.31", true]);
+  });
+
   it("has the gallery's set of pictures, serves them, and deletes it for the rest of the visit only", async () => {
     const fetch = vi.fn(async () => new Response(new Uint8Array([0x89, 0x50]), { headers: { "Content-Type": "image/png" } }));
     vi.stubGlobal("fetch", fetch);

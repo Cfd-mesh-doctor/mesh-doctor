@@ -4,14 +4,16 @@
 // made from it; and an engine too old for a part's list, or one that fails, which leaves the other parts as they are.
 // Its aero balance: its axles, set in a form (POST /cases/{case}/axles, API 1.28) or cleared, the demo's that can't be.
 // Its wall layers (GET /walls/{case}, API 1.29): a table of its walls, a phone's cards, the engine's warnings, and why
-// a case has none to show.
+// a case has none to show. Its y+ (GET /yplus/{case}, API 1.30): each wall's against the range its treatment needs,
+// Work out y+ starting a yplus job, the job at work or failed, and an engine too old for it.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import recordedYplus from "@/demo/yplus.json";
 import { demoTransport } from "@/demo/transport";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
-import type { Walls } from "@/engine/types";
+import type { Job, Walls, YPlus } from "@/engine/types";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
@@ -273,6 +275,140 @@ describe("a case's wall layers on its own page", () => {
       "endplateMostly missing1.2 of 3 layers · 0.2 mm, 38 % of asked · 9,800 faces",
     ]);
     expect(within(cards[0]!).queryByRole("link")).not.toBeInTheDocument();        // a wall has no page of its own
+  });
+});
+
+const COARSE_YPLUS = (recordedYplus as unknown as Record<string, YPlus>)["ahmed-25-coarse"]!;
+
+/** A wing's y+: its mainplane in range, its flap partly, its endplate out of range, and a patch with no faces. */
+const WING_YPLUS: YPlus = {
+  ...structuredClone(COARSE_YPLUS), case: "wing", time: "1500",
+  patches: [
+    { ...COARSE_YPLUS.patches[1]!, name: "mainplane" },
+    { ...COARSE_YPLUS.patches[0]!, name: "flap" },
+    { ...COARSE_YPLUS.patches[1]!, name: "endplate", mean: 12.5, p95: 24, max: 61, inRange: 21, below: 79, above: 0,
+      state: "poor" },
+    { ...COARSE_YPLUS.patches[1]!, name: "spare", faces: 0, state: "empty" },
+  ],
+  warnings: ["endplate: only 21 % of its area has y+ from 30 to 300, where wall functions work. 79 % is under 30, "
+    + "where the first cells are too thin for wall functions."],
+};
+
+/** Your own engine that works out y+, and a case you made with a result. */
+const WING = {
+  ...EMPTY, "/": { apiVersion: "1.31", version: "0.5.0", jobKinds: ["solve", "yplus"] },
+  "/cases": { items: ["wing"], cells: { wing: 2_400_000 }, results: { wing: "1500" } },
+};
+const NOT_YET = new EngineError("not-found", "no y+ of wing: a yplus job works it out", 404);
+
+/** A yplus job of the wing. */
+const yplusJob = (state: Job["state"], more: Partial<Job> = {}) => ({
+  schemaVersion: "1.0", id: `20261202-040000-yplus-wing-${state}`, kind: "yplus", name: "wing", state, runner: "local",
+  params: { name: "wing" }, log: "x.log", created: new Date().toISOString(), started: new Date().toISOString(),
+  finished: null, ...more,
+}) as Job;
+
+describe("a case's y+ on its own page", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("shows the demo's: each wall's y+ against the range its treatment needs, the warnings, and why it can't work it out again", async () => {
+    renderScreen(<CasePage />, {
+      path: "/demo/cases/:name", at: "/demo/cases/ahmed-25-coarse", transport: demoTransport(undefined, 0),
+    });
+    const table = await screen.findByRole("table", { name: "Wall y+ of ahmed-25-coarse" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(
+      ["Wall", "y+", "Treatment", "Needs", "Mean", "95 %", "Highest", "In range (%)", "Under (%)", "Over (%)"]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell").map((c) => c.textContent))).toEqual([
+      ["ground", "Partly in range", "Wall functions", "30 to 300", "158", "541", "761", "76.8", "6.56", "16.7"],
+      ["ahmed", "In range", "Wall functions", "30 to 300", "58.9", "102", "269", "95.7", "4.33", "0"],
+    ]);
+    const part = table.closest("section")!;
+    expect(within(part).getByText("1 of 2 partly in range")).toBeInTheDocument();
+    expect(lineOf(part)).toBe("2 walls · 77.5\u00a0% of their area in range · written time 2000 · kOmegaSST");
+    expect(within(within(part).getByRole("note")).getAllByRole("listitem").map((li) => li.textContent))
+      .toEqual(COARSE_YPLUS.warnings);
+    const again = within(part).getByRole("button", { name: "Work out again" });
+    expect(again).toHaveAttribute("aria-disabled", "true");
+    expect(again).toHaveAccessibleDescription("The demo can't work it out again: with your own engine paired, this "
+      + "reads the case's latest result.");
+  });
+
+  it("starts a yplus job when it hasn't been worked out, then says it is at work, with its job", async () => {
+    const user = userEvent.setup();
+    const jobs: Job[] = [];
+    const posted: unknown[] = [];
+    const answers: Record<string, unknown> = { ...WING, "/yplus/wing": NOT_YET };
+    const transport: Transport = {
+      kind: "engine",
+      scope: "test",
+      request: async <T,>(method: string, p: string, body?: unknown) => {
+        const route = p.split("?")[0]!;
+        if (method === "POST" && route === "/jobs") {
+          posted.push(body);
+          jobs.unshift(yplusJob("running"));
+          return structuredClone(jobs[0]) as T;
+        }
+        if (route === "/jobs") return { items: structuredClone(jobs) } as T;
+        const a = answers[route];
+        if (a === undefined) throw new EngineError("not-found", `no route ${route}`, 404);
+        if (a instanceof EngineError) throw a;
+        return structuredClone(a) as T;
+      },
+    };
+    renderScreen(<CasePage />, { path: "/app/cases/:name", at: "/app/cases/wing", transport });
+    expect(await screen.findByText(/^Not worked out yet\. Work out y\+ runs OpenFOAM's yPlus on its latest result in a /))
+      .toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Work out y+" }));
+    expect(posted).toEqual([{ kind: "yplus", params: { name: "wing" } }]);
+    const at = await screen.findByText(/^Being worked out at its latest result/);
+    expect(at).toHaveTextContent(/^Being worked out at its latest result, started .+: see its job\.$/);
+    expect(within(at).getByRole("link", { name: "its job" })).toHaveAttribute("href", "/app/jobs?job=20261202-040000-yplus-wing-running");
+    expect(screen.queryByText(/^Not worked out yet/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work out y+" })).toHaveAccessibleDescription("It's being worked out: it "
+      + "shows here once done.");
+  });
+
+  it("badges the walls out of range, leaves out a patch with no faces, and on a phone gives each wall as a card", async () => {
+    stubPhone();
+    open("wing", { ...WING, "/yplus/wing": WING_YPLUS });
+    const list = await screen.findByRole("list", { name: "Wall y+ of wing" });
+    expect(screen.queryByRole("table", { name: "Wall y+ of wing" })).not.toBeInTheDocument();
+    expect(within(list).getAllByRole("listitem").map((c) => c.textContent)).toEqual([
+      "mainplaneIn rangeWall functions, needs 30 to 300 · mean 58.9, 95 % 102, highest 269 · 95.7\u00a0% in range, "
+        + "4.33\u00a0% under, 0\u00a0% over",
+      "flapPartly in rangeWall functions, needs 30 to 300 · mean 158, 95 % 541, highest 761 · 76.8\u00a0% in range, "
+        + "6.56\u00a0% under, 16.7\u00a0% over",
+      "endplateOut of rangeWall functions, needs 30 to 300 · mean 12.5, 95 % 24, highest 61 · 21\u00a0% in range, "
+        + "79\u00a0% under, 0\u00a0% over",
+    ]);
+    const part = list.closest("section")!;
+    expect(within(part).getByText("1 of 3 out of range")).toBeInTheDocument();
+    expect(within(part).getByRole("button", { name: "Work out again" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("says when its last try failed, with its job, and keeps Work out y+ to try again", async () => {
+    const failed = yplusJob("failed", { error: "foamPostProcess stopped: no nut at 1500", finished: new Date().toISOString() });
+    open("wing", { ...WING, "/jobs": { items: [failed] }, "/yplus/wing": NOT_YET });
+    const said = await screen.findByText(/^The last try stopped with an error: foamPostProcess stopped: no nut at 1500\. See /);
+    expect(within(said).getByRole("link", { name: "its job" })).toHaveAttribute("href", `/app/jobs?job=${failed.id}`);
+    expect(screen.getByRole("button", { name: "Work out y+" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("says when the engine is older than y+, and that a case needs a solved result first", async () => {
+    open("wing", { ...WING, "/": { apiVersion: "1.29", version: "0.4.0", jobKinds: ["solve"] } });
+    expect(await screen.findByText("Your engine is older than wall y+ (API 1.30): update Mesh Doctor to see it here."))
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work out y+" })).toHaveAccessibleDescription("Your engine can't work it "
+      + "out yet: update it, as said above.");
+  });
+
+  it("asks for a solved result before it can work y+ out", async () => {
+    open("wing", { ...WING, "/cases": { items: ["wing"], cells: { wing: 2_400_000 }, results: { wing: null } },
+      "/yplus/wing": NOT_YET });
+    expect(await screen.findByText("Not worked out yet. It comes from a solved result: solve it first.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work out y+" })).toHaveAccessibleDescription("Solve it first: y+ comes "
+      + "from a solved result.");
   });
 });
 

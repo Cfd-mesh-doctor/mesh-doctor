@@ -122,6 +122,11 @@ export type ForceHistoryGroup = ForceHistory["groups"][number];
  *  each one's state and plain warnings; or, without its log's table, why (its `state` and `note`). */
 export type Walls = Json<operations["walls_of"]["responses"][200]>;
 export type WallPatch = Walls["patches"][number];
+/** y+ on each wall of a case, as its newest yplus job worked it out at its latest result (GET /yplus/{case}, API 1.30):
+ *  each wall's y+ by area (mean, 95th percentile, highest), the share of its area in each band and in, under and over
+ *  the range its wall treatment needs, its state, and plain warnings where much of it is out of that range. */
+export type YPlus = Json<operations["yplus_of"]["responses"][200]>;
+export type YPlusPatch = YPlus["patches"][number];
 /** Two runs' results compared over the same window (GET /compare, API 1.25): each force group's drag and vertical
  *  force in both, b's difference from a, its noise and whether it is real (in a mesh study, also whether it moves less
  *  between the meshes than it swings); each side's cells, window, verdict and what it was made from; plain warnings. */
