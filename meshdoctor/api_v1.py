@@ -9,7 +9,7 @@ A table of routes that knows nothing about the HTTP server:
 server.py runs the security checks first (host, origin, launch token) and then
 hands every /api/v1 request here, so another server (or a test) can use the
 same table.  Every answer is JSON but a picture's (a Raw: a file's bytes and their
-media type).  Errors always look like
+media type) and a study's table for a lap simulation (text/csv).  Errors always look like
 
     {"error": {"code": "busy", "message": "another OpenFOAM job is running; ..."}}
 
@@ -27,6 +27,7 @@ import pictures
 import ramguard
 import schema
 import solve
+import study
 import templates
 import tplan
 import validate
@@ -34,7 +35,7 @@ import version
 import walls
 import yplus
 
-API_VERSION = "1.35"
+API_VERSION = "1.36"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -1407,6 +1408,126 @@ def delete_pictures(p, q, b):
     return _answer(pictures.delete(_name(p["case"]), _set(p["set"])))
 
 
+# --- studies (API 1.36) ---------------------------------------------------
+STUDY_NAME = {"type": "string", "pattern": study.NAME.pattern,
+              "description": "a study's name: letters, digits, _ . - (no leading dot), at most 60 characters"}
+_MEAN_NOISE = {"type": ["object", "null"], "required": ["mean", "noise"], "properties": {
+    "mean": {"type": "number"},
+    "noise": dict(_NUM_OR_NULL, description="how far the mean may still move: the larger of its uncertainty (5 "
+                                            "batch means) and its drift, as GET /compare judges a difference; null "
+                                            "with too few values to say")}}
+STUDY_FORCES = {"type": ["object", "null"], "required": ["Uinf", "rho", "q", "vertical", "window", "verdict", "groups",
+                                                          "front", "warnings"],
+                "description": "the case's forces over its judge's window, as GET /results/{case} gives them; null "
+                               "until it is solved (with why), or for a case that isn't", "properties": {
+    "Uinf": dict(_NUM_OR_NULL, description="its free stream's speed, m/s"),
+    "rho": dict(_NUM_OR_NULL, description="its air's density, kg/m3"),
+    "q": dict(_NUM_OR_NULL, description="its dynamic pressure, 1/2 rho U^2, Pa: CdA and ClA are its forces over it"),
+    "vertical": {"enum": ["downforce", "lift"], "description": "what its vertical force is, positive"},
+    "window": {"type": "object", "description": "the iterations averaged over (from, to], how they were chosen and "
+                                                "how many values"},
+    "verdict": dict(_TEXT, description="the judge's verdict on its run"),
+    "groups": {"type": "array", "description": "each force group, the total first", "items": {
+        "type": "object", "required": ["name", "total", "drag", "vertical", "CdA", "ClA", "LD"], "properties": {
+            "name": {"type": "string"}, "total": {"type": "boolean", "description": "the whole model's"},
+            "drag": dict(_MEAN_NOISE, description="N"), "vertical": dict(_MEAN_NOISE, description="N"),
+            "CdA": dict(_MEAN_NOISE, description="m2: its drag over q"),
+            "ClA": dict(_MEAN_NOISE, description="m2: its vertical force over q, positive downforce on a model "
+                                                 "with downforce"),
+            "LD": dict(_NUM_OR_NULL, description="its vertical force over its drag")}}},
+    "front": dict(_MEAN_NOISE, description="%: the share of the whole model's vertical force on the front axle, "
+                                           "with the case's axles (POST /cases/{case}/axles); null without"),
+    "warnings": {"type": "array", "items": {"type": "string"}}}}
+STUDY_POINT = {"type": "object", "required": ["value", "case", "state", "iteration", "error"], "properties": {
+    "value": {"type": "number", "description": "its value of the setting the study varies"},
+    "case": {"type": "string", "description": "its case in the cases folder: <study>-1, <study>-2, ..."},
+    "state": {"enum": list(study.CASE_STATES),
+              "description": "waiting: not made yet, or to go on; stopped: a Stop on its run ended it part way, "
+                             "and the study with it; cancelled: the study was cancelled while it ran"},
+    "iteration": dict(_INT_OR_NULL, description="the iteration it is solved to, once its solve has ended"),
+    "error": dict(_TEXT, description="why it failed, naming no folders"),
+    "forces": STUDY_FORCES,
+    "why": dict(_TEXT, description="why a solved or stopped case has no forces to give")}}
+STUDY = {"type": "object", "required": ["name", "template", "size", "setting", "label", "unit", "values", "settings",
+                                         "to", "np", "created", "started", "finished", "state", "step", "fraction",
+                                         "time", "error", "points", "links"], "properties": {
+    "name": STUDY_NAME,
+    "template": {"type": "string", "description": "the template its cases are made from (GET /templates)"},
+    "size": {"enum": templates.SIZES, "description": "their mesh size"},
+    "setting": {"type": "string", "description": "the setting it varies, by its name in GET /templates"},
+    "label": {"type": "string", "description": "that setting's label (Ground clearance)"},
+    "unit": {"type": "string", "description": "its unit (mm)"},
+    "values": {"type": "array", "items": {"type": "number"}, "description": "its values, in the order solved"},
+    "settings": dict(SETTINGS, description="the template's other settings, the same for each case (every one)"),
+    "to": {"type": "integer", "description": "the iteration each case is solved to"},
+    "np": {"type": "integer", "description": "the processes each case's solve takes from its start"},
+    "created": {"type": "string", "description": "when it was made (UTC)"},
+    "started": dict(_TEXT, description="when it last started, or went on (UTC)"),
+    "finished": dict(_TEXT, description="when it last ended (UTC); null while it runs"),
+    "state": {"enum": ["waiting", "running", "done", "failed", "stopped", "cancelled", "interrupted"],
+              "description": "done: every case solved; failed: it went through every case and one or more failed "
+                             "(going on with it tries them again); stopped: a Stop on one of its runs ended it there; "
+                             "interrupted: its file says running but nothing runs it (the computer restarted, or its "
+                             "job was killed)"},
+    "step": {"type": "string", "description": "where it is: <case> (<k> of <n>): <its run's step>"},
+    "fraction": {"type": "number", "minimum": 0, "maximum": 1, "description": "how far through its cases it is"},
+    "time": {"type": "string", "description": "when it last changed (UTC)"},
+    "error": dict(_TEXT, description="why it failed or stopped, naming no folders"),
+    "points": {"type": "array", "items": STUDY_POINT, "description": "its cases, in the order of its values"},
+    "links": {"type": "object", "description": "itself and its table for a lap simulation"}}}
+STUDY_ONE = dict(STUDY, required=STUDY["required"] + ["peaks"], properties=dict(STUDY["properties"], peaks={
+    "type": "array", "description": "for each force group in every solved case, where its ClA is highest", "items": {
+        "type": "object", "required": ["group", "value", "ClA", "edge", "clear"], "properties": {
+            "group": {"type": "string"}, "value": {"type": "number", "description": "the setting's value there"},
+            "ClA": dict(_MEAN_NOISE, type="object"),
+            "edge": {"type": "boolean", "description": "at the lowest or highest value solved: the peak may lie "
+                                                       "beyond them"},
+            "clear": {"type": ["boolean", "null"],
+                      "description": "higher than each neighbour by more than their noise added in quadrature; "
+                                     "null while a noise isn't known"}}}}))
+
+
+def _study_out(doc):
+    me = f"{PREFIX}/studies/{doc['name']}"
+    out = dict(doc, links={"self": me, "csv": me + "/csv"})
+    if "peaks" in doc:
+        out["points"] = [dict(p, links={"run": f"{PREFIX}/runs/{p['case']}",
+                                        "results": f"{PREFIX}/results/{p['case']}"}) for p in doc["points"]]
+    return out
+
+
+def _study(v):
+    if not study.NAME.match(v):
+        raise ApiError("bad-request", "bad study name: " + study.NAME_RULE)
+    return v
+
+
+@route("GET", "/studies", "The studies in the workspace, newest first: each one's plan (its template, the setting it "
+       "varies and its values), its state and step, and each case's state, without their forces (API 1.36)",
+       ok=_items(STUDY))
+def list_studies(p, q, b):
+    return {"items": [_study_out(d) for d in study.listing()]}
+
+
+@route("GET", "/studies/{name}", "One study: its plan, its state, and each case's state and, once it is solved, its "
+       "forces over its judge's window (each force group's drag, vertical force, CdA and ClA, each with its noise; "
+       "with the case's axles its share on the front axle), and for each group where its ClA is highest, at an end of "
+       "the values or inside them, and clear of its neighbours' noise or not (API 1.36)",
+       ok=STUDY_ONE, params={"name": STUDY_NAME})
+def get_study(p, q, b):
+    return _study_out(_answer(study.describe(_study(p["name"]))))
+
+
+@route("GET", "/studies/{name}/csv", "A study's table for a lap simulation (text/csv): a row per solved case in the "
+       "order of the setting, with the whole model's ClA, CdA and share on the front axle and their noise, its "
+       "vertical force and drag in N, each other force group's ClA and CdA, the speed, the air's density, the judge's "
+       "verdict and the case (API 1.36)",
+       ok={"type": "string", "contentMediaType": "text/csv", "description": "the table, a header row first"},
+       ctype="text/csv", params={"name": STUDY_NAME})
+def study_csv(p, q, b):
+    return Raw(_answer(study.csv_text(_study(p["name"]))).encode("utf-8"), "text/csv; charset=utf-8")
+
+
 # --- jobs -----------------------------------------------------------------
 # One entry per kind: the params it takes (a JSON Schema, also used in the
 # OpenAPI document) and how to start it.  Every job works on copies.
@@ -1596,6 +1717,37 @@ JOBS = {
         "start": lambda a: pictures.start(a["name"], a["time"] or None, tuple(dict.fromkeys(a["kinds"].split(","))),
                                           a["mean"]),
         "links": _set_link,
+    },
+    "study": {
+        "summary": "make and solve a template's cases over one of its settings in turn (a sweep: the wheel and wing "
+                   "template's speed, wing angle or ground clearance, its ride height), each as a solve job with a "
+                   "template makes and solves one, holding the one big job's place from the first to the last; or, "
+                   "with its name alone, go on with a study where it stopped: a case solved is kept, one stopped part "
+                   "way is continued, and one that failed or whose making didn't finish is made again. Its cases are "
+                   "<name>-1, <name>-2, ... in the cases folder, each an ordinary run (API 1.36)",
+        "params": _params({"name": dict(STUDY_NAME, description="a new study's name (its cases' names, <name>-1 to "
+                                                                "<name>-n, free in the cases folder), or one to go on "
+                                                                "with, given alone"),
+                           "template": dict(NAME, description="a new study's template (GET /templates), one with "
+                                                              "settings"),
+                           "size": {"enum": templates.SIZES, "description": "a new study's mesh size (default: the "
+                                                                            "template's own)"},
+                           "setting": {"type": "string", "pattern": r"^[A-Za-z][A-Za-z0-9]{0,30}$",
+                                       "description": "the setting it varies, by its name in GET /templates"},
+                           "values": {"type": "array", "items": {"type": "number"},
+                                      "description": f"its values, {study.MIN_VALUES} to {study.MAX_VALUES}, each in "
+                                                     "the setting's range and each once, solved in this order"},
+                           "settings": dict(SETTINGS, description="the template's other settings, the same for each "
+                                                                  "case (the template's own for any not given)"),
+                           "to": {"type": "integer", "minimum": 1, "maximum": solve.MAX_ITERS,
+                                  "description": f"the iteration each case is solved to (default {study.TO})"},
+                           "np": {"type": "integer", "minimum": 1, "maximum": 64,
+                                  "description": f"processes for each case's solve from its start (default "
+                                                 f"{study.NP}; going on with a study: its own unless given)"}},
+                          ["name"]),
+        "start": lambda a: study.start(a["name"], a.get("template"), a.get("size"), a.get("setting"),
+                                       a.get("values"), a.get("settings"), a.get("to"), a.get("np")),
+        "links": lambda n, p: {"study": f"{PREFIX}/studies/{n}"},
     },
 }
 JOB_REQUEST = {"oneOf": [
@@ -1895,9 +2047,9 @@ def cancel_job(p, q, b):
 
 
 @route("POST", "/jobs",
-       "Start a repair, A/B test, A/B extension, new case or solve.  Needs the launch token (X-MD-Token) or the "
-       "pairing key "
-       "(X-MD-Key).", body=JOB_REQUEST, ok=_ref("job"), status=202)
+       "Start a repair, A/B test, A/B extension, new case, solve, transient plan, set of pictures, wall y+, forces "
+       "per part or study.  Needs the launch token (X-MD-Token) or the pairing key (X-MD-Key).", body=JOB_REQUEST,
+       ok=_ref("job"), status=202)
 def start_job(p, q, b):
     if not isinstance(b, dict) or b.get("kind") not in JOBS:
         raise ApiError("bad-request", "body must be {\"kind\": one of %s, \"params\": {...}}" % sorted(JOBS))

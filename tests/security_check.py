@@ -100,6 +100,7 @@ TEMPLATEJOB = b'{"kind": "solve", "params": {"name": "verify-install", "template
 TPLANJOB = b'{"kind": "tplan", "params": {"name": ".."}}'
 YPLUSJOB = b'{"kind": "yplus", "params": {"name": ".."}}'
 PARTSJOB = b'{"kind": "parts", "params": {"name": ".."}}'
+STUDYJOB = b'{"kind": "study", "params": {"name": ".."}}'
 PARTSGROUPS = b'{"groups": [{"name": "Wings", "patterns": ["fw_*"]}]}'
 PICTURESJOB = b'{"kind": "pictures", "params": {"name": ".."}}'
 PICTURESTIME = b'{"kind": "pictures", "params": {"name": "ahmed", "time": "../0"}}'
@@ -168,6 +169,15 @@ CHECKS = [
     ("v1 forces per part take no bad name", "GET", "/api/v1/parts/.x", {}, 400, '"code": "bad-request"'),
     ("v1 forces per part take no other case name", "GET", "/api/v1/parts/..", {}, 400, '"code": "bad-request"'),
     ("v1 forces per part refused to another site", "GET", "/api/v1/parts/x", {"Origin": "http://evil.example"}, 403,
+     "cross-site"),
+    # a study (API 1.36): its plan, its cases' states and forces, and its table, read from the workspace by its name
+    ("v1 studies list works", "GET", "/api/v1/studies", {}, 200, '"items"'),
+    ("v1 no such study", "GET", "/api/v1/studies/nope", {}, 404, '"code": "not-found"'),
+    ("v1 a study takes no bad name", "GET", "/api/v1/studies/.x", {}, 400, '"code": "bad-request"'),
+    ("v1 a study takes no other folder's name", "GET", "/api/v1/studies/..", {}, 400, '"code": "bad-request"'),
+    ("v1 a study's table takes no other folder's name", "GET", "/api/v1/studies/../csv", {}, 400,
+     '"code": "bad-request"'),
+    ("v1 a study refused to another site", "GET", "/api/v1/studies/x", {"Origin": "http://evil.example"}, 403,
      "cross-site"),
     ("v1 picture sets list works", "GET", "/api/v1/pictures", {}, 200, '"items"'),
     ("v1 a picture job's disk check takes no bad case name", "GET", "/api/v1/disk/pictures?name=..", {}, 400,
@@ -274,6 +284,9 @@ CHECKS = [
      {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"', PARTSJOB),
     ("v1 a forces per part job without token refused", "POST", "/api/v1/jobs", {"Content-Type": JSON}, 403, "token",
      PARTSJOB),
+    ("v1 a study job takes no bad name", "POST", "/api/v1/jobs",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"', STUDYJOB),
+    ("v1 a study job without token refused", "POST", "/api/v1/jobs", {"Content-Type": JSON}, 403, "token", STUDYJOB),
     ("v1 a picture job takes no bad case name", "POST", "/api/v1/jobs",
      {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"',
      PICTURESJOB),

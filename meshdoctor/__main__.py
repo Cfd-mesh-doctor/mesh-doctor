@@ -7,6 +7,7 @@
     python3 -m meshdoctor solve  <case> [--to N] [--np P]             solve a case made here, or continue it
     python3 -m meshdoctor solve  <srcCase> <name> [--to N] [--np P]   solve a copy of a case you made
     python3 -m meshdoctor solve  <name> --steady <run> [--to S]       a transient run of a solved steady run
+    python3 -m meshdoctor study  <name> [--template T --vary S ...]   a sweep: a template's cases over one setting
     python3 -m meshdoctor full   <srcCase> <name> [--profile P]       copy, check, repair, check
     python3 -m meshdoctor copy | inspect | fix ...                    single repair steps
     python3 -m meshdoctor ab     <srcCase> <name> [--iters N] ...     A/B solver test
@@ -44,6 +45,7 @@ SCRIPTS = {
     "serve": "server.py",
     "new": "templates.py",
     "solve": "solve.py",
+    "study": "study.py",
     "full": "repair.py", "copy": "repair.py", "inspect": "repair.py", "fix": "repair.py",
     "ab": "abtest.py",
     "judge": "abtest.py",

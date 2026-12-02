@@ -417,7 +417,8 @@
               "tplan",
               "pictures",
               "yplus",
-              "parts"
+              "parts",
+              "study"
             ]
           },
           "params": {
@@ -2937,7 +2938,7 @@
       "name": "GPL-3.0-or-later"
     },
     "title": "Mesh Doctor API",
-    "version": "1.35"
+    "version": "1.36"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7064,6 +7065,80 @@
                       "params"
                     ],
                     "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "description": "make and solve a template's cases over one of its settings in turn (a sweep: the wheel and wing template's speed, wing angle or ground clearance, its ride height), each as a solve job with a template makes and solves one, holding the one big job's place from the first to the last; or, with its name alone, go on with a study where it stopped: a case solved is kept, one stopped part way is continued, and one that failed or whose making didn't finish is made again. Its cases are <name>-1, <name>-2, ... in the cases folder, each an ordinary run (API 1.36)",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "study"
+                        ]
+                      },
+                      "params": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "description": "a new study's name (its cases' names, <name>-1 to <name>-n, free in the cases folder), or one to go on with, given alone",
+                            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}$",
+                            "type": "string"
+                          },
+                          "np": {
+                            "description": "processes for each case's solve from its start (default 4; going on with a study: its own unless given)",
+                            "maximum": 64,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "setting": {
+                            "description": "the setting it varies, by its name in GET /templates",
+                            "pattern": "^[A-Za-z][A-Za-z0-9]{0,30}$",
+                            "type": "string"
+                          },
+                          "settings": {
+                            "additionalProperties": {
+                              "type": "number"
+                            },
+                            "description": "the template's other settings, the same for each case (the template's own for any not given)",
+                            "type": "object"
+                          },
+                          "size": {
+                            "description": "a new study's mesh size (default: the template's own)",
+                            "enum": [
+                              "coarse",
+                              "medium",
+                              "fine"
+                            ]
+                          },
+                          "template": {
+                            "description": "a new study's template (GET /templates), one with settings",
+                            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+                            "type": "string"
+                          },
+                          "to": {
+                            "description": "the iteration each case is solved to (default 2000)",
+                            "maximum": 100000,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "values": {
+                            "description": "its values, 2 to 20, each in the setting's range and each once, solved in this order",
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "params"
+                    ],
+                    "type": "object"
                   }
                 ]
               }
@@ -7101,7 +7176,7 @@
             "pairingKey": []
           }
         ],
-        "summary": "Start a repair, A/B test, A/B extension, new case or solve.  Needs the launch token (X-MD-Token) or the pairing key (X-MD-Key)."
+        "summary": "Start a repair, A/B test, A/B extension, new case, solve, transient plan, set of pictures, wall y+, forces per part or study.  Needs the launch token (X-MD-Token) or the pairing key (X-MD-Key)."
       }
     },
     "/jobs/{job}": {
@@ -10479,6 +10554,977 @@
           }
         },
         "summary": "JSON Schema of a versioned result document (repair, abtest, judge, map)"
+      }
+    },
+    "/studies": {
+      "get": {
+        "operationId": "list_studies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "properties": {
+                          "created": {
+                            "description": "when it was made (UTC)",
+                            "type": "string"
+                          },
+                          "error": {
+                            "description": "why it failed or stopped, naming no folders",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "finished": {
+                            "description": "when it last ended (UTC); null while it runs",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fraction": {
+                            "description": "how far through its cases it is",
+                            "maximum": 1,
+                            "minimum": 0,
+                            "type": "number"
+                          },
+                          "label": {
+                            "description": "that setting's label (Ground clearance)",
+                            "type": "string"
+                          },
+                          "links": {
+                            "description": "itself and its table for a lap simulation",
+                            "type": "object"
+                          },
+                          "name": {
+                            "description": "a study's name: letters, digits, _ . - (no leading dot), at most 60 characters",
+                            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}$",
+                            "type": "string"
+                          },
+                          "np": {
+                            "description": "the processes each case's solve takes from its start",
+                            "type": "integer"
+                          },
+                          "points": {
+                            "description": "its cases, in the order of its values",
+                            "items": {
+                              "properties": {
+                                "case": {
+                                  "description": "its case in the cases folder: <study>-1, <study>-2, ...",
+                                  "type": "string"
+                                },
+                                "error": {
+                                  "description": "why it failed, naming no folders",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "forces": {
+                                  "description": "the case's forces over its judge's window, as GET /results/{case} gives them; null until it is solved (with why), or for a case that isn't",
+                                  "properties": {
+                                    "Uinf": {
+                                      "description": "its free stream's speed, m/s",
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "front": {
+                                      "description": "%: the share of the whole model's vertical force on the front axle, with the case's axles (POST /cases/{case}/axles); null without",
+                                      "properties": {
+                                        "mean": {
+                                          "type": "number"
+                                        },
+                                        "noise": {
+                                          "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "mean",
+                                        "noise"
+                                      ],
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ]
+                                    },
+                                    "groups": {
+                                      "description": "each force group, the total first",
+                                      "items": {
+                                        "properties": {
+                                          "CdA": {
+                                            "description": "m2: its drag over q",
+                                            "properties": {
+                                              "mean": {
+                                                "type": "number"
+                                              },
+                                              "noise": {
+                                                "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                                "type": [
+                                                  "number",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "mean",
+                                              "noise"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          },
+                                          "ClA": {
+                                            "description": "m2: its vertical force over q, positive downforce on a model with downforce",
+                                            "properties": {
+                                              "mean": {
+                                                "type": "number"
+                                              },
+                                              "noise": {
+                                                "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                                "type": [
+                                                  "number",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "mean",
+                                              "noise"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          },
+                                          "LD": {
+                                            "description": "its vertical force over its drag",
+                                            "type": [
+                                              "number",
+                                              "null"
+                                            ]
+                                          },
+                                          "drag": {
+                                            "description": "N",
+                                            "properties": {
+                                              "mean": {
+                                                "type": "number"
+                                              },
+                                              "noise": {
+                                                "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                                "type": [
+                                                  "number",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "mean",
+                                              "noise"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          },
+                                          "total": {
+                                            "description": "the whole model's",
+                                            "type": "boolean"
+                                          },
+                                          "vertical": {
+                                            "description": "N",
+                                            "properties": {
+                                              "mean": {
+                                                "type": "number"
+                                              },
+                                              "noise": {
+                                                "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                                "type": [
+                                                  "number",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "mean",
+                                              "noise"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "name",
+                                          "total",
+                                          "drag",
+                                          "vertical",
+                                          "CdA",
+                                          "ClA",
+                                          "LD"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "type": "array"
+                                    },
+                                    "q": {
+                                      "description": "its dynamic pressure, 1/2 rho U^2, Pa: CdA and ClA are its forces over it",
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "rho": {
+                                      "description": "its air's density, kg/m3",
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "verdict": {
+                                      "description": "the judge's verdict on its run",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "vertical": {
+                                      "description": "what its vertical force is, positive",
+                                      "enum": [
+                                        "downforce",
+                                        "lift"
+                                      ]
+                                    },
+                                    "warnings": {
+                                      "items": {
+                                        "type": "string"
+                                      },
+                                      "type": "array"
+                                    },
+                                    "window": {
+                                      "description": "the iterations averaged over (from, to], how they were chosen and how many values",
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "Uinf",
+                                    "rho",
+                                    "q",
+                                    "vertical",
+                                    "window",
+                                    "verdict",
+                                    "groups",
+                                    "front",
+                                    "warnings"
+                                  ],
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ]
+                                },
+                                "iteration": {
+                                  "description": "the iteration it is solved to, once its solve has ended",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "state": {
+                                  "description": "waiting: not made yet, or to go on; stopped: a Stop on its run ended it part way, and the study with it; cancelled: the study was cancelled while it ran",
+                                  "enum": [
+                                    "waiting",
+                                    "running",
+                                    "done",
+                                    "failed",
+                                    "stopped",
+                                    "cancelled"
+                                  ]
+                                },
+                                "value": {
+                                  "description": "its value of the setting the study varies",
+                                  "type": "number"
+                                },
+                                "why": {
+                                  "description": "why a solved or stopped case has no forces to give",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "case",
+                                "state",
+                                "iteration",
+                                "error"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "setting": {
+                            "description": "the setting it varies, by its name in GET /templates",
+                            "type": "string"
+                          },
+                          "settings": {
+                            "additionalProperties": {
+                              "type": "number"
+                            },
+                            "description": "the template's other settings, the same for each case (every one)",
+                            "type": "object"
+                          },
+                          "size": {
+                            "description": "their mesh size",
+                            "enum": [
+                              "coarse",
+                              "medium",
+                              "fine"
+                            ]
+                          },
+                          "started": {
+                            "description": "when it last started, or went on (UTC)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "description": "done: every case solved; failed: it went through every case and one or more failed (going on with it tries them again); stopped: a Stop on one of its runs ended it there; interrupted: its file says running but nothing runs it (the computer restarted, or its job was killed)",
+                            "enum": [
+                              "waiting",
+                              "running",
+                              "done",
+                              "failed",
+                              "stopped",
+                              "cancelled",
+                              "interrupted"
+                            ]
+                          },
+                          "step": {
+                            "description": "where it is: <case> (<k> of <n>): <its run's step>",
+                            "type": "string"
+                          },
+                          "template": {
+                            "description": "the template its cases are made from (GET /templates)",
+                            "type": "string"
+                          },
+                          "time": {
+                            "description": "when it last changed (UTC)",
+                            "type": "string"
+                          },
+                          "to": {
+                            "description": "the iteration each case is solved to",
+                            "type": "integer"
+                          },
+                          "unit": {
+                            "description": "its unit (mm)",
+                            "type": "string"
+                          },
+                          "values": {
+                            "description": "its values, in the order solved",
+                            "items": {
+                              "type": "number"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "template",
+                          "size",
+                          "setting",
+                          "label",
+                          "unit",
+                          "values",
+                          "settings",
+                          "to",
+                          "np",
+                          "created",
+                          "started",
+                          "finished",
+                          "state",
+                          "step",
+                          "fraction",
+                          "time",
+                          "error",
+                          "points",
+                          "links"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error (the code says which; see STATUS in api_v1.py)"
+          }
+        },
+        "summary": "The studies in the workspace, newest first: each one's plan (its template, the setting it varies and its values), its state and step, and each case's state, without their forces (API 1.36)"
+      }
+    },
+    "/studies/{name}": {
+      "get": {
+        "operationId": "get_study",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "a study's name: letters, digits, _ . - (no leading dot), at most 60 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "created": {
+                      "description": "when it was made (UTC)",
+                      "type": "string"
+                    },
+                    "error": {
+                      "description": "why it failed or stopped, naming no folders",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "finished": {
+                      "description": "when it last ended (UTC); null while it runs",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "fraction": {
+                      "description": "how far through its cases it is",
+                      "maximum": 1,
+                      "minimum": 0,
+                      "type": "number"
+                    },
+                    "label": {
+                      "description": "that setting's label (Ground clearance)",
+                      "type": "string"
+                    },
+                    "links": {
+                      "description": "itself and its table for a lap simulation",
+                      "type": "object"
+                    },
+                    "name": {
+                      "description": "a study's name: letters, digits, _ . - (no leading dot), at most 60 characters",
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}$",
+                      "type": "string"
+                    },
+                    "np": {
+                      "description": "the processes each case's solve takes from its start",
+                      "type": "integer"
+                    },
+                    "peaks": {
+                      "description": "for each force group in every solved case, where its ClA is highest",
+                      "items": {
+                        "properties": {
+                          "ClA": {
+                            "properties": {
+                              "mean": {
+                                "type": "number"
+                              },
+                              "noise": {
+                                "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "mean",
+                              "noise"
+                            ],
+                            "type": "object"
+                          },
+                          "clear": {
+                            "description": "higher than each neighbour by more than their noise added in quadrature; null while a noise isn't known",
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "edge": {
+                            "description": "at the lowest or highest value solved: the peak may lie beyond them",
+                            "type": "boolean"
+                          },
+                          "group": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "description": "the setting's value there",
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "group",
+                          "value",
+                          "ClA",
+                          "edge",
+                          "clear"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "points": {
+                      "description": "its cases, in the order of its values",
+                      "items": {
+                        "properties": {
+                          "case": {
+                            "description": "its case in the cases folder: <study>-1, <study>-2, ...",
+                            "type": "string"
+                          },
+                          "error": {
+                            "description": "why it failed, naming no folders",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "forces": {
+                            "description": "the case's forces over its judge's window, as GET /results/{case} gives them; null until it is solved (with why), or for a case that isn't",
+                            "properties": {
+                              "Uinf": {
+                                "description": "its free stream's speed, m/s",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "front": {
+                                "description": "%: the share of the whole model's vertical force on the front axle, with the case's axles (POST /cases/{case}/axles); null without",
+                                "properties": {
+                                  "mean": {
+                                    "type": "number"
+                                  },
+                                  "noise": {
+                                    "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "mean",
+                                  "noise"
+                                ],
+                                "type": [
+                                  "object",
+                                  "null"
+                                ]
+                              },
+                              "groups": {
+                                "description": "each force group, the total first",
+                                "items": {
+                                  "properties": {
+                                    "CdA": {
+                                      "description": "m2: its drag over q",
+                                      "properties": {
+                                        "mean": {
+                                          "type": "number"
+                                        },
+                                        "noise": {
+                                          "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "mean",
+                                        "noise"
+                                      ],
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ]
+                                    },
+                                    "ClA": {
+                                      "description": "m2: its vertical force over q, positive downforce on a model with downforce",
+                                      "properties": {
+                                        "mean": {
+                                          "type": "number"
+                                        },
+                                        "noise": {
+                                          "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "mean",
+                                        "noise"
+                                      ],
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ]
+                                    },
+                                    "LD": {
+                                      "description": "its vertical force over its drag",
+                                      "type": [
+                                        "number",
+                                        "null"
+                                      ]
+                                    },
+                                    "drag": {
+                                      "description": "N",
+                                      "properties": {
+                                        "mean": {
+                                          "type": "number"
+                                        },
+                                        "noise": {
+                                          "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "mean",
+                                        "noise"
+                                      ],
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ]
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "total": {
+                                      "description": "the whole model's",
+                                      "type": "boolean"
+                                    },
+                                    "vertical": {
+                                      "description": "N",
+                                      "properties": {
+                                        "mean": {
+                                          "type": "number"
+                                        },
+                                        "noise": {
+                                          "description": "how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say",
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "mean",
+                                        "noise"
+                                      ],
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "total",
+                                    "drag",
+                                    "vertical",
+                                    "CdA",
+                                    "ClA",
+                                    "LD"
+                                  ],
+                                  "type": "object"
+                                },
+                                "type": "array"
+                              },
+                              "q": {
+                                "description": "its dynamic pressure, 1/2 rho U^2, Pa: CdA and ClA are its forces over it",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "rho": {
+                                "description": "its air's density, kg/m3",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "verdict": {
+                                "description": "the judge's verdict on its run",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "vertical": {
+                                "description": "what its vertical force is, positive",
+                                "enum": [
+                                  "downforce",
+                                  "lift"
+                                ]
+                              },
+                              "warnings": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "window": {
+                                "description": "the iterations averaged over (from, to], how they were chosen and how many values",
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "Uinf",
+                              "rho",
+                              "q",
+                              "vertical",
+                              "window",
+                              "verdict",
+                              "groups",
+                              "front",
+                              "warnings"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "iteration": {
+                            "description": "the iteration it is solved to, once its solve has ended",
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "description": "waiting: not made yet, or to go on; stopped: a Stop on its run ended it part way, and the study with it; cancelled: the study was cancelled while it ran",
+                            "enum": [
+                              "waiting",
+                              "running",
+                              "done",
+                              "failed",
+                              "stopped",
+                              "cancelled"
+                            ]
+                          },
+                          "value": {
+                            "description": "its value of the setting the study varies",
+                            "type": "number"
+                          },
+                          "why": {
+                            "description": "why a solved or stopped case has no forces to give",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "value",
+                          "case",
+                          "state",
+                          "iteration",
+                          "error"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "setting": {
+                      "description": "the setting it varies, by its name in GET /templates",
+                      "type": "string"
+                    },
+                    "settings": {
+                      "additionalProperties": {
+                        "type": "number"
+                      },
+                      "description": "the template's other settings, the same for each case (every one)",
+                      "type": "object"
+                    },
+                    "size": {
+                      "description": "their mesh size",
+                      "enum": [
+                        "coarse",
+                        "medium",
+                        "fine"
+                      ]
+                    },
+                    "started": {
+                      "description": "when it last started, or went on (UTC)",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "description": "done: every case solved; failed: it went through every case and one or more failed (going on with it tries them again); stopped: a Stop on one of its runs ended it there; interrupted: its file says running but nothing runs it (the computer restarted, or its job was killed)",
+                      "enum": [
+                        "waiting",
+                        "running",
+                        "done",
+                        "failed",
+                        "stopped",
+                        "cancelled",
+                        "interrupted"
+                      ]
+                    },
+                    "step": {
+                      "description": "where it is: <case> (<k> of <n>): <its run's step>",
+                      "type": "string"
+                    },
+                    "template": {
+                      "description": "the template its cases are made from (GET /templates)",
+                      "type": "string"
+                    },
+                    "time": {
+                      "description": "when it last changed (UTC)",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "the iteration each case is solved to",
+                      "type": "integer"
+                    },
+                    "unit": {
+                      "description": "its unit (mm)",
+                      "type": "string"
+                    },
+                    "values": {
+                      "description": "its values, in the order solved",
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "template",
+                    "size",
+                    "setting",
+                    "label",
+                    "unit",
+                    "values",
+                    "settings",
+                    "to",
+                    "np",
+                    "created",
+                    "started",
+                    "finished",
+                    "state",
+                    "step",
+                    "fraction",
+                    "time",
+                    "error",
+                    "points",
+                    "links",
+                    "peaks"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error (the code says which; see STATUS in api_v1.py)"
+          }
+        },
+        "summary": "One study: its plan, its state, and each case's state and, once it is solved, its forces over its judge's window (each force group's drag, vertical force, CdA and ClA, each with its noise; with the case's axles its share on the front axle), and for each group where its ClA is highest, at an end of the values or inside them, and clear of its neighbours' noise or not (API 1.36)"
+      }
+    },
+    "/studies/{name}/csv": {
+      "get": {
+        "operationId": "study_csv",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "description": "a study's name: letters, digits, _ . - (no leading dot), at most 60 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,59}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "contentMediaType": "text/csv",
+                  "description": "the table, a header row first",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error (the code says which; see STATUS in api_v1.py)"
+          }
+        },
+        "summary": "A study's table for a lap simulation (text/csv): a row per solved case in the order of the setting, with the whole model's ClA, CdA and share on the front axle and their noise, its vertical force and drag in N, each other force group's ClA and CdA, the speed, the air's density, the judge's verdict and the case (API 1.36)"
       }
     },
     "/templates": {

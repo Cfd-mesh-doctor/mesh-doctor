@@ -6881,6 +6881,314 @@ def sparse(path, nbytes):
         f.truncate(nbytes)
 
 
+class StudyTest(unittest.TestCase):
+    """study.py: a study's plan and its checks, its cases made and solved in turn (with SolveTest's stand-in OpenFOAM
+    programs and template, each case's solve run in this process as the study's own process would run it), going on
+    with it where it stopped, and its answer: each case's forces, where each group's ClA is highest and the table for a
+    lap simulation."""
+
+    PROGRAMS, CONTROL = SolveTest.PROGRAMS, SolveTest.CONTROL
+
+    def setUp(self):
+        SolveTest.setUp(self)
+        import diskguard, study
+        self.st, self.dg = study, diskguard
+        SolveTest.template(self, "wheel-wing")
+        SolveTest.template(self, "ahmed-body")
+        self.ran, self.failing, self.stop_at = [], set(), {}
+
+        def solve_here(args, follow):
+            self.ran.append(list(args))
+            os.environ["MD_TEST_FAIL"] = "1" if args[0] in self.failing else ""
+            os.environ["MD_TEST_STOP_AT"] = self.stop_at.get(args[0], "")
+            follow()
+            with contextlib.redirect_stdout(io.StringIO()):
+                return self.s.main(["run", *args])
+        patcher = mock.patch.object(study, "_solve", solve_here)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def case(self, name, marker):
+        SolveTest.case(self, name, marker)
+
+    def post(self, params):
+        return self.api.handle("POST", "/api/v1/jobs", {}, json.dumps({"kind": "study", "params": params}).encode(),
+                               "application/json")
+
+    def go(self, *args, **kw):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = self.st.run(*args, **kw)
+        return rc, out.getvalue().splitlines()
+
+    def states(self, name="gap"):
+        return [p["state"] for p in self.st.load(name)["points"]]
+
+    def test_a_new_study_needs_a_sound_plan_and_its_cases_names_free(self):
+        plan = {"name": "gap", "template": "wheel-wing", "setting": "clearance", "values": [35, 50, 80]}
+        for change, status, said in (
+                ({"values": None}, 400, "a new study needs a template, the setting it varies and its values"),
+                ({"template": "ahmed-body"}, 400, "the Ahmed body template has no settings to vary"),
+                ({"setting": "camber"}, 400, "has no setting camber (its settings: speed, aoa, clearance, sink)"),
+                ({"settings": {"clearance": 40}}, 400, "ground clearance is the setting the study varies"),
+                ({"values": [35]}, 400, "a study takes 2 to 20 values of ground clearance"),
+                ({"values": [35, 10]}, 400, "ground clearance is 20 to 200 mm, not 10 mm"),
+                ({"values": [35, 50.0, 50]}, 400, "each value comes once: 50 mm is there twice"),
+                ({"settings": {"speed": 50}}, 400, "speed is 5 to 40 m/s, not 50 m/s"),
+                ({"name": "g" * 61}, 400, "params.name"),
+                ({"template": "nope"}, 404, "no template nope here")):
+            with self.subTest(change):
+                params = {k: v for k, v in {**plan, **change}.items() if v is not None}
+                st, doc, _ = self.post(params)
+                self.assertEqual(st, status, doc)
+                self.assertIn(said, doc["error"]["message"])
+        self.case("gap-2", None)                                # a case of yours where its second case would go
+        st, doc, _ = self.post(plan)
+        self.assertEqual((st, doc["error"]["code"]), (409, "exists"))
+        self.assertEqual(doc["error"]["message"], "a case named gap-2 exists already in the cases folder: pick "
+                                                  "another name for the study")
+        shutil.rmtree(os.path.join(self.cases, "gap-2"))
+        with mock.patch.object(self.dg, "free_mb", lambda folder: 500):        # its three cases won't fit
+            st, doc, _ = self.post(plan)
+        self.assertEqual((st, doc["error"]["code"]), (409, "not-enough-disk"))
+        self.assertIn("3 cases of gap and their solves need about", doc["error"]["message"])
+        st, doc, _ = self.post(plan)
+        self.assertEqual(st, 202, doc)
+        self.assertEqual(doc["params"], {"name": "gap", "template": "wheel-wing", "size": "medium",
+                                         "setting": "clearance", "values": [35, 50, 80], "to": 2000, "np": 4})
+        self.assertEqual(doc["links"]["study"], "/api/v1/studies/gap")
+        self.assertTrue(doc["log"].startswith(".studies/gap/") and doc["log"].endswith(".log"))
+        argv = self.launched[0]
+        self.assertEqual(argv[argv.index("--") + 2:], [
+            os.path.join(self.st.PKG, "study.py"), "run", "gap", "--template", "wheel-wing",
+            "--size", "medium", "--vary", "clearance", "--values", "35,50,80", "--to", "2000", "--np", "4"])
+        st, doc, _ = self.post({**plan, "name": "rake"})               # one big job at a time: it holds the place
+        self.assertEqual((st, doc["error"]["code"]), (409, "busy"))
+        self.assertIn("(study gap) is queued", doc["error"]["message"])
+        self.assertIsNone(self.st.load("gap"))               # its file is the study's own process's to write
+
+    def test_a_study_makes_and_solves_each_case_in_turn_with_its_value(self):
+        rc, lines = self.go("gap", "wheel-wing", None, "clearance", [80, 35], {"speed": 20}, 40, 2)
+        self.assertEqual(rc, 0, lines)
+        self.assertEqual(lines[0], "gap-1: clearance 80 (1 of 2)")
+        self.assertEqual(lines[-1], "gap: each of its 2 cases is solved to iteration 40")
+        for case, clearance in (("gap-1", 80), ("gap-2", 35)):
+            with open(os.path.join(self.cases, case, self.jobs.CASE_MARKER)) as f:
+                mark = json.load(f)
+            self.assertEqual((mark["template"], mark["size"], mark["state"], mark["settings"]),
+                             ("wheel-wing", "medium", "done", {"speed": 20, "aoa": 6, "clearance": clearance, "sink": 5}))
+            run = self.s.describe(case)                      # each an ordinary run
+            self.assertEqual((run["state"], run["written"], run["nProcs"]), ("done", 40, 2))
+        self.assertEqual(self.ran[0], ["gap-1", "--template", "wheel-wing", "--size", "medium", "--speed", "20",
+                                       "--aoa", "6", "--clearance", "80", "--sink", "5", "--to", "40", "--np", "2"])
+        doc = self.st.load("gap")
+        self.assertEqual((doc["state"], doc["step"], doc["fraction"], doc["error"], doc["settings"]),
+                         ("done", "done", 1.0, None, {"speed": 20, "aoa": 6, "sink": 5}))
+        self.assertEqual([(p["case"], p["value"], p["state"], p["iteration"]) for p in doc["points"]],
+                         [("gap-1", 80, "done", 40), ("gap-2", 35, "done", 40)])
+        self.assertLessEqual({"gap-1", "gap-2"}, {r["name"] for r in self.api.handle("GET", "/api/v1/runs", {})[1]["items"]})
+        self.assertEqual(self.st.refusal("gap"), ("finished", "gap is done: each of its 2 cases is solved to "
+                                                              "iteration 40"))
+        self.assertEqual(self.st.refusal("gap", "wheel-wing", None, "aoa", [4, 8])[0], "exists")
+        self.assertIn("give its name alone", self.st.refusal("gap", to=60)[1])
+
+    def test_a_stop_on_one_of_its_runs_ends_it_there_and_going_on_picks_it_up(self):
+        self.stop_at = {"gap-2": "20"}
+        rc, lines = self.go("gap", "wheel-wing", None, "clearance", [35, 80, 120], None, 40, 2)
+        self.assertEqual((rc, lines[-1]), (0, "gap: stopped at gap-2"))
+        doc = self.st.load("gap")
+        self.assertEqual((doc["state"], doc["error"]),
+                         ("stopped", "gap-2 was stopped at iteration 20: go on with the study to solve it on"))
+        self.assertEqual(self.states(), ["done", "stopped", "waiting"])
+        self.assertFalse(os.path.exists(os.path.join(self.cases, "gap-3")))           # nothing after it
+        self.stop_at, self.ran = {}, []
+        st, job, _ = self.post({"name": "gap"})                        # going on, as the app asks for it: its name
+        self.assertEqual((st, job["params"]["continued"], job["params"]["values"]), (202, True, [35, 80, 120]))
+        argv = self.launched[-1]
+        self.assertEqual(argv[-5:], ["run", "gap", "--continue", "--np", "2"])
+        rc, lines = self.go("gap")
+        self.assertEqual(rc, 0, lines)
+        self.assertEqual(self.ran[0], ["gap-2", "--to", "40", "--np", "2"])      # continued, not made again
+        self.assertEqual([r[0] for r in self.ran], ["gap-2", "gap-3"])            # the first one kept
+        self.assertEqual(self.s.describe("gap-2")["stretches"], [{"from": 0, "to": 20}, {"from": 20, "to": 40}])
+        self.assertEqual((self.st.load("gap")["state"], self.states()), ("done", ["done", "done", "done"]))
+
+    def test_a_case_that_fails_is_noted_the_study_goes_on_and_going_on_tries_it_again(self):
+        self.failing = {"gap-1"}
+        rc, lines = self.go("gap", "wheel-wing", None, "aoa", [4, 8], None, 40, 1)
+        self.assertEqual(rc, 1, lines)
+        doc = self.st.load("gap")
+        self.assertEqual((doc["state"], self.states()), ("failed", ["failed", "done"]))
+        self.assertEqual(doc["error"], "1 of 2 cases failed: gap-1; go on with the study to try them again")
+        why = doc["points"][0]["error"]
+        self.assertTrue(why and self.d not in why, why)                        # its own words, naming no folders
+        self.failing, self.ran = set(), []
+        rc, lines = self.go("gap")
+        self.assertEqual(rc, 0, lines)
+        self.assertIn("gap-1: its making didn't finish; making it again", lines)
+        self.assertEqual([r[:3] for r in self.ran], [["gap-1", "--template", "wheel-wing"]])
+        self.assertEqual((self.st.load("gap")["state"], self.states()), ("done", ["done", "done"]))
+
+    def test_going_on_never_touches_a_case_it_didnt_make(self):
+        self.stop_at = {"gap-1": "20"}
+        self.go("gap", "wheel-wing", None, "speed", [10, 30, 25], None, 40, 1)
+        self.case("gap-2", None)                                          # yours, in its second case's place
+        made = {"template": "wheel-wing", "size": "medium", "state": "failed",
+                "settings": {"speed": 15, "aoa": 6, "clearance": 50, "sink": 5}}
+        self.case("gap-3", made)                                  # made here, with other settings: not the study's
+        self.stop_at = {}
+        rc, lines = self.go("gap")
+        self.assertEqual(rc, 1, lines)
+        doc = self.st.load("gap")
+        self.assertEqual(self.states(), ["done", "failed", "failed"])
+        self.assertEqual(doc["points"][1]["error"], "a case named gap-2 is in the cases folder, which this study "
+                                                    "didn't make: rename or move it, then go on with the study")
+        for case in ("gap-2", "gap-3"):
+            self.assertTrue(os.path.isfile(os.path.join(self.cases, case, "system", "controlDict")))     # untouched
+        with open(os.path.join(self.cases, "gap-3", self.jobs.CASE_MARKER)) as f:
+            self.assertEqual(json.load(f), made)
+
+    def test_a_cancelled_study_says_so_and_going_on_starts_from_the_case_it_was_at(self):
+        def cancelled(args, follow):
+            self.ran.append(list(args))
+            raise KeyboardInterrupt
+        with mock.patch.object(self.st, "_solve", cancelled):
+            rc, lines = self.go("gap", "wheel-wing", None, "clearance", [35, 80], None, 40, 1)
+        self.assertEqual((rc, lines[-1]), (130, "stopped"))
+        self.assertEqual((self.st.load("gap")["state"], self.states()), ("cancelled", ["cancelled", "waiting"]))
+        rc, lines = self.go("gap")
+        self.assertEqual(rc, 0, lines)
+        self.assertEqual([r[0] for r in self.ran], ["gap-1", "gap-1", "gap-2"])
+
+    def test_a_study_job_s_progress_and_its_place_as_the_one_big_job(self):
+        doc = self.st.new_plan("gap", "wheel-wing", None, "clearance", [35, 80, 120])
+        os.makedirs(self.st.folder("gap"))
+        study = self.st.Study(doc)
+        study.at(1, "solving", 0.5)
+        job = self.post({"name": "gap"})[1]                   # going on with it, a job of its own
+        self.jobs.update(self.jobs.path_of(job["id"]), state="running")
+        with mock.patch.object(self.jobs, "_wrapper_alive", lambda pid, job_id: True):
+            got = self.jobs.get(job["id"])["progress"]
+        self.assertEqual((got["step"], got["fraction"]), ("gap-2 (2 of 3): solving", 0.5))
+        self.jobs.update(self.jobs.path_of(job["id"]), state="done")
+        # its file says running, and nothing runs it: interrupted
+        self.assertEqual(self.api.handle("GET", "/api/v1/studies/gap", {})[1]["state"], "interrupted")
+        alive = lambda name, d, command="solve": command == "study" and name == "gap"
+        with mock.patch.object(self.jobs, "solve_alive", alive):
+            self.assertEqual(self.jobs.busy(), "the study gap is running in a terminal; one big job at a time (RAM)")
+            self.assertEqual(self.api.handle("GET", "/api/v1/studies/gap", {})[1]["state"], "running")
+
+    # its answer, from stand-in results: the wing's ground-effect curve peaks inside the values, the whole model's
+    # downforce at the lowest, by less than the noise
+    Q = 0.5 * 1.225 * 15 ** 2
+    CURVES = {35: (3.0, 2.6), 50: (2.8, 2.9), 80: (2.4, 2.5), 120: (2.0, 2.0)}    # clearance: total's, wing's ClA
+
+    def stand_in_results(self):
+        def qty(mean, u):
+            return {"mean": mean, "sd": u * 3, "drift": 0.001, "u": u, "n": 400}
+
+        def of(name):
+            value = {"gap-1": 80, "gap-2": 35, "gap-3": 120, "gap-4": 50}[name]
+            total, wing = self.CURVES[value]
+            groups = [{"name": "forces", "total": True, "drag": qty(1.2 * self.Q, 0.01 * self.Q),
+                       "vertical": qty(total * self.Q, 0.15 * self.Q), "LD": total / 1.2,
+                       "balance": {"share": qty(0.4, 0.01)}},
+                      {"name": "wing", "total": False, "drag": qty(0.3 * self.Q, 0.01 * self.Q),
+                       "vertical": qty(wing * self.Q, 0.02 * self.Q), "LD": wing / 0.3, "balance": None}]
+            return {"case": name, "Uinf": 15.0, "rho": 1.225, "q": self.Q, "axes": {"vertical": "downforce"},
+                    "window": {"from": 500, "to": 1000, "how": "judge", "n": 400}, "verdict": "converged",
+                    "groups": groups, "balanceGroup": "forces", "warnings": []}, None
+        return mock.patch.object(self.st.results, "of", of)
+
+    def solved_study(self):
+        doc = self.st.new_plan("gap", "wheel-wing", None, "clearance", [80, 35, 120, 50], to=1000)
+        for p in doc["points"]:
+            p.update(state="done", iteration=1000)
+        os.makedirs(self.st.folder("gap"))
+        study = self.st.Study(doc)
+        study.end("done")
+
+    def test_a_study_gives_each_case_s_forces_and_where_each_group_s_downforce_is_highest(self):
+        self.solved_study()
+        with self.stand_in_results():
+            st, doc, _ = self.api.handle("GET", "/api/v1/studies/gap", {})
+        self.assertEqual(st, 200, doc)
+        self.assertEqual((doc["label"], doc["unit"], doc["state"], doc["links"]),
+                         ("Ground clearance", "mm", "done", {"self": "/api/v1/studies/gap",
+                                                             "csv": "/api/v1/studies/gap/csv"}))
+        first = doc["points"][0]
+        self.assertEqual(first["links"], {"run": "/api/v1/runs/gap-1", "results": "/api/v1/results/gap-1"})
+        total = first["forces"]["groups"][0]
+        self.assertAlmostEqual(total["ClA"]["mean"], 2.4)
+        self.assertAlmostEqual(total["ClA"]["noise"], 0.15)                  # its uncertainty, over its drift
+        self.assertAlmostEqual(total["CdA"]["mean"], 1.2)
+        self.assertAlmostEqual(first["forces"]["front"]["mean"], 40)
+        self.assertAlmostEqual(first["forces"]["front"]["noise"], 1)
+        peaks = {k["group"]: k for k in doc["peaks"]}
+        self.assertEqual({g: (k["value"], k["edge"], k["clear"]) for g, k in peaks.items()},
+                         {"forces": (35, True, False), "wing": (50, False, True)})
+        self.assertAlmostEqual(peaks["wing"]["ClA"]["mean"], 2.9)
+        self.assertEqual(self.api.handle("GET", "/api/v1/studies", {})[1]["items"][0]["name"], "gap")
+        self.assertNotIn("forces", self.api.handle("GET", "/api/v1/studies", {})[1]["items"][0]["points"][0])
+        for path, status in (("/api/v1/studies/nope", 404), ("/api/v1/studies/.x", 400),
+                             ("/api/v1/studies/" + "g" * 61, 400)):
+            self.assertEqual(self.api.handle("GET", path, {})[0], status, path)
+
+    def test_a_peak_with_no_noise_known_says_so(self):
+        def point(value, mean, noise):
+            return {"value": value, "forces": {"groups": [{"name": "forces", "ClA": {"mean": mean, "noise": noise}}]}}
+        got = self.st.peaks([point(1, 1.0, 0.1), point(2, 2.0, None), point(3, 1.5, 0.1)])
+        self.assertEqual([(k["value"], k["edge"], k["clear"]) for k in got], [(2, False, None)])
+        self.assertEqual(self.st.peaks([point(1, 1.0, 0.1)]), [])                    # one case: no peak to find
+
+    def test_its_table_for_a_lap_simulation_is_a_row_per_case_in_the_order_of_the_setting(self):
+        self.solved_study()
+        with self.stand_in_results():
+            st, raw, _ = self.api.handle("GET", "/api/v1/studies/gap/csv", {})
+            text = self.st.csv_text("gap")[0]
+        self.assertEqual((st, raw.ctype, raw.data.decode("utf-8")), (200, "text/csv; charset=utf-8", text))
+        rows = text.splitlines()
+        self.assertEqual(rows[0], "clearance_mm,ClA_m2,ClA_noise_m2,CdA_m2,CdA_noise_m2,front_pct,front_noise_pct,"
+                                  "downforce_N,downforce_noise_N,drag_N,drag_noise_N,wing_ClA_m2,wing_CdA_m2,U_m_s,"
+                                  "rho_kg_m3,verdict,case")
+        self.assertEqual([r.split(",")[0] for r in rows[1:]], ["35", "50", "80", "120"])
+        self.assertEqual(rows[1].split(",")[1:7] + rows[1].split(",")[11:], ["3", "0.15", "1.2", "0.01", "40", "1",
+                                                                             "2.6", "0.3", "15", "1.225",
+                                                                             "converged", "gap-2"])
+
+    def test_the_command_makes_a_study_shows_it_goes_on_with_it_and_prints_its_table(self):
+        with mock.patch.object(self.st.ramguard, "check_cells", lambda cells, step: (True, "")):
+            self.assertEqual(self.help_of(["gap", "--template", "wheel-wing", "--vary", "clearance", "--values",
+                                           "35,x"]), "--values, --to and --np take numbers")
+            self.assertIn("go on with one with --continue", self.help_of(["gap", "--to", "40"]))
+            self.stop_at = {"gap-1": "20"}
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                rc = self.st.main(["gap", "--template", "wheel-wing", "--vary", "clearance", "--values", "35,80",
+                                   "--speed", "25", "--to", "40", "--np", "1"])
+            self.assertEqual(rc, 0, out.getvalue())
+            self.assertEqual(self.st.load("gap")["settings"], {"speed": 25, "aoa": 6, "sink": 5})
+            self.stop_at = {}
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(self.st.main(["gap", "--continue"]), 0)
+        self.assertEqual(self.states(), ["done", "done"])
+        listed = self.help_of([])
+        self.assertRegex(listed, r"^gap +done +2 of 2 solved  clearance 35, 80")
+        shown = self.help_of(["gap"])
+        self.assertIn("gap: the Wheel and front wing template (medium mesh), ground clearance 35, 80 mm, each solved "
+                      "to iteration 40 on 1 process; done", shown)
+        self.assertIn("gap-2", shown)
+
+    def help_of(self, argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                self.st.main(argv)
+            except SystemExit as e:
+                return str(e.code)
+        return out.getvalue()
+
+
 class DiskGuardTest(unittest.TestCase):
     """diskguard.py: what a copy writes, measured as the copy walks it; what a solve writes, from its mesh; the free
     space, at most the Windows drive's inside WSL; and the refusal, with its numbers."""
@@ -8921,7 +9229,7 @@ class CommandHelpTest(unittest.TestCase):
         return out.getvalue()
 
     def test_each_command_names_itself(self):
-        import domain, jobs, pairing, parts, report, schema, server, tplan, walls, yplus
+        import domain, jobs, pairing, parts, report, schema, server, study, tplan, walls, yplus
         from experimental import polish, ratchet
         cases = [
             ("meshdoctor full    <srcCase> <name>", lambda: repair.main([])),
@@ -8941,6 +9249,7 @@ class CommandHelpTest(unittest.TestCase):
             ("usage: meshdoctor walls", lambda: walls.main(["--help"])),
             ("usage: meshdoctor yplus", lambda: yplus.main(["--help"])),
             ("usage: meshdoctor parts", lambda: parts.main(["--help"])),
+            ("meshdoctor study <name> --template T --vary S", lambda: study.main(["--help"])),
         ]
         for want, call in cases:
             with self.subTest(want):

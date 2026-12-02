@@ -86,15 +86,22 @@ function diskNumbers(message: string): string {
 const BUSY_KIND: Record<string, string> = {
   repair: "The repair", abtest: "The A/B test", abextend: "The A/B extension", case: "The new case",
   solve: "The solve of", tplan: "The transient plan of", pictures: "The picture job of", yplus: "The y+ job of",
-  parts: "The forces per part job of",
+  parts: "The forces per part job of", study: "The study",
 };
 
-/** The job in the way, from the engine's refusal ("job <id> (repair wing-fix) is running; one big job at a time"), as a
- * sentence; empty when it names none (an OpenFOAM run started elsewhere). */
-function busyJob(message: string): string {
-  const m = /\((repair|abtest|abextend|case|solve|tplan|pictures|yplus|parts) ([^)\s]+)\) is (queued|running)/.exec(message);
-  if (!m) return "";
-  return `${BUSY_KIND[m[1]!]} ${m[2]} is ${m[3] === "queued" ? "waiting to start" : "running"}. `;
+/** What is in the way, from the engine's refusal, and what to do: a job of its own ("job <id> (repair wing-fix) is
+ * running; one big job at a time") waits or is cancelled on the Jobs page; a solve or a study run in a terminal
+ * ("wing is solving in a terminal", "the study gap is running in a terminal") has no job, so Ctrl+C there stops it. */
+function busyHint(message: string): string {
+  const m = /\((repair|abtest|abextend|case|solve|tplan|pictures|yplus|parts|study) ([^)\s]+)\) is (queued|running)/
+    .exec(message);
+  const job = m ? `${BUSY_KIND[m[1]!]} ${m[2]} is ${m[3] === "queued" ? "waiting to start" : "running"}. ` : "";
+  const t = /^(the study )?([^\s;]+) is (solving|running) in a terminal/.exec(message);
+  if (t) {
+    return `${t[1] ? "The study " : ""}${t[2]} is ${t[3]} in a terminal. Wait for it to finish, or press Ctrl+C in that `
+      + "terminal to stop it.";
+  }
+  return `${job}Wait for it to finish, or cancel it on the Jobs page.`;
 }
 
 /** What went wrong and what to do, in plain words. */
@@ -143,7 +150,7 @@ export function explain(err: unknown, origin = globalThis.location?.origin ?? ""
     case "busy":
       return {
         title: "Another OpenFOAM job is running",
-        hint: `${busyJob(e.message)}Wait for it to finish, or cancel it on the Jobs page.`,
+        hint: busyHint(e.message),
         troubleshooting: true,
       };
     case "not-enough-memory":

@@ -15,10 +15,10 @@ relative to the workspace, so a job means the same thing on another worker.
 The LocalRunner starts `jobrun.py`, a small wrapper that runs the command in its
 own process group, writes the log, and records the end state and exit code.
 Admission rules live here so every client gets them: one big job at a time
-(running jobs, solves run in a terminal, whose status files name their processes,
-plus OpenFOAM processes started outside Mesh Doctor), the RAM guard, and the disk
+(running jobs, solves and studies run in a terminal, whose status files name their
+processes, plus OpenFOAM processes started outside Mesh Doctor), the RAM guard, and the disk
 guard for each job that writes a case of its own: a repair's copy, an A/B test's
-runs and their extension, a new case, and a solve.
+runs and their extension, a new case, a solve, and a study's cases.
 Progress is read from each tool's own status file when a job is read.
 
     python3 -m meshdoctor jobs [list | show <id> | cancel <id>]
@@ -39,6 +39,10 @@ ACTIVE = ("queued", "running")
 CASE_MARKER = ".meshdoctor-case.json"
 # In a case a solve job solves (solve.py): the run's state, iteration and the stretches solved so far.
 SOLVE_STATUS = ".meshdoctor-solve.json"
+# The studies' folder in the workspace (study.py): one per study, with its own file, its plan, each case's state and
+# where it is.
+STUDIES = ".studies"
+STUDY_FILE = STUDIES + "/{name}/study.json"
 # In a written time a picture job is joining from a run's processes (pictures.join): not joined until it has gone, so a
 # join cut short isn't taken for one that is whole (pictures.times, solve.times).
 JOINING = ".meshdoctor-joining"
@@ -142,11 +146,12 @@ def started(pid):
         return None
 
 
-def solve_alive(name, doc):
+def solve_alive(name, doc, command="solve"):
     """Is the process that a run's status file `doc` names still solving case `name`?  solve.py writes its own pid
     and start time into the file.  The process must still run, with a command line that names a solve (meshdoctor
     solve, or a job's solve.py) and the case, and have started when the file says, so that a pid used again by another
-    process isn't taken for it.  A solve run in a terminal has no job: this is how the engine knows it runs."""
+    process isn't taken for it.  A solve run in a terminal has no job: this is how the engine knows it runs.  With
+    `command` "study", the same for a study's file (study.py) and the study `name`."""
     pid = doc.get("pid") if isinstance(doc, dict) else None
     if type(pid) is not int or pid <= 0:
         return False
@@ -155,7 +160,7 @@ def solve_alive(name, doc):
             args = f.read().decode("utf-8", "replace").split("\0")
     except OSError:
         return False
-    if name not in args or not any(a == "solve" or os.path.basename(a) == "solve.py" for a in args):
+    if name not in args or not any(a == command or os.path.basename(a) == command + ".py" for a in args):
         return False
     return doc.get("pidStart") is None or started(pid) == doc.get("pidStart")
 
@@ -175,6 +180,25 @@ def solving_outside():
         except (OSError, ValueError):
             continue
         if isinstance(doc, dict) and doc.get("state") == "running" and solve_alive(name, doc):
+            return name
+    return None
+
+
+def studying_outside(ws=None):
+    """A study running outside a job (meshdoctor study, in a terminal): the first in the workspace whose file says
+    running and names its live process (solve_alive), or None.  It holds the one big job's place between its cases
+    too, when no solve runs."""
+    try:
+        names = sorted(n for n in os.listdir(os.path.join(ws or workspace(), STUDIES)) if SAFE.match(n))
+    except OSError:
+        return None
+    for name in names:
+        try:
+            with open(os.path.join(ws or workspace(), STUDY_FILE.format(name=name)), encoding="utf-8") as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, dict) and doc.get("state") == "running" and solve_alive(name, doc, "study"):
             return name
     return None
 
@@ -206,6 +230,8 @@ PROGRESS = {
     # pictures.py's status file beside the set it makes (pictures.STATUS): its own fraction, from how long each of its
     # steps took on the coarse Ahmed body (pictures.COST), so only "done" is a step here
     "pictures": (".pictures/{name}/{set}.status.json", [("done", 1.0)]),
+    # study.py's own file: its fraction from its cases, each its solve's (the one solving now: its own fraction)
+    "study": (STUDY_FILE, [("done", 1.0)]),
 }
 
 
@@ -302,6 +328,9 @@ def busy(ws=None):
     for job in list_jobs(ws, limit=1000):
         if job["state"] in ACTIVE:
             return f"job {job['id']} ({job['kind']} {job['name']}) is {job['state']}; one big job at a time (RAM)"
+    studying = studying_outside(ws)             # from its first case to its last, between them too
+    if studying:
+        return f"the study {studying} is running in a terminal; one big job at a time (RAM)"
     outside = solving_outside()                 # all through it: while it splits the case and starts the flow too
     if outside:
         return f"{outside} is solving in a terminal; one big job at a time (RAM)"

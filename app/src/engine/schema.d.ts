@@ -317,7 +317,7 @@ export interface paths {
         /** Jobs on this worker, newest first, with their progress */
         get: operations["list_jobs"];
         put?: never;
-        /** Start a repair, A/B test, A/B extension, new case or solve.  Needs the launch token (X-MD-Token) or the pairing key (X-MD-Key). */
+        /** Start a repair, A/B test, A/B extension, new case, solve, transient plan, set of pictures, wall y+, forces per part or study.  Needs the launch token (X-MD-Token) or the pairing key (X-MD-Key). */
         post: operations["start_job"];
         delete?: never;
         options?: never;
@@ -852,6 +852,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/studies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The studies in the workspace, newest first: each one's plan (its template, the setting it varies and its values), its state and step, and each case's state, without their forces (API 1.36) */
+        get: operations["list_studies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/studies/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One study: its plan, its state, and each case's state and, once it is solved, its forces over its judge's window (each force group's drag, vertical force, CdA and ClA, each with its noise; with the case's axles its share on the front axle), and for each group where its ClA is highest, at an end of the values or inside them, and clear of its neighbours' noise or not (API 1.36) */
+        get: operations["get_study"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/studies/{name}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A study's table for a lap simulation (text/csv): a row per solved case in the order of the setting, with the whole model's ClA, CdA and share on the front axle and their noise, its vertical force and drag in N, each other force group's ClA and CdA, the speed, the air's density, the judge's verdict and the case (API 1.36) */
+        get: operations["study_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/templates": {
         parameters: {
             query?: never;
@@ -1048,7 +1099,7 @@ export interface components {
             /** @description local start time (yyyymmdd-hhmmss), kind, run name and a random suffix */
             id: string;
             /** @enum {unknown} */
-            kind: "repair" | "abtest" | "abextend" | "case" | "solve" | "tplan" | "pictures" | "yplus" | "parts";
+            kind: "repair" | "abtest" | "abextend" | "case" | "solve" | "tplan" | "pictures" | "yplus" | "parts" | "study";
             /** @description added by the API: where to follow the job and its run */
             links?: Record<string, unknown>;
             log: string;
@@ -3387,6 +3438,32 @@ export interface operations {
                          */
                         time?: string;
                     };
+                } | {
+                    /** @enum {unknown} */
+                    kind: "study";
+                    params: {
+                        /** @description a new study's name (its cases' names, <name>-1 to <name>-n, free in the cases folder), or one to go on with, given alone */
+                        name: string;
+                        /** @description processes for each case's solve from its start (default 4; going on with a study: its own unless given) */
+                        np?: number;
+                        /** @description the setting it varies, by its name in GET /templates */
+                        setting?: string;
+                        /** @description the template's other settings, the same for each case (the template's own for any not given) */
+                        settings?: {
+                            [key: string]: number;
+                        };
+                        /**
+                         * @description a new study's mesh size (default: the template's own)
+                         * @enum {unknown}
+                         */
+                        size?: "coarse" | "medium" | "fine";
+                        /** @description a new study's template (GET /templates), one with settings */
+                        template?: string;
+                        /** @description the iteration each case is solved to (default 2000) */
+                        to?: number;
+                        /** @description its values, 2 to 20, each in the setting's range and each once, solved in this order */
+                        values?: number[];
+                    };
                 };
             };
         };
@@ -4973,6 +5050,358 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, unknown>;
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_studies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** @description when it was made (UTC) */
+                            created: string;
+                            /** @description why it failed or stopped, naming no folders */
+                            error: string | null;
+                            /** @description when it last ended (UTC); null while it runs */
+                            finished: string | null;
+                            /** @description how far through its cases it is */
+                            fraction: number;
+                            /** @description that setting's label (Ground clearance) */
+                            label: string;
+                            /** @description itself and its table for a lap simulation */
+                            links: Record<string, unknown>;
+                            /** @description a study's name: letters, digits, _ . - (no leading dot), at most 60 characters */
+                            name: string;
+                            /** @description the processes each case's solve takes from its start */
+                            np: number;
+                            /** @description its cases, in the order of its values */
+                            points: {
+                                /** @description its case in the cases folder: <study>-1, <study>-2, ... */
+                                case: string;
+                                /** @description why it failed, naming no folders */
+                                error: string | null;
+                                /** @description the case's forces over its judge's window, as GET /results/{case} gives them; null until it is solved (with why), or for a case that isn't */
+                                forces?: {
+                                    /** @description %: the share of the whole model's vertical force on the front axle, with the case's axles (POST /cases/{case}/axles); null without */
+                                    front: {
+                                        mean: number;
+                                        /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                        noise: number | null;
+                                    } | null;
+                                    /** @description each force group, the total first */
+                                    groups: {
+                                        /** @description m2: its drag over q */
+                                        CdA: {
+                                            mean: number;
+                                            /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                            noise: number | null;
+                                        } | null;
+                                        /** @description m2: its vertical force over q, positive downforce on a model with downforce */
+                                        ClA: {
+                                            mean: number;
+                                            /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                            noise: number | null;
+                                        } | null;
+                                        /** @description N */
+                                        drag: {
+                                            mean: number;
+                                            /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                            noise: number | null;
+                                        } | null;
+                                        /** @description its vertical force over its drag */
+                                        LD: number | null;
+                                        name: string;
+                                        /** @description the whole model's */
+                                        total: boolean;
+                                        /** @description N */
+                                        vertical: {
+                                            mean: number;
+                                            /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                            noise: number | null;
+                                        } | null;
+                                    }[];
+                                    /** @description its dynamic pressure, 1/2 rho U^2, Pa: CdA and ClA are its forces over it */
+                                    q: number | null;
+                                    /** @description its air's density, kg/m3 */
+                                    rho: number | null;
+                                    /** @description its free stream's speed, m/s */
+                                    Uinf: number | null;
+                                    /** @description the judge's verdict on its run */
+                                    verdict: string | null;
+                                    /**
+                                     * @description what its vertical force is, positive
+                                     * @enum {unknown}
+                                     */
+                                    vertical: "downforce" | "lift";
+                                    warnings: string[];
+                                    /** @description the iterations averaged over (from, to], how they were chosen and how many values */
+                                    window: Record<string, unknown>;
+                                } | null;
+                                /** @description the iteration it is solved to, once its solve has ended */
+                                iteration: number | null;
+                                /**
+                                 * @description waiting: not made yet, or to go on; stopped: a Stop on its run ended it part way, and the study with it; cancelled: the study was cancelled while it ran
+                                 * @enum {unknown}
+                                 */
+                                state: "waiting" | "running" | "done" | "failed" | "stopped" | "cancelled";
+                                /** @description its value of the setting the study varies */
+                                value: number;
+                                /** @description why a solved or stopped case has no forces to give */
+                                why?: string | null;
+                            }[];
+                            /** @description the setting it varies, by its name in GET /templates */
+                            setting: string;
+                            /** @description the template's other settings, the same for each case (every one) */
+                            settings: {
+                                [key: string]: number;
+                            };
+                            /**
+                             * @description their mesh size
+                             * @enum {unknown}
+                             */
+                            size: "coarse" | "medium" | "fine";
+                            /** @description when it last started, or went on (UTC) */
+                            started: string | null;
+                            /**
+                             * @description done: every case solved; failed: it went through every case and one or more failed (going on with it tries them again); stopped: a Stop on one of its runs ended it there; interrupted: its file says running but nothing runs it (the computer restarted, or its job was killed)
+                             * @enum {unknown}
+                             */
+                            state: "waiting" | "running" | "done" | "failed" | "stopped" | "cancelled" | "interrupted";
+                            /** @description where it is: <case> (<k> of <n>): <its run's step> */
+                            step: string;
+                            /** @description the template its cases are made from (GET /templates) */
+                            template: string;
+                            /** @description when it last changed (UTC) */
+                            time: string;
+                            /** @description the iteration each case is solved to */
+                            to: number;
+                            /** @description its unit (mm) */
+                            unit: string;
+                            /** @description its values, in the order solved */
+                            values: number[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_study: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description when it was made (UTC) */
+                        created: string;
+                        /** @description why it failed or stopped, naming no folders */
+                        error: string | null;
+                        /** @description when it last ended (UTC); null while it runs */
+                        finished: string | null;
+                        /** @description how far through its cases it is */
+                        fraction: number;
+                        /** @description that setting's label (Ground clearance) */
+                        label: string;
+                        /** @description itself and its table for a lap simulation */
+                        links: Record<string, unknown>;
+                        /** @description a study's name: letters, digits, _ . - (no leading dot), at most 60 characters */
+                        name: string;
+                        /** @description the processes each case's solve takes from its start */
+                        np: number;
+                        /** @description for each force group in every solved case, where its ClA is highest */
+                        peaks: {
+                            ClA: {
+                                mean: number;
+                                /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                noise: number | null;
+                            };
+                            /** @description higher than each neighbour by more than their noise added in quadrature; null while a noise isn't known */
+                            clear: boolean | null;
+                            /** @description at the lowest or highest value solved: the peak may lie beyond them */
+                            edge: boolean;
+                            group: string;
+                            /** @description the setting's value there */
+                            value: number;
+                        }[];
+                        /** @description its cases, in the order of its values */
+                        points: {
+                            /** @description its case in the cases folder: <study>-1, <study>-2, ... */
+                            case: string;
+                            /** @description why it failed, naming no folders */
+                            error: string | null;
+                            /** @description the case's forces over its judge's window, as GET /results/{case} gives them; null until it is solved (with why), or for a case that isn't */
+                            forces?: {
+                                /** @description %: the share of the whole model's vertical force on the front axle, with the case's axles (POST /cases/{case}/axles); null without */
+                                front: {
+                                    mean: number;
+                                    /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                    noise: number | null;
+                                } | null;
+                                /** @description each force group, the total first */
+                                groups: {
+                                    /** @description m2: its drag over q */
+                                    CdA: {
+                                        mean: number;
+                                        /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                        noise: number | null;
+                                    } | null;
+                                    /** @description m2: its vertical force over q, positive downforce on a model with downforce */
+                                    ClA: {
+                                        mean: number;
+                                        /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                        noise: number | null;
+                                    } | null;
+                                    /** @description N */
+                                    drag: {
+                                        mean: number;
+                                        /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                        noise: number | null;
+                                    } | null;
+                                    /** @description its vertical force over its drag */
+                                    LD: number | null;
+                                    name: string;
+                                    /** @description the whole model's */
+                                    total: boolean;
+                                    /** @description N */
+                                    vertical: {
+                                        mean: number;
+                                        /** @description how far the mean may still move: the larger of its uncertainty (5 batch means) and its drift, as GET /compare judges a difference; null with too few values to say */
+                                        noise: number | null;
+                                    } | null;
+                                }[];
+                                /** @description its dynamic pressure, 1/2 rho U^2, Pa: CdA and ClA are its forces over it */
+                                q: number | null;
+                                /** @description its air's density, kg/m3 */
+                                rho: number | null;
+                                /** @description its free stream's speed, m/s */
+                                Uinf: number | null;
+                                /** @description the judge's verdict on its run */
+                                verdict: string | null;
+                                /**
+                                 * @description what its vertical force is, positive
+                                 * @enum {unknown}
+                                 */
+                                vertical: "downforce" | "lift";
+                                warnings: string[];
+                                /** @description the iterations averaged over (from, to], how they were chosen and how many values */
+                                window: Record<string, unknown>;
+                            } | null;
+                            /** @description the iteration it is solved to, once its solve has ended */
+                            iteration: number | null;
+                            /**
+                             * @description waiting: not made yet, or to go on; stopped: a Stop on its run ended it part way, and the study with it; cancelled: the study was cancelled while it ran
+                             * @enum {unknown}
+                             */
+                            state: "waiting" | "running" | "done" | "failed" | "stopped" | "cancelled";
+                            /** @description its value of the setting the study varies */
+                            value: number;
+                            /** @description why a solved or stopped case has no forces to give */
+                            why?: string | null;
+                        }[];
+                        /** @description the setting it varies, by its name in GET /templates */
+                        setting: string;
+                        /** @description the template's other settings, the same for each case (every one) */
+                        settings: {
+                            [key: string]: number;
+                        };
+                        /**
+                         * @description their mesh size
+                         * @enum {unknown}
+                         */
+                        size: "coarse" | "medium" | "fine";
+                        /** @description when it last started, or went on (UTC) */
+                        started: string | null;
+                        /**
+                         * @description done: every case solved; failed: it went through every case and one or more failed (going on with it tries them again); stopped: a Stop on one of its runs ended it there; interrupted: its file says running but nothing runs it (the computer restarted, or its job was killed)
+                         * @enum {unknown}
+                         */
+                        state: "waiting" | "running" | "done" | "failed" | "stopped" | "cancelled" | "interrupted";
+                        /** @description where it is: <case> (<k> of <n>): <its run's step> */
+                        step: string;
+                        /** @description the template its cases are made from (GET /templates) */
+                        template: string;
+                        /** @description when it last changed (UTC) */
+                        time: string;
+                        /** @description the iteration each case is solved to */
+                        to: number;
+                        /** @description its unit (mm) */
+                        unit: string;
+                        /** @description its values, in the order solved */
+                        values: number[];
+                    };
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    study_csv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             /** @description Error (the code says which; see STATUS in api_v1.py) */

@@ -137,8 +137,19 @@ describe("httpTransport", () => {
       .toMatch(/^The picture job of ahmed-coarse is running\. Wait/);
     expect(explain(new EngineError("busy", job.replace("(repair wing-fix)", "(yplus ahmed-coarse)"), 409)).hint)
       .toMatch(/^The y\+ job of ahmed-coarse is running\. Wait/);
+    expect(explain(new EngineError("busy", job.replace("(repair wing-fix)", "(study gap)"), 409)).hint)
+      .toMatch(/^The study gap is running\. Wait/);
     expect(explain(new EngineError("busy", "another OpenFOAM job is running; one big job at a time (RAM)", 409)).hint)
       .toBe("Wait for it to finish, or cancel it on the Jobs page.");
+  });
+
+  it("says Ctrl+C stops a solve or a study run in a terminal, which has no job to cancel", () => {
+    // meshdoctor/jobs.py's busy(): a study in a terminal holds the place between its cases too
+    expect(explain(new EngineError("busy", "the study gap is running in a terminal; one big job at a time (RAM)", 409))
+      .hint).toBe("The study gap is running in a terminal. Wait for it to finish, or press Ctrl+C in that terminal to "
+        + "stop it.");
+    expect(explain(new EngineError("busy", "wing is solving in a terminal; one big job at a time (RAM)", 409)).hint)
+      .toBe("wing is solving in a terminal. Wait for it to finish, or press Ctrl+C in that terminal to stop it.");
   });
 
   it("offers only a new name for a run that exists, as the app never replaces one", () => {
