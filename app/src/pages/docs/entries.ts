@@ -15,7 +15,7 @@ export interface DocEntry {
 /** Read here: pages of this site, each kept equal to the doc or README section it comes from by that page's own test. */
 export const ON_SITE: DocEntry[] = [
   { title: "How it works", page: "/how-it-works", file: "how-it-works.md",
-    about: "Each step and the command behind it: the repair, which looks only at the mesh, the checks that it helped, a solved case's results and pictures of its flow." },
+    about: "From a case to a comparison, each step and the command behind it: making a case, repairing its mesh, solving and judging it, its results and pictures of its flow, and comparing two designs." },
   { title: "Glossary", page: "/glossary", file: "glossary.md",
     about: "The words a newcomer meets first, in plain words: checkMesh's measures, residuals and the judge's verdicts, and the transient runs' Courant number." },
   { title: "Accuracy check", page: "/accuracy", file: "validation.md",

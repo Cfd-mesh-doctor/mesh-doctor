@@ -2043,12 +2043,14 @@ def openapi():
     return {
         "openapi": "3.1.0",
         "info": {"title": "Mesh Doctor API", "version": API_VERSION,
-                 "description": "Finds and repairs bad cells in OpenFOAM meshes and tests whether the repair "
-                                "helped the solver.  Served by `meshdoctor serve` on 127.0.0.1 only: requests "
-                                "must name this machine in Host, may not come from another site's page "
-                                "(Origin), and POST requests need the launch token from the dashboard page.  "
-                                "The Mesh Doctor web app (an address in app_origins) sends the pairing key "
-                                "instead, on every request.",
+                 "description": "Race-car aero in OpenFOAM, from mesh to downforce: makes a case from a "
+                                "template or takes yours, repairs its mesh's bad cells (and tests whether the "
+                                "repair helped the solver), solves it, gives its downforce, drag and balance with "
+                                "how sure each is, and compares two designs.  Served by `meshdoctor serve` on "
+                                "127.0.0.1 only: requests must name this machine in Host, may not come from "
+                                "another site's page (Origin), and POST requests need the launch token from the "
+                                "dashboard page.  The Mesh Doctor web app (an address in app_origins) sends the "
+                                "pairing key instead, on every request.",
                  "license": {"name": "GPL-3.0-or-later", "identifier": "GPL-3.0-or-later"}},
         "servers": [{"url": PREFIX}],
         "paths": paths,

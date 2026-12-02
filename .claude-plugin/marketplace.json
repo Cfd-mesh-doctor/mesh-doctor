@@ -6,7 +6,7 @@
     {
       "name": "cfd-toolkit",
       "source": "./",
-      "description": "OpenFOAM, SimScale, ParaView and cloud-solve skills plus Mesh Doctor mesh repair.",
+      "description": "OpenFOAM, SimScale, ParaView and cloud-solve skills plus Mesh Doctor: race-car cases from mesh to downforce.",
       "version": "0.3.0"
     }
   ]

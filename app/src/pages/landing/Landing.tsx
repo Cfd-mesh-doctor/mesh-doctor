@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { PublicFooter, PublicHeader } from "@/components/layout/PublicChrome";
 import { CopyCommand } from "@/components/shared/CopyCommand";
+import { Trailing } from "@/components/shared/Trailing";
 import { Button } from "@/components/ui/button";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { usePairing } from "@/engine/context";
@@ -77,19 +78,6 @@ function Section({ id, eyebrow, title, lead, children }: { id?: string; eyebrow:
         <div className="mt-12">{children}</div>
       </div>
     </section>
-  );
-}
-
-/** A link's words with an arrow after them that stays with the last word when they wrap. */
-function Trailing({ text }: { text: string }) {
-  const at = text.lastIndexOf(" ") + 1;
-  return (
-    <span>
-      {text.slice(0, at)}
-      <span className="whitespace-nowrap">
-        {text.slice(at)}<ArrowRight className="ml-1 inline size-3.5 align-[-0.125em]" aria-hidden />
-      </span>
-    </span>
   );
 }
 

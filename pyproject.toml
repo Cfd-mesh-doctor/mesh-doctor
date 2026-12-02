@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "meshdoctor"
 version = "0.1.0"
-description = "Find, show and repair bad cells in OpenFOAM 14 meshes, with a solver A/B test and a local dashboard"
+description = "Race-car aero in OpenFOAM 14, from mesh to downforce: make a case or take yours, repair its mesh, solve it, read its forces with how sure each is, and compare two designs"
 readme = "README.md"
 license = {text = "GPL-3.0-or-later"}
 authors = [{name = "The Mesh Doctor authors"}]

@@ -32,8 +32,8 @@ describe("How it works", () => {
     expect(document.title).toBe("How it works · Mesh Doctor");
     const steps = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(steps).toEqual([
-      "Each step is a command", "01Detect", "02Highlight", "03Correct", "04Did it help? The A/B test",
-      "05The convergence judge", "06Hotspots and the map", "07The dashboard",
+      "From a case to a comparison", "Each step is a command", "01Detect", "02Highlight", "03Correct",
+      "04Did it help? The A/B test", "05The convergence judge", "06Hotspots and the map", "07The dashboard",
     ]);
 
     const links = within(screen.getByRole("navigation", { name: "On this page" })).getAllByRole("link");
@@ -48,10 +48,37 @@ describe("How it works", () => {
     expect(router.state.location).toMatchObject({ pathname: "/how-it-works", hash: "#judge" });
   });
 
+  it("leads with the whole path, each step with its commands and a link to where it is told", async () => {
+    const { router } = renderScreen(<HowItWorks />, { path: "/how-it-works" });
+    expect(screen.getByText(/takes a race-car case in OpenFOAM from its mesh to its downforce/)).toBeInTheDocument();
+    const card = screen.getByRole("heading", { level: 2, name: "From a case to a comparison" }).closest("section");
+    const steps = within(card as HTMLElement).getAllByRole("listitem");
+    expect(steps.map((s) => within(s).getByRole("heading", { level: 3 }).textContent)).toEqual([
+      "Make a case", "Check and repair its mesh", "Solve it", "Read its numbers", "Compare",
+    ]);
+    expect(steps.map((s) => Array.from(s.querySelectorAll("code"), (c) => c.textContent))).toEqual([
+      ["meshdoctor new"], ["meshdoctor full", "meshdoctor ab"], ["meshdoctor solve", "meshdoctor judge"],
+      ["meshdoctor results", "meshdoctor pictures"], ["meshdoctor compare"],
+    ]);
+
+    // The first leads to Your own case; the others each to the part of this page that tells it.
+    const links = steps.map((s) => within(s).getByRole("link"));
+    expect(links[0]).toHaveAttribute("href", "/your-own-case");
+    expect(links.slice(1).map((a) => a.getAttribute("href")?.split("#")[1])).toEqual([
+      "detect", "judge", "results", "compare",
+    ]);
+    expect(document.getElementById("results")?.textContent).toBe("A solved case's results");
+    expect(document.getElementById("compare")?.textContent).toMatch(/^meshdoctor compare <a> <b>/);
+    await userEvent.click(links[4] as HTMLElement);
+    expect(router.state.location).toMatchObject({ pathname: "/how-it-works", hash: "#compare" });
+  });
+
   it("shows the doc's tables, with its code as code", () => {
     renderScreen(<HowItWorks />, { path: "/how-it-works" });
     const commands = screen.getByRole("table", { name: "What each command needs and gives" });
-    expect(within(commands).getAllByRole("row")).toHaveLength(7);
+    expect(within(commands).getAllByRole("row")).toHaveLength(14);
+    expect(within(commands).getAllByRole("row").slice(1, 5).map((r) => within(r).getAllByRole("cell")[0]?.textContent))
+      .toEqual(["new", "inspect, fix, full", "ab", "solve"]);
     expect(within(commands).getByText("constant/polyMesh").tagName).toBe("CODE");
 
     const profiles = screen.getByRole("table", { name: "The targets of each profile" });

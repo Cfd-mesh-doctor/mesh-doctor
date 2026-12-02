@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// "How it works": the repair and the checks that it helped, step by step, from docs/how-it-works.md. The tables
-// come from tables.ts, which a test keeps equal to the doc's.
+// "How it works": the path from a case to a comparison, then each step and the command behind it, from
+// docs/how-it-works.md. The tables come from tables.ts, which a test keeps equal to the doc's.
 import {
-  ArrowRight, Box, Calculator, ChartLine, CirclePlay, FileSearch, FlaskConical, Gauge, Info, LayoutDashboard,
-  ScanSearch, Wrench, type LucideIcon,
+  ArrowLeftRight, ArrowRight, Box, Calculator, ChartLine, CirclePlay, FileSearch, FlaskConical, FolderPlus, Gauge,
+  Info, LayoutDashboard, Play, ScanSearch, Wrench, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, type To } from "react-router";
 import { PublicFooter, PublicHeader } from "@/components/layout/PublicChrome";
 import { PageContents } from "@/components/shared/PageContents";
 import { PageHeader } from "@/components/shared/page";
@@ -15,6 +15,7 @@ import { DocTableView } from "@/components/shared/DocTable";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { Sym } from "@/components/shared/Sym";
+import { Trailing } from "@/components/shared/Trailing";
 import { DOCS } from "@/lib/site";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
@@ -35,6 +36,76 @@ type Section = (typeof SECTIONS)[number];
 
 const link = "font-medium text-primary underline-offset-4 hover:underline";
 const list = "list-disc space-y-1.5 pl-5 marker:text-muted-foreground";
+
+/** The path from a case to a comparison, a step each, as the home page has it: what the step does, the commands
+ *  behind it, and where this page (or Your own case) tells how. */
+const PATH: { icon: LucideIcon; title: string; text: string; commands: string[]; more: { label: string; to: To } }[] = [
+  {
+    icon: FolderPlus,
+    title: "Make a case",
+    text: "From a template, at the mesh size you pick, or take your own OpenFOAM case.",
+    commands: ["meshdoctor new"],
+    more: { label: "Starting your own case", to: "/your-own-case" },
+  },
+  {
+    icon: Wrench,
+    title: "Check and repair its mesh",
+    text: "Finds the faces OpenFOAM's own checks call bad, shows where they are and corrects them on a copy. An A/B "
+      + "test solves both meshes to show whether it helped.",
+    commands: ["meshdoctor full", "meshdoctor ab"],
+    more: { label: "Detect, highlight, correct", to: { hash: "#detect" } },
+  },
+  {
+    icon: Play,
+    title: "Solve it",
+    text: "Steady, or a transient DDES run, on the cores you give it. The judge says when its forces have settled.",
+    commands: ["meshdoctor solve", "meshdoctor judge"],
+    more: { label: "How a run is judged", to: { hash: "#judge" } },
+  },
+  {
+    icon: Gauge,
+    title: "Read its numbers",
+    text: "Its downforce, drag and balance, each with how sure it is; whether its box is big enough, its walls, and "
+      + "pictures of its flow.",
+    commands: ["meshdoctor results", "meshdoctor pictures"],
+    more: { label: "A solved case's results", to: { hash: "#results" } },
+  },
+  {
+    icon: ArrowLeftRight,
+    title: "Compare",
+    text: "Two designs, or two meshes of one: each difference, and whether it is bigger than the noise.",
+    commands: ["meshdoctor compare"],
+    more: { label: "How two runs are compared", to: { hash: "#compare" } },
+  },
+];
+
+/** The path, top to bottom, each step's icon joined to the next by a line, so it reads as one way through. */
+function Path() {
+  return (
+    <ol className="px-5 py-5">
+      {PATH.map((p, i) => (
+        <li key={p.title} className="relative flex gap-4 pb-6 last:pb-0">
+          {i < PATH.length - 1 && (
+            <span className="absolute top-11 bottom-1 left-[1.125rem] w-px -translate-x-1/2 bg-border-strong" aria-hidden />
+          )}
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary">
+            <p.icon className="size-[1.125rem]" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h3 className="leading-9 font-semibold">{p.title}</h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">{p.text}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              {p.commands.map((c) => <InlineCode key={c} text={c} />)}
+              <Link to={p.more.to} className={`${link} inline-flex min-h-6 items-center`}>
+                <Trailing text={p.more.label} />
+              </Link>
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function Doc({ href, children }: { href: string; children: ReactNode }) {
   return <a href={href} target="_blank" rel="noreferrer" className={link}>{children}</a>;
@@ -58,8 +129,9 @@ function Step({ s, n, children }: { s: Section; n: number; children: ReactNode }
   );
 }
 
-function Sub({ children }: { children: ReactNode }) {
-  return <h3 className="pt-2 text-base font-semibold">{children}</h3>;
+/** A part of a step; one the path links to has an id, and lands below the sticky header. */
+function Sub({ id, children }: { id?: string; children: ReactNode }) {
+  return <h3 id={id} className="scroll-mt-20 pt-2 text-base font-semibold">{children}</h3>;
 }
 
 function Note({ children }: { children: ReactNode }) {
@@ -113,8 +185,9 @@ export function HowItWorks() {
         <PageHeader
           title="How Mesh Doctor works"
           description={
-            "The repair looks only at the mesh and needs no simulation results. The checks that it helped run or " +
-            "read a simulation. Here is each step, and the command behind it."
+            "Mesh Doctor takes a race-car case in OpenFOAM from its mesh to its downforce: it makes a case or takes " +
+            "yours, repairs its mesh, solves it, reads its numbers and compares two designs. Here is each step, and " +
+            "the command behind it."
           }
         />
         {/* grid-cols-1, not the default: a wide table then scrolls inside its card instead of widening the page */}
@@ -124,29 +197,28 @@ export function HowItWorks() {
           </aside>
 
           <article className="max-w-3xl min-w-0 space-y-10 text-[0.9375rem] leading-7 break-words">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Card className="p-5">
-                <Wrench className="size-5 text-primary" aria-hidden />
-                <p className="mt-3 font-semibold">The repair</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Finds bad faces, shows where they are and corrects them on a copy. It needs only the mesh.
-                </p>
-              </Card>
-              <Card className="p-5">
-                <FlaskConical className="size-5 text-primary" aria-hidden />
-                <p className="mt-3 font-semibold">The checks that it helped</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Solve both meshes and compare them, judge convergence, and draw the repairs over where the flow
-                  won't settle.
-                </p>
-              </Card>
-            </div>
+            <Card className="overflow-hidden">
+              <CardHeader>
+                <div>
+                  <CardTitle>From a case to a comparison</CardTitle>
+                  <CardDescription className="leading-5">
+                    Your own case is only ever read: a job works on a copy, or reads it through links.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <div className="border-t border-border">
+                <Path />
+              </div>
+              <p className="border-t border-border px-5 py-3 text-[0.8125rem] leading-5 text-muted-foreground">
+                The repair looks only at the mesh and needs no simulation results; the rest runs or reads a simulation.
+              </p>
+            </Card>
 
             <Card className="overflow-hidden">
               <CardHeader>
                 <div>
                   <CardTitle>Each step is a command</CardTitle>
-                  <CardDescription>
+                  <CardDescription className="leading-5">
                     They all run on your PC: on the command line, or started from the web app or the engine's dashboard.
                   </CardDescription>
                 </div>
@@ -319,7 +391,7 @@ export function HowItWorks() {
                 <InlineCode text="forceCoeffs" trail="," /> else the cross-flow axis with the larger force.
               </p>
 
-              <Sub>A solved case's results</Sub>
+              <Sub id="results">A solved case's results</Sub>
               <p>
                 <InlineCode text={"meshdoctor results <case> [--from T] [--to T] [--json]"} /> gives each force group's drag
                 and vertical force over an averaging window: the judge's by default (a steady run's last two judge
@@ -357,7 +429,7 @@ export function HowItWorks() {
                 before comparing it with another run), and when the mesh has a single symmetry plane, since then the
                 forces may be for half a model. It only reads the case.
               </p>
-              <p>
+              <p id="compare" className="scroll-mt-20">
                 <InlineCode text={"meshdoctor compare <a> <b> [--from T] [--to T] [--json]"} /> averages two runs over
                 the same window: up to the shorter run's end, from the later of their judges' starts. For each force
                 group in both it gives b's difference from a in N and in %, and whether that is real: larger than its

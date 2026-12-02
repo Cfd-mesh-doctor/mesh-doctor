@@ -1,8 +1,9 @@
 # Instructions for AI coding agents
 
-This repository is **Mesh Doctor** (OpenFOAM 14 mesh repair, solver A/B tests, a convergence judge, ready-made test
-cases and their solves, a solved case's results, comparisons and pictures, and a local dashboard) plus a set of
-**CFD skills**: Markdown guides with tested helper scripts. Any agent can use them.
+This repository is **Mesh Doctor** (race-car aero in OpenFOAM 14, from mesh to downforce: ready-made test cases or
+yours, mesh repair with solver A/B tests, solves and a convergence judge, a solved case's results, comparisons and
+pictures, a local dashboard and a web app) plus a set of **CFD skills**: Markdown guides with tested helper scripts.
+Any agent can use them.
 
 ## Read the matching skill before you start
 

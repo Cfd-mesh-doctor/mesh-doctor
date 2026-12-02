@@ -1,12 +1,18 @@
 # Mesh Doctor
 
-Finds bad cells in an OpenFOAM mesh, shows where they are, and corrects them **inside the mesh**: mesh points are moved, and faces that point moves cannot fix are collapsed. Your CAD and meshing settings are never touched, and your case is never modified (every job works on a copy).
+Race-car aero in OpenFOAM, from mesh to downforce. Mesh Doctor makes a case from a template or takes yours, repairs its mesh's bad cells, solves it, and gives its downforce, drag and balance with how sure each is, then compares two designs:
 
-It also answers "did it help?": an A/B solver test runs the same case on the original and the repaired mesh, and a convergence judge reads residuals and forces. A local dashboard shows all of it.
+1. **Make a case** from a template at the mesh size you pick (the Ahmed body, a test shape of car aero, or a wheel with a front wing on a moving ground), or bring your own OpenFOAM case.
+2. **Check and repair its mesh**: it finds the cells OpenFOAM's own checks call bad, shows where they are, and corrects them **inside the mesh**: mesh points are moved, and faces that point moves cannot fix are collapsed. Your CAD and meshing settings are never touched. An A/B solver test runs the case on the original and the repaired mesh to show whether the repair helped.
+3. **Solve it**, steady or as a transient DDES run, on the cores you give it; a convergence judge reads its residuals and forces and says when they have settled.
+4. **Read its numbers**: its downforce, drag, their ratio and the balance between the axles, each with how sure it is; whether its box is big enough, its wall layers and y+, the forces on each part, and pictures of its flow (ParaView).
+5. **Compare** two designs, or two meshes of one: each difference, and whether it is bigger than the noise.
+
+Your own case is never modified: every job works on a copy, or reads it through links. A local dashboard shows all of it, and so does the [web app](https://mesh-doctor.vercel.app), which is only the screens: the work stays on your PC.
 
 For **OpenFOAM 14 (openfoam.org)** on Linux, Windows through WSL, Docker, or a Slurm cluster.
 
-- [How it works](docs/how-it-works.md): detect → highlight → correct, and which parts need simulation results
+- [How it works](docs/how-it-works.md): each step from a case to a comparison, the command behind it, and which steps need simulation results
 - [Glossary](docs/glossary.md): the words a newcomer meets first (checkMesh's measures, residuals, the judge's verdicts, the Courant number), in plain words
 - [Dashboard tour](docs/dashboard.md)
 - [Safety model](docs/safety.md): what protects your cases and your machine
