@@ -274,7 +274,7 @@ export function ReportView({ summary: s, from, action, abNext, clusterSource }: 
           icon={TrendingDown} tone={s.regressions.length ? "danger" : "success"} />
         <StatTile label="Problem clusters" value={`${formatInt(s.clustersBefore)} → ${formatInt(s.clustersAfter)}`}
           hint="before → after the repair" icon={Boxes} tone={s.clustersAfter < s.clustersBefore ? "success" : undefined} />
-        <StatTile label="Largest point move" value={s.maxMoveMm == null ? "–" : `${formatNumber(s.maxMoveMm, 3)} mm`}
+        <StatTile label="Largest point move" value={s.maxMoveMm == null ? "–" : `${formatNumber(s.maxMoveMm, 3)}\u00a0mm`}
           hint="inside the mesh; the CAD is untouched" icon={Move} />
         {s.ab && (
           <StatTile label="Residuals, repaired ÷ original" value={ratio == null ? "–" : `${ratio.toFixed(2)}×`}
@@ -509,7 +509,7 @@ function AboutCard({ about }: { about: ReportSummary["about"] }) {
               <TR key={d.key}>
                 <TD>{d.label}</TD>
                 <TD className="tabular-nums">{d.version}</TD>
-                <TD className="text-right tabular-nums">{d.bytes == null ? "–" : `${formatInt(d.bytes / 1000)} kB`}</TD>
+                <TD className="text-right tabular-nums">{d.bytes == null ? "–" : `${formatInt(d.bytes / 1000)}\u00a0kB`}</TD>
                 <TD className="font-mono text-xs" title={d.sha256}>{d.sha256.slice(0, 12) || "–"}</TD>
               </TR>
             ))}

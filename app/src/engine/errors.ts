@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // One error type for everything that can go wrong talking to the engine, and plain words for each.
+import { keepUnits } from "@/lib/format";
 import type { ApiErrorCode } from "./types";
 
 /** The engine's own codes, plus the ones this app adds when no answer came back. */
@@ -70,7 +71,7 @@ export interface Explained {
  * empty when the message doesn't have them. */
 function memoryNumbers(message: string): string {
   const m = /needs about ([\d.,]+) GB; ([\d.,]+) GB free/.exec(message);
-  return m ? `It needs about ${m[1]} GB, and ${m[2]} GB is free. ` : "";
+  return m ? `It needs about ${m[1]}\u00a0GB, and ${m[2]}\u00a0GB is free. ` : "";
 }
 
 /** The disk guard's numbers in its refusal ("the copy of wing and its solve need about 2.4 GB, and the disk has 2.9 GB
@@ -80,7 +81,7 @@ function diskNumbers(message: string): string {
     .exec(message);
   if (!m) return "";
   const kept = m[3] ? `; the engine keeps ${m[3]} of that for everything else` : "";
-  return `It needs about ${m[1]} of disk space, and the disk has ${m[2]} free${kept}. `;
+  return keepUnits(`It needs about ${m[1]} of disk space, and the disk has ${m[2]} free${kept}. `);
 }
 
 const BUSY_KIND: Record<string, string> = {

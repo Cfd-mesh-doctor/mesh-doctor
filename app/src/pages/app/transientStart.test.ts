@@ -43,17 +43,17 @@ describe("a transient run's dialog", () => {
     expect(planAt(PLAN, 5, 0.2088, 6).steps).toBe(2274);              // as its row at 5
     expect(planAt(PLAN, 1, 0.2088, 4).hoursOn).toBeCloseTo(3.78967 * 6 / 4, 4);
     expect(planAt({ ...PLAN, secondsPerIteration: null }, 1, 0.2088, 6)).toMatchObject({ hours: null, hoursOn: null });
-    expect(planAtText(PLAN, 1, 0.2088, 6)).toBe("At 1 the plan's time step is 18 µs: 11,369 steps to 0.2088 s, about "
-      + "3.8 h on its 6 processes.");
-    expect(planAtText(PLAN, 5, 0.2088, 4)).toBe("At 5 the plan's time step is 92 µs: 2,274 steps to 0.2088 s, about 45 min "
-      + "on its 6 processes (about 1.1 h on 4 processes, if it splits as evenly).");
-    expect(planAtText(PLAN, 1, null, 6)).toBe("At 1 the plan's time step is 18 µs.");
+    expect(planAtText(PLAN, 1, 0.2088, 6)).toBe("At 1 the plan's time step is 18\u00a0µs: 11,369 steps to 0.2088\u00a0s, about "
+      + "3.8\u00a0h on its 6 processes.");
+    expect(planAtText(PLAN, 5, 0.2088, 4)).toBe("At 5 the plan's time step is 92\u00a0µs: 2,274 steps to 0.2088\u00a0s, about 45\u00a0min "
+      + "on its 6 processes (about 1.1\u00a0h on 4 processes, if it splits as evenly).");
+    expect(planAtText(PLAN, 1, null, 6)).toBe("At 1 the plan's time step is 18\u00a0µs.");
     expect(planAtText({ ...PLAN, secondsPerIteration: null, processors: 1 }, 1, 0.1, 1))
-      .toBe("At 1 the plan's time step is 18 µs: 5,445 steps to 0.1 s.");
+      .toBe("At 1 the plan's time step is 18\u00a0µs: 5,445 steps to 0.1\u00a0s.");
   });
 
   it("says where the time suggested comes from, and suggests the steady run's processes when the computer has them", () => {
-    expect(flowHint(PLAN)).toBe("8 flow times over the body (8 L/U: 1.044 m at 40 m/s), which the plan's hours are for.");
+    expect(flowHint(PLAN)).toBe("8 flow times over the body (8\u00a0L/U: 1.044\u00a0m at 40\u00a0m/s), which the plan's hours are for.");
     expect(flowHint({ ...PLAN, flowTimeSource: "--flow-time" })).toBe("The plan's flow time, which its hours are for.");
     expect(flowHint({ ...PLAN, flowTime: null })).toBeNull();
     expect(transientProcs(PLAN, [1, 2, 3, 4, 5, 6, 7, 8], 4)).toBe(6);

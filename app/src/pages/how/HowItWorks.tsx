@@ -580,7 +580,7 @@ export function HowItWorks() {
                 view fits the model with a small margin whatever its size. A computer's first set starts with a self
                 test, a test vortex that must come out red, which catches ParaView drawing nothing offscreen. Before a
                 job starts, the engine checks
-                the free memory (about 0.6 GB a million cells, more for a time read split, a cut over time or a case
+                the free memory (about 0.6&nbsp;GB a million cells, more for a time read split, a cut over time or a case
                 turned) and disk space.
               </p>
               <p>
@@ -651,7 +651,7 @@ export function HowItWorks() {
                 largest Courant number of 1 <InlineCode lead="(" text="--co" trail=";" /> DDES takes 2 at most). Its first time step is the
                 plan's, when one was made of the same result. <InlineCode text="--model URANS" /> keeps the steady run's own RAS
                 model and can run at a Courant number up to 20, with its outer correctors relaxed above 1. It runs 8
-                flow times over the body (8 L/U) unless <InlineCode text="--to" /> gives the time in s, and writes four times a
+                flow times over the body (8&nbsp;L/U) unless <InlineCode text="--to" /> gives the time in s, and writes four times a
                 stretch unless <InlineCode text="--writes W" /> asks for more or fewer (up to 200), evenly to its end, keeping
                 every one: the flow at each time, for pictures of it over time;{" "}
                 <InlineCode text={"meshdoctor solve <name> --to S"} /> continues it from its latest written time, and a
@@ -669,7 +669,7 @@ export function HowItWorks() {
               <p>
                 In the web app, a solved run's plan has Start a transient run: you give its name, DDES or URANS, the
                 largest Courant number (the dialog shows the plan's time step, steps and hours at it), the time to
-                solve to (8 L/U by default), the times it writes a stretch, each kept, with the disk space they take
+                solve to (8&nbsp;L/U by default), the times it writes a stretch, each kept, with the disk space they take
                 said first, and the processes. Its page follows it in seconds: its time and time step,
                 its residuals and forces over time, its time step and Courant number (mean and largest) at each time
                 step, and the transient judge over the last half of its time steps, its means from when the forces

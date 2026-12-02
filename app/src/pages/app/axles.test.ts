@@ -33,12 +33,12 @@ describe("a case's axles as typed", () => {
       ground: "The ground is a number of metres, or empty for 0.",
     });
     expect(t("1000.5", "0", "-1001")).toEqual({
-      front: "The front axle is within 1,000 m of the origin.",
-      wheelbase: "The wheelbase is more than 0 m and at most 100 m.",
-      ground: "The ground is within 1,000 m of the origin.",
+      front: "The front axle is within 1,000\u00a0m of the origin.",
+      wheelbase: "The wheelbase is more than 0\u00a0m and at most 100\u00a0m.",
+      ground: "The ground is within 1,000\u00a0m of the origin.",
     });
-    expect(t("0", "-1.5").wheelbase).toBe("The wheelbase is more than 0 m and at most 100 m.");
-    expect(t("0", "100.01").wheelbase).toBe("The wheelbase is more than 0 m and at most 100 m.");
+    expect(t("0", "-1.5").wheelbase).toBe("The wheelbase is more than 0\u00a0m and at most 100\u00a0m.");
+    expect(t("0", "100.01").wheelbase).toBe("The wheelbase is more than 0\u00a0m and at most 100\u00a0m.");
   });
 
   it("gives the engine's body only once every field is right, an empty ground as 0", () => {

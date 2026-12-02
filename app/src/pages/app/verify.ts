@@ -81,8 +81,8 @@ export function verifyProcs(cores: number | undefined): number {
 /** A difference in percent as the accuracy check writes it: "+4.8 %", "−0.15 %", "0.0 %". */
 export function signedPercent(v: number, digits = 1): string {
   const size = Math.abs(v).toFixed(digits);
-  if (Number(size) === 0) return `${size} %`;
-  return `${v > 0 ? "+" : "−"}${size} %`;
+  if (Number(size) === 0) return `${size}\u00a0%`;
+  return `${v > 0 ? "+" : "−"}${size}\u00a0%`;
 }
 
 /** What the comparison says: whether your install gives the accuracy check's answer. */
@@ -104,12 +104,12 @@ export function verifyVerdict(v: RunValidation): VerifyVerdict {
   if (v.matches) {
     return {
       tone: "success", badge: "Same answer",
-      said: `Its drag is within ${MATCH} % of ${theirs}: your install gives the answer the accuracy check got.`,
+      said: `Its drag is within ${MATCH}\u00a0% of ${theirs}: your install gives the answer the accuracy check got.`,
     };
   }
   return {
     tone: "warning", badge: "A different answer",
-    said: `Its drag is ${signedPercent(v.published.difference)} from ${theirs}, more than ${MATCH} %: something in your `
+    said: `Its drag is ${signedPercent(v.published.difference)} from ${theirs}, more than ${MATCH}\u00a0%: something in your `
       + "setup differs from the one tested, such as the OpenFOAM version or a changed template.",
   };
 }
@@ -120,7 +120,7 @@ export function verifyTime(run: Pick<Run, "started" | "finished" | "stretches"> 
   if (!run?.started || !run.finished || run.stretches.length !== 1) return "";
   const min = Math.round((Date.parse(run.finished) - Date.parse(run.started)) / 60_000);
   if (!(min >= 0)) return "";
-  return min < 90 ? `${Math.max(1, min)} min` : `${(min / 60).toFixed(1)} h`;
+  return min < 90 ? `${Math.max(1, min)}\u00a0min` : `${(min / 60).toFixed(1)}\u00a0h`;
 }
 
 /** The accuracy check's run of the same mesh and yours, as the accuracy check's chart draws its cases: the doc's

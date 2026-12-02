@@ -83,13 +83,13 @@ describe("the race-car numbers", () => {
       .map((n) => [n.label, n.value, n.note?.replace(/\u00a0/g, " ") ?? n.why ?? null, n.warn]);
     // 8 N of downforce and 16 N of drag over q 1,000 Pa; an engine of API 1.27, without the balance.
     expect(words(doc())).toEqual([
-      ["ClA (downforce)", "0.008 m²", "± 0.00013 m² · drift 0.2 %", false],
-      ["CdA", "0.016 m²", "± 0.00025 m² · drift 0.2 %", false],
+      ["ClA (downforce)", "0.008\u00a0m²", "± 0.00013 m² · drift 0.2 %", false],
+      ["CdA", "0.016\u00a0m²", "± 0.00025 m² · drift 0.2 %", false],
       ["ClA/CdA", "0.5", "± 0.011 · its downforce over its drag", false],
       ["Aero balance (front)", "–", "old", false],
     ]);
     // doubled for the whole car: the areas, not their ratio
-    expect(words(doc(), true).map(([, v]) => v)).toEqual(["0.016 m²", "0.032 m²", "0.5", "–"]);
+    expect(words(doc(), true).map(([, v]) => v)).toEqual(["0.016\u00a0m²", "0.032\u00a0m²", "0.5", "–"]);
     // without q: no areas, and why; without its axles, or with a balance not worked out, why
     expect(words(doc({ q: null })).map(([, v, w]) => [v, w])).toEqual([
       ["–", "no-q"], ["–", "no-q"], ["0.5", "± 0.011 · its downforce over its drag"], ["–", "old"]]);
@@ -126,8 +126,8 @@ describe("the race-car numbers", () => {
     expect(parseSpeeds("")).toEqual({ problem: "Type a speed or more, in km/h: 40, 60, 80, 100, say." });
     expect(parseSpeeds("60 fast")).toEqual({ problem: "fast isn't a speed: type numbers in km/h, with commas or spaces between." });
     expect(parseSpeeds("-40")).toHaveProperty("problem");
-    expect(parseSpeeds("0")).toEqual({ problem: "A speed is over 0 and up to 400 km/h: 0 isn't." });
-    expect(parseSpeeds("401")).toEqual({ problem: "A speed is over 0 and up to 400 km/h: 401 isn't." });
+    expect(parseSpeeds("0")).toEqual({ problem: "A speed is over 0 and up to 400\u00a0km/h: 0 isn't." });
+    expect(parseSpeeds("401")).toEqual({ problem: "A speed is over 0 and up to 400\u00a0km/h: 401 isn't." });
     expect(parseSpeeds("1 2 3 4 5 6 7 8 9")).toEqual({ problem: "Up to 8 speeds: that's 9." });
   });
 

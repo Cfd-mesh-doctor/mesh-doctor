@@ -393,7 +393,7 @@ function ExtendAbTestForm({ test, onDone }: { test: ExtendTarget; onDone: () => 
               <Note tone="info">
                 Solves {formatInt(more)} more iteration{more === 1 ? "" : "s"} on the second run&apos;s copy
                 {seconds != null
-                  ? `, about ${duration(seconds)}${test.pace ? ` at the ${test.pace.toFixed(2)} s an iteration it took so far` : ""}.`
+                  ? `, about ${duration(seconds)}${test.pace ? ` at the ${test.pace.toFixed(2)}\u00a0s an iteration it took so far` : ""}.`
                   : ". How long isn't known here: the case's size isn't."}
               </Note>
             )}

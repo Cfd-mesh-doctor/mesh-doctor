@@ -9,6 +9,7 @@
 // Where the app's menu and the site's show in place of the sidebar and the site's links, the last three look at them
 // open too. The contrast sweep opens every dialog as well, which no screen shows until it opens.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { UNIT_AFTER } from "../src/lib/format";
 import { mockEngine, pairingLink } from "./engine";
 import { whollyInSight } from "./sight";
 
@@ -631,30 +632,66 @@ async function fixedText(page: Page, root = "body"): Promise<string[]> {
 }
 
 /** What in `root` reaches past the window's right edge (the outermost box, not one in a box that scrolls sideways),
- *  and any text cut off by the box it's in; for the whole page, also whether it scrolls sideways. */
-async function spills(page: Page, root = "body"): Promise<string[]> {
-  return page.evaluate((root) => {
+ *  and any text cut off by the box it's in; for the whole page, also whether it scrolls sideways. With `runs`, also
+ *  text that runs out of the box it's laid out in, as an unbroken run wider than the box does: a number and its unit,
+ *  kept together on one line, in a tile too narrow for them ("0.03344 m²" in a phone's two tiles a row at a large
+ *  text size). Text in a box that scrolls sideways is left out, and so is text in a box that hides what overflows it,
+ *  which is cut off (said above); so are code, a chart's words and words for a screen reader only. */
+async function spills(page: Page, root = "body", runs = false): Promise<string[]> {
+  return page.evaluate(({ root, runs }) => {
     const found: string[] = [];
     const sideways = document.documentElement.scrollWidth - innerWidth;
     if (root === "body" && sideways > 0) found.push(`the page scrolls ${sideways} px sideways`);
     const what = (el: Element) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"`;
+    const scroller = (el: Element) => {
+      for (let up = el.parentElement; up; up = up.parentElement) {
+        if (["auto", "scroll"].includes(getComputedStyle(up).overflowX)) return true;
+      }
+      return false;
+    };
+    if (runs) {
+      // the box a text is laid out in: its nearest element that isn't inline
+      const boxOf = (el: Element) => {
+        for (let b: Element | null = el; b; b = b.parentElement) {
+          const display = getComputedStyle(b).display;
+          if (!display.startsWith("inline") && display !== "contents") return b;
+        }
+        return document.body;
+      };
+      const hides = (el: Element, box: Element) => {
+        for (let up: Element | null = el; up; up = up.parentElement) {
+          if (["hidden", "clip"].includes(getComputedStyle(up).overflowX)) return true;
+          if (up === box) break;
+        }
+        return false;
+      };
+      const texts = document.createTreeWalker(document.querySelector(root) ?? document.body, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const parent = node.parentElement;
+        if (!parent || !node.textContent!.trim() || parent.closest("svg, code, pre, .sr-only") || scroller(parent)) continue;
+        const box = boxOf(parent);
+        if (hides(parent, box)) continue;
+        const b = box.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const out = Math.max(0, ...[...range.getClientRects()].filter((r) => r.width >= 1)
+          .map((r) => Math.max(r.right - b.right, b.left - r.left)));
+        if (out > 1) found.push(`${what(box)} runs ${Math.round(out)} px out of its box`);
+      }
+    }
     for (const el of document.querySelectorAll<HTMLElement>(`${root} *`)) {
       const r = el.getBoundingClientRect();
       if (r.width <= 1 || r.height <= 1) continue;
       const past = (box: Element | null) => !!box && box.getBoundingClientRect().right > innerWidth + 1;
-      if (past(el) && !past(el.parentElement)) {
-        let scrolls = false;
-        for (let up = el.parentElement; up && !scrolls; up = up.parentElement) {
-          scrolls = ["auto", "scroll"].includes(getComputedStyle(up).overflowX);
-        }
-        if (!scrolls) found.push(`${what(el)} ${Math.round(r.right - innerWidth)} px past the edge`);
+      if (past(el) && !past(el.parentElement) && !scroller(el)) {
+        found.push(`${what(el)} ${Math.round(r.right - innerWidth)} px past the edge`);
       }
       if (["hidden", "clip"].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1 && el.textContent!.trim()) {
         found.push(`${what(el)} cut off`);
       }
     }
     return found;
-  }, root);
+  }, { root, runs });
 }
 
 /** What in `root` is cut off below by a box that hides what overflows it: words in a box whose height is set, made
@@ -726,9 +763,11 @@ test("the text size sweep finds text that keeps its size in px, and leaves out t
 // The browser's own text size as its settings set it (which moves the rem breakpoints too, as a root style doesn't):
 // 200 % on a laptop, Chrome's "Very large" (24 px) on a smaller one, and 150 % on a phone; and a phone, and a folded
 // phone's 280 px cover screen, at the default size (a report's tiles sit two to a row only on the phone). At each, the
-// app's menu and the site's show in place of the sidebar and the site's links, so they're looked at open too.
+// app's menu and the site's show in place of the sidebar and the site's links, so they're looked at open too. No text
+// runs out of its box either: a number and its unit stay on one line, so a tile's must have room for both (a case's
+// "0.03344 m²" ran out of its tile at 390 px and 24 px, and past the screen's edge).
 for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [390, 16], [280, 16]] as const) {
-  test(`with the browser's text at ${size} px in a ${width} px window, nothing on a screen or in its menu reaches past the edge or is cut off, sideways or below, and no icon is squeezed`, async ({ page, browserName }) => {
+  test(`with the browser's text at ${size} px in a ${width} px window, nothing on a screen or in its menu reaches past the edge, runs out of its box or is cut off, sideways or below, and no icon is squeezed`, async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "the text size setting is set through Chrome's own protocol");
     test.setTimeout(120_000);
     const cdp = await page.context().newCDPSession(page);
@@ -736,7 +775,7 @@ for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [390, 16], [280,
     await page.setViewportSize({ width, height: 800 });
     const found: string[] = [];
     const menus = await everyScreen(page, async (where) => {
-      for (const p of [...(await spills(page)), ...(await cutBelow(page)), ...(await squeezed(page))]) found.push(`${where}: ${p}`);
+      for (const p of [...(await spills(page, "body", true)), ...(await cutBelow(page)), ...(await squeezed(page))]) found.push(`${where}: ${p}`);
     });
     expect(found).toEqual([]);
     expect(menus, "the app's menu and the site's").toBe(2);
@@ -798,9 +837,11 @@ async function layoutWidths(page: Page): Promise<number[]> {
 
 // No page wider than the window at any width from 320 px up (WCAG 1.4.10, and past it): every screen at the
 // narrowest width of each of its layouts, and halfway to the next for what grows with the window. The site's header
-// was 28 px too wide from 768 px, where all its links showed with its buttons, to about 795 px.
-test("at the narrowest width of each layout from 320 px up, and halfway to the next, no screen scrolls sideways", async ({ page }) => {
-  test.setTimeout(240_000);
+// was 28 px too wide from 768 px, where all its links showed with its buttons, to about 795 px. Nor does any text run
+// out of its box at any of them: a number keeps its unit on its line, so a tile must have room for both at each layout
+// (a tile's number is text-xl up to 768 px for that, as a case's four numbers sit four across from 640 px).
+test("at the narrowest width of each layout from 320 px up, and halfway to the next, no screen scrolls sideways or has text that runs out of its box", async ({ page }) => {
+  test.setTimeout(360_000);
   await open(page, "/");
   const edges = await layoutWidths(page);
   expect(edges, "Tailwind's breakpoints and the app's own").toEqual(expect.arrayContaining([320, 360, 400, 640, 768, 1024, 1280, 1536]));
@@ -812,8 +853,8 @@ test("at the narrowest width of each layout from 320 px up, and halfway to the n
     for (const width of widths) {
       await page.setViewportSize({ width, height: 800 });
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      const sideways = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      if (sideways > 0) found.push(`${path} at ${width} px: ${(await spills(page)).join("; ")}`);
+      const spilt = await spills(page, "body", true);
+      if (spilt.length) found.push(`${path} at ${width} px: ${spilt.join("; ")}`);
     }
   }
   expect(found).toEqual([]);
@@ -838,6 +879,29 @@ test("the spill sweep finds a box past the edge and words cut off, and leaves ou
   expect(found).toHaveLength(2);
   expect(found[0]).toMatch(/^div "Too wide" \d+ px past the edge$/);
   expect(found[1]).toBe('p "Cut off words" cut off');
+});
+
+test("the spill sweep finds a number and its unit that run out of their tile, and leaves out ones that wrap, scroll or are cut off", async ({ page }) => {
+  await open(page, "/docs");
+  await page.evaluate(() => {
+    const box = document.querySelector("main")!.appendChild(document.createElement("div"));
+    box.id = "runs";
+    const add = (parent: HTMLElement, tag: string, text: string, style: string) => {
+      const el = parent.appendChild(document.createElement(tag));
+      if (text) el.append(text);
+      el.setAttribute("style", style);
+      return el;
+    };
+    const tile = "width:110px;font-size:24px";
+    add(add(box, "div", "", tile), "span", "0.03344\u00a0m²", ""); // kept on one line: runs out of its tile
+    add(box, "div", "0.03344 m²", tile); // a plain space: the unit goes to the next line, inside
+    add(add(box, "div", "", "overflow-x:auto;width:110px"), "div", "0.03344 m²", "font-size:24px;white-space:nowrap");
+    add(box, "div", "0.03344\u00a0m²", `${tile};overflow:hidden`); // cut off, which the sweep says as that
+  });
+  const found = await spills(page, "#runs", true);
+  expect(found).toHaveLength(2);
+  expect(found[0]).toMatch(/^div "0\.03344\sm²" runs \d+ px out of its box$/);
+  expect(found[1]).toMatch(/^div "0\.03344\sm²" cut off$/);
 });
 
 test("the cut-off-below sweep finds words in a box too short for them, and leaves out one that grows and a description cut to two lines on purpose", async ({ page }) => {
@@ -907,4 +971,77 @@ test("on a phone with the browser's text at 150 %, or one under 320 px, each bar
     }
   }
   expect(found).toEqual([]);
+});
+
+/** A number and the unit after it with a plain space between them, where a line can break: "0.77" at a line's end and
+ *  "mm" on the next, or "98.1" and "%". In `root`'s text, outside code and pictures (a chart's labels never wrap),
+ *  with the units keepUnits keeps in the engine's sentences (format.ts); text shown only at other widths (a phone's
+ *  facts) or only to a screen reader is read too, and a number and its unit in two tags of one line are one. Each as
+ *  the words around it. */
+async function unitsApart(page: Page, root = "body"): Promise<string[]> {
+  return page.evaluate(({ root, unit }) => {
+    const UNIT = new RegExp(unit, "gu");
+    const SKIP = "code, pre, kbd, samp, svg, script, style, noscript, textarea";
+    const block = (n: Node) => {
+      let el = n.parentElement;
+      while (el && /^(inline|contents)/.test(getComputedStyle(el).display)) el = el.parentElement;
+      return el;
+    };
+    const found = new Set<string>();
+    for (const top of document.querySelectorAll(root)) {
+      const walker = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+      let text = "";
+      let last: Element | null = null;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (n.parentElement?.closest(SKIP)) {
+          text += "\n";
+          last = null;
+          continue;
+        }
+        const b = block(n);
+        if (b !== last) text += "\n";
+        last = b;
+        text += (n as Text).data.replace(/\n/g, " ");
+      }
+      for (const line of text.split("\n")) {
+        for (const m of line.matchAll(UNIT)) found.add(line.slice(Math.max(0, m.index - 24), m.index + m[0].length + 16).trim());
+      }
+    }
+    return [...found];
+  }, { root, unit: UNIT_AFTER.source });
+}
+
+test("every number on every page and in every dialog keeps its unit on its line, a no-break space between them", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const found: string[] = [];
+  await everyScreen(page, async (where) => {
+    for (const f of await unitsApart(page)) found.push(`${where}: ${f}`);
+  });
+  await everyDialog(page, async (where) => {
+    for (const f of await unitsApart(page, "[role=dialog]")) found.push(`${where}: ${f}`);
+  });
+  expect(found).toEqual([]);
+});
+
+test("the units sweep finds a number and its unit apart, in two tags too, and leaves out a no-break space, a word, code and two lines", async ({ page }) => {
+  await open(page, "/docs");
+  await page.evaluate(() => {
+    const box = document.querySelector("main")!.appendChild(document.createElement("div"));
+    box.id = "units";
+    const add = (...parts: (string | [string, string])[]) => {
+      const p = box.appendChild(document.createElement("p"));
+      for (const x of parts) {
+        if (typeof x === "string") p.append(x);
+        else p.appendChild(document.createElement(x[0])).append(x[1]);
+      }
+    };
+    add("A layer 0.77 mm thick");
+    add(["span", "98.1"], " % of asked");
+    add("40\u00a0mm, 3 models, 2 steps");
+    add(["code", "sleep 2 s"]);
+    add("12");
+    add("s");
+  });
+  expect(await unitsApart(page, "#units")).toEqual(["A layer 0.77 mm thick", "98.1 % of asked"]);
 });

@@ -345,9 +345,9 @@ describe("a case's wall layers on its own page", () => {
     expect(screen.queryByRole("table", { name: "Wall layers of wing" })).not.toBeInTheDocument();
     const cards = within(list).getAllByRole("listitem");
     expect(cards.map((c) => c.textContent)).toEqual([
-      "mainplaneGrew2.95 of 3 layers · 0.77 mm, 98.1 % of asked · 41,200 faces",
-      "flapThin2.4 of 3 layers · 0.48 mm, 72.3 % of asked · 18,400 faces",
-      "endplateMostly missing1.2 of 3 layers · 0.2 mm, 38 % of asked · 9,800 faces",
+      "mainplaneGrew2.95 of 3 layers · 0.77\u00a0mm, 98.1\u00a0% of asked · 41,200 faces",
+      "flapThin2.4 of 3 layers · 0.48\u00a0mm, 72.3\u00a0% of asked · 18,400 faces",
+      "endplateMostly missing1.2 of 3 layers · 0.2\u00a0mm, 38\u00a0% of asked · 9,800 faces",
     ]);
     expect(within(cards[0]!).queryByRole("link")).not.toBeInTheDocument();        // a wall has no page of its own
   });
@@ -357,10 +357,10 @@ describe("a case's wall layers on its own page", () => {
     open("wing", { ...EMPTY, "/cases": { items: ["wing"], cells: { wing: 2_400_000 } }, "/walls/wing": WING_ESTIMATED });
     const list = await screen.findByRole("list", { name: "Wall layers of wing" });
     expect(within(list).getAllByRole("listitem").map((c) => c.textContent)).toEqual([
-      "mainplaneGrew2.95 of 3 layers · 0.77 mm, 98.1 % of asked · first layer 0.121\u00a0mm, y+ about 9.4, under 30 · "
+      "mainplaneGrew2.95 of 3 layers · 0.77\u00a0mm, 98.1\u00a0% of asked · first layer 0.121\u00a0mm, y+ about 9.4, under 30 · "
         + "41,200 faces",
-      "flapThin2.4 of 3 layers · 0.48 mm, 72.3 % of asked · first layer 0.0752\u00a0mm, slips · 18,400 faces",
-      "endplateMostly missing1.2 of 3 layers · 0.2 mm, 38 % of asked · 9,800 faces",   // no first layer to tell
+      "flapThin2.4 of 3 layers · 0.48\u00a0mm, 72.3\u00a0% of asked · first layer 0.0752\u00a0mm, slips · 18,400 faces",
+      "endplateMostly missing1.2 of 3 layers · 0.2\u00a0mm, 38\u00a0% of asked · 9,800 faces",   // no first layer to tell
     ]);
   });
 });
@@ -437,7 +437,7 @@ describe("a case's y+ on its own page", () => {
     });
     const table = await screen.findByRole("table", { name: "Wall y+ of ahmed-25-coarse" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(
-      ["Wall", "y+", "Treatment", "Needs", "Mean", "95 %", "Highest", "In range (%)", "Under (%)", "Over (%)"]);
+      ["Wall", "y+", "Treatment", "Needs", "Mean", "95\u00a0%", "Highest", "In range (%)", "Under (%)", "Over (%)"]);
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell").map((c) => c.textContent))).toEqual([
       ["ground", "Partly in range", "Wall functions", "30 to 300", "158", "541", "761", "76.8", "6.56", "16.7"],
@@ -495,11 +495,11 @@ describe("a case's y+ on its own page", () => {
     const list = await screen.findByRole("list", { name: "Wall y+ of wing" });
     expect(screen.queryByRole("table", { name: "Wall y+ of wing" })).not.toBeInTheDocument();
     expect(within(list).getAllByRole("listitem").map((c) => c.textContent)).toEqual([
-      "mainplaneIn rangeWall functions, needs 30 to 300 · mean 58.9, 95 % 102, highest 269 · 95.7\u00a0% in range, "
+      "mainplaneIn rangeWall functions, needs 30 to 300 · mean 58.9, 95\u00a0% 102, highest 269 · 95.7\u00a0% in range, "
         + "4.33\u00a0% under, 0\u00a0% over",
-      "flapPartly in rangeWall functions, needs 30 to 300 · mean 158, 95 % 541, highest 761 · 76.8\u00a0% in range, "
+      "flapPartly in rangeWall functions, needs 30 to 300 · mean 158, 95\u00a0% 541, highest 761 · 76.8\u00a0% in range, "
         + "6.56\u00a0% under, 16.7\u00a0% over",
-      "endplateOut of rangeWall functions, needs 30 to 300 · mean 12.5, 95 % 24, highest 61 · 21\u00a0% in range, "
+      "endplateOut of rangeWall functions, needs 30 to 300 · mean 12.5, 95\u00a0% 24, highest 61 · 21\u00a0% in range, "
         + "79\u00a0% under, 0\u00a0% over",
     ]);
     const part = list.closest("section")!;
@@ -601,7 +601,7 @@ describe("a case's aero balance on its own page", () => {
 
     await user.type(front, `${MINUS}0.2`);
     await user.type(wheelbase, "150");
-    expect(wheelbase).toHaveAccessibleDescription("The wheelbase is more than 0 m and at most 100 m.");
+    expect(wheelbase).toHaveAccessibleDescription("The wheelbase is more than 0\u00a0m and at most 100\u00a0m.");
     await user.clear(wheelbase);
     await user.type(wheelbase, "1.53");
     expect(wheelbase).toHaveAccessibleDescription("To its rear axle, downstream.");

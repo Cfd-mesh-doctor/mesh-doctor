@@ -87,8 +87,8 @@ export function AbCard({ ab }: { ab: AbSummary }) {
         {withVariant(same, v ?? ab.variant)}.{" "}
         {withVariant(v ? `Below 1× the ${v} settings converge further.` : "Below 1× the repaired mesh converges further.", v)}
         {spi && (v
-          ? withVariant(` Time per iteration: ${spi.original.toFixed(2)} s with the case's settings, ${spi.repaired.toFixed(2)} s with ${v}.`, v)
-          : ` Time per iteration: ${spi.original.toFixed(2)} s original, ${spi.repaired.toFixed(2)} s repaired.`)}
+          ? withVariant(` Time per iteration: ${spi.original.toFixed(2)}\u00a0s with the case's settings, ${spi.repaired.toFixed(2)}\u00a0s with ${v}.`, v)
+          : ` Time per iteration: ${spi.original.toFixed(2)}\u00a0s original, ${spi.repaired.toFixed(2)}\u00a0s repaired.`)}
       </p>
     </Card>
   );
@@ -171,7 +171,7 @@ export function JudgeCard({ judge, title = "Is the repaired-mesh run converged?"
             <p className="mt-1 text-sm text-muted-foreground">
               {judge.settled === null
                 ? "Its forces haven't settled yet: the means are over the last two windows."
-                : `The means are from ${seconds.format(judge.settled)} s on, when its forces settled.`}
+                : `The means are from ${seconds.format(judge.settled)}\u00a0s on, when its forces settled.`}
             </p>
           )}
         </div>

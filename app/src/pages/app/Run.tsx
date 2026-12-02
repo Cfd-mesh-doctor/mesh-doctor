@@ -82,7 +82,7 @@ function paceLine(solver: RunLive["solver"] | undefined, run: RunDetail): string
     it != null && end != null && ofText(it, end, transient),
     transient && solver?.deltaT != null && solver.deltaT > 0 && `time step ${formatStep(solver.deltaT)}`,
     solver?.wall_per_it != null && solver.wall_per_it > 0
-      && `${solver.wall_per_it.toFixed(2)} s per ${transient ? "time step" : "iteration"}`,
+      && `${solver.wall_per_it.toFixed(2)}\u00a0s per ${transient ? "time step" : "iteration"}`,
     solver?.state === "running" && solver.eta != null && (solver.wall_per_it ?? 0) > 0
       && `about ${formatDuration(solver.eta)} left`,
   ].filter((x): x is string => typeof x === "string");
@@ -452,7 +452,7 @@ export function RunPage() {
             {working ? (
               <p className="text-muted-foreground">
                 The engine is checking that the solve fits in its memory: the run shows here as soon as it begins. This
-                screen asks again every 3 s.
+                screen asks again every 3&nbsp;s.
               </p>
             ) : (
               <p className="text-danger">

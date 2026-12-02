@@ -190,10 +190,10 @@ describe("a transient run", () => {
     expect([isTransient(t), isTransient(run("a")), isTransient(run("a", { transient: null })), isTransient(null)])
       .toEqual([true, false, false, false]);
     expect([timeNumber(0.0011), timeNumber(0.20875), timeNumber(0), timeNumber(1.5)]).toEqual(["0.0011", "0.2088", "0", "1.5"]);
-    expect(formatTime(0.000255)).toBe("0.000255 s");
-    expect([atText(0.0011, true), atText(1200, false)]).toEqual(["0.0011 s", "iteration 1,200"]);
-    expect([ofText(0.00052, 0.0011, true), ofText(120, 200, false)]).toEqual(["0.00052 s of 0.0011 s", "iteration 120 of 200"]);
-    expect(stretchesText(t.stretches, true)).toBe("0 → 0.0005, then 0.0005 → 0.0011 s");
+    expect(formatTime(0.000255)).toBe("0.000255\u00a0s");
+    expect([atText(0.0011, true), atText(1200, false)]).toEqual(["0.0011\u00a0s", "iteration 1,200"]);
+    expect([ofText(0.00052, 0.0011, true), ofText(120, 200, false)]).toEqual(["0.00052\u00a0s of 0.0011\u00a0s", "iteration 120 of 200"]);
+    expect(stretchesText(t.stretches, true)).toBe("0 → 0.0005, then 0.0005 → 0.0011\u00a0s");
     expect(stretchFraction({ start: 0.0005, end: 0.0011, iteration: 0.0008 })).toBeCloseTo(0.5);
   });
 
@@ -215,9 +215,9 @@ describe("a transient run", () => {
     expect(timeProblem("0.0017", 0.0011)).toBeNull();
     expect(timeProblem("2e-3", 0.0011)).toBeNull();
     expect(timeProblem(".5", 0)).toBeNull();
-    expect(timeProblem("0.0011", 0.0011)).toBe("Give one past 0.0011 s, the latest time written: the run continues from there.");
-    expect(timeProblem("0", 0)).toBe("Give a time past 0 s.");
-    for (const bad of ["", "abc", "-1", "1,5", "0.2 s", "Infinity"]) expect(timeProblem(bad, 0)).toBe("Give the time in s, such as 0.2.");
+    expect(timeProblem("0.0011", 0.0011)).toBe("Give one past 0.0011\u00a0s, the latest time written: the run continues from there.");
+    expect(timeProblem("0", 0)).toBe("Give a time past 0\u00a0s.");
+    for (const bad of ["", "abc", "-1", "1,5", "0.2\u00a0s", "Infinity"]) expect(timeProblem(bad, 0)).toBe("Give the time in s, such as 0.2.");
     expect(transientCommand("ahmed-ddes", "ahmed", 1, "DDES", 0.2088, 6))
       .toBe("meshdoctor solve ahmed-ddes --steady ahmed --co 1 --model DDES --to 0.2088 --np 6");
     expect(solveCommand("ahmed-ddes", 0.0017, null)).toBe("meshdoctor solve ahmed-ddes --to 0.0017");
@@ -231,18 +231,18 @@ describe("a transient run", () => {
       + "its forces to settle. Continue it, and it averages once they have.");
     const fields = "its mean flow and how much it swings (UMean, pMean, UPrime2Mean, pPrime2Mean)";
     expect(averagingText({ from: 0.00052, settled: 0.0004, written: null }, false)).toBe("Its flow is averaged from "
-      + `0.00052 s, once its forces had settled (at 0.0004 s): each time it writes from now on holds ${fields}.`);
+      + `0.00052\u00a0s, once its forces had settled (at 0.0004\u00a0s): each time it writes from now on holds ${fields}.`);
     expect(averagingText({ from: 0.00052, settled: 0.0004, written: 0.0011 }, true)).toBe("Its flow is averaged from "
-      + `0.00052 s, once its forces had settled (at 0.0004 s): each time it has written since holds ${fields}, the `
-      + "latest at 0.0011 s.");
+      + `0.00052\u00a0s, once its forces had settled (at 0.0004\u00a0s): each time it has written since holds ${fields}, the `
+      + "latest at 0.0011\u00a0s.");
     expect(averagingText({ from: 0.00052, settled: 0.0004, written: null }, true)).toBe("Its flow is averaged from "
-      + "0.00052 s, once its forces had settled (at 0.0004 s), but it ended before it wrote a time with the average "
+      + "0.00052\u00a0s, once its forces had settled (at 0.0004\u00a0s), but it ended before it wrote a time with the average "
       + `in. Continue it, and each time it writes holds ${fields}.`);
     // Settled at the time it switched on, or not said (a status written before it, the average read from the case)
     expect(averagingText({ from: 0.0005, settled: 0.0005, written: 0.001 }, true)).toBe("Its flow is averaged from "
-      + `0.0005 s, once its forces had settled: each time it has written since holds ${fields}, the latest at 0.001 s.`);
+      + `0.0005\u00a0s, once its forces had settled: each time it has written since holds ${fields}, the latest at 0.001\u00a0s.`);
     expect(averagingText({ from: 0.0005, settled: null, written: 0.001 }, true))
-      .toMatch(/^Its flow is averaged from 0\.0005 s, once its forces had settled: each/);
+      .toMatch(/^Its flow is averaged from 0\.0005\u00a0s, once its forces had settled: each/);
     // Not a run that averages: steady, or made by an engine before API 1.9
     expect([averagingText(null, true), averagingText(undefined, false)]).toEqual([null, null]);
   });
@@ -256,8 +256,8 @@ describe("a transient run", () => {
       expect(writesProblem(bad)).toBe("Give a whole number from 1 to 200.");
     }
     const each = "each kept: the flow at that time, with its mean once it averages it, for pictures of the flow over time.";
-    expect(writesHint(8, 0, 0.0004)).toBe(`Every 0.00005 s, ${each}`);
-    expect(writesHint(4, 0.0011, 0.0017)).toBe(`Every 0.00015 s, ${each}`);
+    expect(writesHint(8, 0, 0.0004)).toBe(`Every 0.00005\u00a0s, ${each}`);
+    expect(writesHint(4, 0.0011, 0.0017)).toBe(`Every 0.00015\u00a0s, ${each}`);
     expect([writesHint(4, 0, null), writesHint(4, 0.0011, 0.0011)]).toEqual([`Evenly to the end, ${each}`,
       `Evenly to the end, ${each}`]);
     // The command says them when they aren't the four it writes unasked
@@ -271,21 +271,21 @@ describe("a transient run", () => {
   it("says the written times it keeps: how many, from when to when, and which are joined on several processes", () => {
     const tw = { ...t.transient!, writes: 4 };
     expect(keptText({ ...t, transient: tw, times: [0.0001, 0.0002, 0.0005, 0.0011], joined: [0.0005, 0.0011] }))
-      .toBe("It keeps 4 written times, from 0.0001 s to 0.0011 s; it writes 4 times a stretch. 2 of them are joined, "
+      .toBe("It keeps 4 written times, from 0.0001\u00a0s to 0.0011\u00a0s; it writes 4 times a stretch. 2 of them are joined, "
         + "the others split on its processes: paraFoam opens them all as a Decomposed Case.");
     expect(keptText({ ...t, transient: tw, times: [0.0001, 0.0002], joined: [] })).toBe("It keeps 2 written times, "
-      + "from 0.0001 s to 0.0002 s; it writes 4 times a stretch. They are split on its processes: paraFoam opens them "
+      + "from 0.0001\u00a0s to 0.0002\u00a0s; it writes 4 times a stretch. They are split on its processes: paraFoam opens them "
       + "as a Decomposed Case.");
     expect(keptText({ ...t, transient: tw, times: [0.0001, 0.0002], joined: [0.0002] }))
       .toMatch(/ 1 of them is joined, the others split on its processes: paraFoam opens them all as a Decomposed Case\.$/);
     // Unsplit, or every one joined: nothing to open as a Decomposed Case
     const one = { ...t, nProcs: 1, transient: { ...tw, writes: 1 }, times: [0.0004], joined: [0.0004] };
-    expect(keptText(one)).toBe("It keeps one written time, 0.0004 s; it writes once a stretch.");
+    expect(keptText(one)).toBe("It keeps one written time, 0.0004\u00a0s; it writes once a stretch.");
     expect(keptText({ ...t, transient: tw, times: [0.0001, 0.0002], joined: [0.0001, 0.0002] }))
-      .toBe("It keeps 2 written times, from 0.0001 s to 0.0002 s; it writes 4 times a stretch.");
+      .toBe("It keeps 2 written times, from 0.0001\u00a0s to 0.0002\u00a0s; it writes 4 times a stretch.");
     // An older engine says no times, or no writes; nothing written yet keeps none
     expect([keptText(t), keptText({ ...t, times: [] })]).toEqual([null, null]);
-    expect(keptText({ ...t, times: [0.0005], joined: [0.0005] })).toBe("It keeps one written time, 0.0005 s.");
+    expect(keptText({ ...t, times: [0.0005], joined: [0.0005] })).toBe("It keeps one written time, 0.0005\u00a0s.");
   });
 });
 
@@ -347,7 +347,7 @@ describe("what a solve takes on the disk", () => {
 
   it("is worded as the engine words it", () => {
     expect([0, 70, 1023, 2458, 421_888, 1_200_000].map(diskSpace))
-      .toEqual(["1 MB", "70 MB", "1,023 MB", "2.4 GB", "412 GB", "1,172 GB"]);
+      .toEqual(["1\u00a0MB", "70\u00a0MB", "1,023\u00a0MB", "2.4\u00a0GB", "412\u00a0GB", "1,172\u00a0GB"]);
   });
 });
 

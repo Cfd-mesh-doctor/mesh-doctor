@@ -663,7 +663,7 @@ describe("a run's page", () => {
       stretches: [{ from: 0, to: 0.00025 }], finished: HOUR_AGO,
       averaging: { from: 0.00012, settled: 0.0001, written: 0.00025 } });
     const { posted, judged } = runPage("t", { made: { t: { transientOf: "s" } }, runs: [ended], live: transientLive });
-    expect(await screen.findByRole("heading", { name: "Stopped at 0.00025 s" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Stopped at 0.00025\u00a0s" })).toBeInTheDocument();
     expect(screen.getByText("Solved 0 → 0.00025 s, on 4 processes.")).toBeInTheDocument();
     expect(screen.getByText("Stopped by request at 0.00025 s, which it wrote: Continue solves on from there.")).toBeInTheDocument();
     expect(await screen.findByText("The judge on the whole run")).toBeInTheDocument();
@@ -688,7 +688,7 @@ describe("a run's page", () => {
     expect(to).toHaveValue("0.001");                             // the end it stopped short of
     await user.clear(to);
     await user.type(to, "0.0002");
-    expect(to).toHaveAccessibleDescription("Give one past 0.00025 s, the latest time written: the run continues from there.");
+    expect(to).toHaveAccessibleDescription("Give one past 0.00025\u00a0s, the latest time written: the run continues from there.");
     expect(dialog().getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
     await user.clear(to);
     await user.type(to, "0.002");
@@ -713,12 +713,12 @@ describe("a run's page", () => {
     const each = "each kept: the flow at that time, with its mean once it averages it, for pictures of the flow over time.";
     const writes = dialog().getByRole("textbox", { name: "Times written" });
     expect(writes).toHaveValue("4");                                       // its own
-    expect(writes).toHaveAccessibleDescription(`Every 0.00015 s, ${each}`);
+    expect(writes).toHaveAccessibleDescription(`Every 0.00015\u00a0s, ${each}`);
     expect(await dialog().findByText(/^The continuation needs about/)).toHaveTextContent("The continuation needs about "
       + "39 MB of disk space; the disk the cases are on has 393 GB free.");
     await user.clear(writes);
     await user.type(writes, "12");
-    expect(writes).toHaveAccessibleDescription(`Every 0.00005 s, ${each}`);
+    expect(writes).toHaveAccessibleDescription(`Every 0.00005\u00a0s, ${each}`);
     await waitFor(() => expect(dialog().getByText(/^The continuation needs about/)).toHaveTextContent("The continuation "
       + "needs about 199 MB of disk space"));
     await user.clear(writes);
@@ -746,7 +746,7 @@ describe("a run's page", () => {
       .toBeInTheDocument();
     expect(compared().getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAccessibleName(
       "Drag coefficient of each case, the Mesh Doctor run against the wind tunnel: Accuracy check, coarse mesh, 0.299 "
-      + "against 0.285 (+4.8 %); Your install, coarse mesh, 0.299 against 0.285 (+4.8 %).");
+      + "against 0.285 (+4.8\u00a0%); Your install, coarse mesh, 0.299 against 0.285 (+4.8\u00a0%).");
     expect(compared().getByText(wholeText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations, −0\.15 % from/)))
       .toBeInTheDocument();
     expect(compared().getByRole("link", { name: "The whole accuracy check" })).toHaveAttribute("href", "/accuracy");
@@ -762,7 +762,7 @@ describe("a run's page", () => {
     expect(compared().getByText(wholeText("Solved to iteration 1,000, and the accuracy check's run of the same mesh (Cd 0.299) "
       + "went to 2,000: continue it there to compare."))).toBeInTheDocument();
     expect(compared().getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAccessibleName(
-      /; This run, coarse mesh, 0\.305 against 0\.285 \(\+7\.0 %\)\.$/);
+      /; This run, coarse mesh, 0\.305 against 0\.285 \(\+7\.0\u00a0%\)\.$/);
     expect(compared().getByText(wholeText(/^Cd 0\.3049 and Cl 0\.2902 over the last 250 of its 1,000 iterations, \+1\.97 % from/)))
       .toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continue…" })).toBeInTheDocument();     // to 2,000, to compare

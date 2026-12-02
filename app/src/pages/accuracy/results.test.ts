@@ -14,15 +14,15 @@ describe("the accuracy check's results", () => {
 
   it("read as numbers for the chart", () => {
     const [coarse, medium, , steep] = cases();
-    expect(coarse).toMatchObject({ name: "Coarse mesh, 25° slant", cells: "0.48 M", cd: 0.299, tunnel: 0.285, miss: false });
-    expect(medium).toMatchObject({ difference: "−1.7 %", drift: "−0.02 %", cl: 0.295, time: "27 min" });
-    expect(steep).toMatchObject({ name: "35° slant, medium mesh", cd: 0.408, tunnel: 0.26, difference: "+57 %", miss: true });
+    expect(coarse).toMatchObject({ name: "Coarse mesh, 25° slant", cells: "0.48\u00a0M", cd: 0.299, tunnel: 0.285, miss: false });
+    expect(medium).toMatchObject({ difference: "−1.7\u00a0%", drift: "−0.02\u00a0%", cl: 0.295, time: "27\u00a0min" });
+    expect(steep).toMatchObject({ name: "35° slant, medium mesh", cd: 0.408, tunnel: 0.26, difference: "+57\u00a0%", miss: true });
   });
 
   it("are shown in the page's words", () => {
     expect(readable("25 deg")).toBe("25°");
-    expect(readable("-0.11 %")).toBe("−0.11 %");
-    expect(readable("+4.8 %")).toBe("+4.8 %");
-    expect(readable("0.48 M")).toBe("0.48 M");
+    expect(readable("-0.11\u00a0%")).toBe("−0.11\u00a0%");
+    expect(readable("+4.8\u00a0%")).toBe("+4.8\u00a0%");
+    expect(readable("0.48\u00a0M")).toBe("0.48\u00a0M");
   });
 });

@@ -86,13 +86,13 @@ export function Accuracy() {
           <Card>
             <CardHeader><CardTitle>What it shows</CardTitle></CardHeader>
             <CardContent className="space-y-5">
-              <Finding icon={CircleCheck} tone="success" title="The mesh is fine enough at 0.84 M cells">
+              <Finding icon={CircleCheck} tone="success" title={"The mesh is fine enough at 0.84\u00a0M cells"}>
                 Going from the medium to the fine mesh (twice the cells) changes <Sym text="Cd" /> by less than
                 0.5&nbsp;% and <Sym text="Cl" /> by 1&nbsp;%. The coarse mesh is 7&nbsp;% higher: too coarse for
                 numbers, fine for a quick look. Do the same on your own car: run two meshes and only quote numbers that
                 stop changing.
               </Finding>
-              <Finding icon={CircleCheck} tone="success" title="25°: within 2 % of the wind tunnel">
+              <Finding icon={CircleCheck} tone="success" title={"25°: within 2\u00a0% of the wind tunnel"}>
                 Better than steady RANS usually manages on this shape, and partly luck: the real flow separates at the
                 top of the slant and reattaches, which two-equation models get only roughly. The big features
                 (stagnation, base wake, the slant-edge vortices) are right.

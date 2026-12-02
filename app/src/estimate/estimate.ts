@@ -120,11 +120,11 @@ const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 /** "3.4 h" from an hour and a half up, else "24 min", as the engine's script words it. */
 export function duration(seconds: number): string {
-  if (seconds < 30) return "under 1 min";
-  return seconds >= 5400 ? `${one.format(seconds / 3600)} h` : `${whole.format(seconds / 60)} min`;
+  if (seconds < 30) return "under 1\u00a0min";
+  return seconds >= 5400 ? `${one.format(seconds / 3600)}\u00a0h` : `${whole.format(seconds / 60)}\u00a0min`;
 }
 
-export const gigabytes = (gb: number) => `${one.format(gb)} GB`;
+export const gigabytes = (gb: number) => `${one.format(gb)}\u00a0GB`;
 
 export const money = (x: number) => (x < 10 ? `$${x.toFixed(2)}` : `$${whole.format(x)}`);
 

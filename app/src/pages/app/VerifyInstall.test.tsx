@@ -175,7 +175,7 @@ describe("Verify install", () => {
       .toBeInTheDocument();
     expect(card().getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAccessibleName(
       "Drag coefficient of each case, the Mesh Doctor run against the wind tunnel: Accuracy check, coarse mesh, 0.299 "
-      + "against 0.285 (+4.8 %); Your install, coarse mesh, 0.299 against 0.285 (+4.8 %).");
+      + "against 0.285 (+4.8\u00a0%); Your install, coarse mesh, 0.299 against 0.285 (+4.8\u00a0%).");
     expect(card().getByText(wholeText(/^Cd 0\.2986 and Cl 0\.2978 over the last 500 of its 2,000 iterations, −0\.15 % from/)))
       .toBeInTheDocument();
     expect(card().getByRole("link", { name: "The whole accuracy check" })).toHaveAttribute("href", "/accuracy");

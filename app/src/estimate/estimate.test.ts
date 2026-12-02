@@ -9,22 +9,22 @@ const gb = (e: ReturnType<typeof estimate>) => e.memory.map((s) => gigabytes(s.g
 describe("size estimate", () => {
   it("matches the engine's script for a 5.1 M-cell case, 1500 iterations", () => {
     const e = estimate({ ...DEFAULTS, cells: 5.1, iterations: 1500 });
-    expect(gb(e)).toEqual(["10.7 GB", "8.9 GB", "9.7 GB", "3.4 GB", "8.1 GB"]);
+    expect(gb(e)).toEqual(["10.7\u00a0GB", "8.9\u00a0GB", "9.7\u00a0GB", "3.4\u00a0GB", "8.1\u00a0GB"]);
     expect(e.memory.every((s) => s.fits)).toBe(true);
     expect(e.peak.key).toBe("snappy");
-    expect(duration(e.local.seconds)).toBe("3.4 h");
-    expect(duration(e.cloud.seconds)).toBe("4.9 h");
+    expect(duration(e.local.seconds)).toBe("3.4\u00a0h");
+    expect(duration(e.cloud.seconds)).toBe("4.9\u00a0h");
     expect(money(e.cloud.cost)).toBe("$4.08"); // the script: "$4"
     expect(coreHours(e.simscale.coreHours)).toBe("21");
   });
 
   it("matches it for a 31.1 M-cell car, which only the cloud can solve", () => {
     const e = estimate({ ...DEFAULTS, cells: 31.1 });
-    expect(gb(e)).toEqual(["65.3 GB", "54.4 GB", "59.1 GB", "20.8 GB", "47.2 GB"]);
+    expect(gb(e)).toEqual(["65.3\u00a0GB", "54.4\u00a0GB", "59.1\u00a0GB", "20.8\u00a0GB", "47.2\u00a0GB"]);
     expect(e.memory.map((s) => s.fits)).toEqual([false, false, false, true, false]);
     expect(e.local.fits).toBe(false);
-    expect(duration(e.local.seconds)).toBe("13.7 h");
-    expect(duration(e.cloud.seconds)).toBe("19.0 h");
+    expect(duration(e.local.seconds)).toBe("13.7\u00a0h");
+    expect(duration(e.cloud.seconds)).toBe("19.0\u00a0h");
     expect(money(e.cloud.cost)).toBe("$16");
     expect(e.cloud.decomposeFits).toBe(true); // 59 GB of the machine's 96
     expect(coreHours(e.simscale.coreHours)).toBe("90");
@@ -34,18 +34,18 @@ describe("size estimate", () => {
 
   it("matches it for a small Ahmed body on 4 ranks", () => {
     const e = estimate({ ...DEFAULTS, cells: 0.84, iterations: 300, cores: 4 });
-    expect(gb(e)).toEqual(["1.8 GB", "1.5 GB", "1.6 GB", "0.6 GB", "1.8 GB"]);
-    expect(duration(e.local.seconds)).toBe("10 min");
-    expect(duration(e.cloud.seconds)).toBe("24 min");
+    expect(gb(e)).toEqual(["1.8\u00a0GB", "1.5\u00a0GB", "1.6\u00a0GB", "0.6\u00a0GB", "1.8\u00a0GB"]);
+    expect(duration(e.local.seconds)).toBe("10\u00a0min");
+    expect(duration(e.cloud.seconds)).toBe("24\u00a0min");
     expect(money(e.cloud.cost)).toBe("$0.34"); // the script: "$0"
     expect(coreHours(e.simscale.coreHours)).toBe("0.9"); // the script: "1"
   });
 
   it("words times, sizes and money", () => {
-    expect(duration(10)).toBe("under 1 min");
-    expect(duration(5399)).toBe("90 min");
-    expect(duration(5400)).toBe("1.5 h");
-    expect(gigabytes(1234.56)).toBe("1,234.6 GB");
+    expect(duration(10)).toBe("under 1\u00a0min");
+    expect(duration(5399)).toBe("90\u00a0min");
+    expect(duration(5400)).toBe("1.5\u00a0h");
+    expect(gigabytes(1234.56)).toBe("1,234.6\u00a0GB");
     expect(money(1234.4)).toBe("$1,234");
     expect(coreHours(12345.6)).toBe("12,346");
   });

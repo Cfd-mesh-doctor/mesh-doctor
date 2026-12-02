@@ -21,7 +21,7 @@ export function Estimator() {
   const machine = useMachine();
   const fields = machine.data ? machineFields(machine.data) : {};
   const known = [
-    fields.ram !== undefined && `${fields.ram} GB of memory${fields.limited ? " (its RAM limit)" : ""}`,
+    fields.ram !== undefined && `${fields.ram}\u00a0GB of memory${fields.limited ? " (its RAM limit)" : ""}`,
     fields.cores !== undefined && `${formatInt(fields.cores)} cores`,
   ].filter((x) => x !== false);
 

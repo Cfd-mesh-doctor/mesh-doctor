@@ -104,7 +104,7 @@ export function Install() {
                   </div>
                   <div>
                     <dt className="inline"><InlineCode text="-NoParaView" className="text-foreground" /> or <InlineCode text="--no-paraview" trail=":" className="text-foreground" /> </dt>
-                    <dd className="inline">skip ParaView (about 600 MB; only the picture scripts need it).</dd>
+                    <dd className="inline">skip ParaView (about 600&nbsp;MB; only the picture scripts need it).</dd>
                   </div>
                 </dl>
               </div>

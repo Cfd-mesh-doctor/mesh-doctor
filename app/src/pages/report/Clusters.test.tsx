@@ -43,8 +43,8 @@ describe("ClustersCard", () => {
     show({ before: [row(0), row(1, { kinds: ["non-orthogonal", "skewed"], faces: 1, badness: 1.1, patches: ["wing"] })], after: [] });
     const items = within(screen.getByRole("list", { name: "Clusters before the repair" })).getAllByRole("listitem");
     expect(items.map((li) => li.textContent)).toEqual([
-      "#1Abrupt size change3 failing faces · worst badness 2.07 · inside the mesh · at -0.003, 0.122, 0.124 m",
-      "#2Non-orthogonalSkewed1 failing face · worst badness 1.1 · on wing · at -0.003, 0.122, 0.124 m",
+      "#1Abrupt size change3 failing faces · worst badness 2.07 · inside the mesh · at -0.003, 0.122, 0.124\u00a0m",
+      "#2Non-orthogonalSkewed1 failing face · worst badness 1.1 · on wing · at -0.003, 0.122, 0.124\u00a0m",
     ]);
     await userEvent.click(screen.getByRole("radio", { name: "After it (0)" }));
     expect(screen.getByText("None left: the repair fixed every cluster.")).toBeInTheDocument();

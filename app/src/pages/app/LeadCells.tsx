@@ -6,6 +6,7 @@
 // reader too. Two by two on a phone, four across from a tablet's width. Its results page has them as tiles.
 import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
+import { TILE_NUMBER } from "@/components/shared/page";
 import { Symbols } from "@/components/shared/Sym";
 import { useAppPath } from "@/engine/context";
 import type { CaseResults } from "@/engine/types";
@@ -40,11 +41,11 @@ function LeadCell({ n, name, here }: { n: LeadNumber; name: string; here: boolea
         {n.warn && (
           <>
             <TriangleAlert className="size-3.5 shrink-0 text-warning" aria-hidden />
-            <span className="sr-only">(still drifting over 1 %)</span>
+            <span className="sr-only">(still drifting over 1&nbsp;%)</span>
           </>
         )}
       </dt>
-      <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{n.value}</dd>
+      <dd className={`mt-1 ${TILE_NUMBER}`}>{n.value}</dd>
       {(n.note || n.why) && (
         <dd className="mt-1 text-xs wrap-break-word text-muted-foreground">
           {n.note ?? (n.why && <Why why={n.why} name={name} here={here} />)}
@@ -58,7 +59,7 @@ function LeadCell({ n, name, here }: { n: LeadNumber; name: string; here: boolea
  *  own page, whose Aero balance part, below, sets its axles. */
 export function LeadCells({ doc, doubled, here = false }: { doc: CaseResults; doubled: boolean; here?: boolean }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4 sm:gap-x-6">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-5 min-[18.75rem]:grid-cols-2 sm:grid-cols-4 sm:gap-x-6">
       {leadNumbers(doc, doubled).map((n) => <LeadCell key={n.label} n={n} name={doc.case} here={here} />)}
     </dl>
   );

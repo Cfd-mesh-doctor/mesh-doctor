@@ -82,38 +82,38 @@ describe("Verify install's run", () => {
 describe("Verify install's comparison", () => {
   it("writes a difference as the accuracy check does", () => {
     expect([signedPercent(4.76), signedPercent(-0.15, 2), signedPercent(-0.04), signedPercent(0)])
-      .toEqual(["+4.8 %", "−0.15 %", "0.0 %", "0.0 %"]);
+      .toEqual(["+4.8\u00a0%", "−0.15\u00a0%", "0.0\u00a0%", "0.0\u00a0%"]);
   });
 
   it("says whether the install gives the accuracy check's answer", () => {
     expect(verifyVerdict(MATCHING)).toEqual({ tone: "success", badge: "Same answer", said: expect.stringMatching(
-      /^Its drag is within 2 % of the accuracy check's run of the same mesh \(Cd 0\.299\): your install gives/) });
+      /^Its drag is within 2\u00a0% of the accuracy check's run of the same mesh \(Cd 0\.299\): your install gives/) });
     const off = verifyVerdict({ ...MATCHING, cd: 0.31, published: { ...MATCHING.published, difference: 3.68 },
       matches: false });
     expect([off.tone, off.badge]).toEqual(["warning", "A different answer"]);
-    expect(off.said).toMatch(/^Its drag is \+3\.7 % from the accuracy check's run .*, more than 2 %: something in your setup/);
+    expect(off.said).toMatch(/^Its drag is \+3\.7\u00a0% from the accuracy check's run .*, more than 2\u00a0%: something in your setup/);
     const short = verifyVerdict({ ...MATCHING, iterations: 1500, comparable: false, matches: false });
     expect([short.tone, short.said]).toEqual(["neutral", expect.stringMatching(
       /^Solved to iteration 1,500, and the accuracy check's run .* went to 2,000: continue it there to compare\.$/)]);
   });
 
   it("takes as long as its one stretch did, with its mesh", () => {
-    expect(verifyTime(run("v"))).toBe("14 min");
-    expect(verifyTime(run("v", { finished: "2026-11-23T23:30:00Z" }))).toBe("2.3 h");
+    expect(verifyTime(run("v"))).toBe("14\u00a0min");
+    expect(verifyTime(run("v", { finished: "2026-11-23T23:30:00Z" }))).toBe("2.3\u00a0h");
     expect(verifyTime(run("v", { stretches: [{ from: 0, to: 1200 }, { from: 1200, to: 2000 }] }))).toBe("");
     expect(verifyTime(run("v", { finished: null }))).toBe("");
     expect(verifyTime(null)).toBe("");
   });
 
   it("draws the accuracy check's run of the same mesh and yours, as that check draws its cases", () => {
-    const [theirs, ours] = verifyCases(MATCHING, "14 min");
-    expect(theirs).toEqual({ name: "Accuracy check, coarse mesh", cells: "0.48 M", cd: 0.299, tunnel: 0.285,
-      difference: "+4.8 %", drift: "−0.11 %", cl: 0.298, time: "14 min", miss: false });
+    const [theirs, ours] = verifyCases(MATCHING, "14\u00a0min");
+    expect(theirs).toEqual({ name: "Accuracy check, coarse mesh", cells: "0.48\u00a0M", cd: 0.299, tunnel: 0.285,
+      difference: "+4.8\u00a0%", drift: "−0.11\u00a0%", cl: 0.298, time: "14\u00a0min", miss: false });
     expect(ours).toEqual({ name: "Your install, coarse mesh", cells: "0.48\u00a0M", cd: 0.2986, tunnel: 0.285,
-      difference: "+4.8 %", drift: "−0.11 %", cl: 0.2978, time: "14 min with its mesh", miss: false, window: 500 });
+      difference: "+4.8\u00a0%", drift: "−0.11\u00a0%", cl: 0.2978, time: "14\u00a0min with its mesh", miss: false, window: 500 });
     expect(verifyCases({ ...MATCHING, cells: null }, "")[1]).toMatchObject({ cells: "", time: "" });
     // A run's page names another run of the template This run, solved in its time alone: its case was made before.
-    expect(verifyCases(MATCHING, "12 min", { label: "This run", meshed: false })[1])
-      .toMatchObject({ name: "This run, coarse mesh", time: "12 min", cd: 0.2986 });
+    expect(verifyCases(MATCHING, "12\u00a0min", { label: "This run", meshed: false })[1])
+      .toMatchObject({ name: "This run, coarse mesh", time: "12\u00a0min", cd: 0.2986 });
   });
 });

@@ -154,7 +154,7 @@ export function ForceCharts({ name, window: w, means, balanceGroup, onWindow, on
                  running?: readonly (number | null)[]) => (
     <figure className="min-w-0">
       <figcaption className="mb-1 text-sm font-medium">{what} ({unit})</figcaption>
-      {plot(label, unit, running ? `No share: its ${vertical} is under ${SHARE_MIN * 100} % of its drag`
+      {plot(label, unit, running ? `No share: its ${vertical} is under ${SHARE_MIN * 100}\u00a0% of its drag`
         : `No ${what.toLowerCase()} written`, [{
         name: what, stroke: hue.stroke, swatch: hue.swatch, smooth: true, x: g.t, y, running,
         runningName: running ? RUNNING_SHARE : undefined,
@@ -229,7 +229,7 @@ export function ForceCharts({ name, window: w, means, balanceGroup, onWindow, on
             {w && shared.length > 0 && " "}
             {shared.length > 0 && `The share's line is its front axle's running mean over its ${vertical}'s, as its share `
               + `over the window is a ratio of the window's means, which a swinging ${vertical} doesn't skew. It has no `
-              + `value where its ${vertical} is under ${SHARE_MIN * 100} % of its drag.`}
+              + `value where its ${vertical} is under ${SHARE_MIN * 100}\u00a0% of its drag.`}
           </CardMore>
         )}
       </CardHeader>

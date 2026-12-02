@@ -76,7 +76,7 @@ export function timeNumber(seconds: number): string {
 
 /** A time in s as a transient run's pages say it: "0.0011 s". */
 export function formatTime(seconds: number): string {
-  return `${timeNumber(seconds)} s`;
+  return `${timeNumber(seconds)}\u00a0s`;
 }
 
 /** A time in s to type in a field: to 6 significant digits, as OpenFOAM writes its times ("0.2088", never
@@ -186,7 +186,7 @@ export function stretchFraction(run: Pick<Run, "start" | "end" | "iteration">): 
 export function stretchesText(stretches: Run["stretches"], transient = false): string | null {
   if (!stretches.length) return null;
   const n = transient ? timeNumber : formatInt;
-  return stretches.map((s) => `${n(s.from)} → ${n(s.to)}`).join(", then ") + (transient ? " s" : "");
+  return stretches.map((s) => `${n(s.from)} → ${n(s.to)}`).join(", then ") + (transient ? "\u00a0s" : "");
 }
 
 /** What a case was made from, in a few words: "made from the Ahmed body template" (its label among the engine's
@@ -309,7 +309,7 @@ export function timeProblem(text: string, written: number): string | null {
   const t = text.trim();
   if (!/^(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(t)) return "Give the time in s, such as 0.2.";
   const n = Number(t);
-  if (!Number.isFinite(n) || n <= 0) return "Give a time past 0 s.";
+  if (!Number.isFinite(n) || n <= 0) return "Give a time past 0\u00a0s.";
   if (n <= written) {
     return `Give one past ${formatTime(written)}, the latest time written: the run continues from there.`;
   }
@@ -362,9 +362,9 @@ export function templateDiskCheck(disk: DiskInfo | undefined, procs: number): Di
 /** An amount of disk space as the engine words it (meshdoctor/diskguard.py's text): "70 MB" under a GB (1 MB at
  * least), "2.4 GB" under 100 GB, then "412 GB". */
 export function diskSpace(mb: number): string {
-  if (mb < 1024) return `${formatInt(Math.max(mb, 1))} MB`;
+  if (mb < 1024) return `${formatInt(Math.max(mb, 1))}\u00a0MB`;
   const gb = mb / 1024;
-  return gb < 100 ? `${gb.toFixed(1)} GB` : `${formatInt(gb)} GB`;
+  return gb < 100 ? `${gb.toFixed(1)}\u00a0GB` : `${formatInt(gb)}\u00a0GB`;
 }
 
 export type ForceRow = [iteration: number, drag: number, vertical: number];

@@ -289,9 +289,9 @@ function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue
             : "b's mean less a's, for each force group in both, in N and in % of a's."}
         </CardDescription>
         <CardMore>
-          A difference is real when it is larger than its noise: each mean&apos;s uncertainty (the 95 % interval of 5
+          A difference is real when it is larger than its noise: each mean&apos;s uncertainty (the 95&nbsp;% interval of 5
           batch means) or its drift between the window&apos;s two halves, whichever is larger, the two added in
-          quadrature; else it is inside the noise. A force under 1 % of the total drag is marked small: judge it by its
+          quadrature; else it is inside the noise. A force under 1&nbsp;% of the total drag is marked small: judge it by its
           {unit === "N" ? " N" : " m²"}, not its %.
           {inCoefficients(doc) && " A coefficient still moves a little with the speed, as its Reynolds number does, so "
             + "part of a small difference may be the speed's."}
@@ -371,7 +371,7 @@ function BalanceCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue> })
         </CardDescription>
         <CardMore>
           The share on the front axle is of its {word}, a ratio of the window&apos;s means; its difference and noise are
-          in points: from 25.0 % to 23.5 % is −1.5 points. The front and rear axles&apos; shares are
+          in points: from 25.0&nbsp;% to 23.5&nbsp;% is −1.5 points. The front and rear axles&apos; shares are
           {inCoefficients(doc) ? <> each axle&apos;s <Symbols text="ClA" />, in m² (over its own run&apos;s q),</> : " in N,"}{" "}
           from its moments about the front tyres&apos; line on the ground, so its drag&apos;s pitching moment counts.
           {same ? " Both runs' axles are the same." : " Each run's balance is about its own axles."}
@@ -533,7 +533,7 @@ function CompareCharts({ doc, onWindow, picked, onPick, ha, hb }: ChartsProps & 
       <LineChart height={220} label={`${label}${as ? ` as ${as}` : ""} in both runs, in ${unit}`} band={band}
         yFrom={t1 > t0 ? t0 + (t1 - t0) / 10 : undefined}
         xLabel={transient ? "time (s)" : "iteration"} xFormat={transient ? timeNumber : formatInt}
-        empty={running ? `No share: their ${vertical} is under ${SHARE_MIN * 100} % of their drag`
+        empty={running ? `No share: their ${vertical} is under ${SHARE_MIN * 100}\u00a0% of their drag`
           : `No ${what.toLowerCase()} written`} levels={lv}
         series={[
           { name: doc.a.case, stroke: hue.stroke, swatch: hue.swatch, smooth: true, x: ga.t, y: ya,
@@ -560,7 +560,7 @@ function CompareCharts({ doc, onWindow, picked, onPick, ha, hb }: ChartsProps & 
             {band && shares && " "}
             {shares && `Each share's line is its front axle's running mean over its ${vertical}'s, as its share over the `
               + `window is a ratio of the window's means. It has no value where its ${vertical} is under `
-              + `${SHARE_MIN * 100} % of its drag.`}
+              + `${SHARE_MIN * 100}\u00a0% of its drag.`}
           </CardMore>
         )}
       </CardHeader>

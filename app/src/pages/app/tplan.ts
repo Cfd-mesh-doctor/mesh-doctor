@@ -11,28 +11,28 @@ const round2 = (x: number) => Number(x.toPrecision(2));
 /** A time step in the unit that reads best: 2.13e-5 → "21 µs", 2.5e-3 → "2.5 ms", 1.2 → "1.2 s". */
 export function formatStep(seconds: number): string {
   const us = round2(seconds * 1e6);
-  if (us < 1000) return `${two.format(us)} µs`;
+  if (us < 1000) return `${two.format(us)}\u00a0µs`;
   const ms = round2(seconds * 1e3);
-  if (ms < 1000) return `${two.format(ms)} ms`;
-  return `${two.format(round2(seconds))} s`;
+  if (ms < 1000) return `${two.format(ms)}\u00a0ms`;
+  return `${two.format(round2(seconds))}\u00a0s`;
 }
 
 /** Hours of wall time → "under a minute", "35 min", "2.5 h", "160 h (6.7 days)". */
 export function formatHours(hours: number): string {
   const min = Math.round(hours * 60);
   if (min < 1) return "under a minute";
-  if (hours < 1) return `${min} min`;
+  if (hours < 1) return `${min}\u00a0min`;
   const h = two.format(round2(hours));
-  return hours < 48 ? `${h} h` : `${h} h (${two.format(round2(hours / 24))} days)`;
+  return hours < 48 ? `${h}\u00a0h` : `${h}\u00a0h (${two.format(round2(hours / 24))}\u00a0days)`;
 }
 
 /** A cell's size in m → "2.1 mm", "4.5 cm", "1.2 m". */
 export function formatSize(m: number): string {
   const mm = round2(m * 1000);
-  if (mm < 10) return `${two.format(mm)} mm`;
+  if (mm < 10) return `${two.format(mm)}\u00a0mm`;
   const cm = round2(m * 100);
-  if (cm < 100) return `${two.format(cm)} cm`;
-  return `${two.format(round2(m))} m`;
+  if (cm < 100) return `${two.format(cm)}\u00a0cm`;
+  return `${two.format(round2(m))}\u00a0m`;
 }
 
 /** A place in the case's axes, in m: "(0.21, −0.05, 0.19) m". */
@@ -49,7 +49,7 @@ export function planProcs(p: TransientPlan): string {
 export function flowText(p: TransientPlan): string | null {
   if (p.flowTime == null) return null;
   const n = /^(\d+) L\/U$/.exec(p.flowTimeSource ?? "")?.[1];
-  return `${two.format(round2(p.flowTime))} s of flow${n ? ` (${n} body lengths)` : ""}`;
+  return `${two.format(round2(p.flowTime))}\u00a0s of flow${n ? ` (${n} body lengths)` : ""}`;
 }
 
 /** The plan in a sentence, at the first Courant number it planned for: 1, which DES and LES need. */
@@ -64,7 +64,7 @@ export function planHeadline(p: TransientPlan): string {
       + `${o.hours != null ? `, about ${formatHours(o.hours)} on ${planProcs(p)}` : ""}.`;
   }
   if (o.hoursPerFlowSecond != null) {
-    return `${head}: about ${formatHours(o.hoursPerFlowSecond / 10)} for each 0.1 s of flow on ${planProcs(p)}.`;
+    return `${head}: about ${formatHours(o.hoursPerFlowSecond / 10)} for each 0.1\u00a0s of flow on ${planProcs(p)}.`;
   }
   return `${head}.`;
 }
@@ -87,7 +87,7 @@ export function planRows(p: TransientPlan): PlanRow[] {
     step: formatStep(o.deltaT),
     steps: o.steps != null ? formatInt(o.steps) : "–",
     time: o.hours != null ? formatHours(o.hours)
-      : o.hoursPerFlowSecond != null ? `${formatHours(o.hoursPerFlowSecond / 10)} per 0.1 s` : "–",
+      : o.hoursPerFlowSecond != null ? `${formatHours(o.hoursPerFlowSecond / 10)} per 0.1\u00a0s` : "–",
     without: `${formatStep(o.deltaTWithoutTop)}${o.hoursWithoutTop != null ? `, ${formatHours(o.hoursWithoutTop)}` : ""}`,
   }));
 }
@@ -113,7 +113,7 @@ export function regionLines(p: TransientPlan, n = 3): string[] {
   return p.regions.slice(0, n).map((g) => {
     let s = `${formatCount(g.nCells, "cell")} near ${formatPoint(g.centre)}, about ${formatSize(g.h)} across`;
     if (g.wall) s += g.wallDist != null ? ` and ${formatSize(g.wallDist)} from the wall ${g.wall}` : `, by the wall ${g.wall}`;
-    if (g.speed != null) s += `, where the flow is up to ${two.format(round2(g.speed))} m/s`;
+    if (g.speed != null) s += `, where the flow is up to ${two.format(round2(g.speed))}\u00a0m/s`;
     const shape = [
       g.maxNonOrtho != null && g.maxNonOrtho > 65 ? `non-orthogonal up to ${Math.round(g.maxNonOrtho)}°` : null,
       g.aspectRatio != null && g.aspectRatio > 100

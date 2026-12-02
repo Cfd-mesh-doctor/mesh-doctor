@@ -77,11 +77,11 @@ test("a Verify install solved to 2,000 gives the accuracy check's answer, drawn 
   await page.goto("/app/solve");
   const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Verify install", exact: true }) });
   await expect(card.getByText("Same answer", { exact: true })).toBeVisible();
-  await expect(card.getByText(/^Its drag is within 2 % of the accuracy check's run of the same mesh/)).toBeVisible();
+  await expect(card.getByText(/^Its drag is within 2\s% of the accuracy check's run of the same mesh/)).toBeVisible();
   await expect(card.getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAttribute("aria-label",
-    /Accuracy check, coarse mesh, 0\.299 against 0\.285 \(\+4\.8 %\); Your install, coarse mesh, 0\.299 against 0\.285/);
+    /Accuracy check, coarse mesh, 0\.299 against 0\.285 \(\+4\.8\s%\); Your install, coarse mesh, 0\.299 against 0\.285/);
   await card.locator('[data-row="1"]').hover();
-  await expect(card.getByText(/Cd 0\.299 against 0\.285 in the wind tunnel, \+4\.8 %\. Lift Cl 0\.298; drift over the last 500 iterations −0\.11 %; solved in 15 min with its mesh\./))
+  await expect(card.getByText(/Cd 0\.299 against 0\.285 in the wind tunnel, \+4\.8\s%\. Lift Cl 0\.298; drift over the last 500 iterations −0\.11\s%; solved in 15\smin with its mesh\./))
     .toBeVisible();
   // Its run's page, linked beside the comparison, says the same once it has ended.
   await expect(card).toContainText(
@@ -93,9 +93,9 @@ test("a Verify install solved to 2,000 gives the accuracy check's answer, drawn 
   await expect(there.getByText("Its drag against the accuracy check's run of the same mesh, and against the wind tunnel's."))
     .toBeVisible();
   await expect(there.getByRole("img", { name: /^Drag coefficient of each case/ })).toHaveAttribute("aria-label",
-    /Accuracy check, coarse mesh, 0\.299 against 0\.285 \(\+4\.8 %\); Your install, coarse mesh, 0\.299 against 0\.285/);
+    /Accuracy check, coarse mesh, 0\.299 against 0\.285 \(\+4\.8\s%\); Your install, coarse mesh, 0\.299 against 0\.285/);
   await there.locator('[data-row="1"]').hover();
-  await expect(there.getByText(/drift over the last 500 iterations −0\.11 %; solved in 15 min with its mesh\./)).toBeVisible();
+  await expect(there.getByText(/drift over the last 500 iterations −0\.11\s%; solved in 15\smin with its mesh\./)).toBeVisible();
   await there.getByRole("link", { name: "The whole accuracy check" }).click();
   await expect(page).toHaveURL(/\/accuracy$/);
   await expect(page.getByRole("heading", { name: "Verify your install" })).toBeVisible();
@@ -111,7 +111,7 @@ test("a run's page follows its solve, stops it and continues it", async ({ page 
   await expect(page).toHaveURL(/\/app\/solve\/ahmed-coarse$/);
 
   await expect(page.getByText("Solving (foamRun)")).toBeVisible();
-  await expect(page.getByText(/iteration 1,200 of 2,000 · 0\.42 s per iteration · about 5\smin 36\ss left/)).toBeVisible(); // \s: a unit's no-break space
+  await expect(page.getByText(/iteration 1,200 of 2,000 · 0\.42\ss per iteration · about 5\smin 36\ss left/)).toBeVisible(); // \s: a unit's no-break space
   await expect(page.getByRole("img", { name: "Initial residual of p per iteration, log scale" })).toBeVisible();
   await page.getByRole("radiogroup", { name: "Field" }).getByRole("radio", { name: "Ux" }).click();
   await expect(page.getByRole("img", { name: "Initial residual of Ux per iteration, log scale" })).toBeVisible();
@@ -220,7 +220,7 @@ test("a solved run's plan starts a transient run of it, as a new case, and its p
   await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("ahmed-coarse-urans");
   await expect(dialog.getByLabel("Largest Courant number")).toHaveValue("3");
   await dialog.getByLabel("Solve to (s)").fill("0.1");
-  await expect(dialog.getByText(/^At 3 the plan's time step is 55 µs: 1,815 steps to 0\.1 s, about/)).toBeVisible();
+  await expect(dialog.getByText(/^At 3 the plan's time step is 55\sµs: 1,815 steps to 0\.1\ss, about/)).toBeVisible();
   await dialog.getByRole("button", { name: "Start the transient run" }).click();
   await expect(page).toHaveURL(/\/app\/solve\/ahmed-coarse-urans$/);
   expect(engine.started).toEqual([{ kind: "solve", params: {
@@ -248,7 +248,7 @@ test("a transient run's page follows it in seconds with the transient judge, sto
   await expect(page).toHaveURL(/\/app\/solve\/ahmed-coarse-ddes$/);
 
   await expect(page.getByText("Solve · a transient run of ahmed-coarse · to 0.001 s")).toBeVisible();
-  await expect(page.getByText(/0\.0005 s of 0\.001 s · time step 20 µs · 1\.40 s per time step · about 35\ss left/)).toBeVisible();
+  await expect(page.getByText(/0\.0005\ss of 0\.001\ss · time step 20\sµs · 1\.40\ss per time step · about 35\ss left/)).toBeVisible();
   await expect(page.getByText("Written to 0.00025 s, on 4 processes.")).toBeVisible();
   await expect(page.getByText("A transient run of ahmed-coarse: DDES at a largest Courant number of 1, from "
     + "ahmed-coarse's iteration 300.")).toBeVisible();
@@ -380,7 +380,7 @@ test("the demo's runs: listed on the Solve screen, each page with its charts, ju
   await expect(page.getByRole("img", { name: "Initial residual of p per iteration, log scale" })).toBeVisible();
   await expect(page.getByText("The judge on the whole run")).toBeVisible();
   await expect(page.getByText("Same answer")).toBeVisible();
-  await expect(page.getByText(/^At a largest Courant number of 1, which DES and LES need, the time step is 18 µs/)).toBeVisible();
+  await expect(page.getByText(/^At a largest Courant number of 1, which DES and LES need, the time step is 18\sµs/)).toBeVisible();
   // The medium mesh's run lists its set of pictures, in the Pictures screen's rows: its time and kinds, its state, its
   // pictures, when it was made and Open; neither has a page for a run the demo doesn't have.
   await page.goto("/demo/solve/ahmed-25-medium");

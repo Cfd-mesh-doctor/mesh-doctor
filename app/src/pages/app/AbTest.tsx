@@ -73,7 +73,7 @@ function solverLine(live: AbtestLive | undefined): string | null {
   if (!s || s.state === "pending") return null;
   const parts = [
     s.iteration != null && `iteration ${formatInt(s.iteration)} of ${formatInt(s.end)}`,
-    s.wall_per_it != null && `${s.wall_per_it.toFixed(2)} s per iteration`,
+    s.wall_per_it != null && `${s.wall_per_it.toFixed(2)}\u00a0s per iteration`,
     s.state === "running" && s.eta != null && `about ${formatDuration(s.eta)} left`,
   ].filter((x): x is string => typeof x === "string");
   if (s.state === "stopped") parts.push(`its log hasn't changed for ${formatDuration(s.idle_s ?? 300)}`);
@@ -156,7 +156,7 @@ function StatusCard({ state, detail, job, live, liveError, settings }: {
           <p className="text-muted-foreground">
             {solver ? withVariant(`${capital(abWords(settings).secondRun)}: ${solver}. `, settings) : ""}
             No job in this app is making it: it may be running in a terminal, or have stopped there. This screen asks the
-            engine again every 15 s.
+            engine again every 15&nbsp;s.
           </p>
         )}
         {running && liveError != null && stepSide(step) === "fixed" && (
@@ -198,7 +198,7 @@ function ModesCard({ modes, secondRun }: { modes: AbtestDetail["modes"]; secondR
                   {top ? [
                     `${formatPercent(top.share)} of the change`,
                     formatCount(top.nCells, "cell"),
-                    `at ${top.centroid.map((v) => Number(v.toFixed(3))).join(", ")} m`,
+                    `at ${top.centroid.map((v) => Number(v.toFixed(3))).join(", ")}\u00a0m`,
                     top.maxNonOrtho != null && `non-orthogonality up to ${top.maxNonOrtho.toFixed(0)}°`,
                   ].filter(Boolean).join(" · ") : "–"}
                 </TD>
@@ -307,7 +307,7 @@ export function AbTest() {
             {isActive(job.state) ? (
               <p className="text-muted-foreground">
                 The engine is checking that the case fits in its memory and making the copies: the test shows here as
-                soon as its first step begins. This screen asks again every 3 s.
+                soon as its first step begins. This screen asks again every 3&nbsp;s.
               </p>
             ) : (
               <p className="text-danger">

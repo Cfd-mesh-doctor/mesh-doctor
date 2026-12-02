@@ -88,7 +88,7 @@ export function headlineDrift(doc: CaseResults): number | null {
 
 /** An iteration ("2,000") or, for a transient run, a time of its flow ("0.21 s"). */
 export function at(doc: CaseResults, x: number | null | undefined): string {
-  return doc.transient ? `${formatNumber(x)} s` : formatInt(x);
+  return doc.transient ? `${formatNumber(x)}\u00a0s` : formatInt(x);
 }
 
 /** The window its numbers are averaged over, in short: "iterations 1,600 to 2,000", or "0.2 s to 0.4 s of flow". */

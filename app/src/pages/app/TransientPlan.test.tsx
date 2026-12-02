@@ -135,7 +135,7 @@ describe("Plan a transient run", () => {
     expect(button("Plan a transient run")).toHaveAttribute("aria-disabled", "true");
     expect(button("Plan a transient run")).toHaveAccessibleDescription(WAIT);
     await enabled("Plan a transient run");
-    expect(button("Plan a transient run")).toHaveAccessibleDescription("It reads the result and doesn't solve: about 2 s for half a million cells.");
+    expect(button("Plan a transient run")).toHaveAccessibleDescription("It reads the result and doesn't solve: about 2\u00a0s for half a million cells.");
     await user.click(button("Plan a transient run"));
     expect(posted).toEqual([{ kind: "tplan", params: { name: "ahmed" } }]);
     expect(await screen.findByText(/^Waiting to start: OpenFOAM works out each cell's Courant number from this run's/))
@@ -165,9 +165,9 @@ describe("Plan a transient run", () => {
     expect(within(table).getAllByRole("row").map((r) => [...r.querySelectorAll("th, td")].map((c) => c.textContent)))
       .toEqual([
         ["Largest Courant number", "Time step", "Steps", "Time on 6 processes", "Without the 100 fastest cells"],
-        ["1", "18 µs", "11,369", "3.8 h", "40 µs, 1.7 h"],
-        ["5", "92 µs", "2,274", "45 min", "200 µs, 21 min"],
-        ["20", "370 µs", "569", "11 min", "810 µs, 5 min"],
+        ["1", "18\u00a0µs", "11,369", "3.8\u00a0h", "40\u00a0µs, 1.7\u00a0h"],
+        ["5", "92\u00a0µs", "2,274", "45\u00a0min", "200\u00a0µs, 21\u00a0min"],
+        ["20", "370\u00a0µs", "569", "11\u00a0min", "810\u00a0µs, 5\u00a0min"],
       ]);
     expect(within(table).getByRole("link", { name: "Courant number" })).toHaveAttribute("href", "/glossary#courant-number");
     expect(screen.getByText("62 cells of 478,901 are within 2× of the largest Courant number: they set the time step. "
@@ -247,11 +247,11 @@ describe("Plan a transient run", () => {
     expect(ddes.parentElement).toHaveTextContent(/^Delayed detached-eddy simulation \(kOmegaSSTDES\)/);
     const co = dialog.getByRole("textbox", { name: "Largest Courant number" });
     expect(co).toHaveValue("1");
-    expect(co).toHaveAccessibleDescription("At 1 the plan's time step is 18 µs: 11,369 steps to 0.2088 s, about 3.8 h on "
+    expect(co).toHaveAccessibleDescription("At 1 the plan's time step is 18\u00a0µs: 11,369 steps to 0.2088\u00a0s, about 3.8\u00a0h on "
       + "its 6 processes.");
     const to = dialog.getByRole("textbox", { name: "Solve to (s)" });
     expect(to).toHaveValue("0.2088");
-    expect(to).toHaveAccessibleDescription("8 flow times over the body (8 L/U: 1.044 m at 40 m/s), which the plan's hours "
+    expect(to).toHaveAccessibleDescription("8 flow times over the body (8\u00a0L/U: 1.044\u00a0m at 40\u00a0m/s), which the plan's hours "
       + "are for.");
     expect(await dialog.findByRole("combobox", { name: "Processes" })).toHaveValue("6");     // the steady run's
     expect(dialog.queryByRole("textbox", { name: "Times written" })).toBeNull();      // API 1.6 writes four, unasked
@@ -265,10 +265,10 @@ describe("Plan a transient run", () => {
     await user.click(dialog.getByRole("radio", { name: "URANS" }));
     expect(name).toHaveValue("ahmed-urans");
     expect(co).toHaveValue("5");
-    expect(co).toHaveAccessibleDescription("At 5 the plan's time step is 92 µs: 2,274 steps to 0.2088 s, about 45 min on "
+    expect(co).toHaveAccessibleDescription("At 5 the plan's time step is 92\u00a0µs: 2,274 steps to 0.2088\u00a0s, about 45\u00a0min on "
       + "its 6 processes.");
     await user.selectOptions(dialog.getByRole("combobox", { name: "Processes" }), "4");
-    expect(co).toHaveAccessibleDescription(/about 45 min on its 6 processes \(about 1\.1 h on 4 processes, if it splits as evenly\)\.$/);
+    expect(co).toHaveAccessibleDescription(/about 45\u00a0min on its 6 processes \(about 1\.1\u00a0h on 4 processes, if it splits as evenly\)\.$/);
     // DDES takes 2 at most
     await user.click(dialog.getByRole("radio", { name: "DDES" }));
     await user.clear(co);
@@ -279,8 +279,8 @@ describe("Plan a transient run", () => {
     await user.type(co, "0.8");
     await user.clear(to);
     await user.type(to, "0.1");
-    expect(co).toHaveAccessibleDescription("At 0.8 the plan's time step is 15 µs: 6,807 steps to 0.1 s, about 2.3 h on "
-      + "its 6 processes (about 3.4 h on 4 processes, if it splits as evenly).");
+    expect(co).toHaveAccessibleDescription("At 0.8 the plan's time step is 15\u00a0µs: 6,807 steps to 0.1\u00a0s, about 2.3\u00a0h on "
+      + "its 6 processes (about 3.4\u00a0h on 4 processes, if it splits as evenly).");
     await user.click(dialog.getByRole("button", { name: "Start the transient run" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/app/solve/ahmed-ddes-2"));
     expect(posted).toEqual([{ kind: "solve", params: { name: "ahmed-ddes-2", steady: "ahmed", maxCo: 0.8, model: "DDES",
@@ -297,13 +297,13 @@ describe("Plan a transient run", () => {
     const each = "each kept: the flow at that time, with its mean once it averages it, for pictures of the flow over time.";
     const writes = dialog.getByRole("textbox", { name: "Times written" });
     expect(writes).toHaveValue("4");
-    expect(writes).toHaveAccessibleDescription(`Every 0.0522 s, ${each}`);
+    expect(writes).toHaveAccessibleDescription(`Every 0.0522\u00a0s, ${each}`);
     await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("The transient run and its solve need "
       + "about 548 MB of disk space"));
     // 16 a stretch: each 12 more written times on 6 processes, asked of the engine's disk guard
     await user.clear(writes);
     await user.type(writes, "16");
-    expect(writes).toHaveAccessibleDescription(`Every 0.01305 s, ${each}`);
+    expect(writes).toHaveAccessibleDescription(`Every 0.01305\u00a0s, ${each}`);
     await waitFor(() => expect(screen.getByRole("dialog")).toHaveTextContent("The transient run and its solve need "
       + "about 1.5 GB of disk space; the disk the cases are on has 393 GB free."));
     // Not a whole number from 1 to 200: it says so, says no disk space, and starts nothing
@@ -352,7 +352,7 @@ describe("Plan a transient run", () => {
     // Greyed, but in the Tab order, saying why; pressed, it asks for nothing.
     expect(button("Plan a transient run")).toHaveAttribute("aria-disabled", "true");
     expect(button("Plan a transient run")).toHaveAccessibleDescription("The demo can't plan: with your own engine "
-      + "paired, this reads the run's result and doesn't solve, about 2 s for half a million cells.");
+      + "paired, this reads the run's result and doesn't solve, about 2\u00a0s for half a million cells.");
     await userEvent.click(button("Plan a transient run"));
     expect(demo.posted).toEqual([]);
   });

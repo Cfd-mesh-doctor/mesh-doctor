@@ -14,8 +14,8 @@ describe("Accuracy check", () => {
     expect(document.title).toBe("Accuracy check · Mesh Doctor");
 
     const chart = screen.getByRole("img", { name: /^Drag coefficient of each case/ });
-    expect(chart).toHaveAccessibleName(expect.stringContaining("Medium mesh, 25° slant, 0.280 against 0.285 (−1.7 %)"));
-    expect(chart).toHaveAccessibleName(expect.stringContaining("35° slant, medium mesh, 0.408 against 0.26 (+57 %)"));
+    expect(chart).toHaveAccessibleName(expect.stringContaining("Medium mesh, 25° slant, 0.280 against 0.285 (−1.7\u00a0%)"));
+    expect(chart).toHaveAccessibleName(expect.stringContaining("35° slant, medium mesh, 0.408 against 0.26 (+57\u00a0%)"));
 
     expect(screen.getByText("Point at a case, or tap it, for all its numbers.")).toBeInTheDocument();
     await userEvent.hover(container.querySelector('[data-row="3"]') as Element);

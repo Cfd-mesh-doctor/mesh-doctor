@@ -27,9 +27,9 @@ const FIELDS: { key: Field; param: string; label: string; unit: string; hint: st
   { key: "cells", param: "cells", label: "Mesh size", unit: "million cells", hint: "The cell count checkMesh prints, in millions." },
   { key: "iterations", param: "iters", label: "Iterations", unit: "iterations", hint: "Steady car and wheel cases needed 1000 to 1500 or more to settle." },
   { key: "ram", param: "ram", label: "Memory for OpenFOAM", unit: "GB",
-    hint: "On Windows, what WSL may use: about 26 GB on a 32 GB PC. On Linux, the computer's memory." },
+    hint: "On Windows, what WSL may use: about 26\u00a0GB on a 32\u00a0GB PC. On Linux, the computer's memory." },
   { key: "cores", param: "cores", label: "Solver ranks on this computer", unit: "ranks", hint: "Physical cores, not threads." },
-  { key: "price", param: "price", label: "Cloud machine price", unit: "$ per hour", hint: "12 vCPU, 96 GB; $0.84 is a custom N2 on Google Cloud at list price." },
+  { key: "price", param: "price", label: "Cloud machine price", unit: "$ per hour", hint: "12 vCPU, 96\u00a0GB; $0.84 is a custom N2 on Google Cloud at list price." },
 ];
 
 const range = (k: Field) => {
@@ -167,10 +167,10 @@ function AnswerLine({ input: i, result: e }: { input: EstimateInput | null; resu
   }
   const here = duration(e.local.seconds);
   const cloud = `${duration(e.cloud.seconds)} and ${money(e.cloud.cost)} on a cloud machine`;
-  const verdict = e.peak.fits ? `Fits in ${i.ram} GB.`
-    : e.local.fits ? `The solve fits in ${i.ram} GB, ${e.peak.label} doesn't.` : `Too big for ${i.ram} GB.`;
+  const verdict = e.peak.fits ? `Fits in ${i.ram}\u00a0GB.`
+    : e.local.fits ? `The solve fits in ${i.ram}\u00a0GB, ${e.peak.label} doesn't.` : `Too big for ${i.ram}\u00a0GB.`;
   const times = !e.local.fits ? `About ${cloud}.`
-    : `${here.startsWith("under") ? "Under 1 min" : `About ${here}`} on this computer, or ${cloud}.`;
+    : `${here.startsWith("under") ? "Under 1\u00a0min" : `About ${here}`} on this computer, or ${cloud}.`;
   const Icon = e.peak.fits ? Check : TriangleAlert;
   return (
     <Card className={box}>
@@ -198,7 +198,7 @@ function Results({ input: i, result: e }: { input: EstimateInput; result: Return
     <div className="grid grid-cols-1 gap-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <StatTile label="Biggest memory need" value={gigabytes(e.peak.gb)} icon={MemoryStick}
-          hint={`${e.peak.label}; ${e.peak.fits ? "fits in" : "too big for"} ${i.ram} GB`}
+          hint={`${e.peak.label}; ${e.peak.fits ? "fits in" : "too big for"} ${i.ram}\u00a0GB`}
           tone={e.peak.fits ? "success" : "danger"} />
         <StatTile label="Solve on this computer" value={duration(e.local.seconds)} icon={Laptop}
           hint={`${formatInt(i.cores)} ranks; ${e.local.fits ? "fits in memory" : "does not fit in memory"}`}
@@ -216,7 +216,7 @@ function Results({ input: i, result: e }: { input: EstimateInput; result: Return
             <CardTitle>Memory, step by step</CardTitle>
             <CardDescription>
               For {formatCellCount(i.cells * 1e6)}. A step fits when it needs less than {HEADROOM * 100}&nbsp;% of
-              the {i.ram} GB, leaving room for Windows and the rest.
+              the {i.ram}&nbsp;GB, leaving room for Windows and the rest.
             </CardDescription>
           </div>
         </CardHeader>
@@ -225,7 +225,7 @@ function Results({ input: i, result: e }: { input: EstimateInput; result: Return
             <TR className="hover:bg-transparent">
               <TH>Step</TH>
               <TH className="text-right">Needs</TH>
-              <TH>With {i.ram} GB</TH>
+              <TH>With {i.ram}&nbsp;GB</TH>
             </TR>
           </THead>
           <TBody>
@@ -252,13 +252,13 @@ function Results({ input: i, result: e }: { input: EstimateInput; result: Return
         <CardHeader><CardTitle>Time and cost</CardTitle></CardHeader>
         <CardContent className="divide-y divide-border pt-0">
           <Row icon={Laptop} title={`On this computer, ${formatInt(i.cores)} ranks`} value={duration(e.local.seconds)}
-            note={"Measured on a laptop-class CPU: a 0.84\u00a0M-cell Ahmed body ran at about 1.3 s per iteration on 6 ranks."}
+            note={"Measured on a laptop-class CPU: a 0.84\u00a0M-cell Ahmed body ran at about 1.3\u00a0s per iteration on 6 ranks."}
             warn={!e.local.fits && `The solver needs ${gigabytes(e.memory[1]!.gb)}, more than ${HEADROOM * 100}\u00a0% of ` +
-              `${i.ram} GB: use a cloud machine or a smaller mesh.`} />
-          <Row icon={Cloud} title={`Cloud machine, ${CLOUD_VM.vcpus} vCPU and ${CLOUD_VM.ram} GB, ${CLOUD_VM.ranks} ranks`}
+              `${i.ram}\u00a0GB: use a cloud machine or a smaller mesh.`} />
+          <Row icon={Cloud} title={`Cloud machine, ${CLOUD_VM.vcpus} vCPU and ${CLOUD_VM.ram}\u00a0GB, ${CLOUD_VM.ranks} ranks`}
             value={`${duration(e.cloud.seconds)}, ${money(e.cloud.cost)}`}
-            note={`At ${money(i.price)} an hour, with about ${CLOUD_VM.setupSeconds / 60} min to install, download, ` +
-              "decompose and upload. Measured on a 31\u00a0M-cell car at 67 s per iteration."}
+            note={`At ${money(i.price)} an hour, with about ${CLOUD_VM.setupSeconds / 60}\u00a0min to install, download, ` +
+              "decompose and upload. Measured on a 31\u00a0M-cell car at 67\u00a0s per iteration."}
             warn={!e.cloud.decomposeFits && `decomposePar needs about ${gigabytes(e.cloud.decomposeGB)}, more than ` +
               "the machine can give: decompose on a computer with more memory first, or use a bigger machine."} />
           <Row icon={Cpu} title="SimScale Community plan" value={`${coreHours(e.simscale.coreHours)} core hours`}

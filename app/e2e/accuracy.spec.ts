@@ -26,7 +26,7 @@ test("the accuracy check: from the footer, its chart reads out each case, and no
   await page.locator('[data-row="3"]').hover();
   await expect(page.getByText(/Steady RANS keeps the flow on the slant here/)).toBeVisible();
   await page.locator('[data-row="1"]').hover();
-  await expect(page.getByText(/Cd 0\.280 against 0\.285 in the wind tunnel, −1\.7 %/)).toBeVisible();
+  await expect(page.getByText(/Cd 0\.280 against 0\.285 in the wind tunnel, −1\.7\s%/)).toBeVisible();
   await expect(page.getByRole("table", { name: "Results of the accuracy check" }).getByRole("row")).toHaveCount(5);
   expect([...origins]).toEqual(["http://localhost:4173"]);
   expect(sent).toEqual([]);

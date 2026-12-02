@@ -82,7 +82,7 @@ function Thumb({ s, picture, id, onOpen, label }: {
                 state === "shown" ? "opacity-100" : "opacity-0")} />
           </span>
           <span className="mt-1.5 block text-xs text-pretty text-muted-foreground group-hover:text-foreground">
-            {picture.title}
+            {keepUnits(picture.title)}
           </span>
         </button>
       )}
@@ -156,7 +156,7 @@ function OverTime({ s, frames, at, onAt, idOf, onOpen }: {
             <img ref={img} alt="" className={cn("size-full object-contain", q.data ? "opacity-100" : "opacity-0")} />
           </span>
           <span className="mt-1.5 block text-xs text-pretty text-muted-foreground group-hover:text-foreground">
-            {p.title}
+            {keepUnits(p.title)}
           </span>
         </button>
       )}
@@ -249,7 +249,7 @@ function Viewer({ s, index, onIndex, onClose, idOf }: {
       >
         {picture && index != null && (
           <>
-            <DialogTitle>{picture.title}</DialogTitle>
+            <DialogTitle>{keepUnits(picture.title)}</DialogTitle>
             <DialogDescription>
               {kind} · picture {index + 1} of {s.pictures.length} · {s.case}, {setTitle(s)}
             </DialogDescription>
@@ -394,7 +394,7 @@ export function PictureSetPage() {
             <CardContent className="text-sm text-muted-foreground">
               {job && <JobProgress job={job} className="mb-4" />}
               ParaView is drawing the set on the engine&apos;s computer: its pictures show here as soon as the job has
-              made them. This screen asks again every 3 s.
+              made them. This screen asks again every 3&nbsp;s.
               {job && <> <Link to={to(jobPath(job))} className={LINK}>Follow its job</Link>.</>}
             </CardContent>
           </Card>

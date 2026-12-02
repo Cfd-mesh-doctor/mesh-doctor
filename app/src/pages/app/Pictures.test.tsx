@@ -591,7 +591,7 @@ describe("a set of pictures", () => {
     const place = {
       file: "fastest/fastest_place1.png", kind: "fastest" as const,
       title: "Place 1 of the cells that set the time step, close up: 38 cells near (-0.0635, 0.18, 0.322) m, about "
-        + "2.6 mm across and 2.4 mm from the wall ahmed, where the flow is up to 55 m/s",
+        + "2.6\u00a0mm across and 2.4\u00a0mm from the wall ahmed, where the flow is up to 55\u00a0m/s",
     };
     const note = "the cells that set the time step are the 100 with the highest Courant number at written time 2000: "
       + "without them it could be 2.2 times as long";

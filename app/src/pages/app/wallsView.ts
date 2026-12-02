@@ -50,7 +50,7 @@ export function mmText(m: number | null | undefined): string {
 export function askLine(s: Walls["settings"]): string {
   if (!s) return "";
   const size = (x: number) => (s.relativeSizes === true ? `${formatNumber(x, 3)} of the cell size`
-    : s.relativeSizes === false ? `${mmText(x)} mm` : formatNumber(x, 3));
+    : s.relativeSizes === false ? `${mmText(x)}\u00a0mm` : formatNumber(x, 3));
   const parts: string[] = [];
   if (s.expansionRatio != null) parts.push(`each layer ${formatNumber(s.expansionRatio, 3)} times as thick as the one under it`);
   if (s.firstLayerThickness != null) parts.push(`the one at the wall ${size(s.firstLayerThickness)}`);

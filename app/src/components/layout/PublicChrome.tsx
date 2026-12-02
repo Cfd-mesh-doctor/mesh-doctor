@@ -113,7 +113,8 @@ export function PublicFooter() {
             marks.
           </p>
         </div>
-        <nav className="grid grid-cols-2 gap-x-10 gap-y-1" aria-label="Footer">
+        {/* Two columns 1 rem apart on a phone, so "Troubleshooting" fits its column at a large text size */}
+        <nav className="grid grid-cols-2 gap-x-4 gap-y-1 sm:gap-x-10" aria-label="Footer">
           <a href={REPO_URL} {...ext}>Source code</a>
           <Link to="/docs" className={footLink}>Docs</Link>
           <Link to="/install" className={footLink}>Install</Link>

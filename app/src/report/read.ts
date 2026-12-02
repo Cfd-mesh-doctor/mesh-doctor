@@ -21,7 +21,7 @@ export interface OpenedReport {
   from: string;
 }
 
-const TOO_BIG = `This file is bigger than ${MAX_BYTES / 1024 / 1024} MB, which is far more than a report needs. Is it the right file?`;
+const TOO_BIG = `This file is bigger than ${MAX_BYTES / 1024 / 1024}\u00a0MB, which is far more than a report needs. Is it the right file?`;
 
 function isObject(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);

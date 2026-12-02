@@ -31,6 +31,12 @@ export function PageHeader({ title, description, more, actions }: {
   );
 }
 
+/** A tile's number (StatTile's, and LeadCells'): text-lg on the smallest phones (under 360 px), text-xl on others and
+ *  text-2xl from a tablet's width (768 px), in rem, so it grows with the browser's text size. A number keeps its unit
+ *  on its line ("0.03344 m²"), so a tile has to have room for both: two tiles a row from 300 px, as a case's four
+ *  numbers are on a phone's first screen, and one below. */
+export const TILE_NUMBER = "text-lg font-semibold tracking-tight tabular-nums min-[22.5rem]:text-xl md:text-2xl";
+
 /**
  * A number with its label, an icon and a note under it. With `to`, the whole tile is a link to the screen it counts
  * (the Overview's lead to Cases, Repairs and the rest): a chevron after its label says so, and its edge takes the
@@ -53,7 +59,7 @@ export function StatTile({ label, value, hint, icon: Icon, loading, tone, to, cl
         </span>
         {Icon && <Icon className={cn("size-4", ring)} aria-hidden />}
       </div>
-      <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
+      <div className={cn("mt-2", TILE_NUMBER)}>
         {loading ? <Skeleton className="h-8 w-20" /> : value}
       </div>
       {/* A note wraps rather than being cut off: it can be why a run won't fit ("8 ranks; does not fit in memory"), or

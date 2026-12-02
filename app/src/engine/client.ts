@@ -93,7 +93,7 @@ export function httpTransport(engine: string, key: string, timeoutMs = TIMEOUT_M
         res = await fetch(`${engine}/api/v1${path}`, init);
       } catch {
         if (signal?.aborted) throw new EngineError("aborted", "Cancelled");
-        if (ctrl.signal.aborted) throw new EngineError("timeout", `No answer from ${engine} in ${timeoutMs / 1000} s`);
+        if (ctrl.signal.aborted) throw new EngineError("timeout", `No answer from ${engine} in ${timeoutMs / 1000}\u00a0s`);
         // A network error says nothing more: not running, blocked by the browser, or this site not allowed.
         if ((await localAccessState()) === "denied") {
           throw new EngineError("permission-denied", "The browser blocked access to apps on this device");

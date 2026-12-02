@@ -39,7 +39,7 @@ test("the demo's set: its pictures show, one opens large and saves as a PNG name
   await expect(page.getByRole("dialog")).toContainText("picture 3 of 5");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page.getByRole("button", { name: /^Cross cut 0\.2 m behind the base/ })).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Cross cut 0\.2\sm behind the base/ })).toBeFocused();
 });
 
 test("closing Delete…'s confirmation gives the focus back to Delete…, so the next Tab goes on from there", async ({ page }) => {

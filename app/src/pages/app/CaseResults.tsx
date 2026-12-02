@@ -119,7 +119,7 @@ function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
           ? <><Link to={to(`${casePath(doc.case)}#${AXLES_ID}`)} className={LINK}>Set its axles</Link> on its case&apos;s page</>
           : w === "not-worked-out" ? "Not worked out: the note below says why" : undefined;
   return (
-    <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div className="mb-4 grid grid-cols-1 gap-3 min-[18.75rem]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
       {leadNumbers(doc, doubled).map((n) => (
         <StatTile key={n.label} label={<Symbols text={n.label} />} value={n.value} hint={n.note ?? why(n.why)}
           tone={n.warn ? "warning" : undefined} icon={n.warn ? TriangleAlert : undefined} />
@@ -158,7 +158,7 @@ function Ratio({ text, u, unit }: { text: string; u: number | null; unit: string
   return (
     <>
       <span className="tabular-nums">{text}</span>{" "}
-      {u != null && <span className="text-xs whitespace-nowrap text-muted-foreground">± {uText(u)} {unit}</span>}
+      {u != null && <span className="text-xs whitespace-nowrap text-muted-foreground">± {uText(u)}&nbsp;{unit}</span>}
     </>
   );
 }
@@ -244,7 +244,7 @@ function SpeedsCard({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
           </CardDescription>
           {rows && (
             <CardMore>
-              From its run&apos;s at {formatNumber(doc.Uinf)} m/s, by the square of the speed (its drag power by the
+              From its run&apos;s at {formatNumber(doc.Uinf)}&nbsp;m/s, by the square of the speed (its drag power by the
               cube): as they are while its coefficients don&apos;t change with the speed.
             </CardMore>
           )}
@@ -489,7 +489,7 @@ function ForcesCard({ doc }: { doc: CaseResults }) {
             {phone ? " and its drift." : ", its standard deviation and its drift."}
           </CardDescription>
           <CardMore>
-            How sure it is: the 95 % interval of 5 batch means, from 25 values. Its drift: how far its mean changed
+            How sure it is: the 95&nbsp;% interval of 5 batch means, from 25 values. Its drift: how far its mean changed
             between the window&apos;s two halves.
           </CardMore>
         </div>
@@ -542,8 +542,8 @@ function CoefficientsCard({ doc }: { doc: CaseResults }) {
   const phone = usePhone();
   const q = doc.q == null
     ? "Without its freestream speed (0/U) and density (rhoInf), CdA and ClA can't be worked out."
-    : `CdA and ClA are each force over q, ½ ρ U² = ${formatNumber(doc.q)} Pa (ρ ${formatNumber(doc.rho)} kg/m³, `
-      + `U ${formatNumber(doc.Uinf)} m/s).`;
+    : `CdA and ClA are each force over q, ½ ρ U² = ${formatNumber(doc.q)}\u00a0Pa (ρ ${formatNumber(doc.rho)}\u00a0kg/m³, `
+      + `U ${formatNumber(doc.Uinf)}\u00a0m/s).`;
   return (
     <Card className="mb-4">
       <CardHeader>

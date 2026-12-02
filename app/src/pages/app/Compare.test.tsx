@@ -181,16 +181,16 @@ describe("the Compare screen", () => {
       .toBeVisible();
     const rows = forceRows();
     expect(rows).toHaveLength(4);
-    expect(rows[0]).toMatch(/^forceCoeffsTotalDrag16\.1215\.13−0\.994−6\.2 %0\.023RealMoves more than it swings$/);
-    expect(rows[1]).toMatch(/^Lift16\.0715\.94−0\.126−0\.8 %0\.14Inside the noiseMoves less than it swings$/);
+    expect(rows[0]).toMatch(/^forceCoeffsTotalDrag16\.1215\.13−0\.994−6\.2\u00a0%0\.023RealMoves more than it swings$/);
+    expect(rows[1]).toMatch(/^Lift16\.0715\.94−0\.126−0\.8\u00a0%0\.14Inside the noiseMoves less than it swings$/);
     expect(rows[2]).toMatch(/^forcesTotalDrag/);
     // their aero balance, from the moments of forcesTotal (a forceCoeffs writes none): the share on the front axle
     // 1.37 points lower on the finer mesh, real and less than it swings, in points; each axle's share in N
     const balance = rowsOf("Aero balance");
     expect(balance).toEqual([
       expect.stringMatching(/^forcesTotalOn the front axle \(%\)24\.5923\.22−1\.37–0\.038RealMoves less than it swings$/),
-      expect.stringMatching(/^Front axle \(N\)3\.9513\.702−0\.249−6\.3 %0\.029RealMoves less than it swings$/),
-      expect.stringMatching(/^Rear axle \(N\)12\.1112\.24\+0\.123\+1\.0 %0\.11RealMoves less than it swings$/),
+      expect.stringMatching(/^Front axle \(N\)3\.9513\.702−0\.249−6\.3\u00a0%0\.029RealMoves less than it swings$/),
+      expect.stringMatching(/^Rear axle \(N\)12\.1112\.24\+0\.123\+1\.0\u00a0%0\.11RealMoves less than it swings$/),
     ]);
     expect(screen.getByText("How each run's lift splits between its axles: b's less a's, as for the forces.")).toBeVisible();
     expect(screen.getByText(/^The share on the front axle is of its lift, a ratio of the window's means;/))
@@ -358,13 +358,13 @@ describe("the Compare screen", () => {
     expect(screen.getByText(/^Both averaged after iteration 1, up to 201: /)).toBeVisible();
     const rows = forceRows();
     expect(rows).toHaveLength(4);
-    expect(rows[0]).toMatch(/^forcesTotalTotalDrag17\.1317\.1300 %7\.5Inside the noise$/);
-    expect(rows.every((r) => /0 %[\d.]+Inside the noise$/.test(r))).toBe(true);    // every force the same on both
+    expect(rows[0]).toMatch(/^forcesTotalTotalDrag17\.1317\.1300\u00a0%7\.5Inside the noise$/);
+    expect(rows.every((r) => /0\u00a0%[\d.]+Inside the noise$/.test(r))).toBe(true);    // every force the same on both
     // and their balance, with the axles of the case the test was made from: the same on both
     expect(rowsOf("Aero balance")).toEqual([
       expect.stringMatching(/^forcesTotalTotalOn the front axle \(%\)25\.5125\.510–8\.2Inside the noise$/),
-      expect.stringMatching(/^Front axle \(N\)4\.0754\.07500 %2\.6Inside the noise$/),
-      expect.stringMatching(/^Rear axle \(N\)11\.911\.900 %1\.5Inside the noise$/),
+      expect.stringMatching(/^Front axle \(N\)4\.0754\.07500\u00a0%2\.6Inside the noise$/),
+      expect.stringMatching(/^Rear axle \(N\)11\.911\.900\u00a0%1\.5Inside the noise$/),
     ]);
     // both runs' forces, recorded from the same test: one line on the other, the window over the whole of both, and
     // their shares on the front axle
@@ -504,7 +504,7 @@ describe("the Compare screen's words and numbers", () => {
 
   it("words a difference, its verdict, a mesh study's check and the window", () => {
     expect([signed(-0.99431), signed(6.893), signed(0), signed(null), signed(-0.0136, 3)]).toEqual(["−0.994", "+6.89", "0", "–", "−0.0136"]);
-    expect([signedPercent(-6.168), signedPercent(45.6), signedPercent(0.04), signedPercent(null)]).toEqual(["−6.2 %", "+45.6 %", "0 %", "–"]);
+    expect([signedPercent(-6.168), signedPercent(45.6), signedPercent(0.04), signedPercent(null)]).toEqual(["−6.2\u00a0%", "+45.6\u00a0%", "0\u00a0%", "–"]);
     const x = (more: Partial<Compared>): Compared =>
       ({ a: 16, b: 15, diff: -1, pct: -6.25, noise: 0.02, real: true, swing: 0.45, meshOk: null, small: false, ...more });
     expect([verdictOf(x({})), verdictOf(x({ real: false })), verdictOf(x({ real: null }))].map((v) => [v.text, v.tone])).toEqual([
@@ -515,7 +515,7 @@ describe("the Compare screen's words and numbers", () => {
     expect(compareWindowText({ ...MESH, window: { from: 1000, to: 1500, how: "given" } }))
       .toBe("Both averaged after iteration 1,000, up to 1,500: the window asked for.");
     expect(compareWindowText({ ...MESH, a: { ...MESH.a, transient: true }, window: { from: null, to: 0.3, how: "judges" } }))
-      .toBe("Both averaged up to 0.3 s: from the later of their judges' starts, up to the shorter run's end.");
+      .toBe("Both averaged up to 0.3\u00a0s: from the later of their judges' starts, up to the shorter run's end.");
     expect(compareWindowText({ ...DESIGN, window: null })).toMatch(/^Each averaged over its own judge's window/);
     const made = { ...MESH.a, made: { template: "ahmed-body", size: "coarse" } };
     expect(sideText(made)).toBe("Steady · 0.48\u00a0M\u00a0cells · made from ahmed-body (coarse) · 400 values");

@@ -147,7 +147,7 @@ describe("one A/B test", () => {
     const card = screen.getByRole("heading", { name: "Did it help the solver?" }).parentElement!;
     expect(within(card).getByText("lts", { selector: "code" })).toBeInTheDocument(); // its description
     expect(screen.getAllByRole("columnheader").filter((h) => h.querySelector("code")?.textContent === "lts")).toHaveLength(2);
-    expect(screen.getByText((_, el) => el?.tagName === "P" && /the same case, mesh and start for both settings\. Below 1× the lts settings converge further\. Time per iteration: 0\.50 s with the case's settings, 0\.60 s with lts\./.test(el.textContent ?? "")))
+    expect(screen.getByText((_, el) => el?.tagName === "P" && /the same case, mesh and start for both settings\. Below 1× the lts settings converge further\. Time per iteration: 0\.50\u00a0s with the case's settings, 0\.60\u00a0s with lts\./.test(el.textContent ?? "")))
       .toBeInTheDocument();
     expect(screen.getAllByText(whole("Residuals, the case's settings vs lts")).length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "Initial residual of p per iteration with the case's settings and with lts, log scale" })).toBeInTheDocument();

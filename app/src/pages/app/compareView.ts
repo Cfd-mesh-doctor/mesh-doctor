@@ -88,7 +88,7 @@ export function signed(x: number | null | undefined, digits = 3): string {
 export function signedPercent(x: number | null | undefined): string {
   if (x == null || !Number.isFinite(x)) return "–";
   const r = Math.round(x * 10) / 10;
-  return r === 0 ? "0 %" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)} %`;
+  return r === 0 ? "0\u00a0%" : `${r > 0 ? "+" : "−"}${Math.abs(r).toFixed(1)}\u00a0%`;
 }
 
 /** A difference's verdict: real (larger than its noise), inside the noise, or too few values to judge. */
@@ -106,7 +106,7 @@ export function meshCheck(x: Compared): { text: string; tone: BadgeTone } | null
 }
 
 /** An iteration ("1,600") or, of a transient run, a time of its flow ("0.21 s"). */
-const at = (transient: boolean, x: number | null | undefined) => (transient ? `${formatNumber(x)} s` : formatInt(x));
+const at = (transient: boolean, x: number | null | undefined) => (transient ? `${formatNumber(x)}\u00a0s` : formatInt(x));
 
 /** The window both are averaged over, in words: "Both averaged after iteration 1,600, up to 2,000: from the later of
  *  their judges' starts, up to the shorter run's end"; or that each is averaged over its own judge's window. */

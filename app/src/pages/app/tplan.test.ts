@@ -30,16 +30,16 @@ const job = (name: string, kind: Job["kind"], state: Job["state"], id = `${kind}
 describe("a transient plan's numbers", () => {
   it("writes a time step in the unit that reads best", () => {
     expect([2.13e-5, 1.07e-4, 9.996e-4, 2.5e-3, 0.0213, 0.9996, 1.234].map(formatStep))
-      .toEqual(["21 µs", "110 µs", "1 ms", "2.5 ms", "21 ms", "1 s", "1.2 s"]);
+      .toEqual(["21\u00a0µs", "110\u00a0µs", "1\u00a0ms", "2.5\u00a0ms", "21\u00a0ms", "1\u00a0s", "1.2\u00a0s"]);
   });
 
   it("writes hours of wall time as minutes, hours, or hours and days", () => {
     expect([0.005, 0.267, 1.333, 16.3, 160.4, 1234].map(formatHours))
-      .toEqual(["under a minute", "16 min", "1.3 h", "16 h", "160 h (6.7 days)", "1,200 h (51 days)"]);
+      .toEqual(["under a minute", "16\u00a0min", "1.3\u00a0h", "16\u00a0h", "160\u00a0h (6.7\u00a0days)", "1,200\u00a0h (51\u00a0days)"]);
   });
 
   it("writes a cell's size, a place and the processes", () => {
-    expect([0.0021, 0.0095, 0.012, 0.45, 1.23].map(formatSize)).toEqual(["2.1 mm", "9.5 mm", "1.2 cm", "45 cm", "1.2 m"]);
+    expect([0.0021, 0.0095, 0.012, 0.45, 1.23].map(formatSize)).toEqual(["2.1\u00a0mm", "9.5\u00a0mm", "1.2\u00a0cm", "45\u00a0cm", "1.2\u00a0m"]);
     expect(formatPoint([0.2134, -0.0512, 0.19])).toBe("(0.213, −0.0512, 0.19) m");
     expect([planProcs(PLAN), planProcs({ ...PLAN, processors: 1 }), planProcs({ ...PLAN, processors: undefined })])
       .toEqual(["2 processes", "one process", "one process"]);
@@ -48,32 +48,32 @@ describe("a transient plan's numbers", () => {
 
 describe("a transient plan in words", () => {
   it("says the time step at a Courant number of 1, the steps for the flow time and the hours", () => {
-    expect(flowText(PLAN)).toBe("0.8 s of flow (8 body lengths)");
-    expect(flowText({ ...PLAN, flowTimeSource: "given" })).toBe("0.8 s of flow");
-    expect(planHeadline(PLAN)).toBe("At a largest Courant number of 1, which DES and LES need, the time step is 1 ms: "
-      + "800 steps for 0.8 s of flow (8 body lengths), about 1.3 h on 2 processes.");
+    expect(flowText(PLAN)).toBe("0.8\u00a0s of flow (8 body lengths)");
+    expect(flowText({ ...PLAN, flowTimeSource: "given" })).toBe("0.8\u00a0s of flow");
+    expect(planHeadline(PLAN)).toBe("At a largest Courant number of 1, which DES and LES need, the time step is 1\u00a0ms: "
+      + "800 steps for 0.8\u00a0s of flow (8 body lengths), about 1.3\u00a0h on 2 processes.");
     expect(planHeadline({ ...PLAN, options: PLAN.options.slice(1) })).toBe("At a largest Courant number of 5, the time "
-      + "step is 5 ms: 160 steps for 0.8 s of flow (8 body lengths), about 16 min on 2 processes.");
+      + "step is 5\u00a0ms: 160 steps for 0.8\u00a0s of flow (8 body lengths), about 16\u00a0min on 2 processes.");
   });
 
   it("without a flow time, the hours for each 0.1 s of flow; without the run's pace, the time step alone", () => {
     const bare = { maxCo: 1, deltaT: 1e-3, deltaTWithoutTop: 1 / 16, stepsPerSecond: 1000 };  // no pace
     const open = { ...bare, hoursPerFlowSecond: 3 * 2 / 1e-3 / 3600 };                          // no flow time
     expect(planHeadline({ ...PLAN, flowTime: null, flowTimeSource: null, options: [open] })).toBe("At a largest "
-      + "Courant number of 1, which DES and LES need, the time step is 1 ms: about 10 min for each 0.1 s of flow on 2 "
+      + "Courant number of 1, which DES and LES need, the time step is 1\u00a0ms: about 10\u00a0min for each 0.1\u00a0s of flow on 2 "
       + "processes.");
     expect(planHeadline({ ...PLAN, flowTime: null, options: [bare] }))
-      .toBe("At a largest Courant number of 1, which DES and LES need, the time step is 1 ms.");
+      .toBe("At a largest Courant number of 1, which DES and LES need, the time step is 1\u00a0ms.");
     expect(planRows({ ...PLAN, flowTime: null, options: [open, bare] })).toEqual([
-      { co: "1", step: "1 ms", steps: "–", time: "10 min per 0.1 s", without: "63 ms" },
-      { co: "1", step: "1 ms", steps: "–", time: "–", without: "63 ms" },
+      { co: "1", step: "1\u00a0ms", steps: "–", time: "10\u00a0min per 0.1\u00a0s", without: "63\u00a0ms" },
+      { co: "1", step: "1\u00a0ms", steps: "–", time: "–", without: "63\u00a0ms" },
     ]);
   });
 
   it("tables each Courant number planned for, with and without the fastest cells", () => {
     expect(planRows(PLAN)).toEqual([
-      { co: "1", step: "1 ms", steps: "800", time: "1.3 h", without: "63 ms, 1 min" },
-      { co: "5", step: "5 ms", steps: "160", time: "16 min", without: "310 ms, under a minute" },
+      { co: "1", step: "1\u00a0ms", steps: "800", time: "1.3\u00a0h", without: "63\u00a0ms, 1\u00a0min" },
+      { co: "5", step: "5\u00a0ms", steps: "160", time: "16\u00a0min", without: "310\u00a0ms, under a minute" },
     ]);
   });
 
@@ -83,7 +83,7 @@ describe("a transient plan in words", () => {
     expect(setBy({ ...PLAN, cellsWithin2x: 1, courantPerSecond: { ...PLAN.courantPerSecond, withoutTop: 950 } }))
       .toBe("1 cell of 500 is within 2× of the largest Courant number: it sets the time step. Leaving out the 5 fastest "
         + "would hardly change it.");
-    expect(regionLines(PLAN)).toEqual(["5 cells near (5.02, 2, 1) m, about 1 cm across"]);
+    expect(regionLines(PLAN)).toEqual(["5 cells near (5.02, 2, 1) m, about 1\u00a0cm across"]);
     expect(cellSetLine(PLAN)).toBeNull();
   });
 
@@ -92,12 +92,12 @@ describe("a transient plan in words", () => {
     // from it, the fastest flow there, and its shape, said where it's poor
     const g = { ...PLAN.regions[0]!, wall: "body", wallDist: 0.005, speed: 34, aspectRatio: 40, maxNonOrtho: 70 };
     const plan = { ...PLAN, regions: [g], cellSet: { name: "fastestCells", cells: 5 } };
-    expect(regionLines(plan)).toEqual(["5 cells near (5.02, 2, 1) m, about 1 cm across and 5 mm from the wall body, "
-      + "where the flow is up to 34 m/s; non-orthogonal up to 70°"]);
+    expect(regionLines(plan)).toEqual(["5 cells near (5.02, 2, 1) m, about 1\u00a0cm across and 5\u00a0mm from the wall body, "
+      + "where the flow is up to 34\u00a0m/s; non-orthogonal up to 70°"]);
     expect(regionLines({ ...plan, regions: [{ ...g, wallDist: null, speed: null, aspectRatio: 340, maxNonOrtho: 64 }] }))
-      .toEqual(["5 cells near (5.02, 2, 1) m, about 1 cm across, by the wall body; stretched to an aspect ratio of 340"]);
+      .toEqual(["5 cells near (5.02, 2, 1) m, about 1\u00a0cm across, by the wall body; stretched to an aspect ratio of 340"]);
     expect(regionLines({ ...plan, regions: [{ ...g, wall: null, speed: 120, maxNonOrtho: 80, aspectRatio: 1200.4 }] }))
-      .toEqual(["5 cells near (5.02, 2, 1) m, about 1 cm across, where the flow is up to 120 m/s; non-orthogonal up "
+      .toEqual(["5 cells near (5.02, 2, 1) m, about 1\u00a0cm across, where the flow is up to 120\u00a0m/s; non-orthogonal up "
         + "to 80°, stretched to an aspect ratio of 1,200"]);
     expect(cellSetLine(plan)).toBe("The 5 fastest are saved as the cell set `fastestCells` in the workspace "
       + "(`.tplans/ahmed.sets`, laid out as the case is): copy its folders into the case to see them in paraFoam "

@@ -59,7 +59,8 @@ export function HeroPreview() {
             <div key={n.label} className="row-span-3 grid grid-rows-subgrid gap-0 bg-surface p-2.5">
               {/* Wraps rather than being cut off, when the browser's text is made larger. */}
               <div className="text-[0.65625rem] leading-snug wrap-break-word text-muted-foreground"><Symbols text={n.label} /></div>
-              <div className="mt-0.5 text-base font-semibold tracking-tight tabular-nums">{n.value}</div>
+              {/* A size smaller under 24 rem, where two tiles a row have no room for a number and its unit at 16 px */}
+              <div className="mt-0.5 text-sm font-semibold tracking-tight tabular-nums min-[24rem]:text-base">{n.value}</div>
               <div className="text-[0.625rem] wrap-break-word text-muted-foreground tabular-nums">{n.sure}</div>
             </div>
           ))}

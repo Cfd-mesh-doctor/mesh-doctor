@@ -28,7 +28,7 @@ describe("a set of pictures", () => {
 
   it("says what it pictures and has in words", () => {
     expect(setTitle({ time: "2000", mean: false })).toBe("written time 2000");
-    expect(setTitle({ time: "0.0006", mean: true })).toBe("the mean flow to 0.0006 s");
+    expect(setTitle({ time: "0.0006", mean: true })).toBe("the mean flow to 0.0006\u00a0s");
     expect(setHeading({ time: "2000", mean: false })).toBe("Written time 2000");
     expect(kindsText(["cuts"])).toBe("cuts");
     expect(kindsText(["cuts", "spots"])).toBe("cuts and spots");

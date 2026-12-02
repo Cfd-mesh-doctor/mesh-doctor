@@ -33,14 +33,14 @@ export function axlesProblems(t: AxlesText): Partial<Record<AxlesKey, string>> {
   const front = metres(t.front), wheelbase = metres(t.wheelbase), ground = t.ground.trim() === "" ? 0 : metres(t.ground);
   if (t.front.trim() === "") out.front = "Give the front axle's place along the flow axis, in m.";
   else if (front == null) out.front = "The front axle is a number of metres.";
-  else if (Math.abs(front) > LIMIT) out.front = `The front axle is within ${formatNumber(LIMIT)} m of the origin.`;
+  else if (Math.abs(front) > LIMIT) out.front = `The front axle is within ${formatNumber(LIMIT)}\u00a0m of the origin.`;
   if (t.wheelbase.trim() === "") out.wheelbase = "Give the wheelbase, the distance between the axles, in m.";
   else if (wheelbase == null) out.wheelbase = "The wheelbase is a number of metres.";
   else if (!(wheelbase > 0 && wheelbase <= WHEELBASE_MAX)) {
-    out.wheelbase = `The wheelbase is more than 0 m and at most ${formatNumber(WHEELBASE_MAX)} m.`;
+    out.wheelbase = `The wheelbase is more than 0\u00a0m and at most ${formatNumber(WHEELBASE_MAX)}\u00a0m.`;
   }
   if (ground == null) out.ground = "The ground is a number of metres, or empty for 0.";
-  else if (Math.abs(ground) > LIMIT) out.ground = `The ground is within ${formatNumber(LIMIT)} m of the origin.`;
+  else if (Math.abs(ground) > LIMIT) out.ground = `The ground is within ${formatNumber(LIMIT)}\u00a0m of the origin.`;
   return out;
 }
 

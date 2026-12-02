@@ -18,7 +18,7 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useDiskJob, useJobs, useMachine, useStartJob, useTemplates } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type TemplateSize } from "@/engine/types";
-import { formatCellCount } from "@/lib/format";
+import { formatCellCount, keepUnits } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DiskNote, FIELD, GB, JobDialog, Note, StartButton } from "./dialogParts";
 import { busyWhy, firstWhy, FIX, onStart, WAIT } from "./startWhy";
@@ -66,7 +66,7 @@ function SettingField({ id, s, typed, problem, onChange }: {
           <span className="w-9 text-[0.8125rem] text-muted-foreground">{s.unit}</span>
         </div>
         <p id={`${id}-hint`} className={cn("text-xs sm:pt-1", problem ? "text-danger" : "text-muted-foreground")}>
-          {problem ?? `${rangeText(s)}; the template's own is ${withUnit(s.default, s.unit)}. ${sentence(s.about)}.`}
+          {problem ?? `${rangeText(s)}; the template's own is ${withUnit(s.default, s.unit)}. ${keepUnits(sentence(s.about))}.`}
         </p>
       </div>
     </div>
@@ -169,7 +169,7 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
               onChange={(e) => { setPicked(e.target.value); setTypedSettings({}); }}>
               {list.map((t) => <option key={t.name} value={t.name}>{t.label}</option>)}
             </select>
-            <p className="text-xs text-muted-foreground">{template.about}</p>
+            <p className="text-xs text-muted-foreground">{keepUnits(template.about)}</p>
           </div>
 
           <div className="space-y-1.5">
@@ -179,7 +179,7 @@ function NewCaseForm({ onDone, preset }: { onDone: () => void; preset?: { templa
                 options={template.sizes.map((s) => ({ value: s.name, label: s.label }))} />
             )}
             <p className="text-xs text-muted-foreground">
-              <span className="tabular-nums">About {formatCellCount(size.cells)}</span>: {size.about}.
+              <span className="tabular-nums">About {formatCellCount(size.cells)}</span>: {keepUnits(size.about)}.
             </p>
           </div>
 

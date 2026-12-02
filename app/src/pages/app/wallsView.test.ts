@@ -34,7 +34,7 @@ describe("a case's wall layers in words", () => {
       "each layer 1.25 times as thick as the one under it; the outermost 0.4 of the cell size; none where all of them "
       + "would be under 0.1 of the cell size");
     expect(askLine({ relativeSizes: false, firstLayerThickness: 0.0002, thickness: 0.004 }))
-      .toBe("the one at the wall 0.2 mm; all of them 4 mm");
+      .toBe("the one at the wall 0.2\u00a0mm; all of them 4\u00a0mm");
     expect(askLine({ expansionRatio: 1.2, finalLayerThickness: 0.3 }))
       .toBe("each layer 1.2 times as thick as the one under it; the outermost 0.3");
     expect(askLine({})).toBe("");

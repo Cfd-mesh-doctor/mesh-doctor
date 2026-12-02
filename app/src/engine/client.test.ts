@@ -102,7 +102,7 @@ describe("httpTransport", () => {
     // meshdoctor/ramguard.py's refusal, as POST /jobs answers it.
     const said = "not enough memory: repair of 12,225 cells needs about 0.5 GB; 0.2 GB free. Close other programs "
       + "(ParaView, another solver) or run it on a bigger machine.";
-    expect(explain(new EngineError("not-enough-memory", said, 409)).hint).toBe("It needs about 0.5 GB, and 0.2 GB is "
+    expect(explain(new EngineError("not-enough-memory", said, 409)).hint).toBe("It needs about 0.5\u00a0GB, and 0.2\u00a0GB is "
       + "free. Close other programs or stop other OpenFOAM runs, then try again. On Windows, you can also give WSL more "
       + "memory in `.wslconfig`.");
   });
@@ -115,7 +115,7 @@ describe("httpTransport", () => {
       + "Windows drive (C:, unless it was moved): free space there too.";
     expect(explain(new EngineError("not-enough-disk", said, 409))).toEqual({
       title: "Not enough free disk space",
-      hint: "It needs about 1,977 MB of disk space, and the disk has 2.9 GB free; the engine keeps 1.0 GB of that for "
+      hint: "It needs about 1,977\u00a0MB of disk space, and the disk has 2.9\u00a0GB free; the engine keeps 1.0\u00a0GB of that for "
         + `everything else. ${fix}`,
       troubleshooting: true,
     });

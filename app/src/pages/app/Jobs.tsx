@@ -277,7 +277,7 @@ export function Jobs() {
           jobs.data && (
             <span className="inline-flex items-center gap-2 text-[0.8125rem] text-muted-foreground">
               <Dot tone={live ? "primary" : "neutral"} pulse={live} />
-              {live ? `Live · every ${ACTIVE_POLL_MS / 1000} s` : `Updated ${formatRelative(new Date(jobs.dataUpdatedAt).toISOString())}`}
+              {live ? `Live · every ${ACTIVE_POLL_MS / 1000}\u00a0s` : `Updated ${formatRelative(new Date(jobs.dataUpdatedAt).toISOString())}`}
             </span>
           )
         }

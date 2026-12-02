@@ -79,8 +79,8 @@ export function flowHint(plan: TransientPlan): string | null {
   const n = /^(\d+) L\/U$/.exec(plan.flowTimeSource ?? "")?.[1];
   if (!n) return "The plan's flow time, which its hours are for.";
   const body = plan.length != null && plan.speed != null
-    ? `: ${Number(plan.length.toPrecision(4))} m at ${Number(plan.speed.toPrecision(3))} m/s` : "";
-  return `${n} flow times over the body (${n} L/U${body}), which the plan's hours are for.`;
+    ? `: ${Number(plan.length.toPrecision(4))}\u00a0m at ${Number(plan.speed.toPrecision(3))}\u00a0m/s` : "";
+  return `${n} flow times over the body (${n}\u00a0L/U${body}), which the plan's hours are for.`;
 }
 
 /** The processes suggested: the steady run's, whose pace the plan's hours are at, when this computer offers as many;

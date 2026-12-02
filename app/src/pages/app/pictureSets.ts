@@ -80,7 +80,7 @@ export const setPath = (name: string, set: string) => `/pictures/${encodeURIComp
 
 /** What a set pictures: "written time 2000", or "the mean flow to 0.0006 s". */
 export function setTitle(s: { time: string; mean: boolean }): string {
-  return s.mean ? `the mean flow to ${s.time} s` : `written time ${s.time}`;
+  return s.mean ? `the mean flow to ${s.time}\u00a0s` : `written time ${s.time}`;
 }
 
 /** The same, as a heading: "Written time 2000". */

@@ -144,8 +144,8 @@ function PartCard({ doc, g, factor, drag, vertical, total }: {
       name={<span className={ROW_NAME}>{g.name}</span>}
       line={total ? "its parts' sum" : g.patches.length ? formatCount(g.patches.length, "wall") : "takes no wall"}
       facts={[
-        <Symbols key="cda" text={`CdA ${signed(g.CdA == null ? null : g.CdA * factor)} m²`} />,
-        <Symbols key="cla" text={`ClA ${signed(g.ClA == null ? null : g.ClA * factor)} m²`} />,
+        <Symbols key="cda" text={`CdA ${signed(g.CdA == null ? null : g.CdA * factor)}\u00a0m²`} />,
+        <Symbols key="cla" text={`ClA ${signed(g.ClA == null ? null : g.ClA * factor)}\u00a0m²`} />,
         `friction ${shareText(frictionShare(g))} of its drag`,
       ]}
       actions={!total && g.patches.length > 0 && (

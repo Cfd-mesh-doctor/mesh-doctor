@@ -45,7 +45,7 @@ test("at 1024 px the number tiles' notes wrap rather than being cut off", async 
   // lost its end, and so did a report's "inside the mesh; the CAD is untouched".
   await page.setViewportSize({ width: 1024, height: 900 });
   for (const [path, notes] of [
-    ["/demo/estimate?cells=31.1", [/; too big for \d+ GB$/, /ranks; does not fit in memory$/, /^about .+ an hour$/, /^above its limit of about/]],
+    ["/demo/estimate?cells=31.1", [/; too big for \d+\sGB$/, /ranks; does not fit in memory$/, /^about .+ an hour$/, /^above its limit of about/]],
     ["/demo/repairs/ahmed25-medium-fix/report", [/^inside the mesh; the CAD is untouched$/]],
   ] as const) {
     await page.goto(path);

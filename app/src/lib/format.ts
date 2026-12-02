@@ -106,13 +106,15 @@ export function formatDateTime(iso: string | null | undefined): string {
 
 /** A unit the engine writes after a number and a plain space: % or ‰, degrees, a length, an area or a volume (mm,
  *  m², m³, or as it writes them in plain text, m2 and m3), a speed's, a rate's or a density's first part (m/s, rad/s,
- *  kg/m3), a time, a force, a pressure, a temperature, a size in bytes, a frequency, revolutions, model lengths (L) or
- *  millions (M); a whole word only, so "3 mm" but not "3 models". */
-const UNIT_AFTER = /(\d) (%|‰|°C?|[kcmµ]?m[²³23]?|kg|ms|min|s|h|[kM]?N|k?Pa|K|[kKMGT]i?B|k?Hz|rad|rpm|L|M)(?![\p{L}\d])/gu;
+ *  kg/m3), a time (µs to h), a force, a pressure, a temperature, a size in bytes, a frequency, revolutions, model
+ *  lengths (L) or millions (M); a whole word only, so "3 mm" but not "3 models". The browser tests' sweep of every
+ *  page looks for the same (a11y.spec.ts). */
+export const UNIT_AFTER =/(\d) (%|‰|°C?|[kcmµ]?m[²³23]?|kg|ms|µs|min|s|h|[kM]?N|k?Pa|K|[kKMGT]i?B|k?Hz|rad|rpm|L|M)(?![\p{L}\d])/gu;
 
 /** The engine's own sentences as the app shows them (its warnings, notes and messages, which it writes with plain
  *  spaces): each number kept with the % sign or unit after it by a no-break space, as every format here keeps its
- *  own, so a narrow screen doesn't break "100 %" in two. */
+ *  own, so a narrow screen doesn't break "100 %" in two. Symbols (Sym.tsx) keeps them in every string it shows: the
+ *  docs' text, a sentence with code in it, a label. */
 export function keepUnits(text: string): string {
   return text.replace(UNIT_AFTER, "$1\u00a0$2");
 }

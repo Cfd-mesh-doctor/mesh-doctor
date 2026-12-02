@@ -45,7 +45,7 @@ function details(c: ClusterRow): string {
     c.faces != null && formatCount(c.faces, "failing face"),
     c.badness != null && `worst badness ${formatNumber(c.badness, 3)}`,
     c.patches.length ? `on ${c.patches.join(", ")}` : "inside the mesh",
-    c.centroid && `at ${placeLabel(c.centroid)} m`,
+    c.centroid && `at ${placeLabel(c.centroid)}\u00a0m`,
   ].filter((x): x is string => typeof x === "string").join(" · ");
 }
 

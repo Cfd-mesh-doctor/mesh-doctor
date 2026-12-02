@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The words and numbers of the Solve screen's Ready to solve? (Solve.tsx), apart from its components.
 import type { Readiness } from "@/engine/types";
-import { formatCells } from "@/lib/format";
+import { formatCells, keepUnits } from "@/lib/format";
 
 /** The command that runs the same checks in a terminal. */
 export const CHECK_COMMAND = "meshdoctor check";
@@ -24,15 +24,15 @@ export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.sl
  * found, as the list then opens by itself. */
 export function foundLine(doc: Readiness): string {
   const not = doc.checks.filter((c) => c.state !== "ok");
-  if (not.length > 0) return not.map((c) => `${c.label}: ${c.found}`).join(" · ");
+  if (not.length > 0) return keepUnits(not.map((c) => `${c.label}: ${c.found}`).join(" · "));
   const found = (id: string) => doc.checks.find((c) => c.id === id)?.found;
   const paraview = found("pvbatch");
   const memory = found("memory");
   const solve = doc.memory.cells.solve;
-  return [
+  return keepUnits([
     found("openfoam"),
     paraview && `ParaView ${paraview}`,
     memory && (solve != null ? `${memory}, enough to solve up to about ${cellsAtMost(solve)}\u00a0cells` : memory),
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(" · "));
 }
 

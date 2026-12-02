@@ -20,6 +20,7 @@ import { isActive, type Picture, type PictureKind, type PictureSet, type Picture
 import { useBlobSrc, useSeen } from "@/lib/blobImage";
 import { useDarkPage } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { keepUnits } from "@/lib/format";
 import { firstSets, madeSets, pictureChoices, shownPicture } from "./compareView";
 import { FIELD } from "./dialogParts";
 import { MakePicturesDialog } from "./MakePictures";
@@ -185,7 +186,7 @@ export function ComparePicturesCard({ a, b }: { a: string; b: string }) {
               <select id={`${id}-picture`} className={FIELD} value={picture.file} onChange={(e) => setPicked(e.target.value)}>
                 {byKind(choices).map(([kind, ps]) => (
                   <optgroup key={kind} label={kindInfo(kind)?.label ?? kind}>
-                    {ps.map((p) => <option key={p.file} value={p.file}>{p.title}</option>)}
+                    {ps.map((p) => <option key={p.file} value={p.file}>{keepUnits(p.title)}</option>)}
                   </optgroup>
                 ))}
               </select>
@@ -205,7 +206,7 @@ export function ComparePicturesCard({ a, b }: { a: string; b: string }) {
               <Side tag="b" name={b} set={setB} doc={db} picture={picture} making={beingMade(qb.data?.items)}
                 onMake={() => setMake({ name: b, open: true })} />
             </div>
-            {picture && <p className="mt-3 text-xs text-pretty text-muted-foreground">{picture.title}</p>}
+            {picture && <p className="mt-3 text-xs text-pretty text-muted-foreground">{keepUnits(picture.title)}</p>}
           </>
         )}
       </>

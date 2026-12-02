@@ -236,7 +236,7 @@ function WallsPart({ name }: { name: string }) {
                         badge={<ToneBadge shown={WALL_STATES[p.state]} />}
                         facts={[
                           `${formatNumber(p.layers, 3)}${p.asked != null ? ` of ${p.asked}` : ""} layers`,
-                          `${mmText(p.thickness)} mm${p.percent != null ? `, ${formatNumber(p.percent, 3)} % of asked` : ""}`,
+                          `${mmText(p.thickness)}\u00a0mm${p.percent != null ? `, ${formatNumber(p.percent, 3)}\u00a0% of asked` : ""}`,
                           estimateFact(p),
                           formatCount(p.faces, "face"),
                         ].filter(Boolean)} />

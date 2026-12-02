@@ -2,6 +2,7 @@
 // The accuracy check's results and how to run it, written exactly as docs/validation.md writes them.
 // results.test.ts compares them with the doc, so a new validation run there asks for this page to change too.
 import { column, type DocTable } from "@/lib/docTable";
+import { keepUnits } from "@/lib/format";
 
 /** The Ahmed body against the wind tunnel (docs/validation.md, "Results"). */
 export const RESULTS: DocTable = {
@@ -26,9 +27,10 @@ export const VERIFY = [
   "meshdoctor solve verify-install --template ahmed-body --size coarse --to 2000 --np 6",
 ];
 
-/** "25 deg" as "25°", and the doc's "-" as a minus sign. */
+/** "25 deg" as "25°", the doc's "-" as a minus sign, and a number kept with its unit ("0.84 M", "+4.8 %",
+ *  "14 min": keepUnits). */
 export function readable(cell: string): string {
-  return cell.replace(/(\d) deg\b/g, "$1°").replace(/^-(?=\d)/, "−");
+  return keepUnits(cell.replace(/(\d) deg\b/g, "$1°").replace(/^-(?=\d)/, "−"));
 }
 
 export interface Case {
@@ -60,13 +62,13 @@ export function cases(table: DocTable = RESULTS): Case[] {
     const pct = Math.abs(Number.parseFloat(difference[i] ?? ""));
     return {
       name: n === slants[i] ? `${slant} slant, medium mesh` : `${n[0]?.toUpperCase()}${n.slice(1)} mesh, ${slant} slant`,
-      cells: cells[i] ?? "",
+      cells: readable(cells[i] ?? ""),
       cd: Number(cd[i]),
       tunnel: Number(tunnel[i]),
       difference: readable(difference[i] ?? ""),
       drift: readable(drift[i] ?? ""),
       cl: Number(cl[i]),
-      time: time[i] ?? "",
+      time: readable(time[i] ?? ""),
       miss: !(pct < 10),
     };
   });

@@ -119,7 +119,7 @@ export function WallYplus({ name, solved, id, children }: {
                     badge={<ToneBadge shown={YPLUS_STATES[w.state]} />}
                     facts={[
                       `${TREATMENTS[w.treatment]}, needs ${rangeText(w.range)}`,
-                      `mean ${yplusText(w.mean)}, 95 % ${yplusText(w.p95)}, highest ${yplusText(w.max)}`,
+                      `mean ${yplusText(w.mean)}, 95\u00a0% ${yplusText(w.p95)}, highest ${yplusText(w.max)}`,
                       `${areaText(w.inRange)} in range, ${areaText(w.below)} under, ${areaText(w.above)} over`,
                     ]} />
                 ))}
@@ -134,7 +134,7 @@ export function WallYplus({ name, solved, id, children }: {
                       <TH className="hidden xl:table-cell">Treatment</TH>
                       <TH>Needs</TH>
                       <TH className={NUMBERS}>Mean</TH>
-                      <TH className={cn(NUMBERS, "hidden lg:table-cell")}>95 %</TH>
+                      <TH className={cn(NUMBERS, "hidden lg:table-cell")}>95&nbsp;%</TH>
                       <TH className={cn(NUMBERS, "hidden lg:table-cell")}>Highest</TH>
                       <TH className={NUMBERS}>In range (%)</TH>
                       <TH className={cn(NUMBERS, "hidden md:table-cell")}>Under (%)</TH>

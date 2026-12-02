@@ -14,6 +14,7 @@ import { useDarkPage } from "@/lib/theme";
 import { useTitle } from "@/lib/useTitle";
 import { aboutPage } from "@/pages/docs/entries";
 import { cn } from "@/lib/utils";
+import { keepUnits } from "@/lib/format";
 import { GALLERY } from "./pictures";
 
 const link = "font-medium text-primary underline-offset-4 hover:underline";
@@ -29,7 +30,7 @@ export function Gallery() {
           title="Gallery"
           description={
             "What the toolkit's scripts make, all from the worked example: the Ahmed body with a 25° slant at " +
-            "40 m/s, 0.84 M cells, steady k-omega SST. Each section names the script that made its pictures, so you " +
+            "40\u00a0m/s, 0.84\u00a0M cells, steady k-omega SST. Each section names the script that made its pictures, so you " +
             "can make the same set for your own case."
           }
         />
@@ -50,7 +51,7 @@ export function Gallery() {
                         <img src={src} alt={p.alt} width={p.width} height={p.height} loading="lazy" decoding="async"
                           className="block h-auto w-full" />
                       </a>
-                      <figcaption aria-hidden className="mt-2 text-[0.8125rem] text-muted-foreground">{p.alt}</figcaption>
+                      <figcaption aria-hidden className="mt-2 text-[0.8125rem] text-muted-foreground">{keepUnits(p.alt)}</figcaption>
                     </figure>
                   );
                 })}

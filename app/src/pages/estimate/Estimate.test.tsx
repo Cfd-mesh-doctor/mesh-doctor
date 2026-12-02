@@ -70,7 +70,7 @@ describe("Size estimator", () => {
     renderScreen(<Estimate />, { path: "/estimate" });
     // On Linux there is no WSL: OpenFOAM may use the computer's own memory.
     expect(screen.getByLabelText("Memory for OpenFOAM")).toHaveAccessibleDescription(
-      "On Windows, what WSL may use: about 26 GB on a 32 GB PC. On Linux, the computer's memory.");
+      "On Windows, what WSL may use: about 26\u00a0GB on a 32\u00a0GB PC. On Linux, the computer's memory.");
   });
 
   it("opens an estimate from a link", () => {

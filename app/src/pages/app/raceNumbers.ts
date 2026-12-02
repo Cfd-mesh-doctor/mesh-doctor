@@ -138,7 +138,7 @@ export interface LeadNumber {
 }
 
 /** An area in m², to 4 significant figures: "0.03344 m²"; "–" without one. */
-export const areaText = (x: number | null | undefined) => (x == null ? "–" : `${formatNumber(x)} m²`);
+export const areaText = (x: number | null | undefined) => (x == null ? "–" : `${formatNumber(x)}\u00a0m²`);
 
 /**
  * The four numbers a case's results lead with, on its results page and the Overview alike: ClA (its downforce or lift
@@ -160,11 +160,11 @@ export function leadNumbers(doc: CaseResults, doubled: boolean): LeadNumber[] {
   return [
     {
       label: `ClA (${word})`, value: areaText(n.cla?.value), warn: lifts,
-      note: n.cla ? parts(pm(n.cla, " m²"), drift(g?.vertical)) : undefined, why: n.cla ? undefined : noQ,
+      note: n.cla ? parts(pm(n.cla, "\u00a0m²"), drift(g?.vertical)) : undefined, why: n.cla ? undefined : noQ,
     },
     {
       label: "CdA", value: areaText(n.cda?.value), warn: drags,
-      note: n.cda ? parts(pm(n.cda, " m²"), drift(g?.drag)) : undefined, why: n.cda ? undefined : noQ,
+      note: n.cda ? parts(pm(n.cda, "\u00a0m²"), drift(g?.drag)) : undefined, why: n.cda ? undefined : noQ,
     },
     {
       label: "ClA/CdA", value: formatNumber(n.eff?.value, 3), warn: lifts || drags,
@@ -242,7 +242,7 @@ export function parseSpeeds(text: string): { speeds: number[] } | { problem: str
   for (const p of parts) {
     const v = /^\d*\.?\d+$/.test(p) ? Number(p) : NaN;
     if (!Number.isFinite(v)) return { problem: `${p} isn't a speed: type numbers in km/h, with commas or spaces between.` };
-    if (v <= 0 || v > TOP_SPEED) return { problem: `A speed is over 0 and up to ${TOP_SPEED} km/h: ${p} isn't.` };
+    if (v <= 0 || v > TOP_SPEED) return { problem: `A speed is over 0 and up to ${TOP_SPEED}\u00a0km/h: ${p} isn't.` };
     if (!speeds.includes(v)) speeds.push(v);
   }
   if (speeds.length > MAX_SPEEDS) return { problem: `Up to ${MAX_SPEEDS} speeds: that's ${speeds.length}.` };

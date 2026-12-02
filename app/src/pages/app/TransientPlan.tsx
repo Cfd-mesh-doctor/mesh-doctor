@@ -122,7 +122,7 @@ function planWhy(p: ReturnType<typeof usePlanOf>, demo: boolean, what: "run" | "
   if (demo) {
     return p.shown
       ? `The demo can't plan again: with your own engine paired, this plans from the ${what}'s latest result.`
-      : `The demo can't plan: with your own engine paired, this reads the ${what}'s result and doesn't solve, about 2 s `
+      : `The demo can't plan: with your own engine paired, this reads the ${what}'s result and doesn't solve, about 2\u00a0s `
         + "for half a million cells.";
   }
   if (p.old) return "Your engine can't plan yet: update it, as said above.";
@@ -226,7 +226,7 @@ export function TransientPlanCard({ run }: { run: RunDetail }) {
         </Button>
         <span id={id} className="text-muted-foreground">
           {why ?? (shown ? "Plans again from the run's latest result."
-            : "It reads the result and doesn't solve: about 2 s for half a million cells.")}
+            : "It reads the result and doesn't solve: about 2\u00a0s for half a million cells.")}
         </span>
       </CardFooter>
       {shown && <TransientDialog open={starting} onOpenChange={setStarting} target={{ run, plan: shown }} />}
@@ -258,7 +258,7 @@ export function CasePlanDialog({ name, result, open, onOpenChange }: {
       <DialogTitle>Plan a transient run of {name}</DialogTitle>
       <DialogDescription>
         From its result at time {result}: the time step a transient run would need at each largest Courant number,
-        which cells set it, and how long it would take. It only reads the case: about 2 s for half a million cells.
+        which cells set it, and how long it would take. It only reads the case: about 2&nbsp;s for half a million cells.
       </DialogDescription>
       <div className="mt-4 space-y-4">
         <PlanStatus p={p} name={name} what="case" />
