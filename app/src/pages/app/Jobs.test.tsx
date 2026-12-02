@@ -27,11 +27,18 @@ describe("the Jobs screen on a phone", () => {
     open(path);
     await screen.findAllByRole("button", { name: "ahmed25-medium-fix" });
     expect(screen.queryByRole("table")).toBeNull();
-    const cards = () => screen.getAllByRole("listitem");
+    const cards = () => within(screen.getByRole("list", { name: "Jobs" })).getAllByRole("listitem");
     expect(cards()).toHaveLength(8);
-    const running = within(cards().find((c) => c.textContent?.includes("Running"))!);
+    const runningCard = cards().find((c) => c.textContent?.includes("Running"))!;
+    const running = within(runningCard);
     expect(running.getByText("A/B test")).toBeInTheDocument();
     expect(running.getByText("Solving on the repaired mesh")).toBeInTheDocument();
+    // its numbers and time last, as on every list's card: how long it has run, and when it started; a job that has
+    // ended, how long it took and when it ended
+    const facts = (card: HTMLElement) => card.querySelector("p.tabular-nums")?.textContent;
+    expect(facts(runningCard)).toMatch(/^\d+\s(h|min|s)\b.* · started .+ \(.+\)$/);
+    expect(facts(cards().find((c) => c.textContent?.includes("pitzdaily-fix"))!)).toMatch(/^\d+\s(h|min|s)\b.* · finished .+ \(.+\)$/);
+    expect(facts(cards().find((c) => c.textContent?.includes("ahmed25-fine-strict"))!)).toMatch(/cancelled .+ \(.+\)$/);
     const ask = running.getByRole("button", { name: "Cancel…" });
     await userEvent.click(ask);
     const confirm = await screen.findByRole("dialog", { name: "Cancel ahmed25-medium-fix?" });
@@ -181,6 +188,11 @@ describe("the Jobs screen", () => {
     await screen.findAllByRole("button", { name: "ahmed25-medium-fix" });
     expect(screen.getByRole("columnheader", { name: "Duration" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Took" })).toBeNull();
+    // in every list's order (listRow.tsx): how long it ran, a number right-aligned in tabular figures, before when it
+    // started, and its actions last
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent))
+      .toEqual(["Job", "State", "Progress", "Duration", "Started", "Actions"]);
+    expect(screen.getByRole("columnheader", { name: "Duration" })).toHaveClass("text-right", "tabular-nums");
     // A job of any kind: a set of pictures or a new case isn't a run.
     expect(screen.getByRole("columnheader", { name: "Job" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Run" })).toBeNull();

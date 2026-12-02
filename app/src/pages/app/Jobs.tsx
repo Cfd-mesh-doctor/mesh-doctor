@@ -3,14 +3,17 @@
 // finished repair's run, an A/B job's test page, a new case on Cases, a solve's or a transient plan's run page, and a
 // picture job's set of pictures. The filter lives in the address (?show=failed), so a reload or a link keeps it, and
 // counts each choice's jobs once the list is in; so does the filter by name beside it (?q=), which the counts follow.
+// Its rows as every list's (listRow.tsx): a job, its state, its progress, how long it took, when it started and its
+// action last; on a phone each job is a card in that order, which opens its details.
 import { FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play, Search } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { When } from "@/components/shared/When";
 import { DashboardLink } from "@/components/shared/DashboardLink";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { JobStateBadge } from "@/components/shared/badges";
+import { ACTION, NUMBERS, ROW_NAME, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { NoJobsYet } from "@/components/shared/NoJobsYet";
 import { EmptyState, Field, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { withVariant } from "@/components/shared/withVariant";
@@ -25,6 +28,7 @@ import { ACTIVE_POLL_MS, useCancelJob, useJobs } from "@/engine/hooks";
 import { JOB_KIND_LABEL, isActive, type Job, type JobState } from "@/engine/types";
 import { elapsed, formatCount, formatDateTime, formatDuration, formatPercent, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
+import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
 import { settingsOf, stepText } from "@/report/abtest";
 import { caseStep } from "./caseStart";
@@ -90,6 +94,18 @@ function RunLink({ job }: { job: Job }) {
 
 function duration(j: Job): string {
   return formatDuration(elapsed(j.started, isActive(j.state) ? null : j.finished));
+}
+
+/** What a job ended as, in the word a phone's card says when: "finished 3 min ago". */
+const ENDED: Partial<Record<JobState, string>> = { done: "finished", failed: "failed", cancelled: "cancelled" };
+
+/** When a job ran, on a phone's card: when a waiting one was asked for, a running one started, or one that has ended
+ *  ended; with how long it has run before it, its numbers before its time as on every list. */
+function jobFacts(j: Job): ReactNode[] {
+  const when = j.state === "queued" ? <>waiting since <When iso={j.created} /></>
+    : isActive(j.state) ? j.started && <>started <When iso={j.started} /></>
+      : j.finished && <>{ENDED[j.state] ?? "ended"} <When iso={j.finished} /></>;
+  return [j.started && duration(j), when];
 }
 
 /** A job's progress. `jobs`: every job, whose A/B test job says whether a continuation's test is of solver settings. */
@@ -405,90 +421,93 @@ export function Jobs() {
             Pick another filter to see the rest.
           </EmptyState>
         ) : phone ? (
-          // On a phone, a job a card: its name and state, and a running job's progress with its Cancel under them. In
-          // the table its Cancel was off the side of the card, past the progress that a running job's name has under
-          // it there. As on a row, the card opens the job's details; the name is their button.
-          <ul className="divide-y divide-border">
+          // On a phone, a job a card in the table's order (RowCard): its name and kind with its state beside them; a
+          // running job's progress with its Cancel under them, or why a failed one failed; then how long it ran and
+          // when. In the table its Cancel was off the side of the card, past the progress that a running job's name has
+          // under it there. As on a row, the card opens the job's details; the name is their button.
+          <ul className="divide-y divide-border" aria-label="Jobs">
             {shown.map((j) => (
-              <li key={j.id} className="cursor-pointer px-4 py-3.5 transition-colors hover:bg-surface-2/50"
-                onClick={() => setDetailsId(j.id)}>
-                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
-                  <div className="min-w-0">
-                    <button
-                      type="button"
-                      ref={nameRef(j.id)}
-                      className="text-left font-medium wrap-break-word underline-offset-4 hover:underline"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDetailsId(j.id);
-                      }}
-                    >
-                      {j.name}
-                    </button>
-                    <div className="text-xs text-muted-foreground">{JOB_KIND_LABEL[j.kind] ?? j.kind}</div>
-                  </div>
-                  <JobStateBadge state={j.state} />
-                </div>
-                {isActive(j.state) && (
-                  <div className="mt-2.5 flex items-end gap-3">
+              <RowCard key={j.id} className="cursor-pointer" onClick={() => setDetailsId(j.id)}
+                name={(
+                  <button
+                    type="button"
+                    ref={nameRef(j.id)}
+                    className={cn(ROW_NAME, "text-left underline-offset-4 hover:underline")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDetailsId(j.id);
+                    }}
+                  >
+                    {j.name}
+                  </button>
+                )}
+                line={JOB_KIND_LABEL[j.kind] ?? j.kind}
+                badge={<JobStateBadge state={j.state} />}
+                facts={jobFacts(j)}>
+                {isActive(j.state) ? (
+                  <div className="mt-2.5 mb-1 flex items-end gap-3">
                     <div className="min-w-0 flex-1"><ProgressCell job={j} jobs={jobs.data?.items} /></div>
                     <Button variant="danger-ghost" size="sm" onClick={(e) => {
                       e.stopPropagation();
                       setCancelId(j.id);
                     }}>Cancel…</Button>
                   </div>
-                )}
-              </li>
+                ) : j.state === "failed" && <div className="mt-1"><ProgressCell job={j} /></div>}
+              </RowCard>
             ))}
           </ul>
         ) : (
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
-                {/* A column shows from the width where the card has room for it, so the table never scrolls its
-                    Cancel and Report out of sight: Progress from sm, Duration from md, Started from xl (at lg the
-                    sidebar takes the room). At 640 and 1024 px the table was 25 and 37 px wider than its card.
-                    Progress takes a third of the table only from xl: below that, a job's name has its line first. */}
+                {/* In every list's order (listRow.tsx): the job, its state, its progress, how long it ran (a number,
+                    right-aligned), when it started, its actions. A column shows from the width where the card has
+                    room for it, so the table never scrolls its Cancel and Report out of sight: Progress from sm,
+                    Duration from md, Started from xl (at lg the sidebar takes the room). At 640 and 1024 px the table
+                    was 25 and 37 px wider than its card. Progress takes a third of the table only from xl: below
+                    that, a job's name has its line first. */}
                 <TH>Job</TH>
                 <TH>State</TH>
                 <TH className="hidden sm:table-cell xl:w-[32%]">Progress</TH>
-                <TH className="hidden xl:table-cell">Started</TH>
                 {/* Not "Took": a running job's time is how long it has run so far. */}
-                <TH className="hidden md:table-cell">Duration</TH>
+                <TH className={cn(NUMBERS, "hidden md:table-cell")}>Duration</TH>
+                <TH className="hidden xl:table-cell">Started</TH>
                 {/* Half the left padding: the buttons have their own, and the room a Cancel… takes beside a job's
                     name at 1024 px came from it. */}
-                <TH className="pl-2 text-right"><span className="sr-only">Actions</span></TH>
+                <TH className={cn(ACTION, "pl-2")}><span className="sr-only">Actions</span></TH>
               </TR>
             </THead>
             <TBody>
               {shown.map((j) => (
                 <TR key={j.id} className="cursor-pointer" onClick={() => setDetailsId(j.id)}>
                   <TD>
-                    <button
-                      type="button"
-                      ref={nameRef(j.id)}
-                      // From 768 px a name keeps its line: the table shares its spare room by how long each
-                      // column's text is, so a long step took it from the names, which broke at a hyphen.
-                      className="text-left font-medium underline-offset-4 hover:underline md:whitespace-nowrap"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDetailsId(j.id);
-                      }}
-                    >
-                      {j.name}
-                    </button>
-                    <div className="text-xs text-muted-foreground">{JOB_KIND_LABEL[j.kind] ?? j.kind}</div>
-                    {/* Phones have no Progress column: show a running job's progress here instead. */}
-                    {isActive(j.state) && <div className="mt-2 sm:hidden"><ProgressCell job={j} jobs={jobs.data?.items} /></div>}
+                    <RowName
+                      name={(
+                        <button
+                          type="button"
+                          ref={nameRef(j.id)}
+                          // From 768 px a name keeps its line: the table shares its spare room by how long each
+                          // column's text is, so a long step took it from the names, which broke at a hyphen.
+                          className="text-left font-medium underline-offset-4 hover:underline md:whitespace-nowrap"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDetailsId(j.id);
+                          }}
+                        >
+                          {j.name}
+                        </button>
+                      )}
+                      line={JOB_KIND_LABEL[j.kind] ?? j.kind}
+                    />
                   </TD>
                   <TD><JobStateBadge state={j.state} /></TD>
                   <TD className="hidden sm:table-cell"><ProgressCell job={j} jobs={jobs.data?.items} /></TD>
-                  <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground xl:table-cell">
+                  <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell")}>{duration(j)}</TD>
+                  <TD className={cn(TIME, "hidden xl:table-cell")}>
                     {/* A queued job hasn't started: its creation time isn't its start. */}
                     {j.started ? <When iso={j.started} /> : "–"}
                   </TD>
-                  <TD className="hidden text-[0.8125rem] whitespace-nowrap tabular-nums md:table-cell">{duration(j)}</TD>
-                  <TD className="pl-2 text-right" onClick={(e) => e.stopPropagation()}>
+                  <TD className={cn(ACTION, "pl-2")} onClick={(e) => e.stopPropagation()}>
                     {isActive(j.state) ? (
                       // A running A/B test or solve can be followed on its own page too. Its two buttons sit one
                       // above the other: side by side (even at 1280 px), they took the room a job's name needs for

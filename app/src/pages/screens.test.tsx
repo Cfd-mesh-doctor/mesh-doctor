@@ -146,8 +146,8 @@ describe("Jobs", () => {
   it("lists jobs with live progress and filters them", async () => {
     renderScreen(<Jobs />, { transport: demoTransport(data(), 0) });
     expect(await screen.findByText("ahmed25-fine-strict")).toBeInTheDocument();
-    // Twice in jsdom (no CSS): the wide-screen Progress column and the phone line under the name.
-    expect(screen.getAllByText("checkMesh (before)")).toHaveLength(2);
+    // Once: in the Progress column (a phone, which has no columns, has a card per job instead of the table).
+    expect(screen.getAllByText("checkMesh (before)")).toHaveLength(1);
     expect(screen.getByText("foamRun failed")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: /failed/i }));
     expect(screen.queryByText("ahmed25-fine-fix")).not.toBeInTheDocument();

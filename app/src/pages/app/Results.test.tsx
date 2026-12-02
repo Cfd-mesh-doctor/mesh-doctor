@@ -173,6 +173,13 @@ describe("Results", () => {
 
     const car = within(await waitFor(() => row("car")));
     expect(screen.getByRole("link", { name: "car" })).toHaveAttribute("href", "/app/results/car");
+    // in every list's order (listRow.tsx): the case, its verdict, its numbers right-aligned in tabular figures, when its
+    // forces were written, and Open last
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Case", "Verdict", "Drag (N)", "Downforce or lift (N)", "L/D", "Aero balance (front)", "Drift", "Forces written", "Open",
+    ]);
+    for (const name of ["Drag (N)", "L/D", "Drift"]) expect(screen.getByRole("columnheader", { name })).toHaveClass("text-right", "tabular-nums");
+    expect(car.getByRole("link", { name: "Open the results of car" })).toHaveAttribute("href", "/app/results/car");
     expect(car.getByText(/Steady · iterations 0 to 2,000 · 0\.48 M cells/)).toBeInTheDocument();
     expect(car.getByText("16.12")).toBeInTheDocument();
     expect(car.getByText("± 0.0097")).toBeInTheDocument();
@@ -266,8 +273,12 @@ describe("Results on a phone", () => {
     const card = within((await screen.findByRole("link", { name: "car" })).closest("li")!);
     expect(screen.queryByRole("table")).toBeNull();
     expect(card.getByText("Steady · iterations 0 to 2,000 · 0.48 M cells")).toBeInTheDocument();
-    expect(card.getByText("Converged")).toBeInTheDocument();
-    expect(card.getByText("steady")).toBeInTheDocument(); // why, after it: a phone has no hover
+    // its verdict beside its name, as every list's card has its badge, with no hint to Tab to under the card's link,
+    // and why in words under them: a phone has no hover
+    expect(card.getByText("Converged").closest("[tabindex]")).toBeNull();
+    expect(card.getByText("Converged: steady")).toBeInTheDocument();
+    // and when its forces were written, last
+    expect(card.getByText("forces written").querySelector("time")).toHaveTextContent("1 hour ago");
     // each force with its label, the number and how sure it is together
     expect(card.getByText("Drag (N)").nextElementSibling).toHaveTextContent("16.12 ± 0.0097");
     expect(card.getByText("Lift (N)").nextElementSibling).toHaveTextContent("16.07 ± 0.1");

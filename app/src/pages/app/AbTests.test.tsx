@@ -88,7 +88,6 @@ describe("the A/B tests list", () => {
   it("lists a test of solver settings by its case and settings, under the second run's ratio", async () => {
     renderScreen(<AbTests />, { path: "/app/abtests", transport: settingsEngine(settingsTest()) });
     const row = (await screen.findByRole("link", { name: "wing_lts" })).closest("tr")!;
-    // (The row's line goes on with the ratio on a phone.)
     expect(await within(row).findByText((_, el) => el?.tagName === "DIV" && (el.textContent ?? "").startsWith("wing · lts settings")))
       .toBeInTheDocument();
     expect(within(row).getByText("lts", { selector: "code" })).toBeInTheDocument(); // in the mono font: not "Its"

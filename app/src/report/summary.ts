@@ -142,6 +142,14 @@ export function judgeText(verdict: string): { label: string; why: string; tone: 
   return { label: head.charAt(0).toUpperCase() + head.slice(1), why, tone: judgeTone(all) };
 }
 
+/** What the judge's badge says on hover, in words, for a phone's card under a plain badge: "Not converged:
+ *  plateau/oscillation"; null for a verdict with no why. */
+export function judgeHint(verdict: string | null | undefined): string | null {
+  if (!verdict) return null;
+  const v = judgeText(verdict);
+  return v.why ? `${v.label}: ${v.why}` : null;
+}
+
 /** Below 0.98 the repaired mesh's residuals are lower (better); above 1.02 higher. */
 export function ratioChange(r: number | null): Change {
   if (r == null) return null;

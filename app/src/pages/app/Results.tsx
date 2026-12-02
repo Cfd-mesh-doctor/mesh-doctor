@@ -4,13 +4,15 @@
 // axles set: API 1.28), the judge's verdict and how far its forces still drift, over the judge's window.
 // A case opens on its own page (CaseResults.tsx), with every force group, its coefficients and residuals, and another
 // window to average over. The cases whose forces can't be averaged yet are listed with why. Asked for every 15 s: a
-// run that solves writes its forces as it goes. On a phone each case is a card, its forces two by two.
+// run that solves writes its forces as it goes. Its rows as every list's (listRow.tsx): a case, its verdict, its
+// numbers, when its forces were written and Open last; on a phone each case is a card in that order, its forces two
+// by two.
 import { ArrowLeftRight, ChartLine, Hourglass, Play, Search, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { When } from "@/components/shared/When";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { SearchInput } from "@/components/shared/SearchInput";
-import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
+import { ACTION, NUMBERS, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { JudgeBadge } from "@/components/shared/badges";
 import { EmptyState, Field, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
@@ -25,8 +27,9 @@ import { comparePagePath } from "./compareView";
 import { useFilterSaid, useNameFilter } from "./nameFilter";
 import { formatCellCount, formatCount, formatNumber, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
+import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
-import { judgeText } from "@/report/summary";
+import { judgeHint, judgeText } from "@/report/summary";
 import { carBalance, percentText, uText } from "./raceNumbers";
 import {
   DRIFT_WARN, driftText, headlineDrift, newtons, plusMinus, resultsPagePath, spanText, totalGroup, verticalWord,
@@ -50,6 +53,13 @@ export function DriftBadge({ drift }: { drift: number | null }) {
   return <span className="text-[0.8125rem] tabular-nums text-muted-foreground">{driftText(drift)}</span>;
 }
 
+/** A column's heading that may take two lines, as a long one's would widen the table past its card. */
+const WRAPS = "whitespace-normal";
+
+/** A column of numbers here, with half the left padding: right-aligned, the room before them is blank anyway, and the
+ *  table needs it beside the sidebar (at 1024 px it was 4 px wider than its card). */
+const NUMS = cn(NUMBERS, "pl-2");
+
 /** What its aero balance is called on the list: the share on the front axle, as its results page's tile has it. */
 const BALANCE = "Aero balance (front)";
 
@@ -70,25 +80,27 @@ function about(doc: CaseResults): string {
 }
 
 /**
- * On a phone, each case a card: its name, what it is and the judge's verdict, then its forces two by two. A table there
- * had room for three columns, so a name broke mid-word ("ahmed-25-") and L/D and the drift were left out.
+ * On a phone, each case a card in the table's order (RowCard): its name and what it is, the judge's verdict beside
+ * them and why in words under them, then its forces two by two, and when they were written. A table there had room
+ * for three columns, so a name broke mid-word ("ahmed-25-") and L/D and the drift were left out.
  */
 function ResultCards({ items }: { items: readonly CaseResults[] }) {
   const to = useAppPath();
   return (
-    <ul className="divide-y divide-border">
+    <ul className="divide-y divide-border" aria-label="Results">
       {items.map((doc, i) => {
         const g = totalGroup(doc);
         const [front, sure] = balanceParts(doc);
+        const why = judgeHint(doc.verdict);
         return (
           // the first case is what the tour keeps above its box, as the list under the filter box may not fit there
-          <li key={doc.case} className={PHONE_CARD} data-tour-keep={i === 0 ? "" : undefined}>
-            <Link to={to(resultsPagePath(doc.case))} className={`font-medium wrap-break-word underline-offset-4 hover:underline ${CARD_LINK}`}>
-              {doc.case}
-            </Link>
-            <div className="text-xs text-muted-foreground">{about(doc)}</div>
-            {doc.verdict && <div className="mt-2"><JudgeBadge verdict={doc.verdict} why /></div>}
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+          <RowCard key={doc.case} data-tour-keep={i === 0 ? "" : undefined}
+            name={<Link to={to(resultsPagePath(doc.case))} className={ROW_NAME_LINK}>{doc.case}</Link>}
+            line={about(doc)}
+            badge={doc.verdict && <JudgeBadge verdict={doc.verdict} plain />}
+            facts={[doc.updated && <>forces written <When iso={doc.updated} /></>]}>
+            {why && <p className="mt-1 text-xs wrap-break-word text-muted-foreground">{why}</p>}
+            <dl className="mt-3 mb-2 grid grid-cols-2 gap-x-4 gap-y-3">
               <Field label="Drag (N)">
                 <span className="tabular-nums">{newtons(g?.drag)}</span>{" "}
                 <span className="text-xs text-muted-foreground">{plusMinus(g?.drag)}</span>
@@ -104,7 +116,7 @@ function ResultCards({ items }: { items: readonly CaseResults[] }) {
                 <span className="text-xs text-muted-foreground">{sure}</span>
               </Field>
             </dl>
-          </li>
+          </RowCard>
         );
       })}
     </ul>
@@ -242,17 +254,21 @@ export function Results() {
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
-                {/* The case and its two forces always show; L/D and the aero balance from sm, the verdict and the
-                    drift from md, when its forces were written from lg. On phones the case's second line says its
-                    verdict. */}
+                {/* In every list's order (listRow.tsx): the case, its verdict, its numbers, its time and Open. The table
+                    shows from 640 px, a phone's cards below that: its case, forces, L/D and aero balance always; its
+                    verdict and the drift from md, below which the case's second line says its verdict; when its
+                    forces were written and Open from xl, below which its name opens it (from lg, the sidebar takes the
+                    room: at 1024 px the table was 108 px wider than its card). */}
                 <TH>Case</TH>
-                <TH className="text-right">Drag (N)</TH>
-                <TH className="text-right">Downforce or lift (N)</TH>
-                <TH className="hidden text-right sm:table-cell">L/D</TH>
-                <TH className="hidden text-right sm:table-cell">{BALANCE}</TH>
                 <TH className="hidden md:table-cell">Verdict</TH>
-                <TH className="hidden md:table-cell">Drift</TH>
-                <TH className="hidden lg:table-cell">Forces written</TH>
+                <TH className={NUMS}>Drag (N)</TH>
+                {/* The long headings wrap, so the table keeps to its card from 768 px up with the sidebar beside it */}
+                <TH className={cn(NUMS, WRAPS)}>Downforce or lift (N)</TH>
+                <TH className={NUMS}>L/D</TH>
+                <TH className={cn(NUMS, WRAPS)}>{BALANCE}</TH>
+                <TH className={cn(NUMS, "hidden md:table-cell")}>Drift</TH>
+                <TH className="hidden xl:table-cell">Forces written</TH>
+                <TH className={cn(ACTION, "hidden xl:table-cell")}><span className="sr-only">Open</span></TH>
               </TR>
             </THead>
             <TBody>
@@ -262,33 +278,41 @@ export function Results() {
                 return (
                   <TR key={doc.case} data-tour-keep={i === 0 ? "" : undefined}>
                     <TD>
-                      <Link to={to(resultsPagePath(doc.case))} className="font-medium wrap-anywhere underline-offset-4 hover:underline">
-                        {doc.case}
-                      </Link>
-                      <div className="text-xs text-muted-foreground wrap-anywhere">
-                        {about(doc)}
-                        {doc.verdict && <span className="md:hidden"> · {judgeText(doc.verdict).label}</span>}
-                      </div>
+                      <RowName
+                        // From 768 px a name keeps its line, as on the Jobs screen: the table shares its spare room by
+                        // how long each column's text is, and a name that may break anywhere took the least of it
+                        // ("ahmed-25-" / "medium" at 1280 px).
+                        name={<Link to={to(resultsPagePath(doc.case))} className={cn(ROW_NAME_LINK, "md:whitespace-nowrap md:wrap-normal")}>{doc.case}</Link>}
+                        line={(
+                          <>
+                            {about(doc)}
+                            {doc.verdict && <span className="md:hidden"> · {judgeText(doc.verdict).label}</span>}
+                          </>
+                        )}
+                      />
                     </TD>
-                    <TD className="text-right tabular-nums whitespace-nowrap">
+                    <TD className="hidden md:table-cell"><JudgeBadge verdict={doc.verdict} /></TD>
+                    <TD className={NUMS}>
                       {newtons(g?.drag)}
                       <div className="text-xs text-muted-foreground">{plusMinus(g?.drag)}</div>
                     </TD>
-                    <TD className="text-right tabular-nums whitespace-nowrap">
+                    <TD className={NUMS}>
                       {newtons(g?.vertical)}
                       <div className="text-xs text-muted-foreground">
                         {verticalWord(doc).toLowerCase()} {plusMinus(g?.vertical)}
                       </div>
                     </TD>
-                    <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(g?.LD, 3)}</TD>
-                    <TD className="hidden text-right tabular-nums whitespace-nowrap sm:table-cell">
+                    <TD className={NUMS}>{formatNumber(g?.LD, 3)}</TD>
+                    <TD className={NUMS}>
                       {front}
                       {sure && <div className="text-xs text-muted-foreground">{sure}</div>}
                     </TD>
-                    <TD className="hidden md:table-cell"><JudgeBadge verdict={doc.verdict} /></TD>
-                    <TD className="hidden md:table-cell"><DriftBadge drift={headlineDrift(doc)} /></TD>
-                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground lg:table-cell">
-                      <When iso={doc.updated} />
+                    <TD className={cn(NUMS, "hidden md:table-cell")}><DriftBadge drift={headlineDrift(doc)} /></TD>
+                    <TD className={cn(TIME, "hidden xl:table-cell")}><When iso={doc.updated} /></TD>
+                    <TD className={cn(ACTION, "hidden xl:table-cell")}>
+                      <Button variant="link" size="sm" asChild>
+                        <Link to={to(resultsPagePath(doc.case))} aria-label={`Open the results of ${doc.case}`}>Open</Link>
+                      </Button>
                     </TD>
                   </TR>
                 );

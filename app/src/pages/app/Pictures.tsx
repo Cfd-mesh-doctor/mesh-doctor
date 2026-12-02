@@ -3,14 +3,15 @@
 // what it pictures (a written time, or a transient run's mean flow), its kinds and how many pictures it has, and the
 // job making one now. Make pictures… starts a picture job (MakePictures.tsx); a set opens on its own page
 // (PictureSet.tsx), and a run's page lists its own sets (RunPicturesCard). While a picture job waits or runs, the
-// sets are asked for every 3 s.
+// sets are asked for every 3 s. Its rows as every list's (listRow.tsx): a set's case and what it is, its state, how many
+// pictures it has, when it was made and Open last; on a phone each set is a card in that order.
 import { CircleCheck, Image, ImagePlus, Play } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { When } from "@/components/shared/When";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { JobStateBadge } from "@/components/shared/badges";
-import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
+import { ACTION, NUMBERS, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { useJobs, usePictureSets } from "@/engine/hooks";
 import type { PictureSetBrief } from "@/engine/types";
 import { formatCount, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
+import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
 import { MakePicturesDialog } from "./MakePictures";
 import { kindsText, makingPictures, setHeading, setPath, setShown, setTitle } from "./pictureSets";
@@ -88,8 +90,8 @@ export function Pictures() {
     const path = to(setPath(s.case, s.set));
     return {
       path,
-      name: <Link to={path} className={`font-medium wrap-anywhere underline-offset-4 hover:underline ${CARD_LINK}`}>{s.case}</Link>,
-      about: <div className="text-xs text-muted-foreground wrap-anywhere">{setHeading(s)} · {about(s)}</div>,
+      name: <Link to={path} className={ROW_NAME_LINK}>{s.case}</Link>,
+      line: `${setHeading(s)} · ${about(s)}`,
       badge: <SetState s={s} />,
     };
   };
@@ -134,18 +136,16 @@ export function Pictures() {
           // A list that didn't load isn't empty: the message above says why, and no first step is offered.
           sets.isError ? <EmptyState icon={Image} title="The pictures didn't load" /> : <NoPicturesYet onStart={() => setStarting(true)} />
         ) : phone ? (
-          // On a phone, a set is a card that opens as a whole, as the Jobs screen's: its case and what it is, its
-          // state beside them. Its case alone was its link, 17 px tall.
+          // On a phone, a set is a card in the table's order (RowCard) that opens as a whole: its case and what it is,
+          // its state beside them, then how many pictures it has and when it was made. Its case alone was its link,
+          // 17 px tall.
           <ul className="divide-y divide-border" aria-label="Picture sets">
             {items.map((s) => {
               const p = parts(s);
               return (
-                <li key={`${s.case}/${s.set}`} className={PHONE_CARD}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">{p.name}{p.about}</div>
-                    {p.badge}
-                  </div>
-                </li>
+                <RowCard key={`${s.case}/${s.set}`} name={p.name} line={p.line} badge={p.badge}
+                  facts={[s.count != null && formatCount(s.count, "picture"),
+                    s.made ? <>made <When iso={s.made} /></> : "being made"]} />
               );
             })}
           </ul>
@@ -153,12 +153,13 @@ export function Pictures() {
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
-                {/* As on the Repairs screen: Pictures shows from md, Made and the link from sm. */}
+                {/* In every list's order (listRow.tsx); as on the Repairs screen: Pictures shows from md, Made and the
+                    link from sm. */}
                 <TH>Set</TH>
                 <TH>State</TH>
-                <TH className="hidden text-right md:table-cell">Pictures</TH>
+                <TH className={cn(NUMBERS, "hidden md:table-cell")}>Pictures</TH>
                 <TH className="hidden sm:table-cell">Made</TH>
-                <TH className="hidden text-right sm:table-cell"><span className="sr-only">Open</span></TH>
+                <TH className={cn(ACTION, "hidden sm:table-cell")}><span className="sr-only">Open</span></TH>
               </TR>
             </THead>
             <TBody>
@@ -167,15 +168,11 @@ export function Pictures() {
                 const heading = `${s.case}, ${setTitle(s)}`;
                 return (
                   <TR key={`${s.case}/${s.set}`}>
-                    <TD>{p.name}{p.about}</TD>
+                    <TD><RowName name={p.name} line={p.line} /></TD>
                     <TD>{p.badge}</TD>
-                    <TD className="hidden text-right text-[0.8125rem] tabular-nums md:table-cell">
-                      {s.count == null ? "–" : s.count}
-                    </TD>
-                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
-                      {s.made ? <When iso={s.made} /> : "Being made"}
-                    </TD>
-                    <TD className="hidden text-right sm:table-cell">
+                    <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell")}>{s.count == null ? "–" : s.count}</TD>
+                    <TD className={cn(TIME, "hidden sm:table-cell")}>{s.made ? <When iso={s.made} /> : "Being made"}</TD>
+                    <TD className={cn(ACTION, "hidden sm:table-cell")}>
                       <Button variant="link" size="sm" asChild>
                         <Link to={p.path} aria-label={`Open the pictures of ${heading}`}>Open</Link>
                       </Button>

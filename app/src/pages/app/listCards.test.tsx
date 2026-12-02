@@ -12,6 +12,7 @@ import { Cases } from "./Cases";
 import { Overview } from "./Overview";
 import { Pictures } from "./Pictures";
 import { Repairs } from "./Repairs";
+import { Results } from "./Results";
 import { Solve } from "./Solve";
 
 const open = (ui: ReactNode, path: string) => renderScreen(ui, { path, transport: demoTransport(undefined, 0) });
@@ -32,6 +33,9 @@ async function cards(name: string): Promise<HTMLElement[]> {
   return items;
 }
 
+/** A card's numbers and time, on the line of their own under its name and badge (RowCard's), whole. */
+const facts = (card: HTMLElement) => card.querySelector("p.tabular-nums")?.textContent;
+
 describe("on a phone, a list's row is a card that opens as a whole", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -46,6 +50,9 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     expect(run.getByRole("link")).toHaveAttribute("href", "/demo/repairs/ahmed25-medium-fix/report");
     expect(run.getByText("ahmed-25-medium")).toBeInTheDocument(); // its case
     expect(run.getByText("Unchanged")).toBeInTheDocument();
+    // its numbers and time on a line of their own, as on every list's card: its cells, its limits and when it finished
+    expect(facts(runs.find((c) => c.textContent?.includes("ahmed25-medium-fix"))!))
+      .toMatch(/^[\d.]+\sM\scells · (OpenFOAM's|Strict) limits · finished .+ \(.+\)$/);
     // A run that changed some numbers says which, in words, as its badge's hint does on a wider screen.
     const mixed = within(runs.find((c) => c.textContent?.includes("pitzdaily-fix"))!);
     expect(mixed.getByText("2 better, 1 worse")).toBeInTheDocument();
@@ -61,6 +68,12 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
       expect.arrayContaining(["/demo/abtests/ahmed25-coarse-fix", "/demo/abtests/ahmed25-medium-fix"]),
     );
     expect(screen.queryByRole("table")).toBeNull();
+    // a test that has ended: its result in its colour with what it means, then when it finished, on a line of their
+    // own; a running one has neither yet
+    const [ended, running] = ["ahmed25-coarse-fix", "ahmed25-medium-fix"].map((n) => tests.find((c) => c.textContent?.startsWith(n))!);
+    expect(facts(ended!)).toMatch(/^1\.00× about the same · finished .+ \(.+\)$/);
+    expect(within(ended!).getByText("1.00×").closest("p")).toHaveClass("tabular-nums");
+    expect(facts(running!)).toBeUndefined();
   });
 
   it("on Pictures: each set's case is the link of its card", async () => {
@@ -68,6 +81,23 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     open(<Pictures />, "/demo/pictures");
     const [set] = await cards("Picture sets");
     expect(within(set!).getByRole("link")).toHaveAttribute("href", "/demo/pictures/ahmed-25-medium/2000");
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(facts(set!)).toMatch(/^\d+ pictures · made .+ \(.+\)$/); // how many, and when it was made
+  });
+
+  it("on Results: each case's name is the link of its card, its verdict beside it and why under it, then its forces and when", async () => {
+    stubPhone();
+    open(<Results />, "/demo/results");
+    const items = await cards("Results");
+    const coarse = items.find((c) => c.textContent?.startsWith("ahmed-25-coarse"))!;
+    const card = within(coarse);
+    expect(card.getByRole("link")).toHaveAttribute("href", "/demo/results/ahmed-25-coarse");
+    // its badge beside its name and its line, as every list's card has it
+    const head = card.getByRole("link").closest("div")!.parentElement!;
+    expect(within(head).getByText("Not converged")).toBeInTheDocument();
+    expect(card.getByText("Not converged: plateau/oscillation")).toBeInTheDocument();
+    expect(card.getByText("Drag (N)")).toBeInTheDocument();
+    expect(facts(coarse)).toMatch(/^forces written .+ \(.+\)$/);
     expect(screen.queryByRole("table")).toBeNull();
   });
 
@@ -109,6 +139,18 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
       .toHaveAccessibleName("Report of ahmed25-medium-fix");
     expect(within(runs.find((c) => c.textContent?.includes("ahmed35-medium-fix"))!)
       .getByText("Better: concave cells, max non-orthogonality, min face weight and min volume ratio.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Repairs", <Repairs key="r" />, "/demo/repairs", ["Run", "Verdict", "Cells", "Limits", "Finished", "Open"], "Cells"],
+    ["A/B tests", <AbTests key="a" />, "/demo/abtests", ["Test", "State", "Repaired ÷ original", "Finished", "Open"], "Repaired ÷ original"],
+    ["Pictures", <Pictures key="p" />, "/demo/pictures", ["Set", "State", "Pictures", "Made", "Open"], "Pictures"],
+  ] as const)("on a wider screen, %s lists its rows in every list's order, its numbers right-aligned and Open last", async (_, ui, path, heads, numbers) => {
+    open(ui, path);
+    const table = within(await screen.findByRole("table"));
+    expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(heads);
+    expect(table.getByRole("columnheader", { name: numbers })).toHaveClass("text-right", "tabular-nums");
+    expect(table.getAllByRole("columnheader").at(-1)).toHaveClass("text-right");
   });
 
   it("on a wider screen, a run's verdict keeps its hint, which the Tab reaches, and no words of its own", async () => {

@@ -2,7 +2,9 @@
 // Every repair run in the engine's workspace, newest first: its case, size, limits and verdict, its report once it
 // has finished, and the job of a run the engine is making; Start a repair… starts one (StartRepair.tsx). The filter lives
 // in the address (?show=worse), so a reload or a link keeps it, and counts each choice's runs once the list is in;
-// so does the filter by name beside it (?q=), which the counts follow.
+// so does the filter by name beside it (?q=), which the counts follow. Its rows as every list's (listRow.tsx): a run
+// and its case, its verdict, its cells, its limits, when it finished and Open last; on a phone each run is a card in
+// that order.
 import { FolderOpen, Search, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -10,7 +12,7 @@ import { When } from "@/components/shared/When";
 import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { JobStateBadge, VerdictBadge } from "@/components/shared/badges";
-import { CARD_LINK, PHONE_CARD } from "@/components/shared/listCard";
+import { ACTION, NUMBERS, ROW_NAME, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Term } from "@/components/shared/Term";
 import { Button } from "@/components/ui/button";
@@ -20,8 +22,9 @@ import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { useAppPath } from "@/engine/context";
 import { useJobs, useRepairs } from "@/engine/hooks";
 import { caseName, newestFirst, runStep, runUpdated, verdictWhy } from "@/engine/verdict";
-import { formatCells, formatCount, formatRelative } from "@/lib/format";
+import { formatCellCount, formatCells, formatCount, formatRelative } from "@/lib/format";
 import { usePhone } from "@/lib/usePhone";
+import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
 import { useFilterSaid, useNameFilter } from "./nameFilter";
 import { RUN_FILTERS, jobOf, runGroup, runLink, shownJobState, type RunFilter } from "./runs";
@@ -86,8 +89,8 @@ export function Repairs() {
       : !shown.length ? "No repair runs in this view"
         : `${shown.length} of ${formatCount(items.length, "repair run")}`);
   const phone = usePhone();
-  /** A run's name (its link, when it has a page to open), what it is of and its badge: a table's row or a phone's
-   *  card. */
+  /** A run's name (its link, when it has a page to open), what it is of, its badge and the limits it used: a table's
+   *  row or a phone's card. */
   const parts = (r: (typeof items)[number]) => {
     const job = jobOf(jobs.data?.items, r.name);
     const link = runLink(r, job);
@@ -96,18 +99,15 @@ export function Repairs() {
     const state = shownJobState(r, job);
     return {
       link,
-      name: link ? (
-        <Link to={to(link.path)} className={`font-medium wrap-anywhere underline-offset-4 hover:underline ${CARD_LINK}`}>{r.name}</Link>
-      ) : (
-        <span className="font-medium wrap-anywhere">{r.name}</span>
-      ),
-      about: (
-        <div className="text-xs text-muted-foreground wrap-anywhere">
+      name: link ? <Link to={to(link.path)} className={ROW_NAME_LINK}>{r.name}</Link> : <span className={ROW_NAME}>{r.name}</span>,
+      line: (
+        <>
           {/* A finished run names its case; one under way says its last step and when it was. */}
           {r.source ? caseName(r.source) : (step ?? "Starting")}
           {!r.source && updated && <>{" "}<span className="whitespace-nowrap">· <When iso={updated} /></span></>}
-        </div>
+        </>
       ),
+      limits: r.profile ? (LIMITS[r.profile] ?? r.profile) : null,
       // A run with no verdict that a job is making says what the job is doing (running, failed, cancelled), rather
       // than only that it hasn't finished.
       badge: state ? <JobStateBadge state={state} />
@@ -188,20 +188,19 @@ export function Repairs() {
         ) : shown.length === 0 ? (
           <EmptyState icon={Wrench} title="No repair runs in this view">Pick another filter to see the rest.</EmptyState>
         ) : phone ? (
-          // On a phone, a run is a card that opens as a whole, as the Jobs screen's: its name and case, its verdict
-          // beside them. Its name alone was its link, 17 px tall.
+          // On a phone, a run is a card in the table's order (RowCard) that opens as a whole once it has a page: its
+          // name and case, its verdict beside them, which numbers changed in words, and its cells, limits and when it
+          // finished. Its name alone was its link, 17 px tall.
           <ul className="divide-y divide-border" aria-label="Repair runs">
             {shown.map((r) => {
               const p = parts(r);
               return (
-                <li key={r.name} className={p.link ? PHONE_CARD : "px-4 py-3.5"}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">{p.name}{p.about}</div>
-                    {p.badge}
-                  </div>
+                <RowCard key={r.name} opens={p.link != null} name={p.name} line={p.line} badge={p.badge}
+                  facts={[r.nCells != null && formatCellCount(r.nCells), p.limits && `${p.limits} limits`,
+                    r.finished && <>finished <When iso={r.finished} /></>]}>
                   {/* Under both, as a screen reader reads it after the badge: the badge's hint, which a tap can't show. */}
                   {p.why && <p className="mt-1 text-xs wrap-break-word text-muted-foreground">{p.why}</p>}
-                </li>
+                </RowCard>
               );
             })}
           </ul>
@@ -209,14 +208,14 @@ export function Repairs() {
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
-                {/* A column shows from the width where the card has room for it, as on the Jobs screen: Finished and
-                    the link from sm, Cells from md, Limits from xl. */}
+                {/* In every list's order (listRow.tsx). A column shows from the width where the card has room for it,
+                    as on the Jobs screen: Finished and the link from sm, Cells from md, Limits from xl. */}
                 <TH>Run</TH>
                 <TH>Verdict</TH>
-                <TH className="hidden text-right md:table-cell">Cells</TH>
+                <TH className={cn(NUMBERS, "hidden md:table-cell")}>Cells</TH>
                 <TH className="hidden xl:table-cell">Limits</TH>
                 <TH className="hidden sm:table-cell">Finished</TH>
-                <TH className="hidden text-right sm:table-cell"><span className="sr-only">Open</span></TH>
+                <TH className={cn(ACTION, "hidden sm:table-cell")}><span className="sr-only">Open</span></TH>
               </TR>
             </THead>
             <TBody>
@@ -224,14 +223,12 @@ export function Repairs() {
                 const p = parts(r);
                 return (
                   <TR key={r.name}>
-                    <TD>{p.name}{p.about}</TD>
+                    <TD><RowName name={p.name} line={p.line} /></TD>
                     <TD>{p.badge}</TD>
-                    <TD className="hidden text-right text-[0.8125rem] tabular-nums md:table-cell">{formatCells(r.nCells)}</TD>
-                    <TD className="hidden text-[0.8125rem] xl:table-cell">{r.profile ? (LIMITS[r.profile] ?? r.profile) : "–"}</TD>
-                    <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
-                      {r.finished ? <When iso={r.finished} /> : "–"}
-                    </TD>
-                    <TD className="hidden text-right sm:table-cell">
+                    <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell")}>{formatCells(r.nCells)}</TD>
+                    <TD className="hidden text-[0.8125rem] xl:table-cell">{p.limits ?? "–"}</TD>
+                    <TD className={cn(TIME, "hidden sm:table-cell")}>{r.finished ? <When iso={r.finished} /> : "–"}</TD>
+                    <TD className={cn(ACTION, "hidden sm:table-cell")}>
                       {p.link && (
                         <Button variant="link" size="sm" asChild>
                           <Link to={to(p.link.path)} aria-label={`${p.link.label} of ${r.name}`}>{p.link.label}</Link>
