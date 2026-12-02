@@ -40,6 +40,8 @@ meshdoctor compare <a> <b> [--mesh]                  b's forces against a's: is 
 meshdoctor compare --abtest <name>                   an A/B test's two runs, compared the same way
 meshdoctor axles  <case> --front X --wheelbase W     where its axles are, for its results' aero balance
 meshdoctor walls  <case>                             the wall layers snappyHexMesh added, and y+ before a run
+meshdoctor yplus  <case> [--time T]                  each wall's y+ after a run, against its treatment's range
+meshdoctor parts  <case> [--time T]                  forces per part: each wall's drag and downforce, grouped
 meshdoctor pictures <case> [--time T] [--mean]       ParaView pictures of its flow: cuts, vortices, pressure spots
 meshdoctor serve  [--port 8765] [--case <live>]      local dashboard at http://localhost:8765
 meshdoctor experimental ratchet <src> <name>         push max non-ortho below the 65 deg target, pass by pass
@@ -49,8 +51,8 @@ meshdoctor experimental polish  <src> <name> [--tets] [--tet-cap 1]   gradient p
 Every command has `--help`. A `<srcCase>` is a case folder, or the name of a case in the cases folder
 (`meshdoctor config` shows it). A repair's results land in the workspace copy's `meshDoctor/` folder as JSON (verdict,
 checkMesh before/after, regressions, rollback flag). `new` and `solve` work in the cases folder: a new case always goes in a new
-folder there, marked as made by Mesh Doctor. `results`, `compare` and `pictures` take a case's name or folder too; none
-of them changes a case you made.
+folder there, marked as made by Mesh Doctor. `results`, `compare`, `yplus`, `parts` and `pictures` take a case's name
+or folder too; none of them changes a case you made.
 
 ## How to run a repair well
 
@@ -138,6 +140,15 @@ their spread, not just "it improved".
   the share on the front axle and its centre of pressure; a whole model also gets its side force and its yaw
   and roll moments. `compare` says whether the share on the front axle moved by more than its noise. A
   `forceCoeffs` function object writes no moments: a balance needs a `forces` one.
+- **Where do the drag and downforce come from? `parts`.** `meshdoctor parts <case>` works out the forces on each
+  wall after the run, with OpenFOAM's forces function object on each wall patch, and groups the model's walls
+  (those the run's total force group covers) into parts by name: guessed from common names (fw or front wing,
+  rear wing, wheel, tyre or rim, floor, diffuser, sidepod ...), or as set once with `--set-groups groups.json`
+  (`{"groups": [{"name": "Front wing", "patterns": ["model_fw*"]}]}`, kept in the workspace; a wall no
+  part takes is a part of its own). Each part's drag and vertical force, split into pressure and friction, its
+  share of the model's and its CdA and ClA; the walls' sum is checked against the run's own total, with a
+  warning beyond 1 %. A transient run's comes from its mean flow. Naming walls by part in the mesh (fw_main,
+  rw_flap, wheel_fl) means nothing needs setting.
 - **Did the wall layers grow? `walls`.** `meshdoctor walls <case>` reads the layer table at the end of
   `log.snappyHexMesh`: on each patch that asked for layers, how many grew on average and how thick they are, beside
   what its `snappyHexMeshDict` asks for, and warns where they are missing (under half the layers asked for) or

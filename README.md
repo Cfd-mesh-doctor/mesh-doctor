@@ -127,6 +127,8 @@ meshdoctor results <case>             # its forces, coefficients and residuals, 
 meshdoctor compare <a> <b>            # two runs' forces: is each difference real or inside the noise?
 meshdoctor axles <case>               # where its axles are (--front X --wheelbase W): its aero balance
 meshdoctor walls <case>               # the wall layers snappyHexMesh added, and each wall's y+ before a run
+meshdoctor yplus <case>               # each wall's y+ after a run, against the range its treatment needs
+meshdoctor parts <case>               # forces per part: where its drag and downforce come from, by wall
 meshdoctor transient-plan <case>      # a steady run won't settle: time step and hours of a transient run
 meshdoctor pictures <case>            # pictures of a solved case's flow, drawn by ParaView
 meshdoctor schema <kind> <file>       # check a result file against its versioned schema

@@ -1,0 +1,441 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://meshdoctor.invalid/schemas/parts/1",
+ "title": "Mesh Doctor forces per part",
+ "description": "output of meshdoctor parts: the forces on each wall of a solved case at a written result, worked out after its run, and the model's walls grouped into parts by name, with each part's share of the model's drag and vertical force",
+ "type": "object",
+ "required": [
+  "schemaVersion",
+  "case",
+  "time",
+  "flow",
+  "axes",
+  "q",
+  "model",
+  "patches",
+  "total",
+  "run",
+  "grouping",
+  "groups",
+  "warnings",
+  "notes"
+ ],
+ "$defs": {
+  "split": {
+   "type": "object",
+   "required": [
+    "drag",
+    "vertical",
+    "side"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "drag": {
+     "type": "number",
+     "description": "N, along the flow (positive: drag)"
+    },
+    "vertical": {
+     "type": "number",
+     "description": "N, in the vertical force's own direction (axes.vertical): positive downforce on a model with downforce, positive lift on one with lift"
+    },
+    "side": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "N, to the model's left (up x forward); null unless axes.whole"
+    }
+   }
+  }
+ },
+ "properties": {
+  "schemaVersion": {
+   "type": "string",
+   "pattern": "^1\\.\\d+$",
+   "description": "major.minor; readers accept any 1.x"
+  },
+  "case": {
+   "type": "string",
+   "description": "the case folder's name (not its path)"
+  },
+  "time": {
+   "type": "string",
+   "description": "the written time they were worked out at, as its folder says it"
+  },
+  "flow": {
+   "enum": [
+    "instant",
+    "mean"
+   ],
+   "description": "instant: the flow at that time; mean: its mean flow (UMean and pMean, a transient run's average), with U and p swapped for them"
+  },
+  "decomposed": {
+   "type": "boolean",
+   "description": "whether it was read from the case's processors (processorN/), in parallel"
+  },
+  "processors": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "solver": {
+   "type": "string",
+   "description": "the solver module foamPostProcess ran with (incompressibleFluid)"
+  },
+  "axes": {
+   "type": "object",
+   "required": [
+    "flow",
+    "up",
+    "vertical",
+    "whole"
+   ],
+   "additionalProperties": false,
+   "description": "how its forces are read, as its results read them (caseinfo.describe)",
+   "properties": {
+    "flow": {
+     "type": "string",
+     "pattern": "^[+-][xyz]$",
+     "description": "the way the flow goes"
+    },
+    "up": {
+     "enum": [
+      "x",
+      "y",
+      "z"
+     ],
+     "description": "the up axis"
+    },
+    "vertical": {
+     "enum": [
+      "downforce",
+      "lift"
+     ],
+     "description": "what a positive vertical force is: downforce when the model's run pushes it down"
+    },
+    "whole": {
+     "type": "boolean",
+     "description": "false when its mesh has a single symmetry plane (maybe half a model): no side forces"
+    }
+   }
+  },
+  "Uinf": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "m/s, its free-stream speed from 0/U; null where it isn't found"
+  },
+  "rho": {
+   "type": "number",
+   "description": "kg/m3, the density its forces are in N with"
+  },
+  "rhoFrom": {
+   "enum": [
+    "case",
+    "air"
+   ],
+   "description": "case: its rhoInf; air: none found, so air's at 15 °C (1.225)"
+  },
+  "q": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "description": "Pa, 1/2 rho Uinf^2: what CdA and ClA are over; null without Uinf"
+  },
+  "model": {
+   "type": "object",
+   "required": [
+    "how",
+    "names"
+   ],
+   "additionalProperties": false,
+   "description": "which walls make up the model",
+   "properties": {
+    "how": {
+     "enum": [
+      "forces",
+      "walls"
+     ],
+     "description": "forces: the walls its run's total force group covers (else its force function objects); walls: every wall but those named like a ground, a road or a tunnel (no force function object names any)"
+    },
+    "names": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "the patches, groups or patterns that named it (with forces)"
+    }
+   }
+  },
+  "patches": {
+   "type": "array",
+   "description": "each wall worked out, in its mesh's order",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "model",
+     "drag",
+     "vertical",
+     "side",
+     "pressure",
+     "viscous"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "model": {
+      "type": "boolean",
+      "description": "whether it is of the model: counted in its total and its parts"
+     },
+     "drag": {
+      "type": "number",
+      "description": "N, along the flow (positive: drag)"
+     },
+     "vertical": {
+      "type": "number",
+      "description": "N, in the vertical force's own direction (axes.vertical): positive downforce on a model with downforce, positive lift on one with lift"
+     },
+     "side": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "N, to the model's left (up x forward); null unless axes.whole"
+     },
+     "pressure": {
+      "$ref": "#/$defs/split",
+      "description": "the pressure's part of it"
+     },
+     "viscous": {
+      "$ref": "#/$defs/split",
+      "description": "the friction's (viscous) part of it"
+     }
+    }
+   }
+  },
+  "total": {
+   "type": "object",
+   "required": [
+    "drag",
+    "vertical",
+    "side",
+    "pressure",
+    "viscous",
+    "CdA",
+    "ClA"
+   ],
+   "additionalProperties": false,
+   "description": "the model's walls' sum",
+   "properties": {
+    "drag": {
+     "type": "number",
+     "description": "N, along the flow (positive: drag)"
+    },
+    "vertical": {
+     "type": "number",
+     "description": "N, in the vertical force's own direction (axes.vertical): positive downforce on a model with downforce, positive lift on one with lift"
+    },
+    "side": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "N, to the model's left (up x forward); null unless axes.whole"
+    },
+    "pressure": {
+     "$ref": "#/$defs/split",
+     "description": "the pressure's part of it"
+    },
+    "viscous": {
+     "$ref": "#/$defs/split",
+     "description": "the friction's (viscous) part of it"
+    },
+    "CdA": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "m2: its drag over q; null without q"
+    },
+    "ClA": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "m2: its vertical force over q, in its direction; null without q"
+    }
+   }
+  },
+  "run": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "required": [
+    "group",
+    "over",
+    "from",
+    "drag",
+    "vertical",
+    "off"
+   ],
+   "additionalProperties": false,
+   "description": "its run's own total force group at that time (or its mean over the averaging, for a mean flow) beside the model's sum; null without one (no force history, or none that reaches that time, or a model not named by its force function objects)",
+   "properties": {
+    "group": {
+     "type": "string",
+     "description": "its total force group"
+    },
+    "over": {
+     "enum": [
+      "time",
+      "mean"
+     ],
+     "description": "time: its forces at that time; mean: their mean over the averaging, weighted by the time steps"
+    },
+    "from": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "s: when the averaging began, with mean"
+    },
+    "drag": {
+     "type": "number",
+     "description": "N"
+    },
+    "vertical": {
+     "type": "number",
+     "description": "N, in the vertical force's own direction"
+    },
+    "off": {
+     "type": [
+      "number",
+      "null"
+     ],
+     "description": "how far the model's sum is from it: the larger of the drag's and the vertical force's differences over the larger of the two; null where both are 0"
+    }
+   }
+  },
+  "grouping": {
+   "enum": [
+    "set",
+    "guessed"
+   ],
+   "description": "set: the case's own grouping (POST /parts/{case}/groups); guessed: from its walls' names"
+  },
+  "groups": {
+   "type": "array",
+   "description": "its parts, in the grouping's order, then each wall no group takes, alone",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "patterns",
+     "patches",
+     "drag",
+     "vertical",
+     "side",
+     "pressure",
+     "viscous",
+     "dragShare",
+     "verticalShare",
+     "CdA",
+     "ClA"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "patterns": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "its patterns on the walls' names (fnmatch, in any case)"
+     },
+     "patches": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the walls it takes: none when its patterns fit none, or an earlier group took them"
+     },
+     "drag": {
+      "type": "number",
+      "description": "N, along the flow (positive: drag)"
+     },
+     "vertical": {
+      "type": "number",
+      "description": "N, in the vertical force's own direction (axes.vertical): positive downforce on a model with downforce, positive lift on one with lift"
+     },
+     "side": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "N, to the model's left (up x forward); null unless axes.whole"
+     },
+     "pressure": {
+      "$ref": "#/$defs/split",
+      "description": "the pressure's part of it"
+     },
+     "viscous": {
+      "$ref": "#/$defs/split",
+      "description": "the friction's (viscous) part of it"
+     },
+     "dragShare": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "its share of the model's drag, as a fraction"
+     },
+     "verticalShare": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "its share of the model's vertical force, as a fraction; null where the model's is under 5 % of its drag"
+     },
+     "CdA": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "m2: its drag over q; null without q"
+     },
+     "ClA": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "description": "m2: its vertical force over q, in its direction; null without q"
+     }
+    }
+   }
+  },
+  "warnings": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "notes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "seconds": {
+   "type": "number",
+   "minimum": 0,
+   "description": "how long foamPostProcess and its reading took"
+  }
+ }
+}

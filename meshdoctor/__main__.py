@@ -17,6 +17,7 @@
     python3 -m meshdoctor axles  <case> [--front X --wheelbase W]     a case's axles, for its aero balance
     python3 -m meshdoctor walls  <case>                               the wall layers snappyHexMesh added
     python3 -m meshdoctor yplus  <case> [--time T]                    y+ on each wall, against its wall treatment
+    python3 -m meshdoctor parts  <case> [--time T]                    forces per part: each wall's, grouped by name
     python3 -m meshdoctor transient-plan <case> [--co 1,5,20]         time step and cost of a transient run
     python3 -m meshdoctor pictures <case> [--time T] [--kinds ...]   pictures of its flow (ParaView)
     python3 -m meshdoctor map    <name> [--hot "Label=<dir>"] ...     repair-vs-hotspot map
@@ -50,6 +51,7 @@ SCRIPTS = {
     "axles": "balance.py",
     "walls": "walls.py",
     "yplus": "yplus.py",
+    "parts": "parts.py",
     "transient-plan": "tplan.py",
     "pictures": "pictures.py",
     "map": "mapdata.py",

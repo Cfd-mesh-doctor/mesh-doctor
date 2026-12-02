@@ -36,7 +36,7 @@ export function RunLink({ job }: { job: Job }) {
     ? ["Case", `The case ${job.name} on Cases`]
     : job.kind === "tplan"
     ? ["Plan", `The transient plan of ${job.name}`]
-    : job.kind === "yplus"
+    : job.kind === "yplus" || job.kind === "parts"
     ? ["Case", `The case ${job.name}`]
     : job.kind === "pictures"
     ? (isActive(job.state) ? ["Follow", `Follow the pictures of ${job.name}`] : ["Pictures", `The pictures of ${job.name}`])

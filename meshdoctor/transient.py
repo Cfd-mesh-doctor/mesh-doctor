@@ -80,18 +80,26 @@ def blank(text):
     return re.sub(r"/\*.*?\*/|//[^\n]*", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
 
 
+# An OpenFOAM directive and what it takes on its line: #includeFunc residuals ("p, U"), #include "file", #remove x
+DIRECTIVE = re.compile(r'#\w+(?:[ \t]+(?:"[^"\n]*"|[^\s(){};"]+))?(?:[ \t]*\([^()\n]*\))?')
+
+
 def block(text, name):
     """(start, end) of the dictionary `name { ... }` that starts a line of `text`, braces matched and comments left
-    out (blanked, so the places are the text's own); None when it has none."""
-    text = blank(text)
-    m = re.search(r"^[ \t]*" + re.escape(name) + r"\s*\{", text, re.M)
+    out (blanked, so the places are the text's own); None when it has none.  A name after directives on its line
+    starts it too, from the name: foamDictionary writes a functions dictionary's #includeFunc lines and the next
+    entry's name as one line (#includeFunc time    forcesTotal), and an edit of the block leaves them be."""
+    bare = blank(text)
+    text = DIRECTIVE.sub(lambda m: " " * len(m.group(0)), bare)
+    m = re.search(r"^[ \t]*(" + re.escape(name) + r")\s*\{", text, re.M)
     if not m:
         return None
+    start = m.start(1) if bare[m.start():m.start(1)].strip() else m.start()
     depth, i = 0, m.end() - 1
     while i < len(text):
         depth += {"{": 1, "}": -1}.get(text[i], 0)
         if depth == 0:
-            return m.start(), i + 1
+            return start, i + 1
         i += 1
     return None
 

@@ -478,6 +478,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/parts/{case}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forces per part of a case, as a parts job worked them out at its latest result: the forces on each of its walls (OpenFOAM's forces on each wall patch, after the run), the model's walls (those its total force group covers) grouped into parts by name, as its grouping is now (POST /parts/{case}/groups, else guessed from the walls' names), each part's drag, vertical force and on a whole model its side force, split into the pressure's and the friction's, its share of the model's drag and vertical force, and its CdA and ClA, with the model's sum checked against its run's own total; a transient run's from its mean flow (API 1.33) */
+        get: operations["parts_of"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/parts/{case}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set how a case's walls group into parts: each part a name and patterns on the walls' names, a wall going to the first that fits it, and one none takes a part of its own. Kept in the workspace, never in the case, in place of any set before; GET /parts/{case} groups its forces by it at once, with no new run. Needs the token or pairing key (API 1.33) */
+        post: operations["set_parts_groups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/parts/{case}/groups/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear a case's grouping: its parts are guessed from its walls' names again. Needs the token or pairing key (API 1.33) */
+        post: operations["clear_parts_groups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pictures": {
         parameters: {
             query?: never;
@@ -980,7 +1031,7 @@ export interface components {
             /** @description local start time (yyyymmdd-hhmmss), kind, run name and a random suffix */
             id: string;
             /** @enum {unknown} */
-            kind: "repair" | "abtest" | "abextend" | "case" | "solve" | "tplan" | "pictures" | "yplus";
+            kind: "repair" | "abtest" | "abextend" | "case" | "solve" | "tplan" | "pictures" | "yplus" | "parts";
             /** @description added by the API: where to follow the job and its run */
             links?: Record<string, unknown>;
             log: string;
@@ -1126,6 +1177,160 @@ export interface components {
                 nx: number;
                 ny: number;
             };
+        };
+        /**
+         * Mesh Doctor forces per part
+         * @description output of meshdoctor parts: the forces on each wall of a solved case at a written result, worked out after its run, and the model's walls grouped into parts by name, with each part's share of the model's drag and vertical force
+         */
+        Parts: {
+            /** @description how its forces are read, as its results read them (caseinfo.describe) */
+            axes: {
+                /** @description the way the flow goes */
+                flow: string;
+                /**
+                 * @description the up axis
+                 * @enum {unknown}
+                 */
+                up: "x" | "y" | "z";
+                /**
+                 * @description what a positive vertical force is: downforce when the model's run pushes it down
+                 * @enum {unknown}
+                 */
+                vertical: "downforce" | "lift";
+                /** @description false when its mesh has a single symmetry plane (maybe half a model): no side forces */
+                whole: boolean;
+            };
+            /** @description the case folder's name (not its path) */
+            case: string;
+            /** @description whether it was read from the case's processors (processorN/), in parallel */
+            decomposed?: boolean;
+            /**
+             * @description instant: the flow at that time; mean: its mean flow (UMean and pMean, a transient run's average), with U and p swapped for them
+             * @enum {unknown}
+             */
+            flow: "instant" | "mean";
+            /**
+             * @description set: the case's own grouping (POST /parts/{case}/groups); guessed: from its walls' names
+             * @enum {unknown}
+             */
+            grouping: "set" | "guessed";
+            /** @description its parts, in the grouping's order, then each wall no group takes, alone */
+            groups: {
+                /** @description m2: its drag over q; null without q */
+                CdA: number | null;
+                /** @description m2: its vertical force over q, in its direction; null without q */
+                ClA: number | null;
+                /** @description N, along the flow (positive: drag) */
+                drag: number;
+                /** @description its share of the model's drag, as a fraction */
+                dragShare: number | null;
+                name: string;
+                /** @description the walls it takes: none when its patterns fit none, or an earlier group took them */
+                patches: string[];
+                /** @description its patterns on the walls' names (fnmatch, in any case) */
+                patterns: string[];
+                /** @description the pressure's part of it */
+                pressure: components["schemas"]["Parts_split"];
+                /** @description N, to the model's left (up x forward); null unless axes.whole */
+                side: number | null;
+                /** @description N, in the vertical force's own direction (axes.vertical): positive downforce on a model with downforce, positive lift on one with lift */
+                vertical: number;
+                /** @description its share of the model's vertical force, as a fraction; null where the model's is under 5 % of its drag */
+                verticalShare: number | null;
+                /** @description the friction's (viscous) part of it */
+                viscous: components["schemas"]["Parts_split"];
+            }[];
+            /** @description which walls make up the model */
+            model: {
+                /**
+                 * @description forces: the walls its run's total force group covers (else its force function objects); walls: every wall but those named like a ground, a road or a tunnel (no force function object names any)
+                 * @enum {unknown}
+                 */
+                how: "forces" | "walls";
+                /** @description the patches, groups or patterns that named it (with forces) */
+                names: string[];
+            };
+            notes: string[];
+            /** @description each wall worked out, in its mesh's order */
+            patches: {
+                /** @description N, along the flow (positive: drag) */
+                drag: number;
+                /** @description whether it is of the model: counted in its total and its parts */
+                model: boolean;
+                name: string;
+                /** @description the pressure's part of it */
+                pressure: components["schemas"]["Parts_split"];
+                /** @description N, to the model's left (up x forward); null unless axes.whole */
+                side: number | null;
+                /** @description N, in the vertical force's own direction (axes.vertical): positive downforce on a model with downforce, positive lift on one with lift */
+                vertical: number;
+                /** @description the friction's (viscous) part of it */
+                viscous: components["schemas"]["Parts_split"];
+            }[];
+            processors?: number;
+            /** @description Pa, 1/2 rho Uinf^2: what CdA and ClA are over; null without Uinf */
+            q: number | null;
+            /** @description kg/m3, the density its forces are in N with */
+            rho?: number;
+            /**
+             * @description case: its rhoInf; air: none found, so air's at 15 °C (1.225)
+             * @enum {unknown}
+             */
+            rhoFrom?: "case" | "air";
+            /** @description its run's own total force group at that time (or its mean over the averaging, for a mean flow) beside the model's sum; null without one (no force history, or none that reaches that time, or a model not named by its force function objects) */
+            run: {
+                /** @description N */
+                drag: number;
+                /** @description s: when the averaging began, with mean */
+                from: number | null;
+                /** @description its total force group */
+                group: string;
+                /** @description how far the model's sum is from it: the larger of the drag's and the vertical force's differences over the larger of the two; null where both are 0 */
+                off: number | null;
+                /**
+                 * @description time: its forces at that time; mean: their mean over the averaging, weighted by the time steps
+                 * @enum {unknown}
+                 */
+                over: "time" | "mean";
+                /** @description N, in the vertical force's own direction */
+                vertical: number;
+            } | null;
+            /** @description major.minor; readers accept any 1.x */
+            schemaVersion: string;
+            /** @description how long foamPostProcess and its reading took */
+            seconds?: number;
+            /** @description the solver module foamPostProcess ran with (incompressibleFluid) */
+            solver?: string;
+            /** @description the written time they were worked out at, as its folder says it */
+            time: string;
+            /** @description the model's walls' sum */
+            total: {
+                /** @description m2: its drag over q; null without q */
+                CdA: number | null;
+                /** @description m2: its vertical force over q, in its direction; null without q */
+                ClA: number | null;
+                /** @description N, along the flow (positive: drag) */
+                drag: number;
+                /** @description the pressure's part of it */
+                pressure: components["schemas"]["Parts_split"];
+                /** @description N, to the model's left (up x forward); null unless axes.whole */
+                side: number | null;
+                /** @description N, in the vertical force's own direction (axes.vertical): positive downforce on a model with downforce, positive lift on one with lift */
+                vertical: number;
+                /** @description the friction's (viscous) part of it */
+                viscous: components["schemas"]["Parts_split"];
+            };
+            /** @description m/s, its free-stream speed from 0/U; null where it isn't found */
+            Uinf?: number | null;
+            warnings: string[];
+        };
+        Parts_split: {
+            /** @description N, along the flow (positive: drag) */
+            drag: number;
+            /** @description N, to the model's left (up x forward); null unless axes.whole */
+            side: number | null;
+            /** @description N, in the vertical force's own direction (axes.vertical): positive downforce on a model with downforce, positive lift on one with lift */
+            vertical: number;
         };
         /**
          * Mesh Doctor repair result
@@ -2957,6 +3162,13 @@ export interface operations {
                     };
                 } | {
                     /** @enum {unknown} */
+                    kind: "parts";
+                    params: {
+                        /** @description a case in the cases folder with a solved result: a run (GET /runs), or a case you made (GET /cases) */
+                        name: string;
+                    };
+                } | {
+                    /** @enum {unknown} */
                     kind: "pictures";
                     params: {
                         /**
@@ -3394,6 +3606,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, unknown>;
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    parts_of: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Parts"];
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    set_parts_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 1 to 40 parts, in order: a wall goes to the first whose patterns fit its name, and one none takes is a part of its own */
+                    groups: {
+                        /** @description its name, as the app shows it: 1 to 60 characters, no space at either end */
+                        name: string;
+                        /** @description 1 to 100 walls' names, or patterns on them (fnmatch, in any case: * for any characters, ? for one, [ab] for either) */
+                        patterns: string[];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters */
+                        case: string;
+                        /** @description 1 to 40 parts, in order: a wall goes to the first whose patterns fit its name, and one none takes is a part of its own */
+                        groups: {
+                            /** @description its name, as the app shows it: 1 to 60 characters, no space at either end */
+                            name: string;
+                            /** @description 1 to 100 walls' names, or patterns on them (fnmatch, in any case: * for any characters, ? for one, [ab] for either) */
+                            patterns: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clear_parts_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters */
+                        case: string;
+                        /** @description whether it had a grouping set */
+                        deleted: boolean;
+                    };
                 };
             };
             /** @description Error (the code says which; see STATUS in api_v1.py) */
@@ -4430,7 +4762,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "abtest" | "job" | "judge" | "map" | "repair" | "report" | "results" | "tplan" | "yplus";
+                kind: "abtest" | "job" | "judge" | "map" | "parts" | "repair" | "report" | "results" | "tplan" | "yplus";
             };
             cookie?: never;
         };

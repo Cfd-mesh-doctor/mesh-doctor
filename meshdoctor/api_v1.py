@@ -21,6 +21,7 @@ import json, math, os, re, threading, time
 import balance
 import jobs
 import md_api
+import parts
 import pictures
 import ramguard
 import schema
@@ -32,7 +33,7 @@ import version
 import walls
 import yplus
 
-API_VERSION = "1.32"
+API_VERSION = "1.33"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -750,6 +751,52 @@ def yplus_of(p, q, b):
     return doc
 
 
+PART_GROUP = {"type": "object", "required": ["name", "patterns"], "additionalProperties": False,
+              "description": "a part: its name, and the walls it takes by their names",
+              "properties": {
+                  "name": {"type": "string", "pattern": "^" + parts.GROUP_NAME.pattern + "$",
+                           "description": "its name, as the app shows it: 1 to 60 characters, no space at either end"},
+                  "patterns": {"type": "array", "items": {"type": "string", "pattern": "^" + parts.PATTERN.pattern
+                                                          + "$"},
+                               "description": f"1 to {parts.PATTERNS_MAX} walls' names, or patterns on them (fnmatch, "
+                                             "in any case: * for any characters, ? for one, [ab] for either)"}}}
+GROUPING = {"type": "object", "required": ["groups"], "additionalProperties": False,
+            "properties": {"groups": {"type": "array", "items": PART_GROUP,
+                                      "description": f"1 to {parts.GROUPS_MAX} parts, in order: a wall goes to the "
+                                                     "first whose patterns fit its name, and one none takes is a part "
+                                                     "of its own"}}}
+
+
+@route("GET", "/parts/{case}", "Forces per part of a case, as a parts job worked them out at its latest result: the "
+       "forces on each of its walls (OpenFOAM's forces on each wall patch, after the run), the model's walls (those "
+       "its total force group covers) grouped into parts by name, as its grouping is now (POST "
+       "/parts/{case}/groups, else guessed from the walls' names), each part's drag, vertical force and on a whole "
+       "model its side force, split into the pressure's and the friction's, its share of the model's drag and "
+       "vertical force, and its CdA and ClA, with the model's sum checked against its run's own total; a transient "
+       "run's from its mean flow (API 1.33)", ok=_ref("parts"))
+def parts_of(p, q, b):
+    return _answer(parts.of(_name(p["case"])))
+
+
+@route("POST", "/parts/{case}/groups", "Set how a case's walls group into parts: each part a name and patterns on "
+       "the walls' names, a wall going to the first that fits it, and one none takes a part of its own. Kept in the "
+       "workspace, never in the case, in place of any set before; GET /parts/{case} groups its forces by it at once, "
+       "with no new run. Needs the token or pairing key (API 1.33)",
+       body=GROUPING,
+       ok={"type": "object", "required": ["case", "groups"], "additionalProperties": False,
+           "properties": {"case": NAME, "groups": GROUPING["properties"]["groups"]}})
+def set_parts_groups(p, q, b):
+    return _answer(parts.set_grouping(_name(p["case"]), b))
+
+
+@route("POST", "/parts/{case}/groups/delete", "Clear a case's grouping: its parts are guessed from its walls' names "
+       "again. Needs the token or pairing key (API 1.33)",
+       ok={"type": "object", "required": ["case", "deleted"], "properties": {
+           "case": NAME, "deleted": {"type": "boolean", "description": "whether it had a grouping set"}}})
+def clear_parts_groups(p, q, b):
+    return _answer(parts.clear_grouping(_name(p["case"])))
+
+
 @route("GET", "/abtests/{name}/forces", "One run of an A/B test's force history for charts, as GET "
        "/results/{case}/forces gives a case's: its original mesh's run (base) or its repaired mesh's (fixed), or of a "
        "test of solver settings on one mesh its settings' and the variant's, named as GET /compare names that run. A "
@@ -1342,6 +1389,16 @@ JOBS = {
                                                           "(GET /runs), or a case you made (GET /cases)")}, ["name"]),
         "start": lambda a: yplus.start(a["name"]),
         "links": lambda n, p: {"yplus": f"{PREFIX}/yplus/{n}"},
+    },
+    "parts": {
+        "summary": "work out the forces on each wall of a solved case at its latest result, with OpenFOAM's forces on "
+                   "each wall patch, and group them into parts by name (GET /parts/{case}); a transient run's from its "
+                   "mean flow. The case is only read: OpenFOAM works in a throwaway shadow case of links to it, with "
+                   "every file it writes outside the case (API 1.33)",
+        "params": _params({"name": dict(NAME, description="a case in the cases folder with a solved result: a run "
+                                                          "(GET /runs), or a case you made (GET /cases)")}, ["name"]),
+        "start": lambda a: parts.start(a["name"]),
+        "links": lambda n, p: {"parts": f"{PREFIX}/parts/{n}"},
     },
     "pictures": {
         "summary": "make pictures of a solved case's flow with ParaView, offscreen, at a written time, or of a "

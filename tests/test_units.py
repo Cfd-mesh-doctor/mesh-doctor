@@ -2524,10 +2524,11 @@ def write_nut(path, patches, binary=True, gz=False, ncells=5):
 
 
 def write_boundary(poly, patches):
-    """A polyMesh boundary file: {name: (its type, its faces)}."""
+    """A polyMesh boundary file: {name: (its type, its faces[, its groups])}."""
     os.makedirs(poly, exist_ok=True)
-    body = "".join(f"    {n}\n    {{\n        type            {t};\n        nFaces          {k};\n"
-                   f"        startFace       0;\n    }}\n" for n, (t, k) in patches.items())
+    body = "".join(f"    {n}\n    {{\n        type            {e[0]};\n"
+                   + (f"        inGroups        List<word> {len(e[2])}({' '.join(e[2])});\n" if len(e) > 2 else "")
+                   + f"        nFaces          {e[1]};\n        startFace       0;\n    }}\n" for n, e in patches.items())
     with open(os.path.join(poly, "boundary"), "w") as f:
         f.write('FoamFile\n{\n    format      ascii;\n    class       polyBoundaryMesh;\n    location    '
                 f'"constant/polyMesh";\n    object      boundary;\n}}\n\n{len(patches)}\n(\n{body})\n')
@@ -2975,6 +2976,705 @@ class YPlusJobTest(unittest.TestCase):
             if said:
                 self.assertIn(said, doc["error"]["message"])
                 self.assertNotIn(self.d, doc["error"]["message"])
+
+
+# Forces per part (parts.py, item 328a): each wall's force as OpenFOAM's forces function object gives it, pressure
+# then viscous, on a car whose nose faces the flow (-x at 20 m/s, rhoInf 1.2: q = 240 Pa).  Its model's walls add up
+# to 18 N of drag and 110 N of downforce, as its run's own total (model) says; the ground is not of its model.
+MODEL_WALLS = ("fw_main", "fw_flap", "rw_main", "wheel_fl", "body")
+WALL_FORCES = {"ground": ((0.3, 0.0, -12.0), (0.2, 0.0, 0.0)),
+               "fw_main": ((-2.0, 0.5, -50.0), (-0.5, 0.0, 0.0)), "fw_flap": ((-1.0, 0.0, -29.7), (-0.2, 0.0, 0.0)),
+               "rw_main": ((-3.0, 0.0, -50.0), (-0.3, 0.0, 0.0)), "wheel_fl": ((-5.5, -0.5, 5.0), (-0.6, 0.0, 0.0)),
+               "body": ((-3.4, 0.0, 14.7), (-1.5, 0.0, 0.0))}
+# as foamDictionary writes a functions dictionary: its #includeFunc lines and the next entry's name as one line
+PARTS_CONTROL = """solver          incompressibleFluid;
+deltaT          1;
+
+functions
+{
+    #includeFunc residuals(p, U)    #includeFunc time    model
+    {
+        type            forces;
+        libs            ("libforces.so");
+        patches         (car);
+        rho             rhoInf;
+        rhoInf          1.2;
+        CofR            (0 0 0);
+    }
+}
+"""
+PARTS_PLAIN = "solver          incompressibleFluid;\ndeltaT          1;\n"
+PARTS_SOLUTION = """solvers
+{
+    p
+    {
+        solver          GAMG;
+    }
+}
+
+PIMPLE
+{
+    nOuterCorrectors 2;
+    pRefCell        3;
+}
+"""
+
+
+def write_total(case, rows, group="model"):
+    """A run's total force group as OpenFOAM 14's forces function object writes it: {time: its force}, all of it the
+    pressure's."""
+    d = os.path.join(case, "postProcessing", group, "0")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "forces.dat"), "w") as f:
+        f.write("# Forces\n# CofR                : (0 0 0)\n"
+                "# Time                forces(pressure viscous)    moments(pressure viscous)\n")
+        f.write("".join(f"{t}\t(({F[0]} {F[1]} {F[2]}) (0 0 0)) ((0 0 0) (0 0 0))\n" for t, F in sorted(rows.items())))
+
+
+def fake_parts_run(calls, forces=None, code=0, log_text="", skip=()):
+    """parts.run as OpenFOAM would: each wall's forces (WALL_FORCES) from its forces function object in the functions
+    file, written in the shadow's postProcessing, but none for the walls in `skip`.  calls gets what it was asked (its
+    time, processes, solver, walls and rhoInf), what each root's time folder links to (os.readlink: each one a link)
+    and the shadow's system (the link's target, or a folder's links' targets and its files' text)."""
+    import parts
+    forces = forces or WALL_FORCES
+
+    def run(into, t, nproc, solver):
+        with open(os.path.join(into, parts.DICT)) as f:
+            text = f.read()
+        walls = re.findall(r"patches +\((\S+)\);", text)
+        calls.append({"t": t, "nproc": nproc, "solver": solver, "walls": walls,
+                      "rho": re.findall(r"rhoInf +(\S+);", text), "head": text.startswith("FoamFile\n{")})
+        roots = [os.path.join(into, f"processor{k}") for k in range(nproc)] if nproc > 1 else [into]
+        for root in roots:
+            calls.append({n: os.readlink(os.path.join(root, t, n)) for n in sorted(os.listdir(os.path.join(root, t)))})
+        system = os.path.join(into, "system")
+        if os.path.islink(system):
+            calls.append(os.readlink(system))
+        else:
+            got = {}
+            for n in sorted(os.listdir(system)):
+                if os.path.islink(os.path.join(system, n)):
+                    got[n] = os.readlink(os.path.join(system, n))
+                else:
+                    with open(os.path.join(system, n)) as f:
+                        got[n] = f.read()
+            calls.append(got)
+        log = os.path.join(into, "log.foamPostProcess")
+        with open(log, "w") as f:
+            f.write(log_text or "Create time\n\nEnd\n")
+        if code:
+            return code, log
+        for i, w in enumerate(walls):
+            if w in skip:
+                continue
+            p, v = forces[w]
+            d = os.path.join(into, "postProcessing", parts.OBJECT % i, t)
+            os.makedirs(d)
+            with open(os.path.join(d, "forces.dat"), "w") as f:
+                f.write("# Forces\n# CofR                : (0 0 0)\n"
+                        "# Time                forces(pressure viscous)    moments(pressure viscous)\n"
+                        f"{t}\t(({p[0]} {p[1]} {p[2]}) ({v[0]} {v[1]} {v[2]})) ((0 0 0) (0 0 0))\n")
+        return 0, log
+    return run
+
+
+class PartsTest(unittest.TestCase):
+    """Forces per part (parts.py, item 328a): the grouping, guessed from the walls' names or set; the files OpenFOAM
+    reads and writes; and the whole of it with OpenFOAM stood in for, split or not, from an instant or a mean flow,
+    checked against the run's own total."""
+
+    def setUp(self):
+        import parts, schema
+        self.p, self.schema = parts, schema
+        self.d = tempfile.mkdtemp(prefix="parts_test_")
+        self.addCleanup(shutil.rmtree, self.d, True)
+        env = mock.patch.dict(os.environ, {"MESHDOCTOR_CASES": self.path("cases"),
+                                           "MESHDOCTOR_WORKSPACE": self.path("work")})
+        env.start()
+        self.addCleanup(env.stop)
+        patcher = mock.patch.object(parts.ramguard, "check", lambda case, kind: (True, ""))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def path(self, *parts):
+        return os.path.join(self.d, *parts)
+
+    def case(self, name="car", procs=0, mean=False, control=PARTS_CONTROL, rows=None, walls=None):
+        """A solved case at 500 in this test's cases folder, split on `procs` processes (0: not split; then with a
+        symmetry plane): an inlet, a wall ground, the model's walls (MODEL_WALLS) in the group car and a wall .hidden
+        (or `walls`, {name: its boundary entry}); its run's own total (model) at `rows` ({time: its force}; default:
+        500 alone, the model's walls' sum; False: none); with `mean`, a transient run's mean flow at 500, averaged
+        from 200."""
+        case = self.path("cases", name)
+        os.makedirs(os.path.join(case, "system"))
+        with open(os.path.join(case, "system", "controlDict"), "w") as f:
+            f.write(control)
+        with open(os.path.join(case, "system", "fvSolution"), "w") as f:
+            f.write(PARTS_SOLUTION)
+        if mean:
+            with open(os.path.join(case, "system", "fvSchemes"), "w") as f:
+                f.write("ddtSchemes\n{\n    default         backward;\n}\n")
+        os.makedirs(os.path.join(case, "0"))
+        with open(os.path.join(case, "0", "U"), "w") as f:
+            f.write("internalField   uniform (-20 0 0);\nboundaryField\n{\n}\n")
+        if walls is None:
+            walls = {"ground": ("wall", 4), **{w: ("wall", 2, ["car"]) for w in MODEL_WALLS}, ".hidden": ("wall", 1)}
+        patches = dict({"inlet": ("patch", 4)}, **walls, **({"sym": ("symmetryPlane", 3)} if procs else {}))
+        roots = [os.path.join(case, f"processor{k}") for k in range(procs)] or [case]
+        for root in roots:
+            write_boundary(os.path.join(root, "constant", "polyMesh"),
+                           dict(patches, **({"procBoundary0to1": ("processor", 3)} if procs else {})))
+            t = os.path.join(root, "500")
+            os.makedirs(os.path.join(t, "uniform"))
+            for field in ("U", "phi", "p", "nut") + (("UMean", "pMean") if mean else ()):
+                with open(os.path.join(t, field), "w") as f:
+                    f.write(field)
+            if mean:
+                with open(os.path.join(t, "uniform", "meanFlowProperties"), "w") as f:
+                    f.write("U\n{\n    totalTime       300;\n}\np\n{\n    totalTime       300;\n}\n")
+        if rows is not False:
+            write_total(case, rows or {500: (-18.0, 0.0, -110.0)})
+        return case
+
+    def snapshot(self, case):
+        out = {}
+        for root, _, files in os.walk(case):
+            for name in files:
+                with open(os.path.join(root, name), "rb") as f:
+                    out[os.path.relpath(os.path.join(root, name), case)] = f.read()
+        return out
+
+    def shadows(self):
+        """A stand-in for tempfile.mkdtemp that makes its folders in this test's, and the list of them."""
+        made, real = [], tempfile.mkdtemp
+        return made, lambda prefix: made.append(real(prefix=prefix, dir=self.d)) or made[-1]
+
+    def test_a_wall_s_name_gives_its_part_and_a_grouping_takes_the_walls_its_patterns_fit(self):
+        for name in ("model_FW_main", "modelFWMain", "model-fw-main"):
+            self.assertEqual(self.p.words(name), ["model", "fw", "main"], name)
+        self.assertEqual(self.p.words("wheelFL2"), ["wheel", "fl", "2"])
+        walls = ["model_FW_main", "rearWing_flap", "wheelRL", "tyre_fr", "rearwheel", "Floor", "diffuser", "sidePod_L",
+                 "rad_core", "noseCone", "driverHelmet", "front_wishbone_upper", "gurneyFlap", "chassis", "ground",
+                 "trim_tab", "fwd_strut"]
+        self.assertEqual(self.p.guess(walls), [
+            {"name": "Front wing", "patterns": ["model_FW_main"]}, {"name": "Rear wing", "patterns": ["rearWing_flap"]},
+            {"name": "Wheels", "patterns": ["wheelRL", "tyre_fr", "rearwheel"]},
+            {"name": "Floor", "patterns": ["Floor", "diffuser"]}, {"name": "Sidepods", "patterns": ["sidePod_L", "rad_core"]},
+            {"name": "Nose", "patterns": ["noseCone"]}, {"name": "Driver", "patterns": ["driverHelmet"]},
+            {"name": "Suspension", "patterns": ["front_wishbone_upper"]}, {"name": "Wings", "patterns": ["gurneyFlap"]},
+            {"name": "Body", "patterns": ["chassis"]}])                 # trim (rim), fwd (fw): short words fit whole
+        grouping = [{"name": "Front wing", "patterns": ["FW_*", "nose*"]}, {"name": "Aero", "patterns": ["*wing*"]},
+                    {"name": "Body", "patterns": ["body"]}, {"name": "Empty", "patterns": ["zz*"]}]
+        self.assertEqual(self.p.grouped(["fw_main", "fw_flap", "rear_wing", "body", "Wheel", "nosecone", "aero"],
+                                        grouping),
+                         [("Front wing", ["FW_*", "nose*"], ["fw_main", "fw_flap", "nosecone"]),
+                          ("Aero", ["*wing*"], ["rear_wing"]), ("Body", ["body"], ["body"]), ("Empty", ["zz*"], []),
+                          ("Wheel", ["Wheel"], ["Wheel"]), ("aero (wall)", ["aero"], ["aero"])])
+        self.assertEqual(self.p.check_grouping({"groups": [{"name": "Front wing", "patterns": ["fw_*", "fw_*", "nose"]}]}),
+                         ([{"name": "Front wing", "patterns": ["fw_*", "nose"]}], None))
+        one = {"name": "Wing", "patterns": ["fw_*"]}
+        for body, said in [([one], "send the grouping as"), ({"groups": [one], "x": 1}, "send the grouping as"),
+                           ({"groups": one}, "send the grouping as"), ({"groups": []}, "give from 1 to 40 groups"),
+                           ({"groups": [dict(one, name=f"w{i}") for i in range(41)]}, "give from 1 to 40 groups"),
+                           ({"groups": [{"name": "Wing"}]}, "each group is a name and its patterns"),
+                           ({"groups": [dict(one, x=1)]}, "each group is a name and its patterns"),
+                           ({"groups": [dict(one, name=" Wing")]}, "a group's name is 1 to 60 characters"),
+                           ({"groups": [dict(one, name="W\ning")]}, "a group's name is 1 to 60 characters"),
+                           ({"groups": [dict(one, name="W" * 61)]}, "a group's name is 1 to 60 characters"),
+                           ({"groups": [dict(one, name=5)]}, "a group's name is 1 to 60 characters"),
+                           ({"groups": [one, dict(one, name="wing")]}, "two groups are named wing"),
+                           ({"groups": [dict(one, patterns=[])]}, "Wing: give 1 to 100 patterns"),
+                           ({"groups": [dict(one, patterns="fw_*")]}, "Wing: give 1 to 100 patterns"),
+                           ({"groups": [dict(one, patterns=["a b"])]}, "Wing: give 1 to 100 patterns"),
+                           ({"groups": [dict(one, patterns=["../x"])]}, "Wing: give 1 to 100 patterns"),
+                           ({"groups": [dict(one, patterns=["a"] * 101)]}, "Wing: give 1 to 100 patterns")]:
+            with self.subTest(body=str(body)[:60]):
+                got, why = self.p.check_grouping(body)
+                self.assertIsNone(got)
+                self.assertIn(said, why)
+        # a part's shares of the model's: the vertical's where the model's vertical force is at least 5 % of its drag
+        self.assertEqual(self.p.shares({"drag": 1.0, "vertical": 0.1}, {"drag": 10.0, "vertical": 0.4}, None),
+                         {"dragShare": 0.1, "verticalShare": None, "CdA": None, "ClA": None})
+        self.assertEqual(self.p.shares({"drag": 1.0, "vertical": 0.1}, {"drag": 0.0, "vertical": 0.0}, 10.0),
+                         {"dragShare": None, "verticalShare": None, "CdA": 0.1, "ClA": 0.01})
+
+    def test_a_grouping_is_kept_in_the_workspace_never_in_the_case(self):
+        case = self.case()
+        before = self.snapshot(case)
+        body = {"groups": [{"name": "Wings", "patterns": ["fw_*", "rw_*"]}]}
+        self.assertEqual(self.p.set_grouping("car", body), ({"case": "car", "groups": body["groups"]}, None))
+        self.assertEqual(self.snapshot(case), before)
+        with open(self.path("work", ".partgroups", "car.json")) as f:
+            self.assertEqual(json.load(f), body)
+        self.assertEqual(self.p.grouping("car"), body["groups"])
+        self.assertEqual(sorted(os.listdir(self.path("work", ".partgroups"))), ["car.json"])   # nothing half-written
+        self.assertEqual(self.p.set_grouping("nope", body), (None, ("not-found", "no case nope in the cases folder")))
+        self.assertEqual(self.p.set_grouping("..", body), (None, ("bad-request", "bad case name")))
+        self.assertEqual(self.p.set_grouping("car", {"groups": []}), (None, ("bad-request", "give from 1 to 40 groups")))
+        self.assertEqual(self.p.grouping("car"), body["groups"])          # a refused one leaves it as it was
+        self.assertEqual(self.p.clear_grouping("car"), ({"case": "car", "deleted": True}, None))
+        self.assertEqual(self.p.clear_grouping("car"), ({"case": "car", "deleted": False}, None))
+        self.assertEqual(self.p.clear_grouping("../car"), (None, ("bad-request", "bad case name")))
+        self.assertIsNone(self.p.grouping("car"))
+        with open(self.path("work", ".partgroups", "car.json"), "w") as f:     # a file that isn't one counts as none
+            f.write('{"groups": [{"name": "x"}]}')
+        self.assertIsNone(self.p.grouping("car"))
+        self.assertIsNone(self.p.grouping("../car"))
+        self.assertEqual(self.snapshot(case), before)
+
+    def test_forces_files_in_either_layout_and_the_functions_file(self):
+        f = self.path("forces.dat")
+        for text, want in [
+                ("# Time forces(pressure viscous porous) moments(pressure viscous porous)\n"
+                 "400\t((9 9 9) (9 9 9) (9 9 9)) ((0 0 0) (0 0 0) (0 0 0))\n"
+                 "500\t((1 2 3) (0.25 0 -0.5) (0.5 0 0)) ((0 0 0) (0 0 0) (0 0 0))\n\n", ((1.5, 2.0, 3.0), (0.25, 0.0, -0.5))),
+                ("500 ((1 2 3) (0.25 0 -0.5))\n", ((1.0, 2.0, 3.0), (0.25, 0.0, -0.5))),
+                ("500 ((1 2 3) (0.25 0 -0.5) (0.5 0 0))\n", ((1.5, 2.0, 3.0), (0.25, 0.0, -0.5))),
+                ("500\t((1 2 3) (0.25 0 -0.5)) ((7 7 7) (7 7 7))\n", ((1.0, 2.0, 3.0), (0.25, 0.0, -0.5)))]:
+            with self.subTest(text[-40:]):
+                with open(f, "w") as fh:
+                    fh.write(text)
+                self.assertEqual(self.p.forces_in(f), want)
+        c = self.path("force.dat")                     # in columns: ESI's, a porous force or none
+        for head, line, want in [
+                ("total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z porous_x "
+                 "porous_y porous_z", "500 9 9 9 1 2 3 0.25 0 -0.5 0.5 0 0", ((1.5, 2.0, 3.0), (0.25, 0.0, -0.5))),
+                ("total_x total_y total_z pressure_x pressure_y pressure_z viscous_x viscous_y viscous_z",
+                 "500 9 9 9 1 2 3 0.25 0 -0.5", ((1.0, 2.0, 3.0), (0.25, 0.0, -0.5)))]:
+            with open(c, "w") as fh:
+                fh.write(f"# Force\n# CofR : (0 0 0)\n# Time {head}\n{line}\n")
+            self.assertEqual(self.p.forces_in(c), want)
+        for path, text, said in [(f, "# Time forces moments\n", "forces.dat has no forces in it"),
+                                 (f, "500 ((1 2 3) (1 2 3) (1 2 3) (1 2 3) (1 2 3))\n", "forces.dat's last line isn't"),
+                                 (f, "500 ((1 2) (1 2 3))\n", "forces.dat's last line isn't its forces"),
+                                 (f, "500 ((1 2 x) (1 2 3))\n", "forces.dat's last line isn't its forces"),
+                                 (f, "nothing here\n", "forces.dat's last line isn't its forces"),
+                                 (c, "# Time total_x pressure_x pressure_y pressure_z\n500 1 2\n",
+                                  "force.dat's last line isn't its forces")]:
+            with self.subTest(text):
+                with open(path, "w") as fh:
+                    fh.write(text)
+                with self.assertRaisesRegex(ValueError, said):
+                    self.p.forces_in(path)
+        text = self.p.functions(["fw_main", "body"], 1.2)
+        self.assertTrue(text.startswith("FoamFile\n{\n    format      ascii;\n    class       dictionary;\n"))
+        self.assertIn('part1\n{\n    type            forces;\n    libs            ("libforces.so");\n    patches         '
+                      "(body);\n    rho             rhoInf;\n    rhoInf          1.2;\n    CofR            (0 0 0);\n"
+                      "    log             no;\n}\n", text)
+        self.assertEqual(re.findall(r"patches +\((\S+)\);", text), ["fw_main", "body"])
+        log = self.path("log.foamPostProcess")
+        self.assertIsNone(self.p.fatal(log))                                # no log
+        for said, want in [("Create time\n\nEnd\n", None),
+                           ("Create time\n\n--> FOAM FATAL ERROR: (openfoam-14)\nUnable to set reference cell for field p\n"
+                            "    Please supply either pRefCell or pRefPoint\n\n    From void Foam::setRefCell()\n",
+                            "Unable to set reference cell for field p Please supply either pRefCell or pRefPoint"),
+                           ("--> FOAM FATAL IO ERROR:\nCannot find patchField entry for fw_main\n"
+                            "file: /somewhere/case/500/p.boundaryField from line 20 to line 40.\n",
+                            "Cannot find patchField entry for fw_main")]:
+            with open(log, "w") as fh:
+                fh.write(said)
+            self.assertEqual(self.p.fatal(log), want)
+
+    def test_a_case_gets_each_wall_s_forces_through_a_shadow_it_leaves_as_it_was(self):
+        case, calls = self.case(), []
+        before = self.snapshot(case)
+        made, mkdtemp = self.shadows()
+        with mock.patch.object(self.p, "run", fake_parts_run(calls)), \
+                mock.patch.object(self.p.tempfile, "mkdtemp", mkdtemp):
+            doc = self.p.of_case(case)
+        self.assertEqual(self.schema.validate(doc, "parts"), [])
+        self.assertEqual(calls[0], {"t": "500", "nproc": 1, "solver": "incompressibleFluid", "head": True,
+                                    "walls": ["ground", *MODEL_WALLS], "rho": ["1.2"] * 6})   # not .hidden, nor inlet
+        self.assertEqual(calls[1], {n: os.path.join(case, "500", n) for n in ("U", "nut", "p", "phi")})
+        self.assertEqual(calls[2], os.path.join(case, "system"))           # its own settings, linked
+        self.assertEqual(self.snapshot(case), before)
+        self.assertFalse(os.path.exists(made[0]))
+        self.assertEqual({k: doc[k] for k in ("case", "time", "flow", "decomposed", "processors", "solver", "axes",
+                                              "Uinf", "rho", "rhoFrom", "q", "model", "grouping")},
+                         {"case": "car", "time": "500", "flow": "instant", "decomposed": False, "processors": 1,
+                          "solver": "incompressibleFluid",
+                          "axes": {"flow": "-x", "up": "z", "vertical": "downforce", "whole": True},
+                          "Uinf": 20.0, "rho": 1.2, "rhoFrom": "case", "q": 240.0,
+                          "model": {"how": "forces", "names": ["car"]}, "grouping": "guessed"})
+        rows = {r["name"]: r for r in doc["patches"]}
+        self.assertEqual([r["name"] for r in doc["patches"]], ["ground", *MODEL_WALLS])
+        self.assertEqual(rows["fw_main"], {"name": "fw_main", "model": True, "drag": 2.5, "vertical": 50.0, "side": 0.5,
+                                           "pressure": {"drag": 2.0, "vertical": 50.0, "side": 0.5},
+                                           "viscous": {"drag": 0.5, "vertical": 0.0, "side": 0.0}})
+        self.assertEqual((rows["ground"]["model"], rows["ground"]["drag"], rows["ground"]["vertical"]), (False, -0.5, 12.0))
+        self.assertEqual(doc["total"], {"drag": 18.0, "vertical": 110.0, "side": 0.0,
+                                        "pressure": {"drag": 14.9, "vertical": 110.0, "side": 0.0},
+                                        "viscous": {"drag": 3.1, "vertical": 0.0, "side": 0.0},
+                                        "CdA": 0.075, "ClA": 0.458333})
+        self.assertEqual(doc["run"], {"group": "model", "over": "time", "from": None, "drag": 18.0, "vertical": 110.0,
+                                      "off": 0.0})
+        self.assertEqual([(g["name"], g["patterns"], g["patches"], g["drag"], g["vertical"], g["side"], g["dragShare"],
+                           g["verticalShare"], g["CdA"], g["ClA"]) for g in doc["groups"]], [
+            ("Front wing", ["fw_main", "fw_flap"], ["fw_main", "fw_flap"], 3.7, 79.7, 0.5, 0.2056, 0.7245, 0.0154167,
+             0.332083),
+            ("Rear wing", ["rw_main"], ["rw_main"], 3.3, 50.0, 0.0, 0.1833, 0.4545, 0.01375, 0.208333),
+            ("Wheels", ["wheel_fl"], ["wheel_fl"], 6.1, -5.0, -0.5, 0.3389, -0.04545, 0.0254167, -0.0208333),
+            ("Body", ["body"], ["body"], 4.9, -14.7, 0.0, 0.2722, -0.1336, 0.0204167, -0.06125)])
+        self.assertEqual(doc["groups"][0]["pressure"], {"drag": 3.0, "vertical": 79.7, "side": 0.5})
+        self.assertEqual(doc["warnings"], [])
+        self.assertEqual(doc["notes"], [
+            "At iteration 500, the run's latest written: its results average its forces over a window, so their totals "
+            "differ from these by how much they swing.",
+            "Not of the model: ground, which its total force group (model) doesn't cover: listed, not counted in its "
+            "total or its parts' shares.",
+            "Not worked out: .hidden, a name that can't go in a forces function object as it is."])
+        out = self.p.text(doc)
+        for line in ("car: forces per part at time 500, in N; its parts guessed from its walls' names",
+                     "  Front wing        3.7   21 %       79.7   72 %  0.01542   0.3321",
+                     "  Model              18               110           0.075   0.4583",
+                     "  ground (not of the model): drag -0.5, downforce 12",
+                     "  The run's own total (model): drag 18, downforce 110, 0.00 % off"):
+            self.assertIn(line, out.splitlines())
+        # its parts as set: a group that takes no wall, and the walls none takes, each alone
+        sets = [{"name": "Wings", "patterns": ["fw_*", "RW_*"]}, {"name": "Floor", "patterns": ["floor*"]}]
+        mine = self.p.regroup(doc, sets)
+        self.assertEqual(self.schema.validate(mine, "parts"), [])
+        self.assertEqual(mine["grouping"], "set")
+        self.assertEqual([(g["name"], g["patches"], g["drag"], g["vertical"], g["dragShare"], g["verticalShare"], g["CdA"],
+                           g["ClA"]) for g in mine["groups"]], [
+            ("Wings", ["fw_main", "fw_flap", "rw_main"], 7.0, 129.7, 0.3889, 1.179, 0.0291667, 0.540417),
+            ("Floor", [], 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+            ("wheel_fl", ["wheel_fl"], 6.1, -5.0, 0.3389, -0.04545, 0.0254167, -0.0208333),
+            ("body", ["body"], 4.9, -14.7, 0.2722, -0.1336, 0.0204167, -0.06125)])
+        self.assertIn("  Floor             0    0 %          0    0 %        0        0  (takes no wall)",
+                      self.p.text(mine).splitlines())
+        self.assertIn("its parts as set", self.p.text(mine))
+
+    def test_a_split_run_is_read_in_parallel_and_its_mean_flow_against_its_mean(self):
+        # its total's mean from 200 to 500 (equal steps) is the walls' sum; the rows before 200 and the instant at 500
+        # are not
+        rows = {100: (-30.0, 0.0, -50.0), 200: (-25.0, 0.0, -60.0), 300: (-17.0, 1.0, -105.0),
+                400: (-21.0, -1.0, -118.0), 500: (-16.0, 0.0, -107.0)}
+        case, calls = self.case("split", procs=2, mean=True, rows=rows), []
+        before = self.snapshot(case)
+        made, mkdtemp = self.shadows()
+        with mock.patch.object(self.p, "run", fake_parts_run(calls)), \
+                mock.patch.object(self.p.tempfile, "mkdtemp", mkdtemp):
+            doc = self.p.of_case(case)
+        self.assertEqual(self.schema.validate(doc, "parts"), [])
+        self.assertEqual(self.snapshot(case), before)
+        self.assertFalse(os.path.exists(made[0]))
+        self.assertEqual((calls[0]["nproc"], calls[0]["walls"]), (2, ["ground", *MODEL_WALLS]))
+        for k in (0, 1):
+            at = os.path.join(case, f"processor{k}", "500")
+            self.assertEqual(calls[1 + k], {"U": os.path.join(at, "UMean"), "UMean": os.path.join(at, "UMean"),
+                                            "nut": os.path.join(at, "nut"), "p": os.path.join(at, "pMean"),
+                                            "pMean": os.path.join(at, "pMean"), "phi": os.path.join(at, "phi")})
+        system = calls[3]                                   # a folder of links, fvSolution a copy with a reference
+        self.assertEqual(system, {"controlDict": os.path.join(case, "system", "controlDict"),
+                                  "fvSchemes": os.path.join(case, "system", "fvSchemes"),
+                                  "fvSolution": PARTS_SOLUTION.replace("PIMPLE\n{", "PIMPLE\n{" + self.p.REFERENCE)})
+        self.assertEqual((doc["decomposed"], doc["processors"], doc["flow"], doc["axes"]["whole"]), (True, 2, "mean", False))
+        self.assertEqual(doc["run"], {"group": "model", "over": "mean", "from": 200.0, "drag": 18.0, "vertical": 110.0,
+                                      "off": 0.0})
+        self.assertEqual((doc["total"]["side"], doc["groups"][0]["side"], doc["patches"][1]["side"]), (None, None, None))
+        self.assertEqual(doc["warnings"], [
+            "Its mesh has a symmetry plane (sym): if it is half a model, its forces, CdA and ClA are for the half, so "
+            "double them for the whole; its shares are as they are."])
+        self.assertEqual(doc["notes"][0], "From the mean flow (UMean and pMean) at 500 s, averaged from 200 s: the "
+                                          "pressure's forces are the mean's; the friction's take the mean flow with the "
+                                          "eddy viscosity at 500 s, so they are near, not exact.")
+        self.assertIn("  The run's own total (model, its mean): drag 18, downforce 110, 0.00 % off",
+                      self.p.text(doc).splitlines())
+
+    def test_a_model_that_doesn_t_add_up_to_its_run_s_total_is_warned_of(self):
+        case = self.case(rows={400: (-19.0, 0.0, -100.0), 500: (-20.0, 0.0, -110.0)})
+        with mock.patch.object(self.p, "run", fake_parts_run([])):
+            doc = self.p.of_case(case)
+        self.assertEqual(doc["run"], {"group": "model", "over": "time", "from": None, "drag": 20.0, "vertical": 110.0,
+                                      "off": 0.0182})
+        self.assertEqual(doc["warnings"], ["The model's walls add up to 1.8 % off its run's own total (model) at 500: "
+                                           "its total may cover other walls than these, or a different part of them."])
+        case = self.case("before", rows={400: (-18.0, 0.0, -110.0)})       # its history doesn't reach 500: no check
+        with mock.patch.object(self.p, "run", fake_parts_run([])):
+            doc = self.p.of_case(case)
+        self.assertEqual((doc["run"], doc["warnings"]), (None, []))
+
+    def test_a_case_with_no_forces_function_object_has_every_wall_but_a_ground_in_its_model(self):
+        case = self.case("plain", control=PARTS_PLAIN, rows=False)
+        with mock.patch.object(self.p, "run", fake_parts_run([])):
+            doc = self.p.of_case(case)
+        self.assertEqual(self.schema.validate(doc, "parts"), [])
+        self.assertEqual((doc["model"], doc["rho"], doc["rhoFrom"], doc["q"], doc["run"]),
+                         ({"how": "walls", "names": []}, 1.225, "air", 245.0, None))
+        self.assertEqual(doc["axes"], {"flow": "-x", "up": "z", "vertical": "downforce", "whole": True})
+        self.assertEqual([r["name"] for r in doc["patches"] if r["model"]], list(MODEL_WALLS))
+        self.assertEqual((doc["total"]["drag"], doc["total"]["vertical"], doc["total"]["CdA"]), (18.0, 110.0, 0.0734694))
+        self.assertEqual(doc["notes"][1:], [
+            "Not of the model: ground, named like a ground, a road or a tunnel: listed, not counted in its total or "
+            "its parts' shares.",
+            "No forces function object names its model, so its model is every wall but those named like a ground, a "
+            "road or a tunnel.",
+            "No rhoInf in its settings: its forces in N are for air at 15 °C (1.225 kg/m3); the shares, CdA and ClA "
+            "don't depend on it.",
+            "Not worked out: .hidden, a name that can't go in a forces function object as it is."])
+
+    def test_what_it_can_t_work_out_it_says_and_the_shadow_goes(self):
+        case = self.case()
+        made, mkdtemp = self.shadows()
+        with mock.patch.object(self.p, "run", fake_parts_run([], code=1, log_text="a\nb\n--> FOAM FATAL ERROR:\nbad\n")), \
+                mock.patch.object(self.p.tempfile, "mkdtemp", mkdtemp), \
+                self.assertRaisesRegex(RuntimeError, r"^foamPostProcess failed \(exit 1\): a / b / --> FOAM FATAL ERROR: "
+                                                     r"/ bad$"):
+            self.p.of_case(case)
+        self.assertFalse(os.path.exists(made[0]))
+        said = ("Create time\n\n--> FOAM FATAL IO ERROR: (openfoam-14)\nCannot find patchField entry for fw_main\n"
+                f"file: {case}/500/p.boundaryField from line 20 to line 40.\n")
+        with mock.patch.object(self.p, "run", fake_parts_run([], log_text=said, skip=("fw_main",))), \
+                self.assertRaisesRegex(RuntimeError, r"^foamPostProcess wrote no forces for wall 2 of 6: Cannot find "
+                                                     r"patchField entry for fw_main$"):
+            self.p.of_case(case)
+        with mock.patch.object(self.p, "run", fake_parts_run([], skip=("body",))), \
+                self.assertRaisesRegex(RuntimeError, r"^foamPostProcess wrote no forces for wall 6 of 6$"):
+            self.p.of_case(case)
+        for t, why in [("../500", "not a time"), ("600", r"car has no result at time 600 \(its face flux, phi\)")]:
+            with self.subTest(t), self.assertRaisesRegex(ValueError, why):
+                self.p.of_case(case, t)
+        os.makedirs(os.path.join(case, "400"))                            # its face flux, no flow
+        open(os.path.join(case, "400", "phi"), "w").close()
+        with self.assertRaisesRegex(ValueError, r"car has no flow \(U and p\) at time 400"):
+            self.p.of_case(case, "400")
+        with self.assertRaisesRegex(ValueError, r"forces per part are worked out for an incompressible run "
+                                                r"\(incompressibleFluid\); vof's solver is incompressibleVoF"):
+            self.p.of_case(self.case("vof", control="solver          incompressibleVoF;\n"))
+        with self.assertRaisesRegex(ValueError, r"bare has no walls \(patches of type wall in its mesh's boundary"):
+            self.p.of_case(self.case("bare", walls={}))
+        with self.assertRaisesRegex(ValueError, r"road has no walls of a model: its walls \(ground and tunnelRoof\) are "
+                                                r"named like a ground, a road or a tunnel"):
+            self.p.of_case(self.case("road", control=PARTS_PLAIN, rows=False,
+                                     walls={"ground": ("wall", 4), "tunnelRoof": ("wall", 2)}))
+        fresh = self.path("cases", "fresh")
+        os.makedirs(os.path.join(fresh, "0"))
+        with self.assertRaisesRegex(ValueError, "fresh has no solved result to work out forces per part from"):
+            self.p.of_case(fresh)
+        with mock.patch.object(self.p.ramguard, "check", lambda case, kind: (False, "not enough memory")), \
+                self.assertRaisesRegex(MemoryError, "not enough memory"):
+            self.p.of_case(case)
+
+    def test_a_block_after_directives_on_its_line_starts_at_its_name(self):
+        import pictures, transient
+        text = ("functions\n{\n    #includeFunc residuals(p, U)    #includeFunc time    model\n    {\n"
+                "        patches (car);\n    }\n}\n")
+        a, b = transient.block(text, "model")
+        self.assertEqual(text[a:b], "model\n    {\n        patches (car);\n    }")
+        edited = text[:a] + "renamed" + text[a + len("model"):]           # an edit of the block leaves them be
+        self.assertIn("#includeFunc residuals(p, U)    #includeFunc time    renamed\n", edited)
+        plain = "functions\n{\n    model\n    {\n    }\n}\n"
+        a, b = transient.block(plain, "model")
+        self.assertEqual(plain[a:b], "    model\n    {\n    }")              # from its line's start, as before
+        self.assertIsNone(transient.block('functions\n{\n    #include "model"\n}\n', "model"))
+        case = self.case()
+        self.assertEqual((pictures.named(case, "model"), pictures.walls(case, "model")), (["car"], list(MODEL_WALLS)))
+
+
+class PartsJobTest(unittest.TestCase):
+    """Forces per part as a job (POST /api/v1/jobs, kind "parts"), its answer (GET /api/v1/parts/{case}) grouped as
+    the case's grouping is then, and the grouping set and cleared (POST /api/v1/parts/{case}/groups[/delete], and
+    meshdoctor parts --set-groups, --clear-groups), with the job runner and OpenFOAM stood in for."""
+
+    def setUp(self):
+        import api_v1, jobs, parts
+        self.api, self.jobs, self.p = api_v1, jobs, parts
+        self.d = tempfile.mkdtemp(prefix="parts_job_test_")
+        self.addCleanup(shutil.rmtree, self.d, True)
+        self.cases, self.ws = os.path.join(self.d, "cases"), os.path.join(self.d, "work")
+        os.makedirs(self.cases)
+        env = mock.patch.dict(os.environ, {"MESHDOCTOR_CASES": self.cases, "MESHDOCTOR_WORKSPACE": self.ws})
+        env.start()
+        self.addCleanup(env.stop)
+        self.launched, self.ram = [], []
+        for obj, attr, value in ((jobs, "_spawn", lambda argv: self.launched.append(argv) or 2 ** 22 + 9),
+                                 (jobs, "solver_running", lambda: False),
+                                 (jobs.ramguard, "check", lambda case, kind: self.ram.append((case, kind)) or (True, ""))):
+            patcher = mock.patch.object(obj, attr, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def solved(self, name, solver="incompressibleFluid"):
+        """A case solved to 500: a wall ground and the model's walls fw_main and body, which its run's total (model)
+        names."""
+        case = os.path.join(self.cases, name)
+        os.makedirs(os.path.join(case, "system"))
+        with open(os.path.join(case, "system", "controlDict"), "w") as f:
+            f.write(f"solver {solver};\nfunctions\n{{\n    model\n    {{\n        type forces;\n"
+                    "        patches (fw_main body);\n        rhoInf 1.2;\n    }\n}\n")
+        os.makedirs(os.path.join(case, "0"))
+        with open(os.path.join(case, "0", "U"), "w") as f:
+            f.write("internalField   uniform (-20 0 0);\nboundaryField\n{\n}\n")
+        write_boundary(os.path.join(case, "constant", "polyMesh"), {"inlet": ("patch", 1), "ground": ("wall", 4),
+                                                                    "fw_main": ("wall", 2), "body": ("wall", 2)})
+        os.makedirs(os.path.join(case, "500"))
+        for field in ("U", "phi", "p"):
+            open(os.path.join(case, "500", field), "w").close()
+        write_total(case, {500: (-7.4, 0.5, -35.3)})
+        return case
+
+    def post(self, params):
+        return self.api.handle("POST", "/api/v1/jobs", {}, json.dumps({"kind": "parts", "params": params}).encode(),
+                               "application/json")
+
+    def get(self, name):
+        st, doc, _ = self.api.handle("GET", f"/api/v1/parts/{name}", {})
+        return st, doc
+
+    def groups(self, name, body, ctype="application/json"):
+        raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+        st, doc, _ = self.api.handle("POST", f"/api/v1/parts/{name}/groups", {}, raw, ctype)
+        return st, doc
+
+    def test_a_parts_job_works_from_a_solved_case_and_needs_memory_for_it(self):
+        case = self.solved("ahmed")
+        st, job, _ = self.post({"name": "ahmed"})
+        self.assertEqual(st, 202, job)
+        self.assertEqual((job["kind"], job["name"], job["params"]), ("parts", "ahmed", {"name": "ahmed"}))
+        self.assertEqual((job["log"], job["result"]), (".parts/ahmed.log", ".parts/ahmed.json"))
+        self.assertEqual(job["links"]["parts"], "/api/v1/parts/ahmed")
+        self.assertGreaterEqual(tuple(map(int, self.api.API_VERSION.split("."))), (1, 33))
+        self.assertEqual(self.ram, [(case, "post")])                  # foamPostProcess's memory, on its mesh
+        argv = self.launched[0]
+        self.assertEqual(argv[argv.index("--") + 1:], [sys.executable, os.path.join(self.p.PKG, "parts.py"), case,
+                                                       "-o", os.path.join(self.ws, ".parts", "ahmed.json")])
+        import schema
+        self.assertEqual(schema.validate(self.jobs.get(job["id"]), "job"), [])
+        self.solved("wing")
+        st, doc, _ = self.post({"name": "wing"})                          # one big job at a time
+        self.assertEqual((st, doc["error"]["code"]), (409, "busy"))
+        self.assertEqual(len(self.launched), 1)
+
+    def test_a_case_with_no_result_another_solver_or_none_there_is_refused_and_nothing_starts(self):
+        fresh = os.path.join(self.cases, "fresh")
+        for sub in ("system", "0"):
+            os.makedirs(os.path.join(fresh, sub))
+        with open(os.path.join(fresh, "system", "controlDict"), "w") as f:
+            f.write("deltaT 1;\n")
+        self.solved("vof", solver="incompressibleVoF")
+        for params, code, said in [
+                ({"name": "fresh"}, 409, "fresh has no solved result to work out forces per part from (a written time "
+                                         "with its face flux, phi): solve it first"),
+                ({"name": "vof"}, 409, "forces per part are worked out for an incompressible run (incompressibleFluid); "
+                                       "vof's solver is incompressibleVoF"),
+                ({"name": "nope"}, 404, "no case nope in the cases folder"),
+                ({"name": "../x"}, 400, None), ({}, 400, None), ({"name": "fresh", "time": "1"}, 400, None)]:
+            st, doc, _ = self.post(params)
+            self.assertEqual(st, code, (params, doc))
+            if said:
+                self.assertEqual(doc["error"]["message"], said)
+        self.assertEqual(self.launched, [])
+
+    def test_the_command_writes_it_whole_and_the_route_groups_it_as_the_case_s_grouping_is_now(self):
+        case = self.solved("ahmed")
+        self.assertEqual(self.get("ahmed"), (404, {"error": {"code": "not-found", "message": "no forces per part of "
+                                                                                             "ahmed: a parts job works "
+                                                                                             "them out"}}))
+        os.makedirs(os.path.join(self.ws, ".parts"))
+        out = self.p.out_file("ahmed")
+        err = io.StringIO()
+        with mock.patch.object(self.p, "run", fake_parts_run([])), contextlib.redirect_stderr(err):
+            self.p.main([case, "-o", out])
+        self.assertIn("ahmed: forces per part at time 500, in N; its parts guessed from its walls' names", err.getvalue())
+        self.assertEqual(sorted(os.listdir(os.path.dirname(out))), ["ahmed.json"])    # nothing half-written beside it
+        import schema
+        st, doc = self.get("ahmed")
+        self.assertEqual(st, 200, doc)
+        self.assertEqual(schema.validate(doc, "parts"), [])
+        self.assertEqual((doc["grouping"], [(g["name"], g["patches"]) for g in doc["groups"]]),
+                         ("guessed", [("Front wing", ["fw_main"]), ("Body", ["body"])]))
+        self.assertEqual((doc["total"]["drag"], doc["run"]["off"]), (7.4, 0.0))
+        # a grouping set: the forces grouped by it at once, with no new run; its file left as the job wrote it
+        body = {"groups": [{"name": "Aero", "patterns": ["FW_*", "rw*"]}]}
+        self.assertEqual(self.groups("ahmed", body), (200, {"case": "ahmed", "groups": body["groups"]}))
+        st, doc = self.get("ahmed")
+        self.assertEqual(schema.validate(doc, "parts"), [])
+        self.assertEqual((doc["grouping"], [(g["name"], g["patterns"], g["patches"], g["drag"]) for g in doc["groups"]]),
+                         ("set", [("Aero", ["FW_*", "rw*"], ["fw_main"], 2.5), ("body", ["body"], ["body"], 4.9)]))
+        with open(out) as f:
+            self.assertEqual(json.load(f)["grouping"], "guessed")
+        for name, raw, ctype, code in [("ahmed", {"groups": []}, "application/json", 400),
+                                       ("ahmed", {"groups": [{"name": "x", "patterns": ["a/b"]}]}, "application/json",
+                                        400),
+                                       ("ahmed", b'{"groups": NaN}', "application/json", 400),
+                                       ("ahmed", body, "text/plain", 415), ("nope", body, "application/json", 404),
+                                       (".x", body, "application/json", 400)]:
+            st, err = self.groups(name, raw, ctype)
+            self.assertEqual(st, code, err)
+            self.assertNotIn(self.d, err["error"]["message"])
+        self.assertEqual(self.api.handle("GET", "/api/v1/parts/ahmed/groups", {})[0], 405)
+        self.assertFalse(os.path.exists(os.path.join(self.ws, ".partgroups", "nope.json")))
+        self.assertEqual(self.get("ahmed")[1]["grouping"], "set")         # a refused one leaves it as it was
+        st, done, _ = self.api.handle("POST", "/api/v1/parts/ahmed/groups/delete", {}, b"", "")
+        self.assertEqual((st, done), (200, {"case": "ahmed", "deleted": True}))
+        self.assertEqual(self.get("ahmed")[1]["grouping"], "guessed")
+        self.assertEqual(self.api.handle("POST", "/api/v1/parts/.x/groups/delete", {}, b"", "")[0], 400)
+        paths = self.api.openapi()["paths"]
+        self.assertEqual((paths["/parts/{case}"]["get"]["operationId"], paths["/parts/{case}/groups"]["post"]["operationId"],
+                          paths["/parts/{case}/groups/delete"]["post"]["operationId"]),
+                         ("parts_of", "set_parts_groups", "clear_parts_groups"))
+        # a failed run keeps what it worked out before
+        with open(out) as f:
+            before = f.read()
+        with mock.patch.object(self.p, "run", fake_parts_run([], code=1)), contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaisesRegex(SystemExit, "parts: foamPostProcess failed"):
+            self.p.main([case, "-o", out])
+        with open(out) as f:
+            self.assertEqual(f.read(), before)
+        self.assertEqual(sorted(os.listdir(os.path.dirname(out))), ["ahmed.json"])
+        with mock.patch.object(self.p, "run", fake_parts_run([])), contextlib.redirect_stdout(io.StringIO()) as printed:
+            self.p.main(["ahmed", "--json"])                              # a name in the cases folder
+        self.assertEqual(json.loads(printed.getvalue())["case"], "ahmed")
+        with self.assertRaisesRegex(SystemExit, "parts: no case nope in the cases folder"):
+            self.p.main(["nope"])
+
+    def test_the_route_says_plainly_when_there_is_none_a_torn_one_a_newer_one_or_a_bad_name(self):
+        os.makedirs(os.path.join(self.ws, ".parts"))
+        with open(self.p.out_file("later"), "w") as f:
+            json.dump({"schemaVersion": "2.0", "case": "later"}, f)
+        with open(self.p.out_file("torn"), "w") as f:
+            f.write('{"schemaVersion": "1.0", "ca')
+        with open(self.p.out_file("odd"), "w") as f:
+            json.dump({"schemaVersion": "1.0", "case": "odd"}, f)          # its version, none of its forces
+        for name, code, said in [("nope", 404, "no forces per part of nope: a parts job works them out"),
+                                 ("torn", 404, "no forces per part of torn: a parts job works them out"),
+                                 ("odd", 404, "no forces per part of odd: a parts job works them out"),
+                                 ("later", 409, "the forces per part of later: "), (".x", 400, None), ("..", 400, None)]:
+            st, doc = self.get(name)
+            self.assertEqual(st, code, (name, doc))
+            if said:
+                self.assertIn(said, doc["error"]["message"])
+                self.assertNotIn(self.d, doc["error"]["message"])
+
+    def test_the_command_sets_and_clears_a_case_s_grouping(self):
+        case = self.solved("ahmed")
+        f = os.path.join(self.d, "groups.json")
+        with open(f, "w") as fh:
+            json.dump({"groups": [{"name": "Wing", "patterns": ["fw_*"]}]}, fh)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.p.main(["ahmed", "--set-groups", f])
+            self.p.main(["ahmed", "--clear-groups"])
+            self.p.main(["ahmed", "--clear-groups"])
+        self.assertEqual([json.loads(x) for x in re.split(r"\n(?=\{)", out.getvalue().strip())], [
+            {"case": "ahmed", "groups": [{"name": "Wing", "patterns": ["fw_*"]}]},
+            {"case": "ahmed", "deleted": True}, {"case": "ahmed", "deleted": False}])
+        bad = os.path.join(self.d, "bad.json")
+        with open(bad, "w") as fh:
+            fh.write('{"groups": [{"name": "Wing"}]}')
+        for argv, said in [(["ahmed", "--set-groups", bad], "parts: each group is a name and its patterns"),
+                           (["nope", "--set-groups", f], "parts: no case nope in the cases folder"),
+                           (["ahmed", "--set-groups", os.path.join(self.d, "none.json")], "parts: No such file"),
+                           ([case, "--set-groups", f], "parts: a grouping is kept for a case in the cases folder"),
+                           ([case, "--clear-groups"], "parts: a grouping is kept for a case in the cases folder")]:
+            with self.subTest(argv[-1]), contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as e:
+                self.p.main(argv)
+            self.assertIn(said, str(e.exception.code))
+            self.assertNotIn(self.d, str(e.exception.code))
+        self.assertFalse(os.path.exists(os.path.join(self.ws, ".partgroups", "ahmed.json")))
 
 
 class SchemaTest(unittest.TestCase):
@@ -7461,7 +8161,7 @@ class CommandHelpTest(unittest.TestCase):
         return out.getvalue()
 
     def test_each_command_names_itself(self):
-        import jobs, pairing, report, schema, server, tplan, walls, yplus
+        import jobs, pairing, parts, report, schema, server, tplan, walls, yplus
         from experimental import polish, ratchet
         cases = [
             ("meshdoctor full    <srcCase> <name>", lambda: repair.main([])),
@@ -7479,6 +8179,7 @@ class CommandHelpTest(unittest.TestCase):
             ("usage: meshdoctor pair", lambda: pairing.main(["--help"])),
             ("usage: meshdoctor walls", lambda: walls.main(["--help"])),
             ("usage: meshdoctor yplus", lambda: yplus.main(["--help"])),
+            ("usage: meshdoctor parts", lambda: parts.main(["--help"])),
         ]
         for want, call in cases:
             with self.subTest(want):

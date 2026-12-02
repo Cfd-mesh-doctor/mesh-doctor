@@ -99,6 +99,8 @@ COPYJOB = b'{"kind": "solve", "params": {"name": "copy", "source": ".."}}'
 TEMPLATEJOB = b'{"kind": "solve", "params": {"name": "verify-install", "template": ".."}}'
 TPLANJOB = b'{"kind": "tplan", "params": {"name": ".."}}'
 YPLUSJOB = b'{"kind": "yplus", "params": {"name": ".."}}'
+PARTSJOB = b'{"kind": "parts", "params": {"name": ".."}}'
+PARTSGROUPS = b'{"groups": [{"name": "Wings", "patterns": ["fw_*"]}]}'
 PICTURESJOB = b'{"kind": "pictures", "params": {"name": ".."}}'
 PICTURESTIME = b'{"kind": "pictures", "params": {"name": "ahmed", "time": "../0"}}'
 PICTURESMEAN = b'{"kind": "pictures", "params": {"name": "ahmed", "mean": "yes"}}'
@@ -162,6 +164,11 @@ CHECKS = [
     ("v1 y+ takes no bad name", "GET", "/api/v1/yplus/.x", {}, 400, '"code": "bad-request"'),
     ("v1 y+ takes no other case name", "GET", "/api/v1/yplus/..", {}, 400, '"code": "bad-request"'),
     ("v1 y+ refused to another site", "GET", "/api/v1/yplus/x", {"Origin": "http://evil.example"}, 403, "cross-site"),
+    ("v1 a case with no forces per part has none", "GET", "/api/v1/parts/nope", {}, 404, '"code": "not-found"'),
+    ("v1 forces per part take no bad name", "GET", "/api/v1/parts/.x", {}, 400, '"code": "bad-request"'),
+    ("v1 forces per part take no other case name", "GET", "/api/v1/parts/..", {}, 400, '"code": "bad-request"'),
+    ("v1 forces per part refused to another site", "GET", "/api/v1/parts/x", {"Origin": "http://evil.example"}, 403,
+     "cross-site"),
     ("v1 picture sets list works", "GET", "/api/v1/pictures", {}, 200, '"items"'),
     ("v1 a picture job's disk check takes no bad case name", "GET", "/api/v1/disk/pictures?name=..", {}, 400,
      '"code": "bad-request"'),
@@ -258,6 +265,10 @@ CHECKS = [
     ("v1 a y+ job takes no bad case name", "POST", "/api/v1/jobs",
      {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"', YPLUSJOB),
     ("v1 a y+ job without token refused", "POST", "/api/v1/jobs", {"Content-Type": JSON}, 403, "token", YPLUSJOB),
+    ("v1 a forces per part job takes no bad case name", "POST", "/api/v1/jobs",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"', PARTSJOB),
+    ("v1 a forces per part job without token refused", "POST", "/api/v1/jobs", {"Content-Type": JSON}, 403, "token",
+     PARTSJOB),
     ("v1 a picture job takes no bad case name", "POST", "/api/v1/jobs",
      {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"',
      PICTURESJOB),
@@ -291,6 +302,24 @@ CHECKS = [
     ("v1 clearing axles from another site refused, even with token", "POST", "/api/v1/cases/ahmed/axles/delete",
      {"X-MD-Token": TOKEN, "Origin": "http://evil.example"}, 403, "cross-site"),
     ("v1 clearing axles takes no bad case name", "POST", "/api/v1/cases/../axles/delete",
+     {"X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"'),
+    # a case's grouping of its walls into parts (API 1.33): written in the workspace only, so set and cleared like a
+    # job, with the token
+    ("v1 setting parts without token refused", "POST", "/api/v1/parts/ahmed/groups", {"Content-Type": JSON}, 403,
+     "token", PARTSGROUPS),
+    ("v1 setting parts from another site refused, even with token", "POST", "/api/v1/parts/ahmed/groups",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": "http://evil.example"}, 403, "cross-site", PARTSGROUPS),
+    ("v1 setting parts takes no bad case name", "POST", "/api/v1/parts/../groups",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"',
+     PARTSGROUPS),
+    ("v1 setting parts takes POST only", "GET", "/api/v1/parts/ahmed/groups", {}, 405,
+     '"code": "method-not-allowed"'),
+    ("v1 setting parts with token reaches the API: no such case", "POST", "/api/v1/parts/nope/groups",
+     {"Content-Type": JSON, "X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 404, '"code": "not-found"', PARTSGROUPS),
+    ("v1 clearing parts without token refused", "POST", "/api/v1/parts/ahmed/groups/delete", {}, 403, "token"),
+    ("v1 clearing parts from another site refused, even with token", "POST", "/api/v1/parts/ahmed/groups/delete",
+     {"X-MD-Token": TOKEN, "Origin": "http://evil.example"}, 403, "cross-site"),
+    ("v1 clearing parts takes no bad case name", "POST", "/api/v1/parts/../groups/delete",
      {"X-MD-Token": TOKEN, "Origin": f"http://{HOST}"}, 400, '"code": "bad-request"'),
     # page scripts: only plain names from web/js/
     ("shared page script is served", "GET", "/js/md.js", {}, 200, "MD.render"),

@@ -208,7 +208,7 @@ function DetailsDialog({ job, jobs, onClose, onCancel, nameOf }: {
                       : job.kind === "case" ? <><FolderOpen /> Open on Cases</>
                       : job.kind === "solve" ? <><Play /> Open the run</>
                       : job.kind === "tplan" ? <><Hourglass /> Open the plan</>
-                      : job.kind === "yplus" ? <><FolderOpen /> Open the case</>
+                      : job.kind === "yplus" || job.kind === "parts" ? <><FolderOpen /> Open the case</>
                       : job.kind === "pictures" ? <><Image /> Open the pictures</>
                       : <><FileText /> Open report</>}
                   </Link>
