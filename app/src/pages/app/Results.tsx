@@ -344,9 +344,10 @@ export function Results() {
                     <TD className={NUMS}>
                       {formatNumber(n.cla?.value)}
                       {/* its word and its ± on a line each where the table needs the room (at 1024 px, beside the
-                          sidebar, it was 8 px wider than its card), the ± with its number whole */}
+                          sidebar, it was 8 px wider than its card), the ± with its number whole; on one line from
+                          1280 px, where the table has room for it */}
                       {n.cla && (
-                        <div className="text-xs whitespace-normal text-muted-foreground">
+                        <div className="text-xs whitespace-normal text-muted-foreground xl:whitespace-nowrap">
                           {verticalWord(doc).toLowerCase()} {pm(n.cla)}
                         </div>
                       )}
