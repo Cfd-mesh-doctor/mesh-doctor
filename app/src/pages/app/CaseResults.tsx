@@ -418,12 +418,15 @@ const patchesText = (p: string[] | null) => (p ? p.join(", ") : "its patches are
 
 type Group = CaseResults["groups"][number];
 
-/** The means its numbers are, for its force charts: each group's drag and vertical force over its window. */
+/** The means its numbers are, for its force charts: each group's drag and vertical force over its window, and its
+ *  share on the front axle, in %, where it has one. */
 function windowMeans(doc: CaseResults | undefined): WindowMeans | null {
   if (doc?.window.from == null) return null;
+  const pct = (s: { mean: number; u: number | null } | null | undefined) =>
+    s ? { mean: s.mean * 100, u: s.u == null ? null : s.u * 100 } : null;
   return {
     from: doc.window.from, to: doc.window.to,
-    groups: new Map(doc.groups.map((g) => [g.name, { drag: g.drag, vertical: g.vertical }])),
+    groups: new Map(doc.groups.map((g) => [g.name, { drag: g.drag, vertical: g.vertical, share: pct(g.balance?.share) }])),
   };
 }
 
@@ -735,7 +738,8 @@ export function CaseResultsPage() {
   const windowCard = <WindowCard key={`${w.from}:${w.to}`} id={formId} name={name} doc={doc} w={w} />;
   // The charts' window is the address's as soon as it changes, while the numbers for it are still being averaged.
   const charts = (
-    <ForceCharts name={name} window={chartWindow(w, doc)} means={windowMeans(doc)} onDrawn={chartsDrawn}
+    <ForceCharts name={name} window={chartWindow(w, doc)} means={windowMeans(doc)} balanceGroup={doc?.balanceGroup}
+      onDrawn={chartsDrawn}
       onWindow={(from, upTo) => void navigate(to(resultsPagePath(name, { from, to: upTo })))} />
   );
 

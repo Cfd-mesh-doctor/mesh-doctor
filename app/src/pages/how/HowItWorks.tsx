@@ -334,8 +334,22 @@ export function HowItWorks() {
                   CdA and ClA (the forces over q = ½ρU²), L/D, and Cd and Cl for a group that a{" "}
                   <InlineCode text="forceCoeffs" /> function object covers, with that object's own reference area;
                 </li>
-                <li>each residual's first and final level and how many orders it fell, with the judge's verdict.</li>
+                <li>each residual's first and final level and how many orders it fell, with the judge's verdict;</li>
+                <li>
+                  with the case's axles set, its aero balance: the front and rear axles' shares of its vertical force,
+                  from its moments about the front tyres' line on the ground (so its drag's pitching moment counts),
+                  the share on the front axle and its centre of pressure, for each group whose{" "}
+                  <InlineCode text="forces" /> function object writes moments (a <InlineCode text="forceCoeffs" /> one
+                  writes none); and a whole model's side force, yaw and roll.
+                </li>
               </ul>
+              <p>
+                <InlineCode text={"meshdoctor axles <case> --front X --wheelbase W [--ground Z]"} /> sets a case's
+                axles, in metres in its own axes: where its front tyres touch the ground along the flow axis, its
+                wheelbase, and the height of its ground. They are kept in the engine's workspace, never in the case.
+                The share on the front axle is a ratio of the window's means, so a swinging force doesn't skew it,
+                and it is left out where the vertical force is under 5&nbsp;% of the drag.
+              </p>
               <p>
                 It warns in plain words when a force still drifts by more than 1&nbsp;% over the window (run longer
                 before comparing it with another run), and when the mesh has a single symmetry plane, since then the
@@ -350,14 +364,18 @@ export function HowItWorks() {
                 mesh sizes are a mesh study (as any two are with <InlineCode text="--mesh" trail=")," /> which also says whether each
                 force moves less between the meshes than it swings. It warns when a design comparison's meshes differ
                 by more than 2&nbsp;% in cells, when only one is a half model, when their vertical forces point
-                opposite ways, and when one is still drifting.
+                opposite ways, and when one is still drifting. With both cases' axles it compares their balance the
+                same way: the front and rear axles' shares in N, and the share on the front axle in points; an A/B
+                test's two runs take the axles of the case it was made from.
               </p>
               <p>
-                In the web app, the Results screen lists each solved case's drag and downforce or lift with its verdict
-                and drift. A case's page has the table, its forces over the whole run with the averaging window shaded
-                (drag its edges to average over another), and Compare…, which puts another case beside it; an A/B
-                test's page has Compare forces for its two runs. The Compare screen shows the table, both sides' forces
-                on one chart for each force, and the same picture of each side by side.
+                In the web app, the Results screen lists each solved case's drag, downforce or lift, L/D and aero
+                balance with its verdict and drift. A case's own page sets its axles. Its results page leads with ClA,
+                CdA, ClA/CdA and the share on the front axle, and has the table, the aero balance, its forces and its
+                share on the front axle over the whole run with the averaging window shaded (drag its edges to average
+                over another), and Compare…, which puts another case beside it; an A/B test's page has Compare forces
+                for its two runs. The Compare screen shows the table and the balance's, both sides' forces and shares
+                on one chart for each, and the same picture of each side by side.
               </p>
 
               <Sub>Pictures of the flow</Sub>

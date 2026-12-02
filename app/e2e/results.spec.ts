@@ -21,6 +21,7 @@ test("the demo's results: the sidebar opens them, its case's page has its number
   const row = page.getByRole("row", { name: /ahmed-25-coarse/ });
   await expect(row).toContainText("Steady · iterations 0 to 2,000 · 0.48 M cells");
   await expect(row).toContainText("16.12");
+  await expect(row).toContainText("24.6 %"); // its aero balance: the share of its lift on the front axle
   await expect(row).toContainText("Not converged");
 
   await row.getByRole("link", { name: "ahmed-25-coarse", exact: true }).click();
@@ -31,8 +32,10 @@ test("the demo's results: the sidebar opens them, its case's page has its number
   await expect(page.getByRole("checkbox", { name: /^Double it for the whole car/ })).toBeChecked();
   await expect(page.getByText("0.03344 m²")).toBeVisible();
   await expect(page.getByRole("table", { name: "The whole car's lift, drag and drag power at each speed" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Lift of forceCoeffs over the run, in N" })).toBeVisible();
+  // its forces over the run, of forcesTotal, the group its aero balance is of, with its share on the front axle
+  await expect(page.getByRole("img", { name: "Drag of forcesTotal over the run, in N" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Lift of forcesTotal over the run, in N" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "The share of forcesTotal's lift on the front axle over the run, in %" })).toBeVisible();
   await expect(page.getByRole("slider", { name: "Start of the averaged part" }).first()).toHaveAttribute("aria-valuenow", "1600");
 
   await page.getByLabel("From (iteration)").fill("1000");

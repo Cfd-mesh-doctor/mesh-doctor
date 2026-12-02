@@ -240,6 +240,22 @@ describe("line chart", () => {
     expect(screen.queryByText("running mean")).toBeNull();
   });
 
+  it("draws a running line its caller gives (a share's, a ratio of running means) in place of its values' running mean", () => {
+    const swing = Array.from({ length: 200 }, (_, i) => 25 + (i % 2 ? 5 : -5));
+    // the given line: level at 24 (not the values' mean of 25), with no value at the 10th point
+    const running = swing.map((_, i) => (i === 10 ? null : 24));
+    const { container } = render(
+      <LineChart label="share" series={[{ ...line("Share", swing), smooth: true, running, runningName: "running share" }]} />,
+    );
+    const drawn = container.querySelector("path:not([data-faint])")!;
+    const ys = drawn.getAttribute("d")!.split(/[ML]/).filter(Boolean).map((xy) => Number(xy.split(" ")[1]));
+    expect(new Set(ys).size).toBe(1);                              // flat: the line given, not a mean of the values
+    const area = container.querySelector("rect.touch-pan-y")!;
+    fireEvent.pointerMove(area, { clientX: 0.5 });
+    expect(screen.getByText("running share").nextElementSibling).toHaveTextContent("24");
+    expect(screen.queryByText("running mean")).toBeNull();
+  });
+
   it("fits its y axis to a mean's band too", () => {
     const { container } = render(
       <LineChart label="drag" series={[line("Drag", [10, 11, 10, 11])]}

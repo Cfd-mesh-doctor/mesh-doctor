@@ -5,9 +5,11 @@
 // meshes, with no folder paths), with their forces every 4th iteration (forces.json and forces-medium.json, to 4
 // figures); and their comparison (GET /compare, compare.json: as a mesh study and as two designs, over their judges'
 // window), with that of the finished A/B test's two runs and their force histories (GET /abtests/{name}/forces,
-// forces-ab.json: each iteration's, to 4 figures). Their forces were written a few hours before the demo is asked, as
-// the demo moves its other times to look recent. Another window, or another case's results or comparison, need your
-// own engine.
+// forces-ab.json: each iteration's, to 4 figures). With the demo's axles (at each body's nose and tail: API 1.28),
+// each history's forcesTotal has its front axle's force too, and each comparison its balance, worked out by the engine
+// from the real runs' moments; a forceCoeffs group writes none. Their forces were written a few hours before the demo
+// is asked, as the demo moves its other times to look recent. Another window, or another case's results or
+// comparison, need your own engine.
 import { EngineError } from "@/engine/errors";
 import type { CaseResults, Comparison, ForceHistory, ResultsList } from "@/engine/types";
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from "vitest";
-import type { CaseResults, ResultForce, ResultGroup } from "@/engine/types";
+import type { CaseResults, ForceHistoryGroup, ResultForce, ResultGroup } from "@/engine/types";
 import {
-  DEFAULT_SPEEDS, atSpeeds, carBalance, copText, halfModel, lead, overQ, parseSpeeds, percentText, powerText, ratio,
-  uText,
+  DEFAULT_SPEEDS, atSpeeds, carBalance, copText, frontShares, halfModel, lead, overQ, parseSpeeds, percentText,
+  powerText, ratio, uText,
 } from "./raceNumbers";
 
 const force = (mean: number, u: number | null = 0.25): ResultForce => ({ mean, sd: 0.4, drift: 0.002, u, n: 400 });
@@ -123,5 +123,42 @@ describe("the race-car numbers", () => {
     // no downforce or lift: none at any speed
     expect(atSpeeds(doc({ groups: [group("total", { total: true, vertical: null })] }), [72])![0]!.vertical).toBeNull();
     expect(atSpeeds(doc({ Uinf: null }), [72])).toBeNull();
+  });
+});
+
+describe("a force history's share on the front axle", () => {
+  /** 100 values of a group whose lift swings between 10 and 30 N, its front axle's force a third of it on the low
+   *  swings and a fifth on the high ones; 16 N of drag. */
+  const swinging = (more: Partial<ForceHistoryGroup> = {}): ForceHistoryGroup => {
+    const t = Array.from({ length: 100 }, (_, i) => i + 1);
+    const vertical = t.map((_, i) => (i % 2 ? 30 : 10));
+    return {
+      name: "forces", total: true, n: 100, t, drag: t.map(() => 16), vertical,
+      front: vertical.map((v) => (v === 10 ? 10 / 3 : 6)), ...more,
+    };
+  };
+
+  it("gives each value's share in %, and a running line that is a ratio of running means, as the window's share is", () => {
+    const s = frontShares(swinging())!;
+    expect(s.y[0]).toBeCloseTo(100 / 3);
+    expect(s.y[1]).toBeCloseTo(20);
+    // its running line, of 5 values in a row (at the 51st, three low swings and two high ones): the front axle's mean
+    // (4.4 N) over the lift's (18 N), 24.4 %, not the mean of their shares (28 %), which a low swing weighs as much as
+    // a high one
+    expect(s.running[50]).toBeCloseTo((100 * 4.4) / 18, 6);
+    expect(s.running[50]).not.toBeCloseTo(28, 1);
+  });
+
+  it("gives none where the lift is under 5 % of the drag, or a value is missing; and none at all without its front axle's", () => {
+    const g = swinging();
+    g.vertical[4] = 0.5;                                       // under 0.8 N, 5 % of 16
+    g.front![6] = null;
+    const s = frontShares(g)!;
+    expect(s.y[4]).toBeNull();
+    expect(s.y[6]).toBeNull();
+    expect(s.running[6]).toBeNull();
+    expect(s.y[5]).not.toBeNull();
+    expect(frontShares(swinging({ front: null }))).toBeNull();
+    expect(frontShares(swinging({ front: undefined }))).toBeNull();
   });
 });

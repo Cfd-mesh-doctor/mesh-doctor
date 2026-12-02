@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Compare screen in a real browser: in the demo, Compare… on a case's results page, the medium mesh picked as a
-// mesh study, its table, both runs' forces on one chart and its pictures (the coarse case has none), and its finished
+// mesh study, its tables (the forces' and the aero balance's), both runs' forces and shares on the front axle on one
+// chart each and its pictures (the coarse case has none), and its finished
 // A/B test's two runs and their forces from the test's own page; with your own engine, two cases picked from the
 // Results screen and compared with the pairing key, the same picture of each side by side, another window asked for
 // from the charts and kept in the address, and an engine too old to compare told so.
@@ -36,9 +37,16 @@ test("the demo's mesh study: Compare… on a case's results, the finer mesh pick
   await expect(drag).toContainText("Real");
   await expect(drag).toContainText("Moves more than it swings");
   await expect(page.getByRole("row").nth(2)).toContainText("Inside the noise");
-  // both runs' forces on one chart each, their judges' window shaded
-  await expect(page.getByRole("img", { name: "Drag of forceCoeffs in both runs, in N" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Lift of forceCoeffs in both runs, in N" })).toBeVisible();
+  // their aero balance: the share of the lift on the front axle 1.37 points lower on the finer mesh, real, and less
+  // than it swings
+  const share = page.getByRole("table", { name: "Aero balance" }).getByRole("row", { name: /On the front axle/ });
+  await expect(share).toContainText("−1.37");
+  await expect(share).toContainText("Real");
+  await expect(share).toContainText("Moves less than it swings");
+  // both runs' forces and shares on one chart each, their judges' window shaded: of forcesTotal, whose balance it is
+  await expect(page.getByRole("img", { name: "Drag of forcesTotal in both runs, in N" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Lift of forcesTotal in both runs, in N" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "The share of forcesTotal's lift on the front axle in both runs, in %" })).toBeVisible();
   await expect(page.getByRole("slider", { name: "Start of the averaged part" }).first()).toHaveAttribute("aria-valuenow", "1600");
   // the same picture of each: the coarse case has no set in the demo, so the medium one's pictures show alone
   await page.getByRole("heading", { name: "The same picture of each" }).scrollIntoViewIfNeeded();

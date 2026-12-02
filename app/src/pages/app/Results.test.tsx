@@ -46,16 +46,34 @@ function results(name: string, more: Partial<CaseResults> = {}): CaseResults {
 }
 
 /** Its force history as GET /results/{case}/forces gives it (API 1.24): each group's, at 201 of its 2,001 values from
- *  its forces' start to their end (every 10th iteration of 2,000), settling to its mean with a small swing. */
+ *  its forces' start to their end (every 10th iteration of 2,000), settling to its mean with a small swing; a group
+ *  with a balance has its front axle's force too (API 1.28), the share of its vertical force its balance says. */
 function history(doc: CaseResults): ForceHistory {
   const t = Array.from({ length: 201 }, (_, i) => doc.start + (i * (doc.end - doc.start)) / 200);
   const settle = (mean: number, swing: number) => t.map((_, i) => mean * (1 + 0.5 * Math.exp(-i / 20)) + swing * Math.sin(i / 3));
   return {
     case: doc.case, transient: doc.transient, vertical: doc.axes.vertical,
-    groups: doc.groups.map((g) => ({
-      name: g.name, total: g.total, n: 2001, t, drag: settle(g.drag?.mean ?? 0, 0.1), vertical: settle(g.vertical?.mean ?? 0, 0.3),
-    })),
+    groups: doc.groups.map((g) => {
+      const vertical = settle(g.vertical?.mean ?? 0, 0.3);
+      const share = g.balance?.share?.mean;
+      return {
+        name: g.name, total: g.total, n: 2001, t, drag: settle(g.drag?.mean ?? 0, 0.1), vertical,
+        ...(share == null ? {} : { front: vertical.map((v) => v * share) }),
+      };
+    }),
   };
+}
+
+/** A case's results with its axles set and its total group's balance: 42 % on the front axle. */
+function balanced(name: string, more: Partial<CaseResults> = {}): CaseResults {
+  const doc = results(name, {
+    schemaVersion: "1.2", axles: { front: 0.2, ground: 0, rear: 1.73, wheelbase: 1.53 }, moments: true, balanceGroup: "forceCoeffs",
+    ...more,
+  });
+  doc.groups[0]!.balance = {
+    front: force(6.75, { u: 0.03 }), rear: force(9.32, { u: 0.03 }), share: force(0.42, { u: 0.004 }), cop: force(0.87, { u: 0.006 }),
+  };
+  return doc;
 }
 
 /** Your own engine with these results; `waiting`: the cases it can't average yet; `old`: one before API 1.23, which
@@ -151,7 +169,7 @@ describe("Results", () => {
     const drifting = results("wing", { verdict: "not converged (plateau/oscillation)", updated: ago(7_200_000) });
     drifting.groups[0]!.vertical = force(120.5, { drift: 0.031, u: 2.4 });
     drifting.axes.vertical = "downforce";
-    list(engine({ docs: [results("car"), drifting] }));
+    list(engine({ docs: [balanced("car"), drifting] }));
 
     const car = within(await waitFor(() => row("car")));
     expect(screen.getByRole("link", { name: "car" })).toHaveAttribute("href", "/app/results/car");
@@ -161,6 +179,10 @@ describe("Results", () => {
     expect(car.getByText("16.07")).toBeInTheDocument();
     expect(car.getByText("lift ± 0.1")).toBeInTheDocument();
     expect(car.getByText("0.997")).toBeInTheDocument();
+    // its aero balance, once its axles are set: the share of its lift on the front axle, ± how sure it is
+    expect(screen.getByRole("columnheader", { name: "Aero balance (front)" })).toBeInTheDocument();
+    expect(car.getByText("42.0 %")).toBeInTheDocument();
+    expect(car.getByText("± 0.40 points")).toBeInTheDocument();
     expect(car.getByText("Converged")).toBeInTheDocument(); // the judge's "converged (steady)", why on hover
     expect(car.getByText("0.8 %")).toBeInTheDocument();
     expect(car.getByText("1 hour ago")).toBeInTheDocument();
@@ -169,6 +191,7 @@ describe("Results", () => {
 
     const wing = within(row("wing"));
     expect(wing.getByText("downforce ± 2.4")).toBeInTheDocument();
+    expect(wing.getByText("–")).toBeInTheDocument(); // no axles set: no balance
     expect(wing.getByText("Not converged")).toBeInTheDocument();
     expect(wing.getByText("3.1 %").closest("[title]")).toHaveAttribute("title", expect.stringMatching(/run it longer before comparing/));
     expect(screen.queryByText("Not averaged yet")).not.toBeInTheDocument();
@@ -239,7 +262,7 @@ describe("Results on a phone", () => {
 
   it("shows each case as a card: its name, what it is and its verdict, then its forces two by two", async () => {
     stubPhone();
-    list(engine({ docs: [results("car")] }));
+    list(engine({ docs: [balanced("car")] }));
     const card = within((await screen.findByRole("link", { name: "car" })).closest("li")!);
     expect(screen.queryByRole("table")).toBeNull();
     expect(card.getByText("Steady · iterations 0 to 2,000 · 0.48 M cells")).toBeInTheDocument();
@@ -250,6 +273,7 @@ describe("Results on a phone", () => {
     expect(card.getByText("Lift (N)").nextElementSibling).toHaveTextContent("16.07 ± 0.1");
     expect(card.getByText("L/D").nextElementSibling).toHaveTextContent("0.997");
     expect(card.getByText("Drift").nextElementSibling).toHaveTextContent("0.8 %");
+    expect(card.getByText("Aero balance (front)").nextElementSibling).toHaveTextContent("42.0 % ± 0.40 points");
   });
 
   it("shows each force group's forces and coefficients as a card: its name whole, its numbers two by two", async () => {
@@ -604,12 +628,7 @@ describe("a case's results", () => {
   });
 
   it("leads with the whole car's aero balance once its axles are set: the share on the front axle and its centre of pressure", async () => {
-    const doc = results("car", {
-      schemaVersion: "1.2", axles: { front: 0.2, ground: 0, rear: 1.73, wheelbase: 1.53 }, moments: true, balanceGroup: "forceCoeffs",
-    });
-    doc.groups[0]!.balance = {
-      front: force(6.75, { u: 0.03 }), rear: force(9.32, { u: 0.03 }), share: force(0.42, { u: 0.004 }), cop: force(0.87, { u: 0.006 }),
-    };
+    const doc = balanced("car");
     // a whole model: its side force, yaw and roll too
     Object.assign(doc.groups[0]!, { side: force(0.5, { u: 0.01 }), yaw: force(-1.2, { u: 0.02 }), roll: force(0.31, { u: 0.01 }) });
     page("car", engine({ docs: [doc] }));
@@ -630,6 +649,17 @@ describe("a case's results", () => {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByText("-1.2")).toBeInTheDocument();
+    // and charted over the run: the share of its lift on the front axle, its line the running mean of its front
+    // axle's force over its lift's, with its mean over the window dotted across it, ± how sure it is
+    const share = await screen.findByRole("img", { name: "The share of forceCoeffs's lift on the front axle over the run, in %" });
+    expect(screen.getByText("On the front axle (%)", { selector: "figcaption" })).toBeInTheDocument();
+    expect(screen.getByText("The total group's drag and lift over the whole run, in N, and the share of its lift on the front axle, in %."))
+      .toBeInTheDocument();
+    expect(screen.getByText(/^The shaded part is the averaging window: .+ The share's line is its front axle's running mean over its lift's, as its share over the window is a ratio of the window's means, which a swinging lift doesn't skew\. It has no value where its lift is under 5 % of its drag\.$/))
+      .not.toBeVisible(); // under How to read it
+    expect(share.querySelector("path[data-faint]")).toHaveClass("stroke-chart-1");
+    expect(share.querySelector('line[data-level="mean over the window"]')).toHaveClass("stroke-chart-1");
+    expect(screen.queryByText(/has no share on the front axle/)).not.toBeInTheDocument();
   });
 
   it("leads to its case's page to set its axles, for its aero balance", async () => {
@@ -658,10 +688,18 @@ describe("a case's results", () => {
     expect(screen.queryByText("Side force (N)")).not.toBeInTheDocument(); // half a model
     // its recorded solve's page
     expect(await screen.findByRole("link", { name: "Its run" })).toHaveAttribute("href", "/demo/solve/ahmed-25-coarse");
-    // its recorded forces, every 4th iteration's
-    expect(await screen.findByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Lift of forceCoeffs over the run, in N" })).toBeInTheDocument();
+    // its recorded forces, every 4th iteration's: of forcesTotal first, the group its balance is of, with its share
+    // on the front axle, as the total group (a forceCoeffs) writes no moments
+    expect(await screen.findByRole("img", { name: "Drag of forcesTotal over the run, in N" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Lift of forcesTotal over the run, in N" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "The share of forcesTotal's lift on the front axle over the run, in %" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Force group")).toHaveValue("forcesTotal");
     expect(screen.queryByText(/Drawn from/)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Force group"), "forceCoeffs");
+    expect(screen.getByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /on the front axle/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/ forceCoeffs's forces have no moments, so it has no share on the front axle: forcesTotal has one\.$/))
+      .toBeInTheDocument();
     await user.type(screen.getByLabelText("From (iteration)"), "1000");
     await user.click(screen.getByRole("button", { name: "Average" }));
     expect(await screen.findByText("Not in the demo")).toBeInTheDocument();

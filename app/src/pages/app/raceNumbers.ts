@@ -3,8 +3,10 @@
 // downforce or lift on the front axle, with its centre of pressure (results 1.2: the balance of the group its
 // balanceGroup names); and its downforce or lift, drag and drag power at the speeds you pick, from its run's by the
 // square of the speed. A mesh with a single symmetry plane may be half a car: doubled, its ClA, CdA and forces are the
-// whole car's, while its ClA/CdA, front axle's share and centre of pressure are the same for both halves.
-import type { CaseResults, ResultForce, ResultGroup } from "@/engine/types";
+// whole car's, while its ClA/CdA, front axle's share and centre of pressure are the same for both halves. A force
+// history's share on the front axle over the run is drawn from its front axle's force and its vertical force.
+import { meanWidth, runningMean, type Pt } from "@/components/charts/scale";
+import type { CaseResults, ForceHistoryGroup, ResultForce, ResultGroup } from "@/engine/types";
 import { formatNumber } from "@/lib/format";
 import { totalGroup } from "./resultsView";
 
@@ -36,6 +38,40 @@ type Balance = NonNullable<ResultGroup["balance"]>;
 export function carBalance(doc: CaseResults): Balance | null {
   const g = doc.balanceGroup == null ? undefined : doc.groups.find((x) => x.name === doc.balanceGroup);
   return g?.balance ?? null;
+}
+
+/** A share on the front axle is given where the vertical force is at least this much of the drag, as the engine gives
+ *  one (its balance.SHARE_MIN): a share of next to nothing swings without meaning. */
+export const SHARE_MIN = 0.05;
+
+/** A force group's share of its vertical force on the front axle over its run, in %, for a chart: at each of its
+ *  times (null where it has no front axle's force, or its vertical force is under SHARE_MIN of its drag), and its
+ *  running line, the running mean of the front axle's force over that of its vertical force (as its mean over a
+ *  window is a ratio of means, which a swinging vertical force doesn't skew), of as many values in a row as a force's
+ *  running mean on its charts. Null without its front axle's force over the run (API 1.28, with its axles and
+ *  moments). */
+export function frontShares(g: ForceHistoryGroup): { y: (number | null)[]; running: (number | null)[] } | null {
+  const front = g.front;
+  if (!front) return null;
+  const y: (number | null)[] = g.t.map(() => null);
+  const running: (number | null)[] = g.t.map(() => null);
+  const keep: number[] = [];
+  g.t.forEach((t, i) => {
+    const [f, v, d] = [front[i], g.vertical[i], g.drag[i]];
+    if (!Number.isFinite(t) || f == null || v == null || d == null || ![f, v, d].every(Number.isFinite)) return;
+    keep.push(i);
+    if (v !== 0 && Math.abs(v) >= SHARE_MIN * Math.abs(d)) y[i] = (100 * f) / v;
+  });
+  if (!keep.length) return { y, running };
+  const width = meanWidth(keep.length);
+  const mean = (col: readonly (number | null)[]) =>
+    runningMean(keep.map((i) => [g.t[i]!, col[i]!] as Pt), width).map((p) => p[1]);
+  const [rf, rv, rd] = [mean(front), mean(g.vertical), mean(g.drag)];
+  keep.forEach((i, k) => {
+    const [f, v, d] = [rf[k]!, rv[k]!, rd[k]!];
+    if (v !== 0 && Math.abs(v) >= SHARE_MIN * Math.abs(d)) running[i] = (100 * f) / v;
+  });
+  return { y, running };
 }
 
 /** What its results lead with. */

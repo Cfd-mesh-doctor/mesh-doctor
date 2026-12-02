@@ -9,9 +9,10 @@
 // past the plot's edges is cut there: a run's first iterations don't squash where it settled. Long histories
 // are thinned to two points per pixel column (each column's lowest and highest), so a run of 100k iterations draws
 // as fast as a short one and keeps its spikes. A `smooth` series, a force that swings every few iterations, is drawn
-// thin and light under its running mean, which the read-out gives too; `levels` are means over a part of the chart
-// (the averaging window's), each a dotted line over a light band of ± its uncertainty. Its marks are palette.ts's
-// MARK, the same on every chart.
+// thin and light under its running mean, which the read-out gives too, or under a running line its caller works out (a
+// share's, the ratio of its parts' running means); `levels` are means over a part of the chart (the averaging
+// window's), each a dotted line over a light band of ± its uncertainty. Its marks are palette.ts's MARK, the same on
+// every chart.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,12 @@ export interface LineSeries {
   dashed?: boolean;
   /** drawn thin and light under its running mean: a force that swings every few iterations */
   smooth?: boolean;
+  /** a smooth series' running line, one for each x, in place of its values' running mean: a share's, the running mean
+   *  of its part over that of its whole, as a mean over a window of it is a ratio of means; drawn where it and the
+   *  value are both given */
+  running?: readonly (number | null | undefined)[];
+  /** what the read-out calls its running line: "running mean" by default */
+  runningName?: string;
   x: readonly number[];
   y: readonly (number | null | undefined)[];
 }
@@ -60,6 +67,19 @@ function next(pts: Pt[], x: number, dir: 1 | -1): number | null {
   if (dir > 0) return pts.find((p) => p[0] > x)?.[0] ?? null;
   for (let i = pts.length - 1; i >= 0; i--) if (pts[i]![0] < x) return pts[i]![0];
   return null;
+}
+
+/** A smooth series' points and its own running line's, where both are given, by x. */
+function withRunning(s: LineSeries, running: readonly (number | null | undefined)[], log: boolean): { pts: Pt[]; mean: Pt[] } {
+  const ok = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && (!log || v > 0);
+  const rows: [number, number, number][] = [];
+  const n = Math.min(s.x.length, s.y.length, running.length);
+  for (let i = 0; i < n; i++) {
+    const x = s.x[i], y = s.y[i], r = running[i];
+    if (typeof x === "number" && Number.isFinite(x) && ok(y) && ok(r)) rows.push([x, y, r]);
+  }
+  if (rows.some((row, i) => i > 0 && row[0] < rows[i - 1]![0])) rows.sort((a, b) => a[0] - b[0]);
+  return { pts: rows.map(([x, y]) => [x, y] as Pt), mean: rows.map(([x, , r]) => [x, r] as Pt) };
 }
 
 function points(s: LineSeries, log: boolean): Pt[] {
@@ -122,6 +142,7 @@ export function LineChart({
   const top = band ? M.top + 14 : M.top;
   const plotW = w - M.left - M.right, plotH = height - top - M.bottom;
   const data = useMemo(() => series.map((s) => {
+    if (s.smooth && s.running) return { s, ...withRunning(s, s.running, log) };
     const pts = points(s, log);
     return { s, pts, mean: s.smooth ? runningMean(pts, meanWidth(pts.length)) : null };
   }), [series, log]);
@@ -380,7 +401,7 @@ export function LineChart({
               </p>
               {m && (
                 <p className="flex items-center justify-between gap-3 pl-3.5">
-                  <span className="text-muted-foreground">running mean</span>
+                  <span className="text-muted-foreground">{s.runningName ?? "running mean"}</span>
                   <span className="tabular-nums">{formatNumber(m[1], 3)}</span>
                 </p>
               )}

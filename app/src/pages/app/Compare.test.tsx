@@ -4,7 +4,8 @@
 // cells warning first; two cases picked, with your own engine; an A/B test's two runs, their forces read from the test
 // (GET /abtests/{name}/forces, API 1.26; an engine of API 1.25 told it can't chart them); refusals and an engine too old
 // to compare; the same picture of each, side by side (ComparePictures.tsx); and the screen's words and numbers
-// (compareView.ts).
+// (compareView.ts). With both cases' axles (API 1.28), their aero balance: its rows, and the share on the front axle
+// charted for both runs.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,11 +25,17 @@ import {
 
 const MESH = recorded.mesh as unknown as Comparison;
 const DESIGN = recorded.design as unknown as Comparison;
+/** A comparison's number, but for a mesh study's check. */
+const noMesh = <T extends Compared | null>(x: T): T => (x && { ...x, meshOk: null }) as T;
+
 /** Your own engine's A/B test wing-fix: the mesh study's numbers, as its two runs. */
 const AB: Comparison = {
   ...MESH, kind: "abtest",
   a: { ...MESH.a, case: "wing-fix (original mesh)", made: null }, b: { ...MESH.b, case: "wing-fix (repaired mesh)", made: null },
-  groups: MESH.groups.map((g) => ({ ...g, drag: g.drag && { ...g.drag, meshOk: null }, vertical: g.vertical && { ...g.vertical, meshOk: null } })),
+  groups: MESH.groups.map((g) => ({
+    ...g, drag: noMesh(g.drag), vertical: noMesh(g.vertical),
+    balance: g.balance && { front: noMesh(g.balance.front), rear: noMesh(g.balance.rear), share: noMesh(g.balance.share) },
+  })),
 };
 
 /** A force history named `name` whose groups' drag settles to `drag` N. */
@@ -45,7 +52,12 @@ const demo = (query: string) =>
 
 /** The table's row for a force: the one whose cells start with its group (or follow it) and name the force. */
 function forceRows() {
-  return screen.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
+  return rowsOf("Differences");
+}
+
+/** The rows of its table called `name` (Differences, or Aero balance), each as its text. */
+function rowsOf(name: string) {
+  return within(screen.getByRole("table", { name })).getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
 }
 
 /** A set of pictures of case `name` at written time `set`, made an hour ago (null: its first job is making it), with
@@ -138,34 +150,56 @@ describe("the Compare screen", () => {
     expect(screen.getByText("Steady · 0.84 M cells · 400 values")).toBeVisible();
     // the table: the total group's drag 6.2 % lower on the finer mesh, real and more than it swings; its lift inside the
     // noise and less than it swings; the second group says the same
-    expect(screen.getByRole("columnheader", { name: "Between the meshes" })).toBeVisible();
+    expect(within(screen.getByRole("table", { name: "Differences" })).getByRole("columnheader", { name: "Between the meshes" }))
+      .toBeVisible();
     const rows = forceRows();
     expect(rows).toHaveLength(4);
     expect(rows[0]).toMatch(/^forceCoeffsTotalDrag16\.1215\.13−0\.994−6\.2 %0\.023RealMoves more than it swings$/);
     expect(rows[1]).toMatch(/^Lift16\.0715\.94−0\.126−0\.8 %0\.14Inside the noiseMoves less than it swings$/);
     expect(rows[2]).toMatch(/^forcesTotalDrag/);
-    // both runs' forces, a's line solid and b's dashed, each chart with the window shaded
-    expect(await screen.findByRole("img", { name: "Drag of forceCoeffs in both runs, in N" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Lift of forceCoeffs in both runs, in N" })).toBeVisible();
+    // their aero balance, from the moments of forcesTotal (a forceCoeffs writes none): the share on the front axle
+    // 1.37 points lower on the finer mesh, real and less than it swings, in points; each axle's share in N
+    const balance = rowsOf("Aero balance");
+    expect(balance).toEqual([
+      expect.stringMatching(/^forcesTotalOn the front axle \(%\)24\.5923\.22−1\.37–0\.038RealMoves less than it swings$/),
+      expect.stringMatching(/^Front axle \(N\)3\.9513\.702−0\.249−6\.3 %0\.029RealMoves less than it swings$/),
+      expect.stringMatching(/^Rear axle \(N\)12\.1112\.24\+0\.123\+1\.0 %0\.11RealMoves less than it swings$/),
+    ]);
+    expect(screen.getByText("How each run's lift splits between its axles: b's less a's, as for the forces.")).toBeVisible();
+    expect(screen.getByText(/^The share on the front axle is of its lift, a ratio of the window's means;/))
+      .toHaveTextContent("Both runs' axles are the same. Between the meshes: whether each moves less than it swings.");
+    // both runs' forces, a's line solid and b's dashed, each chart with the window shaded: forcesTotal's first, as
+    // the group its balance is of (the total group, forceCoeffs, has none), with their shares on the front axle
+    expect(await screen.findByRole("img", { name: "Drag of forcesTotal in both runs, in N" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Lift of forcesTotal in both runs, in N" })).toBeVisible();
+    const share = screen.getByRole("img", { name: "The share of forcesTotal's lift on the front axle in both runs, in %" });
+    expect(share).toBeVisible();
+    expect(screen.getByText("On the front axle (%)", { selector: "figcaption" })).toBeVisible();
+    expect(screen.getByText("The forcesTotal group's forces over each run, in N, and the share of its lift on the front axle, in %."))
+      .toBeVisible();
     const runs = screen.getByRole("list", { name: "Runs" });
     expect(within(runs).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["a: ahmed-25-coarse", "b: ahmed-25-medium"]);
     expect(within(screen.getByRole("list", { name: "Lines" })).getAllByRole("listitem").map((li) => li.textContent))
       .toEqual(["each run's values", "their running mean", "each run's mean over the window"]);
-    // a's lines in the group's colour (the total group's, the first), b's in the page's ink, dashed; each thin and
-    // light under its running mean, and each run's mean over the window dotted across it
-    const drag = screen.getByRole("img", { name: "Drag of forceCoeffs in both runs, in N" });
-    expect([...drag.querySelectorAll("path[data-faint]")].map((x) => x.getAttribute("class"))).toEqual(["stroke-chart-1", "stroke-foreground"]);
-    expect([...drag.querySelectorAll("line[data-level]")].map((x) => x.getAttribute("data-level")))
-      .toEqual(["a's mean over the window", "b's mean over the window"]);
-    expect(runs.querySelector("line")).toHaveClass("stroke-chart-1");
+    // a's lines in the group's colour (forcesTotal's, the second group's), b's in the page's ink, dashed; each thin
+    // and light under its running line, and each run's mean over the window dotted across it, its share's too
+    const drag = screen.getByRole("img", { name: "Drag of forcesTotal in both runs, in N" });
+    expect([...drag.querySelectorAll("path[data-faint]")].map((x) => x.getAttribute("class"))).toEqual(["stroke-chart-2", "stroke-foreground"]);
+    for (const chart of [drag, share]) {
+      expect([...chart.querySelectorAll("line[data-level]")].map((x) => x.getAttribute("data-level")))
+        .toEqual(["a's mean over the window", "b's mean over the window"]);
+    }
+    expect([...share.querySelectorAll("path[data-faint]")]).toHaveLength(2);
+    expect(runs.querySelector("line")).toHaveClass("stroke-chart-2");
     expect(screen.getAllByRole("slider", { name: "Start of the averaged part" })[0]).toHaveAttribute("aria-valuenow", "1600");
-    // the other group's charts
-    await userEvent.selectOptions(screen.getByLabelText("Force group"), "forcesTotal");
-    expect(await screen.findByRole("img", { name: "Drag of forcesTotal in both runs, in N" })).toBeVisible();
-    // in its own colour, the second's, on the charts, in their key and on a's side above them
-    expect(screen.getByRole("img", { name: "Drag of forcesTotal in both runs, in N" }).querySelector("path[data-faint]"))
-      .toHaveClass("stroke-chart-2");
-    expect(screen.getByRole("list", { name: "Runs" }).querySelector("line")).toHaveClass("stroke-chart-2");
+    // the other group's charts: no share, as its forces have no moments
+    await userEvent.selectOptions(screen.getByLabelText("Force group"), "forceCoeffs (total)");
+    expect(await screen.findByRole("img", { name: "Drag of forceCoeffs in both runs, in N" })).toBeVisible();
+    expect(screen.queryByRole("img", { name: /on the front axle/ })).toBeNull();
+    // in its own colour, the first's, on the charts, in their key and on a's side above them
+    expect(screen.getByRole("img", { name: "Drag of forceCoeffs in both runs, in N" }).querySelector("path[data-faint]"))
+      .toHaveClass("stroke-chart-1");
+    expect(screen.getByRole("list", { name: "Runs" }).querySelector("line")).toHaveClass("stroke-chart-1");
     // the same picture of each: the demo's coarse case has no set, so the medium one's pictures show alone
     expect(screen.getByRole("heading", { name: "The same picture of each" })).toBeVisible();
     expect(screen.getByText("No pictures of ahmed-25-coarse yet.")).toBeVisible();
@@ -250,9 +284,12 @@ describe("the Compare screen", () => {
     expect(screen.queryByRole("link", { name: "wing-fix (original mesh)" })).toBeNull();
     expect(screen.queryByRole("form", { name: "What to compare" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Between the meshes" })).toBeNull();
-    // both runs' forces on one chart each, read from the A/B test (API 1.26), not as two cases: and no pictures
-    expect(await screen.findByRole("img", { name: "Drag of forceCoeffs in both runs, in N" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Lift of forceCoeffs in both runs, in N" })).toBeVisible();
+    // both runs' forces on one chart each, read from the A/B test (API 1.26), not as two cases: and no pictures. The
+    // group its balance is of first; its forces' histories have no front axle's, so no share is charted
+    expect(await screen.findByRole("img", { name: "Drag of forcesTotal in both runs, in N" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Lift of forcesTotal in both runs, in N" })).toBeVisible();
+    expect(screen.queryByRole("img", { name: /on the front axle/ })).toBeNull();
+    expect(rowsOf("Aero balance")).toHaveLength(3);
     expect(screen.getByRole("list", { name: "Runs" })).toHaveTextContent("a: wing-fix (original mesh)b: wing-fix (repaired mesh)");
     expect(new Set(e.asked)).toEqual(new Set([
       "/compare?abtest=wing-fix", "/abtests/wing-fix/forces?side=base", "/abtests/wing-fix/forces?side=fixed",
@@ -281,9 +318,17 @@ describe("the Compare screen", () => {
     expect(rows).toHaveLength(4);
     expect(rows[0]).toMatch(/^forcesTotalTotalDrag17\.1317\.1300 %7\.5Inside the noise$/);
     expect(rows.every((r) => /0 %[\d.]+Inside the noise$/.test(r))).toBe(true);    // every force the same on both
-    // both runs' forces, recorded from the same test: one line on the other, the window over the whole of both
+    // and their balance, with the axles of the case the test was made from: the same on both
+    expect(rowsOf("Aero balance")).toEqual([
+      expect.stringMatching(/^forcesTotalTotalOn the front axle \(%\)25\.5125\.510–8\.2Inside the noise$/),
+      expect.stringMatching(/^Front axle \(N\)4\.0754\.07500 %2\.6Inside the noise$/),
+      expect.stringMatching(/^Rear axle \(N\)11\.911\.900 %1\.5Inside the noise$/),
+    ]);
+    // both runs' forces, recorded from the same test: one line on the other, the window over the whole of both, and
+    // their shares on the front axle
     expect(await screen.findByRole("img", { name: "Drag of forcesTotal in both runs, in N" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Lift of forcesTotal in both runs, in N" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "The share of forcesTotal's lift on the front axle in both runs, in %" })).toBeVisible();
     expect(screen.getAllByRole("slider", { name: "Start of the averaged part" })[0]).toHaveAttribute("aria-valuenow", "1");
   });
 

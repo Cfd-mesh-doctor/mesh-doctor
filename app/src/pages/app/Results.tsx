@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The results of the solved cases in the engine's cases folder (GET /results, API 1.23), newest first: each one's
-// drag, its downforce or lift, L/D, the judge's verdict and how far its forces still drift, over the judge's window.
+// drag, its downforce or lift, L/D, its aero balance (the share of its downforce or lift on the front axle, with its
+// axles set: API 1.28), the judge's verdict and how far its forces still drift, over the judge's window.
 // A case opens on its own page (CaseResults.tsx), with every force group, its coefficients and residuals, and another
 // window to average over. The cases whose forces can't be averaged yet are listed with why. Asked for every 15 s: a
 // run that solves writes its forces as it goes. On a phone each case is a card, its forces two by two.
@@ -26,6 +27,7 @@ import { formatCellCount, formatCount, formatNumber, formatRelative } from "@/li
 import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { judgeText } from "@/report/summary";
+import { carBalance, percentText, uText } from "./raceNumbers";
 import {
   DRIFT_WARN, driftText, headlineDrift, newtons, plusMinus, resultsPagePath, spanText, totalGroup, verticalWord,
   waitingParts,
@@ -48,6 +50,16 @@ export function DriftBadge({ drift }: { drift: number | null }) {
   return <span className="text-[0.8125rem] tabular-nums text-muted-foreground">{driftText(drift)}</span>;
 }
 
+/** What its aero balance is called on the list: the share on the front axle, as its results page's tile has it. */
+const BALANCE = "Aero balance (front)";
+
+/** The share of its downforce or lift on the front axle and ± how sure it is, in points: "–" without one (no axles
+ *  set, no moments in its forces, or an engine before API 1.28). */
+function balanceParts(doc: CaseResults): [string, string] {
+  const s = carBalance(doc)?.share;
+  return s ? [percentText(s.mean), s.u == null ? "" : `± ${uText(s.u * 100)} points`] : ["–", ""];
+}
+
 /** A case's second line: steady or transient, the span its forces cover and its cells. */
 function about(doc: CaseResults): string {
   return [
@@ -67,6 +79,7 @@ function ResultCards({ items }: { items: readonly CaseResults[] }) {
     <ul className="divide-y divide-border">
       {items.map((doc, i) => {
         const g = totalGroup(doc);
+        const [front, sure] = balanceParts(doc);
         return (
           // the first case is what the tour keeps above its box, as the list under the filter box may not fit there
           <li key={doc.case} className={PHONE_CARD} data-tour-keep={i === 0 ? "" : undefined}>
@@ -86,6 +99,10 @@ function ResultCards({ items }: { items: readonly CaseResults[] }) {
               </Field>
               <Field label="L/D"><span className="tabular-nums">{formatNumber(g?.LD, 3)}</span></Field>
               <Field label="Drift"><DriftBadge drift={headlineDrift(doc)} /></Field>
+              <Field label={BALANCE}>
+                <span className="tabular-nums">{front}</span>{" "}
+                <span className="text-xs text-muted-foreground">{sure}</span>
+              </Field>
             </dl>
           </li>
         );
@@ -166,12 +183,14 @@ export function Results() {
     <>
       <PageHeader
         title="Results"
-        description="Each solved case's drag, downforce or lift and L/D, averaged over the judge's window."
+        description="Each solved case's drag, downforce or lift, L/D and aero balance, averaged over the judge's window."
         more={
           <>
             Each mean comes with how sure it is, and each case with the judge&apos;s verdict and how far its forces
-            still drift. A case&apos;s own page has every force group, its coefficients and residuals, and averages
-            over another window. Cases solve on the <Link to={to("/solve")} className={LINK}>Solve screen</Link>.
+            still drift. The aero balance is the share of its downforce or lift on the front axle, once its axles are
+            set on its case&apos;s page. A case&apos;s own page has every force group, its coefficients and residuals,
+            and averages over another window. Cases solve on the{" "}
+            <Link to={to("/solve")} className={LINK}>Solve screen</Link>.
           </>
         }
         actions={q.data && (
@@ -223,12 +242,14 @@ export function Results() {
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
-                {/* The case and its two forces always show; L/D from sm, the verdict and the drift from md, when its
-                    forces were written from lg. On phones the case's second line says its verdict. */}
+                {/* The case and its two forces always show; L/D and the aero balance from sm, the verdict and the
+                    drift from md, when its forces were written from lg. On phones the case's second line says its
+                    verdict. */}
                 <TH>Case</TH>
                 <TH className="text-right">Drag (N)</TH>
                 <TH className="text-right">Downforce or lift (N)</TH>
                 <TH className="hidden text-right sm:table-cell">L/D</TH>
+                <TH className="hidden text-right sm:table-cell">{BALANCE}</TH>
                 <TH className="hidden md:table-cell">Verdict</TH>
                 <TH className="hidden md:table-cell">Drift</TH>
                 <TH className="hidden lg:table-cell">Forces written</TH>
@@ -237,6 +258,7 @@ export function Results() {
             <TBody>
               {named.map((doc, i) => {
                 const g = totalGroup(doc);
+                const [front, sure] = balanceParts(doc);
                 return (
                   <TR key={doc.case} data-tour-keep={i === 0 ? "" : undefined}>
                     <TD>
@@ -259,6 +281,10 @@ export function Results() {
                       </div>
                     </TD>
                     <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(g?.LD, 3)}</TD>
+                    <TD className="hidden text-right tabular-nums whitespace-nowrap sm:table-cell">
+                      {front}
+                      {sure && <div className="text-xs text-muted-foreground">{sure}</div>}
+                    </TD>
                     <TD className="hidden md:table-cell"><JudgeBadge verdict={doc.verdict} /></TD>
                     <TD className="hidden md:table-cell"><DriftBadge drift={headlineDrift(doc)} /></TD>
                     <TD className="hidden text-[0.8125rem] whitespace-nowrap text-muted-foreground lg:table-cell">
