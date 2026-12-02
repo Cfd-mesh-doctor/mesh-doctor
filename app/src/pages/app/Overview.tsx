@@ -690,12 +690,13 @@ export function Overview() {
                 <TR className="hover:bg-transparent">
                   {/* As on the Repairs screen (listRow.tsx's order). The card is a whole row wide up to 1280 px, and
                       from there a row's two fifths beside the recent jobs: its cells (from md) and when it finished
-                      (from sm) show only while it's a whole row wide, so its name keeps its room. */}
+                      (from sm) show only while it's a whole row wide, and its Open not until 1536 px, so a run's
+                      name and its case's keep their line. Its name is the link to the same page. */}
                   <TH>Run</TH>
                   <TH>Verdict</TH>
                   <TH className={cn(NUMBERS, "hidden md:table-cell xl:hidden")}>Cells</TH>
                   <TH className="hidden sm:table-cell xl:hidden">Finished</TH>
-                  <TH className={ACTION}><span className="sr-only">Open</span></TH>
+                  <TH className={cn(ACTION, "xl:hidden 2xl:table-cell")}><span className="sr-only">Open</span></TH>
                 </TR>
               </THead>
               <TBody>
@@ -709,7 +710,7 @@ export function Overview() {
                       <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell xl:hidden")}>{formatCells(r.nCells)}</TD>
                       <TD className={cn(TIME, "hidden sm:table-cell xl:hidden")}>{r.finished ? <When iso={r.finished} /> : "–"}</TD>
                       {/* Its report, or else its job's progress or details. */}
-                      <TD className={ACTION}>
+                      <TD className={cn(ACTION, "xl:hidden 2xl:table-cell")}>
                         {p.link && (
                           <Button variant="link" size="sm" asChild>
                             <Link to={to(p.link.path)} aria-label={`${p.link.label} of ${r.name}`}>{p.link.label}</Link>

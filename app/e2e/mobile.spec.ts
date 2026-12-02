@@ -540,19 +540,25 @@ test("on a small phone the Overview's repair runs are cards with their whole nam
   expect((await run.getByRole("link", { name: "ahmed25-medium-fix", exact: true }).boundingBox())!.height, "the name has a line of its own")
     .toBeLessThan(26);
   // From 640 px a table, as on the Repairs screen: its cells and when it finished while the card is a whole row wide,
-  // and from 1280 px, where it is two fifths of one beside the recent jobs, its name, verdict and report. Its report
-  // sits beside its name.
+  // and its Report beside its name; at 1280 px, where it is two fifths of one beside the recent jobs, its name (the
+  // link to its report) and its verdict, each name and case on a line of its own; its Report again from 1536 px.
   const table = page.getByRole("region", { name: "Repair runs" }).getByRole("table");
   const heads = () => table.locator("th").evaluateAll((ths) => ths.filter((t) => t.getClientRects().length).map((t) => t.textContent));
-  for (const [width, shown] of [[768, ["Run", "Verdict", "Cells", "Finished", "Open"]], [1280, ["Run", "Verdict", "Open"]]] as const) {
+  for (const [width, shown] of [
+    [768, ["Run", "Verdict", "Cells", "Finished", "Open"]], [1280, ["Run", "Verdict"]], [1536, ["Run", "Verdict", "Open"]],
+  ] as const) {
     await page.setViewportSize({ width, height: 800 });
     await expect.poll(heads, `${width} px`).toEqual(shown);
     const row = table.getByRole("row").filter({ has: named() });
-    const [own, report] = [
-      (await row.getByRole("link", { name: "ahmed25-medium-fix", exact: true }).boundingBox())!,
-      (await row.getByRole("link", { name: "Report of ahmed25-medium-fix" }).boundingBox())!,
-    ];
-    expect(report.y, `${width} px: the Report sits beside the name`).toBeLessThan(own.y + own.height);
+    const own = (await row.getByRole("link", { name: "ahmed25-medium-fix", exact: true }).boundingBox())!;
+    if (shown.length !== 2) {
+      const report = (await row.getByRole("link", { name: "Report of ahmed25-medium-fix" }).boundingBox())!;
+      expect(report.y, `${width} px: the Report sits beside the name`).toBeLessThan(own.y + own.height);
+    }
+    // Each run's name (its cell's first line) and its case's, the link to its page.
+    const lines = await table.locator("tbody td:first-child > div > :first-child, tbody td:first-child a[href*='/cases/']")
+      .evaluateAll((names) => names.filter((e) => e.getClientRects().length > 1).map((e) => e.textContent));
+    expect(lines, `${width} px: a name or a case broken onto two lines`).toEqual([]);
     expect(await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth), `${width} px: it scrolls sideways`)
       .toBeLessThanOrEqual(0);
   }
