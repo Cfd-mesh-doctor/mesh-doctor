@@ -4,14 +4,16 @@
 #              "box": [x0, x1, y0, y1, z0, z1]  (the area to show; the plane's own axis is ignored),
 #              "colours": ["U", "Cp", "Cpt"], "step": 0.001 (optional probe spacing in m, default 0.002)}]}
 # Axes: x forward (flow toward -x), z up. Cameras: a y cut is seen from +y, a z cut from above, an x cut from behind. The box is framed
-# with a clear band at the top for the title and one at the right for the colour bar.
+# with a clear band at the top for the title and one at the right for the colour bar. --axes FLOW,UP: a case in other
+# axes (--axes +z,+y: its flow goes toward +z, y is up), turned into these as it is read (turn.py), nothing written in
+# it; its cut list names planes, places and boxes in its own axes, as do the auto cuts' list and titles.
 # With `auto` for CUTS.json (a case with no cut list), three cuts are made from the walls' bounds: a side cut on the
 # model's centre plane (on its symmetry plane, for a half model), a flat cut halfway up it seen from above, and a cross
 # cut one model height behind it; they are written to OUTDIR/cuts.json, so their titles go with the pictures.
 # Usage (WSL): PYTHONPATH=/usr/lib/python3/dist-packages pvbatch --force-offscreen-rendering cut_views.py \
 #              CASE.foam decomposed|reconstructed OUTDIR CUTS.json "note under every title; {it} = iteration"
-#              --walls p1,p2,... [--uinf 15] [--mean] [--over-time] [--dark]   (p must be kinematic, p/rho, as
-#              in incompressible solvers)
+#              --walls p1,p2,... [--uinf 15] [--mean] [--over-time] [--dark] [--axes FLOW,UP]   (p must be
+#              kinematic, p/rho, as in incompressible solvers)
 # --mean: a transient run's mean flow (UMean and pMean, from its fieldAverage) in place of U and p; each cut also
 # shows how much the speed swings about it (Urms: the rms of its fluctuations, from UPrime2Mean, over the free-stream
 # speed) when the case has UPrime2Mean.
@@ -27,6 +29,7 @@ import sys
 import time
 import traceback
 
+import turn
 from paraview.simple import *
 
 CASE, KIND, OUT, SPEC, NOTE = sys.argv[1:6]
@@ -39,6 +42,10 @@ def _opt(name, default=None):
 if '--walls' not in sys.argv and '--selftest' not in sys.argv:
     sys.exit('give the wall patches of the model: --walls body,wing,wheel (names from constant/polyMesh/boundary)')
 CAR = _opt('--walls', 'none').split(',')
+try:
+    TURN = turn.of(_opt('--axes', turn.SCRIPTS))   # the case's own axes into the scripts': flow toward -x, z up
+except ValueError as e:
+    sys.exit(str(e))
 UINF = float(_opt('--uinf', '15'))
 MEAN = '--mean' in sys.argv          # a transient run's mean flow, in place of U and p
 PF, UF = ('pMean', 'UMean') if MEAN else ('p', 'U')
@@ -151,12 +158,15 @@ def time_names():
 
 
 TNAME = time_names()
-car = MergeBlocks(Input=rs)
+car = MergeBlocks(Input=turn.turned(rs, TURN))
+car.UpdatePipeline(TIME)
+turn.check(TURN, rs.GetDataInformation().GetBounds(), car.GetDataInformation().GetBounds())
 ri = reader(['internalMesh'], [PF, UF])
 RMS = MEAN and not OVER_TIME and 'UPrime2Mean' in available(ri)      # how much the mean flow's speed swings
 if RMS:
     ri.CellArrays = [PF, UF, 'UPrime2Mean']
-vol = CellDatatoPointData(Input=ri) if KIND == 'decomposed' else ri   # a reconstructed read interpolates itself
+vol = turn.turned(ri, TURN)                         # its U (and UMean) turned too; UPrime2Mean's trace needs no turn
+vol = CellDatatoPointData(Input=vol) if KIND == 'decomposed' else vol   # a reconstructed read interpolates itself
 vol = Calculator(Input=vol, AttributeType='Point Data', ResultArrayName='Cp', Function='%s/%g' % (PF, QINF))
 vol = Calculator(Input=vol, AttributeType='Point Data', ResultArrayName='Cpt',
                  Function='({p}+0.5*({u}_X*{u}_X+{u}_Y*{u}_Y+{u}_Z*{u}_Z))/{q:g}'.format(p=PF, u=UF, q=QINF))
@@ -273,8 +283,11 @@ def symmetry_at(b):
     span = b[3] - b[2]
     for name in symmetry_patches():
         s = reader(['patch/' + name], [])
-        s.UpdatePipeline(TIME)
-        sb = s.GetDataInformation().GetBounds()
+        st = turn.turned(s, TURN)
+        st.UpdatePipeline(TIME)
+        sb = st.GetDataInformation().GetBounds()
+        if st is not s:
+            Delete(st)
         Delete(s)
         for y in (b[2], b[3]):
             if abs(sb[2] - y) < 0.01 * span and abs(sb[3] - y) < 0.01 * span:
@@ -282,42 +295,54 @@ def symmetry_at(b):
     return None
 
 
+def own_at(k, v):
+    """Turned axis k at v, in the case's own axes: 'y = 0.150 m'."""
+    letter, sign = turn.own(TURN, k)
+    return '%s = %s m' % (letter, turn.num(sign * v))
+
+
 def auto_cuts():
-    """Three cuts made from the walls' bounds (flow toward -x, z up), written to OUT/cuts.json."""
+    """Three cuts made from the walls' bounds (flow toward -x, z up), in the case's own axes (turn.cut_out), as they
+    are written to OUT/cuts.json, their titles in them too."""
     car.UpdatePipeline(TIME)
     b = list(car.GetDataInformation().GetBounds())
     x0, x1, y0, y1, z0, z1 = b
     L, B, Hm = x1 - x0, y1 - y0, z1 - z0
     ys = symmetry_at(b)
     if ys is None:
-        yc, at, ya, yb = (y0 + y1) / 2, (y0 + y1) / 2, y0 - 0.7 * B, y1 + 0.7 * B
+        yc, at_, ya, yb = (y0 + y1) / 2, (y0 + y1) / 2, y0 - 0.7 * B, y1 + 0.7 * B
     elif ys == y0:
-        yc, at, ya, yb = y0, y0 + 0.001 * B, y0, y1 + 1.3 * B      # just off the symmetry plane, in the flow
+        yc, at_, ya, yb = y0, y0 + 0.001 * B, y0, y1 + 1.3 * B      # just off the symmetry plane, in the flow
     else:
-        yc, at, ya, yb = y1, y1 - 0.001 * B, y0 - 1.3 * B, y1
+        yc, at_, ya, yb = y1, y1 - 0.001 * B, y0 - 1.3 * B, y1
     xa, xb, za, zb = x0 - 1.0 * L, x1 + 0.3 * L, z0 - 0.25 * Hm, z1 + 1.0 * Hm
     step, zc, xw = max(STEP, L / 600), (z0 + z1) / 2, x0 - Hm
     where = 'symmetry' if ys is not None else 'centre'
     cuts = [
-        {'name': 'a1_side_centre', 'plane': 'y', 'at': at, 'box': [xa, xb, 0, 0, za, zb], 'step': step,
-         'title': "Side cut on the model's %s plane (y = %.3f m), seen from the side (+y), nose to the left" % (where, yc),
+        {'name': 'a1_side_centre', 'plane': 'y', 'at': at_, 'box': [xa, xb, 0, 0, za, zb], 'step': step,
+         'title': "Side cut on the model's %s plane (%s), seen from the side (%s), nose to the left"
+                  % (where, own_at(1, yc), turn.way(TURN, 1)),
          'colours': ['U', 'Cp', 'Cpt']},
         {'name': 'a2_top_middle', 'plane': 'z', 'at': zc, 'box': [xa, xb, ya, yb, 0, 0], 'step': step,
-         'title': 'Flat cut halfway up the model (z = %.3f m), seen from above' % zc, 'colours': ['U', 'Cpt']},
+         'title': 'Flat cut halfway up the model (%s), seen from above' % own_at(2, zc), 'colours': ['U', 'Cpt']},
         {'name': 'a3_cross_wake', 'plane': 'x', 'at': xw, 'box': [0, 0, ya, yb, za, z1 + 0.6 * Hm], 'step': step,
-         'title': 'Cross cut one model height (%.3f m) behind the model (x = %.3f m), seen from behind' % (Hm, xw),
+         'title': 'Cross cut one model height (%.3f m) behind the model (%s), seen from behind' % (Hm, own_at(0, xw)),
          'colours': ['U', 'Cpt']},
     ]
+    cuts = [turn.cut_out(TURN, c) for c in cuts]
     with open(os.path.join(OUT, 'cuts.json'), 'w') as f:
-        json.dump({'about': 'cuts made from the walls\' bounds by cut_views.py (auto)', 'cuts': cuts}, f, indent=1)
-    log('cuts made from the walls: x %.3f to %.3f, y %.3f to %.3f, z %.3f to %.3f m%s'
-        % (x0, x1, y0, y1, z0, z1, ', a half model' if ys is not None else ''))
+        json.dump({'about': 'cuts made from the walls\' bounds by cut_views.py (auto), in the case\'s own axes',
+                   'cuts': cuts}, f, indent=1)
+    o = [turn.num(v) for v in turn.box_back(TURN, b)]
+    log('cuts made from the walls: x %s to %s, y %s to %s, z %s to %s m%s'
+        % (tuple(o) + (', a half model' if ys is not None else '',)))
     return cuts
 
 
 done, failed = [], []
 CUTS = auto_cuts() if SPEC == 'auto' else json.load(open(SPEC))['cuts']
 for cut in CUTS[:1] if OVER_TIME else CUTS:
+    cut = turn.cut_in(TURN, cut)                    # a cut list names its planes in the case's own axes
     ax, v, b = cut['plane'], float(cut['at']), list(cut['box'])
     step = float(cut.get('step', STEP))
     i = AXIS[ax]

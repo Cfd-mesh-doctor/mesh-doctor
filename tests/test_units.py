@@ -6283,7 +6283,8 @@ with open(os.path.join(os.path.dirname(view), "seen"), "a") as f:
     f.write(script + " " + os.environ.get("PYTHONPATH", "") + " " + " ".join(sorted(os.listdir(view)))
             + "".join(" %s:%s" % (p, ",".join(sorted(os.listdir(os.path.join(view, p))))) for p in procs)
             + (" split" if "decomposed" in a or "--decomposed" in a else "")
-            + (" --mean" if "--mean" in a else "") + (" --over-time" if "--over-time" in a else "") + "\\n")
+            + (" --mean" if "--mean" in a else "") + (" --over-time" if "--over-time" in a else "")
+            + (" --axes " + a[a.index("--axes") + 1] if "--axes" in a else "") + "\\n")
 out = a[3] if script == "vortex_views.py" else a[4]
 if os.environ.get("MD_TEST_PV_FAILS") == script:
     sys.exit(2)
@@ -6776,15 +6777,56 @@ for n in names:
         self.assertEqual(self.p.why_not(case, "300"),
                          ("bad-request", "ahmedP has no written time 300 with its flow (U and p); its latest are 100, "
                                          "200"))
-        self.frame.update(flowSign=1)
-        self.assertRegex(self.p.why_not(case)[1], r"^ahmedP's flow goes toward \+x, with z up: the picture scripts' "
-                                                   r"cameras need it toward -x, with z up$")
+        self.frame.update(flowSign=1)                                   # other axes: turned, not refused
+        self.assertIsNone(self.p.why_not(case))
         self.frame.update(flowSign=-1)
         with mock.patch.dict(os.environ, {"PATH": "/nonexistent"}):
             self.assertRegex(self.p.why_not(case)[1], r"^ParaView isn't installed")
         with open(os.path.join(case, "system", "controlDict"), "w") as f:
             f.write("application foamRun;\n")                           # no force function object at all
         self.assertRegex(self.p.why_not(case)[1], r"^ahmedP's model isn't found")
+
+    def test_a_case_in_other_axes_is_turned_as_paraview_reads_it_and_its_set_says_so(self):
+        case = self.case(times=("100", "200"))
+        self.assertEqual((self.p.axes(self.frame), self.p.turned("ahmedP", self.frame)), ("-x,+z", None))
+        cmds, notes = self.p.plan(case, "/view", "/set", self.p.KINDS, "pvbatch")
+        self.assertEqual((notes, [c for c in cmds.values() if "--axes" in c]), ([], []))   # the scripts' own axes
+        self.frame.update(flowAxis=2, flowSign=1, upAxis=1)             # drawn Y-up, its nose toward -z
+        self.assertEqual(self.p.axes(self.frame), "+z,+y")
+        self.assertIsNone(self.p.why_not(case))
+        cmds, notes = self.p.plan(case, "/view", "/set", self.p.ALL_KINDS, "pvbatch", over_time=("/strip", False),
+                                  fastest=("/vtk", "/set/fastest.json"))
+        self.assertEqual(sorted(cmds), sorted(self.p.ALL_KINDS))
+        for kind, cmd in cmds.items():                                  # each script gets the case's axes, last
+            self.assertEqual(cmd[-2:], ["--axes", "+z,+y"], kind)
+        self.assertEqual(cmds["cuts"][6], os.path.join(case, "cuts.json"))     # its cut list, in its own axes
+        self.assertEqual(notes, ["ahmedP's flow goes toward +z, with y up: ParaView turned it as it read it, so that "
+                                 "it goes toward -x with z up, as the pictures' views need (nothing was written in it); "
+                                 "they name places in its own axes"])
+        self.frame.update(flowAxis=0, flowSign=1, upAxis=2)             # the wrong way along x: turned about z
+        self.assertEqual(self.p.plan(case, "/view", "/set", ("spots",), "pvbatch", mean=True)[0]["spots"][-3:],
+                         ["--mean", "--axes", "+x,+z"])
+        self.frame.update(flowAxis=2, flowSign=1, upAxis=1)
+        before = self.files(case)
+        out = os.path.join(self.tmp, "work", ".pictures", "ahmedP", "200")
+        os.makedirs(os.path.dirname(out))
+        doc = self.p.make(case, out, "200", self.p.KINDS)               # made, and its notes say how
+        self.assertEqual(len(doc["pictures"]), 8)
+        self.assertEqual(doc["notes"], notes)
+        with open(os.path.join(out, "seen")) as f:
+            self.assertEqual([line.split()[0] + line.split()[-2] + line.split()[-1] for line in f.read().splitlines()],
+                             ["cut_views.py--axes+z,+y", "vortex_views.py--axes+z,+y", "pressure_spots.py--axes+z,+y"])
+        self.assertEqual(self.files(case), before)                      # nothing written in the case
+        ws, launched, ram, post = self.jobs_here(case)                  # its points and velocity held twice
+        self.assertEqual((post({"name": "ahmedP"})[0], ram), (202, [(case, "pictures", 0.04)]))
+        import ramguard
+        with mock.patch.object(ramguard, "available_mb", return_value=800):     # 792 MB needed, 811 turned
+            self.assertEqual(ramguard.check_cells(478901, "pictures"),
+                             (True, "pictures of 478,901 cells needs about 0.8 GB; 0.8 GB free"))
+            self.assertEqual(ramguard.check_cells(478901, "pictures", ramguard.TURNED_KB_PER_CELL),
+                             (False, "not enough memory: pictures of 478,901 cells in other axes needs about 0.8 GB; "
+                                     "0.8 GB free. Close other programs (ParaView, another solver) or run it on a "
+                                     "bigger machine."))
 
     def test_a_folder_that_isnt_a_set_is_refused_and_left_as_it_is(self):
         case, out = self.case(), os.path.join(self.tmp, "mine")
@@ -7081,7 +7123,8 @@ os.execvp("foamToVTK", a[a.index("foamToVTK"):])
                                                    "MESHDOCTOR_WORKSPACE": ws}),
                       mock.patch.object(jobs, "_spawn", lambda argv: launched.append(argv) or 2 ** 22 + 9),
                       mock.patch.object(jobs, "solver_running", lambda: False),
-                      mock.patch.object(jobs.ramguard, "check", lambda c, kind: ram.append((c, kind)) or (True, ""))):
+                      mock.patch.object(jobs.ramguard, "check",
+                                        lambda c, kind, *more: ram.append((c, kind) + more) or (True, ""))):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -7311,6 +7354,92 @@ os.execvp("foamToVTK", a[a.index("foamToVTK"):])
         self.assertEqual(delete("100")[:2], (200, {"case": "ahmedP", "set": "100", "deleted": 3}))
         self.assertFalse(os.path.exists(top))                                     # the case's folder too, once empty
         self.assertEqual(api_v1.handle("GET", "/api/v1/pictures/ahmedP/100/delete")[0], 405)
+
+
+class TurnTest(unittest.TestCase):
+    """The picture scripts' turn.py (skills/paraview-post/scripts): a case in other axes, turned as ParaView reads it
+    so that its flow goes toward -x with z up, as the scripts' cameras need; its cut list in its own axes."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "paraview-post", "scripts",
+                            "turn.py")
+        spec = importlib.util.spec_from_file_location("md_turn_for_test", path)
+        cls.t = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.t)
+
+    def every(self):
+        """Every --axes there is: 6 ways for the flow, 4 for up across it."""
+        for flow in ("+x", "-x", "+y", "-y", "+z", "-z"):
+            for up in ("+x", "-x", "+y", "-y", "+z", "-z"):
+                if flow[1] != up[1]:
+                    yield flow + "," + up
+
+    def test_axes_are_read_as_two_signed_axes_across_each_other(self):
+        t = self.t
+        self.assertEqual(t.parse("+z,+y"), ((2, 1), (1, 1)))
+        self.assertEqual(t.parse(" -X, z "), ((0, -1), (2, 1)))           # a sign may be left out for +
+        for bad in ("", "z", "+z,+z", "+z,-z", "+q,+y", "+z,+y,+x", "++z,y", None):
+            with self.assertRaises(ValueError, msg=bad):
+                t.parse(bad)
+        self.assertEqual(t.of(t.SCRIPTS), t.SAME)                       # the scripts' own: no turn
+
+    def test_each_turn_takes_the_flow_to_minus_x_and_up_to_plus_z_and_is_never_a_mirror(self):
+        t = self.t
+        seen = set()
+        for text in self.every():
+            (fa, fs), (ua, us) = t.parse(text)
+            R = t.of(text)
+            f, u = [0, 0, 0], [0, 0, 0]
+            f[fa], u[ua] = fs, us
+            self.assertEqual((t.apply(R, f), t.apply(R, u), t.det(R)), ([-1, 0, 0], [0, 0, 1], 1), text)
+            self.assertEqual(t.back(R, t.apply(R, [0.1, -2.0, 3.5])), [0.1, -2.0, 3.5])
+            seen.add(R)
+        self.assertEqual(len(seen), 24)                                 # each a turn of its own
+
+    def test_paraviews_rotate_makes_each_turn(self):
+        t = self.t
+        for text in self.every():                                       # Rz . Rx . Ry, as vtkPVTransform turns
+            rx, ry, rz = t.euler(t.of(text))
+            self.assertEqual(t._mul(t._quarter(2, rz), t._mul(t._quarter(0, rx), t._quarter(1, ry))), t.of(text))
+        # as checked with ParaView 5.10's Transform (points, point vectors and cell vectors alike) for all 24
+        self.assertEqual([t.euler(t.of(a)) for a in ("-x,+z", "+z,+y", "-x,+y", "+y,+z", "-z,-x")],
+                         [[0, 0, 0], [90, 0, 270], [90, 0, 0], [0, 0, 90], [0, 90, 0]])
+        with self.assertRaises(ValueError):
+            t.euler(((1, 0, 0), (0, 1, 0), (0, 0, -1)))                 # a mirror is no turn
+
+    def test_a_cut_list_in_the_cases_own_axes_is_turned_to_draw_and_back(self):
+        t = self.t
+        R = t.of("+z,+y")                                               # Y-up, its nose toward -z
+        self.assertEqual([t.own(R, k) for k in range(3)], [("z", -1), ("x", -1), ("y", 1)])
+        self.assertEqual([t.way(R, k) for k in range(3)] + [t.way(R, 1, -1)], ["-z", "-x", "+y", "+x"])
+        side = {"name": "c1", "title": "Side cut", "plane": "x", "at": 0.1, "box": [0, 0, -0.2, 0.5, -1, 2],
+                "colours": ["U"]}
+        drawn = t.cut_in(R, side)
+        self.assertEqual((drawn["plane"], drawn["at"], drawn["box"]), ("y", -0.1, [-2, 1, 0, 0, -0.2, 0.5]))
+        self.assertEqual((drawn["name"], drawn["title"], drawn["colours"]), ("c1", "Side cut", ["U"]))
+        self.assertEqual(t.cut_out(R, drawn), dict(side, at=0.1, box=[0, 0, -0.2, 0.5, -1, 2]))
+        flat = t.cut_in(R, {"plane": "y", "at": 0.15, "box": [-1, 1, 0, 0, -3, 1]})     # up, in a Y-up case
+        self.assertEqual((flat["plane"], flat["at"], flat["box"]), ("z", 0.15, [-1, 3, -1, 1, 0, 0]))
+        for text in self.every():
+            R = t.of(text)
+            for plane in "xyz":
+                cut = {"plane": plane, "at": 0.25, "box": [-1, 2, -3, 4, -5, 6]}
+                self.assertEqual(t.cut_out(R, t.cut_in(R, cut)), cut, text)
+        same = {"plane": "z", "at": 0.3, "box": [1, 2, 3, 4, 0, 0]}
+        self.assertEqual(t.cut_in(t.SAME, same), same)                  # in the scripts' own axes, as it is
+
+    def test_a_turn_that_came_out_wrong_stops(self):
+        t = self.t
+        R = t.of("+z,+y")
+        before = [0, 1, 2, 4, -3, 0]
+        t.check(R, before, t.box(R, before))
+        with self.assertRaisesRegex(RuntimeError, r"^the turn came out wrong"):
+            t.check(R, before, before)
+        self.assertIs(t.turned("source", t.SAME), "source")             # no turn: the reader itself, no ParaView
+        self.assertEqual([t.num(v) for v in (-1.5e-17, -0.0004, -0.0006, 0.1235, 2)],
+                         ["0.000", "0.000", "-0.001", "0.123", "2.000"])     # a zero without its minus
 
 
 class CommandHelpTest(unittest.TestCase):

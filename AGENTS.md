@@ -11,7 +11,7 @@ cases and their solves, a solved case's results, comparisons and pictures, and a
 | check or repair an OpenFOAM mesh, lower max non-orthogonality, run an A/B solver test, judge convergence, make a test case from a template, solve a case Mesh Doctor made, verify an install, plan a transient run, read a solved case's results, compare two runs, make the standard pictures of a solved case | `skills/mesh-doctor/SKILL.md` |
 | set up, mesh, run or restart an OpenFOAM case (WSL or Linux), size a run to the machine | `skills/openfoam-wsl/SKILL.md` |
 | work in SimScale (geometry, meshing, cloning a setup across variants, its API, downloads) | `skills/simscale/SKILL.md`, then `skills/simscale/references/` |
-| make ParaView pictures by hand (views `meshdoctor pictures` doesn't make, a case in other axes) or convergence charts | `skills/paraview-post/SKILL.md` (scripts in `skills/paraview-post/scripts/`) |
+| make ParaView pictures by hand (views `meshdoctor pictures` doesn't make) or convergence charts | `skills/paraview-post/SKILL.md` (scripts in `skills/paraview-post/scripts/`) |
 | solve a big case on a Google Cloud VM | `skills/cloud-solve-gcp/SKILL.md` (scripts in `skills/cloud-solve-gcp/scripts/`) |
 | read, average, compare or report CFD forces and residuals | `skills/cfd-results/SKILL.md` |
 

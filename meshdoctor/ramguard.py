@@ -28,11 +28,15 @@ import config
 # 0.81 GB read joined; reconstructPar, which joins one, took 0.38 GB); pictures-times, -times-split: a set with a cut
 # over time, which steps ParaView through the written times and holds a time's fields twice as it moves on to the next
 # (the same 0.48M cells, its 4 times pictured 4 times over: 1.17 GB at its peak read joined, 1.39 GB read split; it
-# levels off by the fifth picture, so it doesn't grow with the times pictured)
+# levels off by the fifth picture, so it doesn't grow with the times pictured). Pictures of a case in other axes,
+# turned as ParaView reads it (pictures.axes), hold its points and its velocity twice: TURNED_KB_PER_CELL more a cell
+# (its float points and two velocities, 36 bytes; the cuts, a set's largest script, took 18 MB more at their peak for
+# the same 0.48M cells turned, read joined or split: 0.83 GB and 0.94 GB)
 KB_PER_CELL = {"repair": 1.5, "solve": 1.35, "post": 0.5, "mesh": 2.2, "pictures": 0.6, "pictures-split": 0.9,
                "pictures-times": 1.4, "pictures-times-split": 1.9}
 LABEL = {"pictures-split": "pictures read split", "pictures-times": "pictures over time",
          "pictures-times-split": "pictures over time read split"}   # a kind as the guard's message says it (else its name)
+TURNED_KB_PER_CELL = 0.04
 HEADROOM_MB = 512
 
 
@@ -132,18 +136,20 @@ def max_cells(kind, free_mb):
     return max(0, int((free_mb - HEADROOM_MB) * 1024 / KB_PER_CELL[kind]))
 
 
-def check(case, kind):
-    """(ok, message).  kind: "repair", "solve" or "post".  Unknown sizes are let through."""
-    return check_cells(mesh_cells(case), kind)
+def check(case, kind, extra=0.0):
+    """(ok, message).  kind: "repair", "solve" or "post" (KB_PER_CELL's); `extra`: KB a cell more, as pictures of a
+    case in other axes need (TURNED_KB_PER_CELL).  Unknown sizes are let through."""
+    return check_cells(mesh_cells(case), kind, extra)
 
 
-def check_cells(cells, kind):
+def check_cells(cells, kind, extra=0.0):
     """check() for a mesh of this many cells, as one a job is about to make ("mesh")."""
     free = available_mb()
     if not cells or free is None:
         return True, "RAM guard: mesh size or free memory unknown; not checked"
-    need = int(cells * KB_PER_CELL[kind] / 1024) + HEADROOM_MB
-    msg = f"{LABEL.get(kind, kind)} of {cells:,} cells needs about {need / 1024:.1f} GB; {free / 1024:.1f} GB free"
+    need = int(cells * (KB_PER_CELL[kind] + extra) / 1024) + HEADROOM_MB
+    msg = (f"{LABEL.get(kind, kind)} of {cells:,} cells{' in other axes' if extra else ''} needs about "
+           f"{need / 1024:.1f} GB; {free / 1024:.1f} GB free")
     if need > free:
         return False, ("not enough memory: " + msg +
                        ". Close other programs (ParaView, another solver) or run it on a bigger machine.")

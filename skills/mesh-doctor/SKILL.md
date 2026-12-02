@@ -165,9 +165,11 @@ their spread, not just "it improved".
   `fastest` (the cells that set a transient run's time step). ParaView reads the case through a folder of links; the
   set goes in the workspace's `.pictures/<case>/<time>/`, with `pictures.json` saying what each picture shows. The
   one thing it writes in a case: an earlier time of a split run Mesh Doctor made is joined into that run first
-  (`reconstructPar -time`), as its solve would; a case you made is read as it is. It needs the flow toward -x with z
-  up, the walls named by the case's force function object, and memory: about 0.6 GB a million cells, 0.9 GB for a
-  time read split, 1.4 to 1.9 GB for a cut over time; run it as one big job at a time. A computer's first set starts
+  (`reconstructPar -time`), as its solve would; a case you made is read as it is. A case in other axes than the
+  scripts' (the flow toward -x, z up) is turned as ParaView reads it, from the flow and up axis its forces are read
+  in (set `up_axis` if that is wrong), and the set's notes say so. It needs the walls named by the case's force
+  function object, and memory: about 0.6 GB a million cells, 0.9 GB for a time read split, 1.4 to 1.9 GB for a cut
+  over time, 0.04 GB more a million for a case turned; run it as one big job at a time. A computer's first set starts
   with a self test (a test vortex that must come out red); if a set's notes say it didn't pass, or a picture is
   blank, see the ParaView rows of `docs/troubleshooting.md`. Show the pictures and say in a line what each shows (the
   web app's Pictures screen has them too). For a view it doesn't make, use the paraview-post scripts by hand,

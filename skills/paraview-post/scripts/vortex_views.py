@@ -8,9 +8,12 @@
 #
 # Usage (WSL): PYTHONPATH=/usr/lib/python3/dist-packages pvbatch --force-offscreen-rendering vortex_views.py \
 #              CASE.foam OUTDIR "Q1,Q2,..." --walls p1,p2,... [--views rear34,top,side,front34,zoom]
-#              [--zoom PATCH] [--note "text; {it}"] [--mean] [--decomposed] [--dark]
-# Axes: x forward (the flow goes toward -x), z up, the model on a ground at z = 0. --zoom PATCH adds a close-up view
-# around that patch. --mean: the vortices of a transient run's mean flow (UMean, from its fieldAverage) in place of U.
+#              [--zoom PATCH] [--note "text; {it}"] [--mean] [--decomposed] [--dark] [--axes FLOW,UP]
+# Axes: x forward (the flow goes toward -x), z up, the model on a ground at z = 0. --axes FLOW,UP: a case in other axes
+# (--axes +z,+y: its flow goes toward +z, y is up), turned into these as it is read, its velocity too (turn.py), so
+# nothing is written in it; its x-vorticity is then the streamwise vorticity, and the pictures call it that. --zoom
+# PATCH adds a close-up view around that patch. --mean: the vortices of a transient run's mean flow (UMean, from its
+# fieldAverage) in place of U.
 # --decomposed: a case split onto its processes, read as it is (its processor* folders: ParaView's Decomposed Case).
 # --dark: each picture twice, as it is (on white, with dark ink) and as NAME.dark.png on a dark background with light
 # ink, for a page in a dark theme.
@@ -30,6 +33,7 @@ import sys
 import time
 import traceback
 
+import turn
 from paraview.simple import *
 
 SELFTEST = sys.argv[1] == '--selftest'
@@ -54,6 +58,11 @@ CAR = opt('--walls', 'none').split(',')
 MEAN = '--mean' in sys.argv
 UF = 'UMean' if MEAN else 'U'          # the velocity read: a transient run's mean flow, with --mean
 DECOMPOSED = '--decomposed' in sys.argv
+try:
+    TURN = turn.of(opt('--axes', turn.SCRIPTS))    # the case's own axes into the scripts': flow toward -x, z up
+except ValueError as e:
+    sys.exit(str(e))
+WX = 'x-vorticity' if TURN == turn.SAME else 'streamwise vorticity'     # its colour: x, the case's own or turned
 GREY = [0.78, 0.78, 0.80]
 INK = [0.12, 0.12, 0.14]
 PAPER, NIGHT, NIGHT_INK = [1.0, 1.0, 1.0], [0.13, 0.14, 0.16], [0.90, 0.91, 0.93]   # --dark's background, ink
@@ -190,7 +199,7 @@ def show(src, wx=None, solid=GREY):
         l = wx_lut(wx)                                  # ColorBy resets the range: put the fixed one back
         d.SetScalarBarVisibility(V, True)
         sb = GetScalarBar(l, V)
-        setp(sb, Title='x-vorticity (1/s)', ComponentTitle='', TitleColor=INK, LabelColor=INK, TitleFontSize=22,
+        setp(sb, Title=WX + ' (1/s)', ComponentTitle='', TitleColor=INK, LabelColor=INK, TitleFontSize=22,
              LabelFontSize=20, ScalarBarLength=0.4, ScalarBarThickness=22, RangeLabelFormat='%.0f')
         set_any(sb, 'WindowLocation', ['Lower Right Corner', 'LowerRightCorner'])
     else:
@@ -345,8 +354,8 @@ def pictures(car_src, field, boxes, wake_x):
         for key in VIEWS:
             words, d, up, par, bk = VIEWDEF[key]
             title = ('Vortices%s: Q-criterion iso-surface at Q = %s 1/s^2;  %s\n'
-                     'Coloured by x-vorticity: red = the air turns clockwise seen from behind, blue = anticlockwise, '
-                     'white = it turns about another axis' % (' of the mean flow' if MEAN else '', fmtq(q), words))
+                     'Coloured by %s: red = the air turns clockwise seen from behind, blue = anticlockwise, '
+                     'white = it turns about another axis' % (' of the mean flow' if MEAN else '', fmtq(q), words, WX))
             steps = [lambda: show(src, wx=r), lambda: frame(boxes[bk], d, up, par)]
             if car_src is not None:
                 steps.insert(0, lambda: show(car_src))
@@ -426,14 +435,18 @@ def main():
     TIME = max(times(rs))
     V.ViewTime = TIME
     NOTE = NOTE.replace('{it}', '%g' % TIME)
-    car = MergeBlocks(Input=rs)
+    car = MergeBlocks(Input=turn.turned(rs, TURN))
     cb = bounds(car)
+    turn.check(TURN, rs.GetDataInformation().GetBounds(), cb)
     m = MARGIN * max(cb[1] - cb[0], cb[3] - cb[2], cb[5] - cb[4])      # of the model's size, whatever it is
     wake = WAKE * (cb[1] - cb[0])
     boxes = {'car': [cb[0] - wake, cb[1] + m, cb[2] - m, cb[3] + m, cb[4], cb[5] + m]}
     if opt('--zoom'):
         zr = reader(['patch/' + opt('--zoom')], [])
-        zb = bounds(zr)
+        zt = turn.turned(zr, TURN)
+        zb = bounds(zt)
+        if zt is not zr:
+            Delete(zt)
         Delete(zr)
         pad = 0.5 * max(zb[1] - zb[0], zb[3] - zb[2], zb[5] - zb[4])
         boxes['wheel'] = [zb[0] - pad, zb[1] + pad, zb[2] - pad, zb[3] + pad, max(cb[4], zb[4] - pad), zb[5] + pad]
@@ -441,7 +454,7 @@ def main():
     ri = reader(['internalMesh'], [UF], poly=0)                    # poly 0: a third fewer cells than split polyhedra
     update(ri)
     log('volume', ri.GetDataInformation().GetNumberOfCells(), 'cells' + (', the mean flow' if MEAN else ''), mem())
-    g = qcriterion(ri, UF)
+    g = qcriterion(turn.turned(ri, TURN), UF)
     pictures(car, g, boxes, cb[0] - wake - m)
 
 

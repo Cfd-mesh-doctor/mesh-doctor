@@ -6,18 +6,31 @@ description: Make CFD pictures and charts from OpenFOAM results with ParaView (p
 # ParaView post-processing (offscreen)
 
 Scripts are in `scripts/` next to this file. All are read-only on the case. Axes convention: x forward (flow goes
-toward -x), z up, model on a ground at z = 0. A case in other axes is turned into these axes on a copy (below)
-rather than by editing the scripts' cameras.
+toward -x), z up, model on a ground at z = 0. A case in other axes is turned into these as the scripts read it,
+with `--axes` (below), rather than by editing their cameras.
 
 For a solved case, `meshdoctor pictures <case>` (the mesh-doctor skill) runs these scripts for you as one job: the
 cuts, vortices and pressure spots of a written time, or of a transient run's mean flow, read through a folder of
 links so a case you made is never written to, with the memory checked first and a list of what each picture shows.
-Use the scripts by hand for what it doesn't make: other cuts and views, a case in other axes, charts, contact
-sheets.
+Use the scripts by hand for what it doesn't make: other cuts and views, charts, contact sheets.
 
 ## Cases in other axes
 
-Rotate a copy holding only `constant/`, `system/` and the time to render (tested on OpenFOAM 14):
+Give each ParaView script `--axes FLOW,UP`, the case's own: the way its flow goes and the way up, each a signed axis.
+A model drawn Y-up in CAD with its nose toward -z is `--axes +z,+y`; the default, `-x,+z`, turns nothing. The script
+turns what it reads (`scripts/turn.py`: a Transform after each reader that turns the points and every vector, U and
+UMean, cells' and points' alike), so the case is drawn as if it had been made with the flow toward -x and z up, and
+nothing is written in it. It is a rotation, never a mirror: the car's left stays its left. A cut list (`cuts.json`)
+names its planes, places and boxes in the case's own axes, and the pictures name places in them too: the auto cuts'
+titles and list, a pressure spot, the forces `pressure_spots.py` prints, the places of `fastest_cells.py`. The vortices
+are then coloured by the streamwise vorticity, named so. Each script checks the turn against the walls' bounds and
+stops if ParaView turned another way. A turned read holds the points and the velocity twice: about 0.04 KB a cell more
+memory. `meshdoctor pictures` passes `--axes` itself, from the case's flow (0/U) and up axis (the `up_axis` setting,
+else a forceCoeffs `liftDir`, else the cross-flow axis with the larger force), as its forces are read, and the set's
+notes say so.
+
+To turn a copy instead, for other tools, keep only `constant/`, `system/` and the time to render (tested on OpenFOAM
+14):
 
 ```bash
 cp -r case/constant case/system case_tk/ && cp -r case/<time> case_tk/ && cd case_tk
@@ -51,6 +64,8 @@ rotated: chart those from the original case with `plot_convergence.py --drag/--d
 | `make_contact.py OUTDIR PREFIX sheet.png` | one contact sheet of many renders, for a quick look |
 
 `--mean` (the three ParaView scripts) reads a transient run's mean flow, UMean and pMean (written by its fieldAverage once the averaging is on), in place of U and p; the pictures say so.
+
+`--axes FLOW,UP` (the four ParaView scripts): a case in other axes, turned as it is read (above).
 
 `--dark` (the four ParaView scripts) saves each picture twice: as it is, on white with dark ink, and as
 `NAME.dark.png` on a dark grey background with light ink (the title and the colour bars), for a page in a dark theme.

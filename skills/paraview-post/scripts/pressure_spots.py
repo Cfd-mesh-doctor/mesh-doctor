@@ -1,9 +1,12 @@
 # Find surface faces with unphysical pressure (Cp below LIM) on a solved OpenFOAM case, say how much
 # extra force each spot carries against its surroundings, and render close-ups of the worst spot.
 #   pvbatch --force-offscreen-rendering pressure_spots.py <case.foam> decomposed|reconstructed OUTDIR PREFIX
-#       --walls p1,p2,... [--uinf 15] [--rho 1.205] [--mean] [--dark]
+#       --walls p1,p2,... [--uinf 15] [--rho 1.205] [--mean] [--dark] [--axes FLOW,UP]
 #       (--mean: a transient run's mean pressure, pMean)
 # Axes: x forward (flow toward -x), z up. Read-only on the case. Forces use OpenFOAM's sign convention: drag = -Fx, downforce = -Fz.
+# --axes FLOW,UP: a case in other axes (--axes +z,+y: its flow goes toward +z, y is up), turned into these as it is
+# read (turn.py), nothing written in it; the places and the forces it prints are in its own axes (drag and downforce
+# are along its flow and its up), and so is --at.
 # --dark: each picture twice, as it is (on white, with dark ink) and as NAME.dark.png on a dark background with light
 # ink, for a page in a dark theme.
 import math
@@ -11,6 +14,7 @@ import os
 import sys
 
 import numpy as np
+import turn
 from paraview.simple import *
 from paraview import servermanager as sm
 from vtk.util.numpy_support import vtk_to_numpy as v2n
@@ -39,6 +43,10 @@ PF, FLOW = ('pMean', ' of the mean flow') if MEAN else ('p', '')
 Q = 0.5 * UINF ** 2                  # kinematic dynamic pressure (p is p/rho)
 LIM, NEAR = -5.0, 0.05        # Cp below LIM is a spot; spot faces within NEAR (m) of each other form one spot
 CAR = opt('--walls').split(',')
+try:
+    TURN = turn.of(opt('--axes') or turn.SCRIPTS)   # the case's own axes into the scripts': flow toward -x, z up
+except ValueError as e:
+    sys.exit(str(e))
 W, H = 1920, 1080
 INK = [0.12, 0.12, 0.14]
 PAPER, NIGHT, NIGHT_INK = [1.0, 1.0, 1.0], [0.13, 0.14, 0.16], [0.90, 0.91, 0.93]   # --dark's background, ink
@@ -63,10 +71,17 @@ def reader(patches):
     return r
 
 
+def own(v):
+    """A turned place, vector or force in the case's own axes."""
+    return turn.back(TURN, v)
+
+
 def faces(patch, t):
-    """Face area vectors (pointing out of the fluid, like OpenFOAM's Sf), face centres and p."""
-    m = MergeBlocks(Input=reader([patch]))
+    """Face area vectors (pointing out of the fluid, like OpenFOAM's Sf), face centres and p, turned."""
+    r = reader([patch])
+    m = MergeBlocks(Input=turn.turned(r, TURN))
     m.UpdatePipeline(t)
+    turn.check(TURN, r.GetDataInformation().GetBounds(), m.GetDataInformation().GetBounds())
     g = sm.Fetch(m)
     pts = v2n(g.GetPoints().GetData()).astype(float)
     ca = g.GetCells()
@@ -92,6 +107,7 @@ for patch in CAR:
     F = RHO * p[:, None] * S
     tot += F.sum(0)
     f = F.sum(0)
+    f = own(f)
     print('%s: %d faces, %.3f m2, pressure force (%.2f, %.2f, %.2f) N, Cp %.1f .. %.2f'
           % (patch, len(p), A.sum(), f[0], f[1], f[2], Cp.min(), Cp.max()))
     low = []                                                  # the lowest Cp, at up to 3 places NEAR apart
@@ -100,7 +116,7 @@ for patch in CAR:
             low.append(i)
             if len(low) == 3:
                 break
-    print('   lowest Cp: ' + ';  '.join('%.1f at (%.3f, %.3f, %.3f)' % (Cp[i], C[i][0], C[i][1], C[i][2])
+    print('   lowest Cp: ' + ';  '.join('%.1f at (%.3f, %.3f, %.3f)' % ((Cp[i],) + tuple(own(C[i])))
                                        for i in low))
     if AT:
         near = np.where(np.linalg.norm(C - np.array(AT[:3]), axis=1) < 2 * NEAR)[0]
@@ -120,12 +136,13 @@ for patch in CAR:
         c = (C[cl] * A[cl, None]).sum(0) / A[cl].sum()
         nrm = S[cl].sum(0)
         nrm = nrm / np.linalg.norm(nrm)
+        oc, on = own(c), own(nrm)
         print('   spot at (%.3f, %.3f, %.3f): %d faces, %.0f mm2, Cp min %.1f, surroundings Cp %.2f;'
               ' vs surroundings it adds drag %.2f N, downforce %.2f N, side %.2f N; normal into the wall (%.2f, %.2f, %.2f)'
-              % (c[0], c[1], c[2], len(cl), A[cl].sum() * 1e6, Cp[cl].min(), pref / Q,
-                 -dF[0], -dF[2], dF[1], nrm[0], nrm[1], nrm[2]))
+              % (oc[0], oc[1], oc[2], len(cl), A[cl].sum() * 1e6, Cp[cl].min(), pref / Q,
+                 -dF[0], -dF[2], dF[1], on[0], on[1], on[2]))
         spots.append((Cp[cl].min(), c, nrm, patch, dF))
-print('model pressure force (%.2f, %.2f, %.2f) N' % tuple(tot))
+print('model pressure force (%.2f, %.2f, %.2f) N' % tuple(own(tot)))
 if spots:
     dsum = sum(s[4] for s in spots)
     print('all spots together add drag %.2f N, downforce %.2f N' % (-dsum[0], -dsum[2]))
@@ -133,8 +150,8 @@ if not spots and not AT:
     sys.exit(0)
 
 # ---------------------------------------------------------------- pictures of the worst spot (or of the --at place)
-if AT:
-    c, nrm = np.array(AT[:3]), np.array(AT[3:6]) / np.linalg.norm(AT[3:6])
+if AT:                                                      # given in the case's own axes
+    c, nrm = np.array(turn.apply(TURN, AT[:3])), np.array(turn.apply(TURN, AT[3:6])) / np.linalg.norm(AT[3:6])
     best = min(at_low, key=lambda s: s[0]) if at_low else None
     NOTE2 = ATNOTE.replace('{cpmin}', '%.1f (on the %s)' % (best[0], best[1]) if best else 'not found (no wall faces)')
     WHAT = 'the place'
@@ -142,8 +159,8 @@ if AT:
 else:
     worst = min((s for s in spots if s[1][1] >= 0), key=lambda s: s[0], default=min(spots, key=lambda s: s[0]))
     cmin, c, nrm, patch, dF = worst
-    NOTE2 = ('Spot on the %s at x %.3f, y %.3f, z %.3f m: Cp down to %.0f, far below anything the real flow can reach.'
-             % (patch, c[0], c[1], c[2], cmin))
+    NOTE2 = ('Spot on the %s at x %s, y %s, z %s m: Cp down to %.0f, far below anything the real flow can reach.'
+             % ((patch,) + tuple(turn.num(v) for v in own(c)) + (cmin,)))
     WHAT = 'the spot'
 V = CreateView('RenderView')
 V.ViewSize = [W, H]
@@ -153,7 +170,7 @@ try:
     _DisableFirstRenderCameraReset()
 except Exception:
     pass
-cpf = Calculator(Input=reader(CAR))
+cpf = Calculator(Input=turn.turned(reader(CAR), TURN))
 cpf.AttributeType = 'Cell Data'
 cpf.ResultArrayName = 'Cp'
 cpf.Function = '%s/%g' % (PF, Q)

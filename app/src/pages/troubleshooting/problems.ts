@@ -245,8 +245,8 @@ export const GROUPS: ProblemGroup[] = [
         ],
         [
           "Views look sideways, from below, or from the wrong end",
-          "the case is not in the toolkit's axes (x forward, flow toward -x, z up)",
-          "rotate a copy with `transformPoints -rotateFields`, see the paraview-post skill \"Cases in other axes\"",
+          "the scripts took the wrong axes: run by hand on a case in other axes without `--axes`, or `meshdoctor pictures` found the wrong up axis (a side force larger than the vertical one, and no `liftDir`; the set's notes say which axes it took)",
+          "by hand, give each script `--axes FLOW,UP` (`+z,+y`: the flow goes toward +z, y is up); for `meshdoctor pictures`, set `up_axis` and make the set again. See the paraview-post skill \"Cases in other axes\"",
         ],
         [
           "Colour range ruined by one face",

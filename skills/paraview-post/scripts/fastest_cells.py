@@ -5,11 +5,13 @@
 #
 # Usage (WSL): PYTHONPATH=/usr/lib/python3/dist-packages pvbatch --force-offscreen-rendering fastest_cells.py \
 #              CASE.foam reconstructed|decomposed OUTDIR CELLS_DIR --walls p1,p2,... [--places places.json]
-#              [--note "text; {it}"] [--dark]
+#              [--note "text; {it}"] [--dark] [--axes FLOW,UP]
 # CASE.foam: the case, for its walls (decomposed: split onto its processes, read as it is). CELLS_DIR: the *.vtk files
 # of the cells. places.json: {"cells": N, "places": [{"centre": [x, y, z], "bbox": [[x0, y0, z0], [x1, y1, z1]],
 # "h": a cell's size, "title": its words}, ...]}, the fastest place first.
-# Axes: x forward (the flow goes toward -x), z up. Files: OUTDIR/fastest_<view>.png for the views side, top and
+# Axes: x forward (the flow goes toward -x), z up; --axes FLOW,UP: a case in other axes (--axes +z,+y: its flow goes
+# toward +z, y is up), its walls, its cells and places.json in its own axes, turned into these as they are read
+# (turn.py), nothing written in it. Files: OUTDIR/fastest_<view>.png for the views side, top and
 # front34: the walls in grey and the cells in red, each with a red dot at its centre that keeps its size on the screen,
 # so a cell far smaller than a pixel still shows; and OUTDIR/fastest_place<N>.png, a close-up of each place: its cells
 # and the walls' surface mesh around them, seen from outside the model. Read-only on the case.
@@ -23,6 +25,7 @@ import sys
 import time
 import traceback
 
+import turn
 from paraview.simple import *
 
 CASE, READ, OUT, CELLS = sys.argv[1:5]
@@ -37,6 +40,10 @@ W, H = 1920, 1080
 ASPECT = W / H
 WALLS = opt('--walls', 'none').split(',')
 NOTE = opt('--note', 'OpenFOAM result, written time {it}')
+try:
+    TURN = turn.of(opt('--axes', turn.SCRIPTS))    # the case's own axes into the scripts': flow toward -x, z up
+except ValueError as e:
+    sys.exit(str(e))
 GREY = [0.80, 0.80, 0.82]
 EDGE = [0.50, 0.50, 0.54]
 INK = [0.12, 0.12, 0.14]
@@ -250,7 +257,7 @@ def walls_reader():
 
 
 def cells_reader():
-    """The cells, every non-empty VTK file of CELLS together: (the source, its cell count)."""
+    """The cells, every non-empty VTK file of CELLS together, turned: (the source, its cell count)."""
     parts = []
     for f in sorted(glob.glob(os.path.join(CELLS, '*.vtk'))):
         r = LegacyVTKReader(FileNames=[f])
@@ -263,7 +270,7 @@ def cells_reader():
         raise SystemExit('fastest_cells: no cells in the VTK files of %s' % CELLS)
     src = AppendDatasets(Input=parts) if len(parts) > 1 else parts[0]
     src.UpdatePipeline()
-    return src, src.GetDataInformation().GetNumberOfCells()
+    return turn.turned(src, TURN), src.GetDataInformation().GetNumberOfCells()
 
 
 def near(walls, box):
@@ -294,8 +301,9 @@ def main():
             places = json.load(f)
     r, at = walls_reader()
     NOTE = NOTE.replace('{it}', '%g' % at if at is not None else '?')
-    walls = MergeBlocks(Input=r)
+    walls = MergeBlocks(Input=turn.turned(r, TURN))
     wb = bounds(walls)
+    turn.check(TURN, r.GetDataInformation().GetBounds(), wb)
     cells, n = cells_reader()
     dots = CellCenters(Input=cells)
     setp(dots, VertexCells=1)
@@ -315,11 +323,13 @@ def main():
     mid = [(wb[0] + wb[1]) / 2, (wb[2] + wb[3]) / 2, (wb[4] + wb[5]) / 2]
     half = [max((wb[1] - wb[0]) / 2, 1e-9), max((wb[3] - wb[2]) / 2, 1e-9), max((wb[5] - wb[4]) / 2, 1e-9)]
     for i, g in enumerate(places.get('places', []), 1):
-        lo, hi = g['bbox']
-        size = max(hi[k] - lo[k] for k in range(3))
+        lo, hi = g['bbox']                                              # in the case's own axes: turned
+        tb = turn.box(TURN, [lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]])
+        centre = turn.apply(TURN, g['centre'])
+        size = max(tb[2 * k + 1] - tb[2 * k] for k in range(3))
         pad = max(0.25 * size, 6 * g['h'])
-        pb = [lo[0] - pad, hi[0] + pad, lo[1] - pad, hi[1] + pad, lo[2] - pad, hi[2] + pad]
-        out = [(g['centre'][k] - mid[k]) / half[k] for k in range(3)]     # where it is in the model's box
+        pb = [tb[0] - pad, tb[1] + pad, tb[2] - pad, tb[3] + pad, tb[4] - pad, tb[5] + pad]
+        out = [(centre[k] - mid[k]) / half[k] for k in range(3)]         # where it is in the model's box
         d = unit(out) if dot(out, out) > 1e-12 else [1.0, 1.0, 0.6]       # seen from outside the model, there
         up = (0, -1, 0) if abs(d[2]) > 0.9 else (0, 0, 1)
         around = near(walls, pb)

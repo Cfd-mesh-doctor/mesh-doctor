@@ -20,9 +20,12 @@ unless asked) are those with the highest Courant number at the time pictured, fo
 (tplan.py, Mesh Doctor's foamCourantCells, from that time's face flux) and written alone by foamToVTK -cellSet, through
 links of their own in the set's folder (on a split case without the whole mesh it was split from, each processor's own
 set, in parallel), then drawn with the walls: the whole model from three sides, and each of the fastest places close
-up.  The scripts' cameras need the flow toward -x and z up.  Each picture is made twice: on white, and on a dark
-background with light ink beside it (<name>.dark.png, the scripts' --dark), which its set lists as its dark twin,
-so that a page in a dark theme shows that one.  With --mean
+up.  The scripts' cameras need the flow toward -x and z up: a case in other axes (its flow and up axis as its
+forces are read, caseinfo.describe(), up the + side of that axis) is turned as ParaView reads it (each script's
+--axes, a Transform that turns its vectors too: the paraview-post scripts' turn.py), so nothing is written in it,
+and its set's notes say so; its cut list names planes in its own axes, as do the cuts made from its model's size.
+Each picture is made twice: on white, and on a dark background with light ink beside it (<name>.dark.png, the
+scripts' --dark), which its set lists as its dark twin, so that a page in a dark theme shows that one.  With --mean
 they picture a transient run's mean flow (UMean and pMean, written once its averaging is on) in place of the flow at
 that time, into .pictures/<case>/<time>_mean/, and each cut shows how much the speed swings about it too (from
 UPrime2Mean).  A computer's first set starts with the vortex script's self test (a test vortex that
@@ -39,6 +42,7 @@ import diskguard
 import jobs
 import md_api
 import prog
+import ramguard
 import selfcheck
 import tplan
 import transient
@@ -55,6 +59,7 @@ MAX_TIMES = 50                          # the most written times a cut over time
 CUTS = "cuts.json"
 MARK = ".meshdoctor-pictures"  # in a set (and one being made): make() replaces only a folder that has it
 MEAN = ("UMean", "pMean")       # a transient run's mean flow (transient.AVERAGE), pictured in place of U and p
+NO_TURN = "-x,+z"               # the scripts' own axes (their --axes): the flow toward -x, z up
 SELFTEST = ".selftest"          # in PICTURES: the vortex script's self test (a dot folder: no case is named so)
 Q_AT_15 = (3000, 10000, 30000)  # Q levels (1/s²) that showed a car's vortices at 15 m/s; Q goes as the speed²
 VIEWS = {"rear34": "from behind", "top": "from above", "side": "from the side"}
@@ -285,10 +290,6 @@ def why_not(case, at=None, mean=False):
         return "bad-request", (f"{name}'s time {at} has no mean flow (UMean and pMean); its latest times with one: "
                                f"{', '.join(means[-4:])}")
     d = caseinfo.describe(case)
-    if (d["flowAxis"], d["flowSign"], d["upAxis"]) != (0, -1, 2):
-        flow = ("-" if d["flowSign"] < 0 else "+") + "xyz"[d["flowAxis"]]
-        return "not-ready", (f"{name}'s flow goes toward {flow}, with {'xyz'[d['upAxis']]} up: the picture scripts' "
-                             "cameras need it toward -x, with z up")
     if not d["Uinf"]:
         return "not-ready", f"{name}'s free-stream speed isn't found (its 0/U), which the pictures' colours need"
     if not walls(case, d["total"], how_kept.get(at or latest(case, mean)) == "split"):
@@ -371,17 +372,36 @@ def disk_of(name, at=None, kinds=KINDS, mean=False):
     return {"set": (diskguard.pictures_mb(n * TWINS), root()), "join": _join_of(case, at), "time": at}, None
 
 
+def axes(d):
+    """A case's own axes as the picture scripts' --axes names them, "+z,+y" (its flow goes toward +z, y is up), from
+    caseinfo.describe() `d`: its flow, and the + side of its up axis, as its forces are read (a downforce pushes
+    toward the - side)."""
+    return ("-" if d["flowSign"] < 0 else "+") + "xyz"[d["flowAxis"]] + ",+" + "xyz"[d["upAxis"]]
+
+
+def turned(name, d):
+    """The note on a set of a case in other axes, or None when it is in the scripts' own."""
+    own = axes(d)
+    if own == NO_TURN:
+        return None
+    flow, up = own.split(",")
+    return (f"{name}'s flow goes toward {flow}, with {up[1:]} up: ParaView turned it as it read it, so that it goes "
+            "toward -x with z up, as the pictures' views need (nothing was written in it); they name places in its "
+            "own axes")
+
+
 def plan(case, view, out, kinds, pvbatch, mean=False, since=None, split=False, over_time=None, fastest=None):
     """({kind: the pvbatch command that makes its pictures, reading the links folder `view`, into out/<kind>},
-    notes on what is left out).  With `mean`, of the mean flow, averaged from time `since` (s; None: not known);
-    with `split`, of a time read split onto the case's processes (each script's Decomposed Case); `over_time`: (the links
-    folder of a cut over time's times, whether they are read split), without which it has none; `fastest`: (the folder
-    of the VTK files of the cells that set the time step, the FAST_DOC that says their places), without which they
-    have none."""
+    notes on what is left out, and on a case in other axes, turned: turned()).  With `mean`, of the mean flow,
+    averaged from time `since` (s; None: not known); with `split`, of a time read split onto the case's processes
+    (each script's Decomposed Case); `over_time`: (the links folder of a cut over time's times, whether they are read
+    split), without which it has none; `fastest`: (the folder of the VTK files of the cells that set the time step,
+    the FAST_DOC that says their places), without which they have none."""
     read = "decomposed" if split else "reconstructed"
     d = caseinfo.describe(case)
     name, w, uinf = os.path.basename(os.path.normpath(case)), ",".join(walls(case, d["total"], split)), d["Uinf"]
     foam, run, cmds, notes = os.path.join(view, "case.foam"), [pvbatch, "--force-offscreen-rendering"], {}, []
+    turn = [] if axes(d) == NO_TURN else ["--axes", axes(d)]       # a case in other axes, turned as it is read
     note = f"{name}, written time {{it}}"
     if mean:
         note = f"{name}, the mean flow " + ("" if since is None else f"from {since:.4g} s ") + "to {it} s"
@@ -412,6 +432,10 @@ def plan(case, view, out, kinds, pvbatch, mean=False, since=None, split=False, o
                                 "--rho", f"{d['rho'] or 1.205:g}", "--note", note]
         if mean:
             cmds[kind].append("--mean")
+    for kind in cmds:
+        cmds[kind] += turn
+    if cmds and turn:
+        notes.append(turned(name, d))
     return cmds, notes
 
 
@@ -901,8 +925,10 @@ def start(name, at=None, kinds=KINDS, mean=False):
         ram = "pictures-times-split" if strip(case, at, mean)[1] else "pictures-times"
     else:                           # its time, read as it is
         ram = "pictures-split" if how(case, at) == "split" else "pictures"
+    turned_ = axes(caseinfo.describe(case)) != NO_TURN      # in other axes: its points and velocity held twice
     return md_api._submit("pictures", {"name": name, "time": at, "kinds": list(kinds), "mean": mean}, name, cmd,
-                          log=f"{rel}.log", result=f"{rel}/pictures.json", ram=(case, ram),
+                          log=f"{rel}.log", result=f"{rel}/pictures.json",
+                          ram=(case, ram) + ((ramguard.TURNED_KB_PER_CELL,) if turned_ else ()),
                           disk=_disk(case, name, kinds, at, mean)[0])
 
 

@@ -64,7 +64,7 @@ Problems people actually hit, with the fix. Search this page for the message you
 | Empty fields at time 0 | the case's `0/` files use `#includeEtc`, which ParaView 5.10 can't parse | read solver-written times (`SkipZeroTime`, the default in the scripts) |
 | White holes in cut planes | polyhedral cells not decomposed | set `Decomposepolyhedra = 1` on the reader (more memory) |
 | Points inside the body show 0 m/s on probe planes | probe points outside the fluid | clip on `vtkValidPointMask > 0.5` |
-| Views look sideways, from below, or from the wrong end | the case is not in the toolkit's axes (x forward, flow toward -x, z up) | rotate a copy with `transformPoints -rotateFields`, see the paraview-post skill "Cases in other axes" |
+| Views look sideways, from below, or from the wrong end | the scripts took the wrong axes: run by hand on a case in other axes without `--axes`, or `meshdoctor pictures` found the wrong up axis (a side force larger than the vertical one, and no `liftDir`; the set's notes say which axes it took) | by hand, give each script `--axes FLOW,UP` (`+z,+y`: the flow goes toward +z, y is up); for `meshdoctor pictures`, set `up_axis` and make the set again. See the paraview-post skill "Cases in other axes" |
 | Colour range ruined by one face | `ColorBy` resets to the data range | re-apply fixed ranges after every `ColorBy` |
 
 ## SimScale
