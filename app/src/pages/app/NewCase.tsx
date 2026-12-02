@@ -44,8 +44,8 @@ export function NewCaseDialog({ open, onOpenChange, preset }: {
 }
 
 /** One of a template's settings: its number with its unit beside it, and beside them (under them on a phone) its
- *  range, the template's own value and what it sets; or what's wrong with what's typed. */
-function SettingField({ id, s, typed, problem, onChange }: {
+ *  range, the template's own value and what it sets; or what's wrong with what's typed. Start a study's too. */
+export function SettingField({ id, s, typed, problem, onChange }: {
   id: string; s: TemplateSetting; typed: string; problem: string | null; onChange: (typed: string) => void;
 }) {
   return (

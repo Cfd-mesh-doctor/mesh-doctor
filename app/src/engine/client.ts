@@ -8,7 +8,7 @@ import type {
   JobList, JobRequest, JudgeAnswer, MachineInfo, PictureSet, PictureSetList, PicturesDeleted, Readiness, RepairList,
   ResultsList, ResultsWindow, RunDetail, RunList, RunLive, RunValidation, TemplateList, TransientPlan, VariantList,
   CaseResults, CompareAsk, Comparison, ForceHistory, Parts, PartsGroupsBody, PartsGroupsCleared, PartsGroupsSaved,
-  Domain, Walls, YPlus,
+  Domain, StudyDetail, StudyList, Walls, YPlus,
 } from "./types";
 import { API_MAJOR } from "./types";
 import type { Report } from "@/report/read";
@@ -20,8 +20,8 @@ export interface Transport {
   /** Keeps cached answers from different engines (and the demo) apart. */
   readonly scope: string;
   request<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<T>;
-  /** A file the engine answers with as itself, not as JSON: a picture (API 1.17). Its refusals are JSON, as every
-   * answer's. A transport without it (a test's) can't show pictures. */
+  /** A file the engine answers with as itself, not as JSON: a picture (API 1.17), or a study's table (text/csv, API
+   * 1.36). Its refusals are JSON, as every answer's. A transport without it (a test's) can't show pictures. */
   blob?(path: string, signal?: AbortSignal): Promise<Blob>;
 }
 
@@ -53,17 +53,21 @@ async function readJson<T>(res: Response, late: () => boolean): Promise<T> {
   return doc as T;
 }
 
-/** A file the engine answers with as itself (a picture), or its refusal, which is JSON as ever. */
+/** The files the engine answers with as themselves: its pictures, and a study's table. */
+const FILE_TYPES = ["image/", "text/csv"];
+
+/** A file the engine answers with as itself (a picture, a study's table), or its refusal, which is JSON as ever. */
 async function readFile(res: Response, late: () => boolean): Promise<Blob> {
   if (!res.ok) return readJson<never>(res, late);
-  if (!(res.headers.get("Content-Type") ?? "").startsWith("image/")) {
-    throw new EngineError("bad-response", `HTTP ${res.status} without the engine's picture`, res.status);
+  const type = res.headers.get("Content-Type") ?? "";
+  if (!FILE_TYPES.some((t) => type.startsWith(t))) {
+    throw new EngineError("bad-response", `HTTP ${res.status} without the engine's file`, res.status);
   }
   try {
     return await res.blob();
   } catch {
     if (late()) throw new EngineError("timeout", "The answer took too long");
-    throw new EngineError("bad-response", "The picture broke off on its way", res.status);
+    throw new EngineError("bad-response", "The file broke off on its way", res.status);
   }
 }
 
@@ -275,4 +279,14 @@ export const api = {
   /** Two runs' results compared over the same window (API 1.25); an older engine answers not-found. */
   compare: (t: Transport, ask: CompareAsk, signal?: AbortSignal) =>
     t.request<Comparison>("GET", comparePath(ask), undefined, signal),
+  /** The studies, newest first (API 1.36); an older engine answers not-found. */
+  studies: (t: Transport, signal?: AbortSignal) => t.request<StudyList>("GET", "/studies", undefined, signal),
+  /** One study: its plan, its cases' forces over their judges' windows, and where each group's ClA is highest. */
+  study: (t: Transport, name: string, signal?: AbortSignal) =>
+    t.request<StudyDetail>("GET", `/studies/${encodeURIComponent(name)}`, undefined, signal),
+  /** A study's table for a lap simulation, as the engine writes it (text/csv): a row per solved case in the order
+   *  of the setting. */
+  studyTable: (t: Transport, name: string, signal?: AbortSignal): Promise<Blob> =>
+    t.blob ? t.blob(`/studies/${encodeURIComponent(name)}/csv`, signal)
+      : Promise.reject(new EngineError("unsupported", "This connection can't fetch files")),
 };

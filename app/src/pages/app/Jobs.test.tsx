@@ -331,6 +331,27 @@ describe("the Jobs screen", () => {
     expect(within(details).getByRole("link", { name: "Open the case" })).toHaveAttribute("href", "/demo/cases/ahmed-coarse");
   });
 
+  it("names a study job, and links it to its study, running or not, from its row or its details", async () => {
+    const answers = structuredClone(DEMO_ANSWERS);
+    const items = (answers["/jobs"] as JobList).items;
+    const running = items.find((j) => j.state === "running")!;
+    const done = items.find((j) => j.state === "done")!;
+    const id = "20261202-100000-study-rh-0001";
+    items.unshift(
+      { ...running, id: "20261202-120000-study-aoa-0002", kind: "study", name: "aoa", params: { name: "aoa" },
+        progress: { step: "aoa-2 (2 of 4): solving", fraction: 0.4, updated: null } },
+      { ...done, id, kind: "study", name: "rh", params: { name: "rh" } },
+    );
+    const view = renderScreen(<Jobs />, { path, at: path, transport: demoTransport(answers, 0) });
+    expect(await screen.findAllByText("Study")).not.toHaveLength(0);
+    expect(screen.getByRole("link", { name: "The study rh" })).toHaveAttribute("href", "/demo/studies/rh");
+    expect(screen.getByRole("link", { name: "Follow the study aoa" })).toHaveAttribute("href", "/demo/studies/aoa");
+    view.unmount();
+    renderScreen(<Jobs />, { path, at: `${path}?job=${id}`, transport: demoTransport(answers, 0) });
+    const details = await screen.findByRole("dialog", { name: "rh" });
+    expect(within(details).getByRole("link", { name: "Open the study" })).toHaveAttribute("href", "/demo/studies/rh");
+  });
+
   it("shows a picture job's step in plain words and how far it is, as its status file says", async () => {
     const answers = structuredClone(DEMO_ANSWERS);
     const items = (answers["/jobs"] as JobList).items;

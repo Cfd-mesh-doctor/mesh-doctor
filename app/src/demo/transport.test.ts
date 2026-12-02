@@ -59,7 +59,7 @@ describe("demo transport", () => {
     expect([doc.case, doc.patches.map((p) => `${p.name} ${p.state}`)]).toEqual(["ahmed-25-coarse", ["ground fair", "ahmed good"]]);
     await expect(t.request("GET", "/yplus/nothing")).rejects.toMatchObject({ code: "not-found" });
     const info = await t.request<{ apiVersion: string; jobKinds: string[] }>("GET", "/");
-    expect([info.apiVersion, info.jobKinds.includes("yplus")]).toEqual(["1.35", true]);
+    expect([info.apiVersion, info.jobKinds.includes("study")]).toEqual(["1.36", true]);
   });
 
   it("answers its cases' forces per part as recorded, and as the engine words a case it doesn't have", async () => {

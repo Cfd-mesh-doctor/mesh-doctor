@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Coloured labels for a job's state, a repair's verdict, the judge's, an A/B test's state, a solve's and a wall's
-// layers.
+// Coloured labels for a job's state, a repair's verdict, the judge's, an A/B test's state, a solve's, a study's and
+// a wall's layers.
 import {
   Ban, CircleCheck, CircleDashed, CircleMinus, CircleStop, CircleX, LoaderCircle, TriangleAlert, type LucideIcon,
 } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Tip } from "@/components/ui/tooltip";
-import type { JobState, RunShown } from "@/engine/types";
+import type { JobState, RunShown, StudyState } from "@/engine/types";
 import { verdictText, type Verdict } from "@/engine/verdict";
 import type { AbState } from "@/report/abtest";
 import { judgeText } from "@/report/summary";
@@ -65,6 +65,28 @@ const RUN: Record<RunShown, { label: string; tone: BadgeTone; icon: LucideIcon; 
   interrupted: { label: "Interrupted", tone: "warning", icon: TriangleAlert },
   unsolved: { label: "Not solved", tone: "neutral", icon: CircleMinus },
 };
+
+const STUDY: Record<StudyState, { label: string; tone: BadgeTone; icon: LucideIcon; spin?: boolean }> = {
+  waiting: { label: "Waiting", tone: "neutral", icon: CircleDashed },
+  running: { label: "Running", tone: "primary", icon: LoaderCircle, spin: true },
+  done: { label: "Done", tone: "success", icon: CircleCheck },
+  failed: { label: "Failed", tone: "danger", icon: CircleX },
+  stopped: { label: "Stopped", tone: "neutral", icon: CircleStop },
+  cancelled: { label: "Cancelled", tone: "warning", icon: Ban },
+  interrupted: { label: "Interrupted", tone: "warning", icon: TriangleAlert },
+};
+
+/** What a study is doing (GET /studies' state), or one of its cases (`point`: Solving and Solved, as a run's). */
+export function StudyStateBadge({ state, point = false }: { state: StudyState; point?: boolean }) {
+  const s = STUDY[state] ?? STUDY.waiting;
+  const Icon = s.icon;
+  return (
+    <Badge tone={s.tone}>
+      <Icon className={s.spin ? "animate-spin" : undefined} aria-hidden />
+      {point && state === "running" ? "Solving" : point && state === "done" ? "Solved" : s.label}
+    </Badge>
+  );
+}
 
 const TONE_ICON: Partial<Record<BadgeTone, LucideIcon>> = {
   success: CircleCheck, warning: TriangleAlert, danger: CircleX, neutral: CircleMinus,

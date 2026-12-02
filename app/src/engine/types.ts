@@ -163,6 +163,23 @@ export interface CompareAsk {
   to: number | null;
 }
 
+/** The studies in the engine's workspace (GET /studies, API 1.36), newest first: each one a template's cases over
+ *  the values of one of its settings, solved in turn, with where it is and each case's state. */
+export type StudyList = Json<operations["list_studies"]["responses"][200]>;
+export type StudyBrief = StudyList["items"][number];
+export type StudyState = StudyBrief["state"];
+/** One study (GET /studies/{name}): its plan, each case's forces over its judge's window once it is solved, and
+ *  where each force group's ClA is highest. */
+export type StudyDetail = Json<operations["get_study"]["responses"][200]>;
+export type StudyPoint = StudyDetail["points"][number];
+export type StudyPointState = StudyPoint["state"];
+export type StudyPeak = StudyDetail["peaks"][number];
+export type StudyForces = NonNullable<StudyPoint["forces"]>;
+export type StudyGroup = StudyForces["groups"][number];
+/** A mean and how far it may still move (the larger of its uncertainty and its drift), as a study gives each
+ *  force and coefficient. */
+export type StudyMean = NonNullable<StudyGroup["ClA"]>;
+
 /** The API major version this app speaks; the engine reports major.minor and any 1.x works. */
 export const API_MAJOR = 1;
 

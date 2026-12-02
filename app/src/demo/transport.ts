@@ -113,10 +113,12 @@ export function withAxles(answers: Answers): Answers {
 
 /** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
  *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
-export const DEMO_API_VERSION = "1.35";
+export const DEMO_API_VERSION = "1.36";
 
 /** The kinds of job an engine of that version runs, as GET / lists them. */
-export const DEMO_JOB_KINDS = ["abextend", "abtest", "case", "parts", "pictures", "repair", "solve", "tplan", "yplus"];
+export const DEMO_JOB_KINDS = [
+  "abextend", "abtest", "case", "parts", "pictures", "repair", "solve", "study", "tplan", "yplus",
+];
 
 /**
  * What the demo engine says of itself (GET /): the recording's answer, made at API 1.0 when its engine ran repairs and
@@ -353,6 +355,9 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
         const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
         return (await demoCaseJudge(new URLSearchParams(path.split("?")[1] ?? ""), cases)) as T;
       }
+      // The demo's runs are of the Ahmed body, whose template has no settings to vary: it has no studies.
+      if (route === "/studies") return { items: [] } as T;
+      if (route.startsWith("/studies/")) throw new EngineError("not-found", "The demo has no studies", 404);
       if (route === "/abtests") {
         const tests = await abtests();
         const items = [...tests.keys()].sort();

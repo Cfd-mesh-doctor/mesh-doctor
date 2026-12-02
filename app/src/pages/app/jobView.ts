@@ -15,9 +15,11 @@ export const isRunJob = (job: Job) => job.kind === "solve" || job.kind === "tpla
  * shows the plan (or that it is being made). A repair's is its run's report, once the repair is done
  * (GET /repairs/{name}/report). A new case's is the case on Cases, once it has its mesh. A picture job's is the page
  * of the set it makes, while it makes it and once it has (one that failed or was cancelled made none, or kept the one
- * made before). A y+ job's, or a forces per part job's, is its case's own page, once it is done. */
+ * made before). A y+ job's, or a forces per part job's, is its case's own page, once it is done. A study's is its
+ * page, running or not: it follows the study's cases as each is solved, and says how a stopped one ended. */
 export function runPath(job: Job): string | null {
   if (isAbJob(job)) return `/abtests/${encodeURIComponent(job.name)}`;
+  if (job.kind === "study") return `/studies/${encodeURIComponent(job.name)}`;
   if (isRunJob(job)) return `/solve/${encodeURIComponent(job.name)}`;
   if (job.kind === "pictures") {
     const set = setOfJob(job);

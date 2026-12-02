@@ -7,7 +7,7 @@
 // list, under its logo, which stays: the foot once kept its place, and left the list a strip to scroll in.
 import {
   BookOpen, Calculator, ChartLine, ChevronDown, Compass, FlaskConical, FolderOpen, Footprints, Image, LayoutDashboard,
-  ListChecks, Play, Settings, Toolbox, Wrench,
+  ListChecks, Play, Settings, SlidersHorizontal, Toolbox, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -33,13 +33,15 @@ interface Item {
 }
 
 // Solve sets cases up and runs them, so it comes after Cases, before what's done to a case (a repair, then an A/B
-// test of it), and then the pictures of a solved one's flow and its results.
+// test of it, or a study of a template's cases over one setting), and then the pictures of a solved one's flow and
+// its results.
 const MAIN: Item[] = [
   { label: "Overview", icon: LayoutDashboard, path: "" },
   { label: "Cases", icon: FolderOpen, path: "/cases" },
   { label: "Solve", icon: Play, path: "/solve" },
   { label: "Repairs", icon: Wrench, path: "/repairs" },
   { label: "A/B tests", icon: FlaskConical, path: "/abtests" },
+  { label: "Studies", icon: SlidersHorizontal, path: "/studies" },
   { label: "Pictures", icon: Image, path: "/pictures" },
   { label: "Results", icon: ChartLine, path: "/results", also: ["/compare"] },
   { label: "Jobs", icon: ListChecks, path: "/jobs" },

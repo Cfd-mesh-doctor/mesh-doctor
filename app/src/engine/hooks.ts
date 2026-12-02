@@ -13,7 +13,7 @@ import {
   isActive, type AbtestDetail, type AxlesBody, type AxlesCleared, type AxlesSaved, type CaseResults, type CompareAsk, type Comparison, type DiskJobKind, type ForceHistory,
   type Job, type JobList,
   type JobRequest, type Parts, type PartsGroupsBody, type PartsGroupsCleared, type PartsGroupsSaved, type PictureSet,
-  type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail,
+  type PictureSetList, type ResultsList, type ResultsWindow, type RunDetail, type StudyDetail, type StudyList,
   type Domain, type Walls, type YPlus,
 } from "./types";
 
@@ -118,6 +118,30 @@ export function useAbtest(name: string, every: (last: AbtestDetail | undefined) 
     queryKey: [transport?.scope, "abtest", name],
     queryFn: transport ? ({ signal }) => api.abtest(transport, name, signal) : skipToken,
     refetchInterval: (q) => every(q.state.data),
+  });
+}
+
+/** The studies (GET /studies, API 1.36), asked for again every `every` ms: the screen asks every 3 s while a study
+ * job is active. An engine before API 1.36 has none to list (not-found): it isn't asked again. */
+export function useStudies(every: number) {
+  const { transport } = useEngine();
+  return useQuery<StudyList>({
+    queryKey: [transport?.scope, "studies"],
+    queryFn: transport ? ({ signal }) => api.studies(transport, signal) : skipToken,
+    refetchInterval: (q) => (refused(q.state.status, q.state.error, ["not-found"]) ? false : every),
+  });
+}
+
+/** One study, asked for again every 3 s while it waits or runs, so its cases fill in as each is solved, else every
+ * 15 s (a case's axles change its share on the front axle). A refusal (no such study) isn't asked again, unless the
+ * study is `starting`: its job waits or runs, and the engine writes a new study's file when its job starts. */
+export function useStudy(name: string, starting = false) {
+  const { transport } = useEngine();
+  return useQuery<StudyDetail>({
+    queryKey: [transport?.scope, "study", name],
+    queryFn: transport ? ({ signal }) => api.study(transport, name, signal) : skipToken,
+    refetchInterval: (q) => (q.state.status === "error" ? (starting ? ACTIVE_POLL_MS : false)
+      : q.state.data?.state === "running" || q.state.data?.state === "waiting" ? ACTIVE_POLL_MS : IDLE_POLL_MS),
   });
 }
 
@@ -572,13 +596,18 @@ export function useStartJob() {
         void qc.invalidateQueries({ queryKey: [transport?.scope, "run", body.params.name] });
       }
       if (body.kind === "pictures") void qc.invalidateQueries({ queryKey: [transport?.scope, "pictures"] });
+      if (body.kind === "study") {
+        void qc.invalidateQueries({ queryKey: [transport?.scope, "studies"] });
+        void qc.invalidateQueries({ queryKey: [transport?.scope, "study", body.params.name] });
+        void qc.invalidateQueries({ queryKey: [transport?.scope, "runs"] });
+      }
     },
   });
 }
 
 /** Sets a case's axles (POST /cases/{case}/axles, API 1.28), or clears them (`clear`): the cases are asked for again,
  *  and every result, force history and comparison, whose balance they change (an A/B test's too, as its runs take
- *  its source case's axles). */
+ *  its source case's axles, and a study's, whose cases are cases of their own). */
 export function useAxles() {
   const { transport } = useEngine();
   const qc = useQueryClient();
@@ -587,7 +616,7 @@ export function useAxles() {
       if (!transport) throw new Error("not connected");
       return "clear" in a ? api.clearAxles(transport, a.name) : api.setAxles(transport, a.name, a.axles);
     },
-    onSettled: () => Promise.all(["cases", "results", "compare", "abtest", "abtest-forces"].map((k) =>
+    onSettled: () => Promise.all(["cases", "results", "compare", "abtest", "abtest-forces", "study"].map((k) =>
       qc.invalidateQueries({ queryKey: [transport?.scope, k] }))),
   });
 }

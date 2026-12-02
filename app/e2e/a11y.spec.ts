@@ -21,7 +21,7 @@ const SCREENS = [
   "/demo/pictures", "/demo/pictures/ahmed-25-medium/2000", "/demo/results", "/demo/results/ahmed-25-coarse",
   "/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true", "/demo/nowhere",
   "/demo/solve", "/demo/solve/ahmed-25-coarse", "/demo/abtests", "/demo/abtests/ahmed25-coarse-fix", "/demo/first-run",
-  "/demo/cases/ahmed-25-medium",
+  "/demo/cases/ahmed-25-medium", "/demo/studies",
 ];
 
 /** Goes to a page and waits for it to settle: its data, its heading, and past the screens' fade-in. */
@@ -59,7 +59,7 @@ const DIALOGS: [string, string | null][] = [
   ["/demo/solve", "New case…"], ["/demo/solve", "Solve a case you made…"], ["/demo/solve", "Verify install…"],
   ["/demo/solve/ahmed-25-coarse", "Continue…"], ["/demo/solve/ahmed-25-coarse", "Make pictures…"],
   ["/demo/solve/ahmed-25-coarse", "Start a transient run…"], ["/demo/cases", "Repair pitzDaily…"],
-  ["/demo/repairs", "Start a repair…"], ["/demo/abtests", "Start an A/B test…"],
+  ["/demo/repairs", "Start a repair…"], ["/demo/abtests", "Start an A/B test…"], ["/demo/studies", "Start a study…"],
   ["/demo/abtests/ahmed25-coarse-fix", "Run longer…"], ["/demo/pictures", "Make pictures…"],
   ["/demo/pictures/ahmed-25-medium/2000", "Delete…"], ["/demo/jobs?show=active", "Cancel…"],
   ["/demo/repairs/ahmed35-medium-fix/report", "View cluster 1 in 3D"],
@@ -543,7 +543,7 @@ test("on a short screen the sidebar scrolls as one, its foot after its list, and
   expect(await nav.evaluate((n) => n.scrollHeight - n.clientHeight), "the list scrolls on its own").toBeLessThanOrEqual(1);
   const buttons = new Set(["Coming next", "Take the tour"]);
   const item = (name: string) => aside.getByRole(buttons.has(name) ? "button" : "link", { name: new RegExp(`^${name}`) });
-  const on = ["Overview", "Cases", "Solve", "Repairs", "A/B tests", "Pictures", "Results", "Jobs", "Size estimator",
+  const on = ["Overview", "Cases", "Solve", "Repairs", "A/B tests", "Studies", "Pictures", "Results", "Jobs", "Size estimator",
     "Coming next", "Settings", "Documentation", "Take the tour", "Try it on the Ahmed body"];
   // A line under the logo's row once the rest has scrolled under it, as under the top bar; none before.
   const line = () => aside.getByRole("link").first().evaluate((a) => getComputedStyle(a.parentElement!).borderBottomColor);

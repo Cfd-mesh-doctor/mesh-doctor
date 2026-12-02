@@ -6,7 +6,9 @@
 // Its rows as every list's (listRow.tsx): a job and its kind (a repair's with its case, the link to its page), its
 // state, its progress, how long it took, when it started and its action last; on a phone each job is a card in that
 // order, which opens its details.
-import { FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play, Search } from "lucide-react";
+import {
+  FileText, FlaskConical, FolderOpen, Hourglass, Image, ListChecks, OctagonX, Play, Search, SlidersHorizontal,
+} from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { When } from "@/components/shared/When";
@@ -195,6 +197,7 @@ function DetailsDialog({ job, jobs, onClose, onCancel, nameOf }: {
                       : job.kind === "tplan" ? <><Hourglass /> Open the plan</>
                       : job.kind === "yplus" || job.kind === "parts" ? <><FolderOpen /> Open the case</>
                       : job.kind === "pictures" ? <><Image /> Open the pictures</>
+                      : job.kind === "study" ? <><SlidersHorizontal /> Open the study</>
                       : <><FileText /> Open report</>}
                   </Link>
                 </Button>

@@ -354,6 +354,9 @@ export async function mockEngine(
     /** Its cases' wall layers (GET /walls/{case}, API 1.29), as wallsDoc() makes them, by name; any other case's
      *  aren't answered, as by an older engine. */
     walls?: Record<string, unknown>;
+    /** Its studies (API 1.36), each as GET /studies/{name} gives it (src/test/studies.ts' studyDoc), with its table
+     *  (text/csv); none, as from an older engine, unless given. */
+    studies?: { name: string; peaks?: unknown }[];
   } = {},
 ): Promise<MockEngine> {
   const state: MockEngine = {
@@ -536,6 +539,19 @@ export async function mockEngine(
         return json(404, { error: { code: "not-found", message: `the set ${at} of ${name} lists no picture ${rest}` } });
       }
       return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "image/png" }, body: PNG });
+    }
+    // Its studies (API 1.36): each in short (without its peaks), one in full, and its table for a lap simulation.
+    const studies = opts.studies;
+    if (studies && path === "/studies") {
+      return json(200, { items: studies.map((s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== "peaks"))) });
+    }
+    const study = studies && /^\/studies\/([^/]+)(\/csv)?$/.exec(path);
+    if (studies && study) {
+      const doc = studies.find((s) => s.name === decodeURIComponent(study[1]!));
+      if (!doc) return json(404, { error: { code: "not-found", message: `no study ${study[1]}` } });
+      if (!study[2]) return json(200, doc);
+      return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "text/csv; charset=utf-8" },
+        body: "clearance_mm,ClA_m2,CdA_m2\n30,0.03,0.015\n40,0.0334,0.0152\n50,0.0341,0.0155\n" });
     }
     // Its results (API 1.23): each case's over the judge's window, and one case's over a window asked for; and each
     // one's force history (API 1.24).

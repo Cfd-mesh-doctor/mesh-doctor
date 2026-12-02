@@ -40,6 +40,8 @@ export function RunLink({ job }: { job: Job }) {
     ? ["Case", `The case ${job.name}`]
     : job.kind === "pictures"
     ? (isActive(job.state) ? ["Follow", `Follow the pictures of ${job.name}`] : ["Pictures", `The pictures of ${job.name}`])
+    : job.kind === "study"
+    ? (isActive(job.state) ? ["Follow", `Follow the study ${job.name}`] : ["Study", `The study ${job.name}`])
     : !isAbJob(job) && job.kind !== "solve"
     ? ["Report", `Report of ${job.name}`]
     : isActive(job.state)

@@ -18,7 +18,7 @@ describe("the sidebar's Coming next list", () => {
     show();
     expect(fold()).toHaveAttribute("aria-expanded", "false");
     for (const name of COMING) expect(sidebar().getByText(name)).not.toBeVisible();
-    for (const name of ["Overview", "Cases", "Solve", "Repairs", "A/B tests", "Pictures", "Results", "Jobs",
+    for (const name of ["Overview", "Cases", "Solve", "Repairs", "A/B tests", "Studies", "Pictures", "Results", "Jobs",
       "Size estimator"]) {
       expect(sidebar().getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
     }

@@ -911,7 +911,8 @@ test("on a phone held sideways the menu scrolls as one: it opens on your screen 
   await expect.poll(async () => (await menu.boundingBox())?.x).toBe(0); // slid in
   const buttons = new Set(["Coming next", "Take the tour", "Close navigation"]);
   const item = (name: string) => menu.getByRole(buttons.has(name) ? "button" : "link", { name: new RegExp(`^${name}`) });
-  const screens = ["Overview", "Cases", "Solve", "Repairs", "A/B tests", "Pictures", "Results", "Jobs", "Size estimator"];
+  const screens = ["Overview", "Cases", "Solve", "Repairs", "A/B tests", "Studies", "Pictures", "Results", "Jobs",
+    "Size estimator"];
   await expect(item("Cases")).toBeFocused();
   const shown: string[] = [];
   for (const name of screens) if (await whollyInSight(item(name))) shown.push(name);
