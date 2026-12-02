@@ -290,6 +290,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/domain/{case}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is the box big enough?  A case's domain against its model, before or after it is meshed: the blockage (its frontal area over the domain's cross-section), the room ahead, behind, beside and above it in model lengths, whether its ground moves with the air and its wheels turn with the road, and plain warnings where it falls short of the usual limits; `case` is a case in the cases folder (API 1.34) */
+        get: operations["domain_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -2973,6 +2990,149 @@ export interface operations {
                         keepMb: number;
                         /** @description what the job writes on the disk as it goes, as the engine's disk guard counts it before the job starts (meshdoctor/diskguard.py); null when it can't be measured, and the guard lets the job through */
                         needMb: number | null;
+                    };
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    domain_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description its frontal area over the domain's cross-section, in %; null without a frontal area */
+                        blockage: number | null;
+                        case: string;
+                        /** @description the domain's box, in m: the mesh's as checkMesh found it when its log is newer than system/blockMeshDict, else that dictionary's vertices, else log.blockMesh's or log.snappyHexMesh's box; null without any */
+                        domain: {
+                            /** @enum {unknown} */
+                            from: "checkMesh" | "blockMeshDict" | "blockMesh" | "snappyHexMesh";
+                            max: number[];
+                            min: number[];
+                            size: number[];
+                        } | null;
+                        /** @description where the air goes: along `axis`, toward its `sign` end */
+                        flow: {
+                            /** @enum {unknown} */
+                            axis: "x" | "y" | "z";
+                            /** @enum {unknown} */
+                            from: "0/U" | "config flow_axis" | "default +x";
+                            /** @enum {unknown} */
+                            sign: -1 | 1;
+                            /** @description the free stream's speed (m/s) in 0/U; null where it gives none */
+                            speed: number | null;
+                        };
+                        /** @description the patch on the floor under the model (else one named ground or road) and its velocity in 0/U; null where none is found */
+                        ground: {
+                            /**
+                             * @description still (noSlip, or a fixed velocity of zero), moving, slip; null where it can't be told
+                             * @enum {string|null}
+                             */
+                            motion: "still" | "moving" | "slip" | null;
+                            patch: string;
+                            /** @description how fast it moves, in m/s */
+                            speed: number | null;
+                            /** @description whether it moves with the air, as a road does under a car: as fast, the same way, within 5% of the air's speed; null where either can't be told */
+                            withAir: boolean | null;
+                        } | null;
+                        /** @description a half model: it touches one side of the domain */
+                        half: boolean;
+                        /** @description the usual limits: the most blockage (%), the least room (model lengths) */
+                        limits: {
+                            above: number;
+                            ahead: number;
+                            behind: number;
+                            beside: number;
+                            blockage: number;
+                        };
+                        /** @description the model: the surfaces its snappyHexMeshDict makes walls of (STL or OBJ, in constant/geometry or constant/triSurface), cut to the domain as snappyHexMesh cuts them; else the walls checkMesh lists inside the domain; null without either */
+                        model: {
+                            /** @enum {unknown} */
+                            from: "surfaces" | "checkMesh";
+                            /** @description the area its surfaces cover seen along the flow, in m^2 (a half model's half); null from checkMesh's walls, or over 6,000,000 triangles */
+                            frontalArea: number | null;
+                            /** @description up, in m */
+                            height: number;
+                            /** @description L: along the flow, in m */
+                            length: number;
+                            max: number[];
+                            min: number[];
+                            /** @description the surfaces read, each its name in snappyHexMeshDict, its file and its triangles */
+                            surfaces: {
+                                file: string;
+                                name: string;
+                                triangles: number;
+                            }[];
+                            /** @description from checkMesh, the walls taken as the model */
+                            walls: string[];
+                            /** @description across the flow, side to side, in m */
+                            width: number;
+                        } | null;
+                        /** @description what to know, in plain words: a half model, why something can't be told */
+                        notes: string[];
+                        /** @description the room around the model, in model lengths L; null without a domain or a model */
+                        room: {
+                            /** @description to the domain's top */
+                            above: number | null;
+                            /** @description from its front to the domain's inlet face */
+                            ahead: number | null;
+                            /** @description from its back to the domain's outlet face */
+                            behind: number | null;
+                            /** @description to the nearer side: a side it touches is a half model's symmetry plane and left out; null where it touches both */
+                            beside: number | null;
+                            /** @description the gap under it, in m: 0 where it touches the ground */
+                            clearance: number | null;
+                        } | null;
+                        /** @description the template the case was made from, by its marker; null for one Mesh Doctor didn't make */
+                        template: string | null;
+                        /** @description which way is up: the config's up_axis, else the axis of the domain's face a ground patch lies on, else a forceCoeffs liftDir's, else z (y for a flow along z), the floor being the face on it nearer the model; null without a model */
+                        up: {
+                            /** @enum {unknown} */
+                            axis: "x" | "y" | "z";
+                            /** @enum {unknown} */
+                            from: "config up_axis" | "ground" | "forceCoeffs liftDir" | "default";
+                            /** @enum {unknown} */
+                            sign: -1 | 1;
+                        } | null;
+                        /** @description plain warnings where the case falls short of a usual limit */
+                        warnings: string[];
+                        /** @description the patches named wheel, tyre, tire or rim */
+                        wheels: {
+                            /**
+                             * @description still, moving (a turning wheel), slip; null where it can't be told
+                             * @enum {string|null}
+                             */
+                            motion: "still" | "moving" | "slip" | null;
+                            /** @description a rotatingWallVelocity's rad/s */
+                            omega: number | null;
+                            patch: string;
+                            /** @description on the ground, how fast its tread moves where it meets it, in m/s */
+                            tread: number | null;
+                            /** @description whether that is with the road: the air's velocity, within 5% of its speed */
+                            withRoad: boolean | null;
+                        }[];
                     };
                 };
             };

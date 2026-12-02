@@ -15,6 +15,7 @@
     python3 -m meshdoctor results <case> [--from T] [--to T]          forces, coefficients, residuals
     python3 -m meshdoctor compare <a> <b> [--from T] [--to T]         two runs' forces: real or inside the noise
     python3 -m meshdoctor axles  <case> [--front X --wheelbase W]     a case's axles, for its aero balance
+    python3 -m meshdoctor domain <case>                               is the box big enough? blockage, room, ground
     python3 -m meshdoctor walls  <case>                               the wall layers snappyHexMesh added
     python3 -m meshdoctor yplus  <case> [--time T]                    y+ on each wall, against its wall treatment
     python3 -m meshdoctor parts  <case> [--time T]                    forces per part: each wall's, grouped by name
@@ -49,6 +50,7 @@ SCRIPTS = {
     "results": "results.py",
     "compare": "compare.py",
     "axles": "balance.py",
+    "domain": "domain.py",
     "walls": "walls.py",
     "yplus": "yplus.py",
     "parts": "parts.py",

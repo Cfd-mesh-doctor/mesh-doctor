@@ -2937,7 +2937,7 @@
       "name": "GPL-3.0-or-later"
     },
     "title": "Mesh Doctor API",
-    "version": "1.33"
+    "version": "1.34"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5951,6 +5951,501 @@
           }
         },
         "summary": "What a repair of a case writes in the engine's workspace, as the disk guard counts it before the repair starts (its copy, a backup of each mesh's points, the sets it writes, and room to collapse faces in the mesh it repairs), and the free space there, in MB (API 1.12)"
+      }
+    },
+    "/domain/{case}": {
+      "get": {
+        "operationId": "domain_check",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case",
+            "required": true,
+            "schema": {
+              "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "blockage": {
+                      "description": "its frontal area over the domain's cross-section, in %; null without a frontal area",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "case": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "additionalProperties": false,
+                      "description": "the domain's box, in m: the mesh's as checkMesh found it when its log is newer than system/blockMeshDict, else that dictionary's vertices, else log.blockMesh's or log.snappyHexMesh's box; null without any",
+                      "properties": {
+                        "from": {
+                          "enum": [
+                            "checkMesh",
+                            "blockMeshDict",
+                            "blockMesh",
+                            "snappyHexMesh"
+                          ]
+                        },
+                        "max": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "maxItems": 3,
+                          "minItems": 3,
+                          "type": "array"
+                        },
+                        "min": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "maxItems": 3,
+                          "minItems": 3,
+                          "type": "array"
+                        },
+                        "size": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "maxItems": 3,
+                          "minItems": 3,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max",
+                        "size",
+                        "from"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "flow": {
+                      "additionalProperties": false,
+                      "description": "where the air goes: along `axis`, toward its `sign` end",
+                      "properties": {
+                        "axis": {
+                          "enum": [
+                            "x",
+                            "y",
+                            "z"
+                          ]
+                        },
+                        "from": {
+                          "enum": [
+                            "0/U",
+                            "config flow_axis",
+                            "default +x"
+                          ]
+                        },
+                        "sign": {
+                          "enum": [
+                            -1,
+                            1
+                          ]
+                        },
+                        "speed": {
+                          "description": "the free stream's speed (m/s) in 0/U; null where it gives none",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "axis",
+                        "sign",
+                        "speed",
+                        "from"
+                      ],
+                      "type": "object"
+                    },
+                    "ground": {
+                      "additionalProperties": false,
+                      "description": "the patch on the floor under the model (else one named ground or road) and its velocity in 0/U; null where none is found",
+                      "properties": {
+                        "motion": {
+                          "description": "still (noSlip, or a fixed velocity of zero), moving, slip; null where it can't be told",
+                          "enum": [
+                            "still",
+                            "moving",
+                            "slip",
+                            null
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "patch": {
+                          "type": "string"
+                        },
+                        "speed": {
+                          "description": "how fast it moves, in m/s",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "withAir": {
+                          "description": "whether it moves with the air, as a road does under a car: as fast, the same way, within 5% of the air's speed; null where either can't be told",
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "patch",
+                        "motion",
+                        "speed",
+                        "withAir"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "half": {
+                      "description": "a half model: it touches one side of the domain",
+                      "type": "boolean"
+                    },
+                    "limits": {
+                      "additionalProperties": false,
+                      "description": "the usual limits: the most blockage (%), the least room (model lengths)",
+                      "properties": {
+                        "above": {
+                          "type": "number"
+                        },
+                        "ahead": {
+                          "type": "number"
+                        },
+                        "behind": {
+                          "type": "number"
+                        },
+                        "beside": {
+                          "type": "number"
+                        },
+                        "blockage": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "blockage",
+                        "ahead",
+                        "behind",
+                        "beside",
+                        "above"
+                      ],
+                      "type": "object"
+                    },
+                    "model": {
+                      "additionalProperties": false,
+                      "description": "the model: the surfaces its snappyHexMeshDict makes walls of (STL or OBJ, in constant/geometry or constant/triSurface), cut to the domain as snappyHexMesh cuts them; else the walls checkMesh lists inside the domain; null without either",
+                      "properties": {
+                        "from": {
+                          "enum": [
+                            "surfaces",
+                            "checkMesh"
+                          ]
+                        },
+                        "frontalArea": {
+                          "description": "the area its surfaces cover seen along the flow, in m^2 (a half model's half); null from checkMesh's walls, or over 6,000,000 triangles",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "height": {
+                          "description": "up, in m",
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "length": {
+                          "description": "L: along the flow, in m",
+                          "minimum": 0,
+                          "type": "number"
+                        },
+                        "max": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "maxItems": 3,
+                          "minItems": 3,
+                          "type": "array"
+                        },
+                        "min": {
+                          "items": {
+                            "type": "number"
+                          },
+                          "maxItems": 3,
+                          "minItems": 3,
+                          "type": "array"
+                        },
+                        "surfaces": {
+                          "description": "the surfaces read, each its name in snappyHexMeshDict, its file and its triangles",
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "triangles": {
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "file",
+                              "triangles"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "walls": {
+                          "description": "from checkMesh, the walls taken as the model",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "width": {
+                          "description": "across the flow, side to side, in m",
+                          "minimum": 0,
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max",
+                        "length",
+                        "width",
+                        "height",
+                        "frontalArea",
+                        "from",
+                        "surfaces",
+                        "walls"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "notes": {
+                      "description": "what to know, in plain words: a half model, why something can't be told",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "room": {
+                      "additionalProperties": false,
+                      "description": "the room around the model, in model lengths L; null without a domain or a model",
+                      "properties": {
+                        "above": {
+                          "description": "to the domain's top",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "ahead": {
+                          "description": "from its front to the domain's inlet face",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "behind": {
+                          "description": "from its back to the domain's outlet face",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "beside": {
+                          "description": "to the nearer side: a side it touches is a half model's symmetry plane and left out; null where it touches both",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "clearance": {
+                          "description": "the gap under it, in m: 0 where it touches the ground",
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "ahead",
+                        "behind",
+                        "beside",
+                        "above",
+                        "clearance"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "template": {
+                      "description": "the template the case was made from, by its marker; null for one Mesh Doctor didn't make",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "up": {
+                      "additionalProperties": false,
+                      "description": "which way is up: the config's up_axis, else the axis of the domain's face a ground patch lies on, else a forceCoeffs liftDir's, else z (y for a flow along z), the floor being the face on it nearer the model; null without a model",
+                      "properties": {
+                        "axis": {
+                          "enum": [
+                            "x",
+                            "y",
+                            "z"
+                          ]
+                        },
+                        "from": {
+                          "enum": [
+                            "config up_axis",
+                            "ground",
+                            "forceCoeffs liftDir",
+                            "default"
+                          ]
+                        },
+                        "sign": {
+                          "enum": [
+                            -1,
+                            1
+                          ]
+                        }
+                      },
+                      "required": [
+                        "axis",
+                        "sign",
+                        "from"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "warnings": {
+                      "description": "plain warnings where the case falls short of a usual limit",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "wheels": {
+                      "description": "the patches named wheel, tyre, tire or rim",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "motion": {
+                            "description": "still, moving (a turning wheel), slip; null where it can't be told",
+                            "enum": [
+                              "still",
+                              "moving",
+                              "slip",
+                              null
+                            ],
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "omega": {
+                            "description": "a rotatingWallVelocity's rad/s",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "patch": {
+                            "type": "string"
+                          },
+                          "tread": {
+                            "description": "on the ground, how fast its tread moves where it meets it, in m/s",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "withRoad": {
+                            "description": "whether that is with the road: the air's velocity, within 5% of its speed",
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "patch",
+                          "motion",
+                          "omega",
+                          "tread",
+                          "withRoad"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "case",
+                    "template",
+                    "flow",
+                    "up",
+                    "domain",
+                    "model",
+                    "room",
+                    "blockage",
+                    "half",
+                    "ground",
+                    "wheels",
+                    "limits",
+                    "notes",
+                    "warnings"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error (the code says which; see STATUS in api_v1.py)"
+          }
+        },
+        "summary": "Is the box big enough?  A case's domain against its model, before or after it is meshed: the blockage (its frontal area over the domain's cross-section), the room ahead, behind, beside and above it in model lengths, whether its ground moves with the air and its wheels turn with the road, and plain warnings where it falls short of the usual limits; `case` is a case in the cases folder (API 1.34)"
       }
     },
     "/jobs": {

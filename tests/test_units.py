@@ -1763,6 +1763,449 @@ class WallsTest(unittest.TestCase):
         self.assertNotIn(self.d, json.dumps(doc))                          # no paths
 
 
+BOX_QUADS = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 5), (0, 4, 7, 3)]
+
+
+def box_corners(lo, hi):
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    return [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1),
+            (x0, y1, z1)]
+
+
+def box_triangles(lo, hi):
+    v = box_corners(lo, hi)
+    return [(v[a], v[b], v[c]) for a, b, c, d in BOX_QUADS] + [(v[a], v[c], v[d]) for a, b, c, d in BOX_QUADS]
+
+
+def write_stl(path, solids, binary=False, gz=False):
+    """solids: [(name, [triangles])]; binary STL keeps no names."""
+    import gzip, struct
+    if binary:
+        tris = [t for _, ts in solids for t in ts]
+        data = b"\0" * 80 + struct.pack("<I", len(tris)) + b"".join(
+            struct.pack("<12fH", 0, 0, 0, *a, *b, *c, 0) for a, b, c in tris)
+    else:
+        lines = []
+        for name, ts in solids:
+            lines.append(f"solid {name}")
+            for t in ts:
+                lines += ["  facet normal 0 0 0", "    outer loop"]
+                lines += [f"      vertex {x!r} {y!r} {z!r}" for x, y, z in t]
+                lines += ["    endloop", "  endfacet"]
+            lines.append(f"endsolid {name}")
+        data = ("\n".join(lines) + "\n").encode()
+    with (gzip.open(path, "wb") if gz else open(path, "wb")) as f:
+        f.write(data)
+
+
+DOMAIN_BLOCK = """FoamFile { version 2.0; format ascii; class dictionary; object blockMeshDict; }
+convertToMeters 0.001;
+xmin -10000; xmax 5000; ymin -2000; ymax 2000; zmin 0; zmax 3000;
+vertices
+(
+    ($xmin $ymin $zmin) ($xmax $ymin $zmin) ($xmax $ymax $zmin) ($xmin $ymax $zmin)
+    ($xmin $ymin $zmax) ($xmax $ymin $zmax) ($xmax $ymax $zmax) ($xmin $ymax $zmax)
+);
+blocks ( hex (0 1 2 3 4 5 6 7) (15 4 3) simpleGrading (1 1 1) );
+boundary
+(
+    inlet  { type patch; faces ((1 2 6 5)); }
+    outlet { type patch; faces ((0 4 7 3)); }
+    floor  { type wall;  faces ((0 3 2 1)); }
+    top    { type patch; faces ((4 5 6 7)); }
+    sides  { type patch; faces ((0 1 5 4) (3 7 6 2)); }
+);
+"""
+DOMAIN_SNAPPY = """FoamFile { version 2.0; format ascii; class dictionary; object snappyHexMeshDict; }
+geometry
+{
+    %s
+}
+castellatedMeshControls
+{
+    refinementSurfaces
+    {
+        car { level (3 4); patchInfo { type wall; } }
+        %s
+    }
+}
+"""
+DOMAIN_U = """FoamFile { version 2.0; format ascii; class volVectorField; object U; }
+dimensions [0 1 -1 0 0 0 0];
+internalField uniform (20 0 0);
+boundaryField
+{
+    inlet  { type fixedValue; value uniform (20 0 0); }
+    outlet { type zeroGradient; }
+    floor  { type movingWallVelocity; value uniform (20 0 0); }
+    top    { type slip; }
+    sides  { type slip; }
+    car    { type noSlip; }
+}
+"""
+CHECKMESH_LOG = """Checking geometry...
+    Overall domain bounding box (-10 0 -2.7755576e-17) (5 2 3)
+    Patch bounding boxes
+                       inlet (-10 0 0) (-10 2 3)
+                      outlet (5 0 0) (5 2 3)
+                      ground (-10 0 -2.7755576e-17) (5 2 1.0408341e-17)
+                         top (-10 0 3) (5 2 3)
+                        side (-10 2 0) (5 2 3)
+                    symmetry (-10 0 0) (5 0 3)
+                       empty (1e+150 1e+150 1e+150) (-1e+150 -1e+150 -1e+150)
+                         car (-1 0 0.1) (0 0.2 0.4)
+    Mesh has 3 geometric (non-empty/wedge) directions (1 1 1)
+"""
+
+
+class DomainTest(unittest.TestCase):
+    """Is the box big enough (domain.py, item 329a): the domain's box from its blockMeshDict or its logs, the model
+    from the surfaces snappyHexMeshDict makes walls of (STL ascii or binary, OBJ, gzipped) or checkMesh's walls, its
+    frontal area, the room around it in model lengths, the blockage, the ground's and the wheels' motion against the
+    air's, the usual limits as plain warnings, GET /api/v1/domain/{case} and meshdoctor domain."""
+
+    EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "examples")
+    CAR = ((-1.0, -0.2, 0.1), (0.0, 0.2, 0.4))          # a 1 m box, 0.4 wide and 0.3 high, 0.1 above the floor
+
+    def setUp(self):
+        import api_v1, domain, schema
+        self.api, self.dm, self.schema = api_v1, domain, schema
+        self.d = tempfile.mkdtemp(prefix="domain_test_")
+        self.env = {k: os.environ.get(k) for k in ("MESHDOCTOR_CASES", "MESHDOCTOR_WORKSPACE")}
+        os.environ["MESHDOCTOR_CASES"] = os.path.join(self.d, "cases")
+        os.environ["MESHDOCTOR_WORKSPACE"] = os.path.join(self.d, "work")
+        domain._cache.clear()
+
+    def tearDown(self):
+        for k, v in self.env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self.dm._cache.clear()
+        shutil.rmtree(self.d, ignore_errors=True)
+
+    def template(self, template, name, marker=False):
+        """A case in the cases folder as the template makes it: its system/ dictionaries, initial/ as 0/, and its
+        geometry from the template's own script."""
+        src = os.path.join(self.EXAMPLES, template)
+        case = os.path.join(self.d, "cases", name)
+        os.makedirs(os.path.join(case, "constant", "geometry"))
+        shutil.copytree(os.path.join(src, "system"), os.path.join(case, "system"))
+        shutil.copytree(os.path.join(src, "initial"), os.path.join(case, "0"))
+        script, stl = {"ahmed-body": ("make_ahmed.py", "ahmed.stl"),
+                       "wheel-wing": ("make_wheel_wing.py", "model.stl")}[template]
+        subprocess.run([sys.executable, os.path.join(src, script), "-o",
+                        os.path.join(case, "constant", "geometry", stl)], check=True, capture_output=True)
+        if marker:
+            with open(os.path.join(case, ".meshdoctor-case.json"), "w") as f:
+                json.dump({"template": template}, f)
+        return case
+
+    def car_case(self, name="car", geometry='car { type triSurfaceMesh; file "car.stl"; }', more="", fmt="ascii",
+                 block=DOMAIN_BLOCK, u=DOMAIN_U):
+        """A box car in a case of its own: 1 m long, 0.4 wide and 0.3 high, in a 15 x 4 x 3 m domain in mm with
+        $names; its surface `fmt` ascii, binary, gz (binary, gzipped) or obj (quads, by its group)."""
+        case = os.path.join(self.d, "cases", name)
+        for sub in ("system", "0", os.path.join("constant", "triSurface")):
+            os.makedirs(os.path.join(case, sub), exist_ok=True)
+        files = {"system/controlDict": "application foamRun;\n", "system/blockMeshDict": block,
+                 "system/snappyHexMeshDict": DOMAIN_SNAPPY % (geometry, more), "0/U": u}
+        for rel, txt in files.items():
+            if txt is not None:
+                with open(os.path.join(case, *rel.split("/")), "w") as f:
+                    f.write(txt)
+        geo = os.path.join(case, "constant", "triSurface")
+        if fmt == "obj":
+            v = box_corners(*self.CAR)
+            with open(os.path.join(geo, "car.obj"), "w") as f:
+                f.write("# a box\n" + "".join(f"v {x} {y} {z}\n" for x, y, z in v) + "g body\n"
+                        + "".join("f " + " ".join(str(i + 1) for i in q) + "\n" for q in BOX_QUADS))
+        elif fmt:
+            write_stl(os.path.join(geo, "car.stl" + (".gz" if fmt == "gz" else "")),
+                      [("body", box_triangles(*self.CAR))], binary=fmt != "ascii", gz=fmt == "gz")
+        return case
+
+    def test_the_ahmed_body_template_s_box(self):
+        self.template("ahmed-body", "ahmed", marker=True)
+        doc, why = self.dm.of("ahmed")
+        self.assertIsNone(why)
+        self.assertEqual((doc["case"], doc["template"]), ("ahmed", "ahmed-body"))
+        self.assertEqual(doc["flow"], {"axis": "x", "sign": -1, "speed": 40.0, "from": "0/U"})
+        self.assertEqual(doc["up"], {"axis": "z", "sign": 1, "from": "ground"})
+        self.assertEqual(doc["domain"], {"min": [-9.0, 0.0, 0.0], "max": [4.0, 1.5, 1.5], "size": [13.0, 1.5, 1.5],
+                                         "from": "blockMeshDict"})
+        m = doc["model"]
+        # its surface is the whole body, cut at the symmetry plane as snappyHexMesh cuts it
+        self.assertEqual((m["min"], m["max"], m["length"], m["width"], m["height"]),
+                         ([-1.044, 0.0, 0.05], [0.0, 0.1945, 0.338], 1.044, 0.1945, 0.288))
+        self.assertAlmostEqual(m["frontalArea"], 0.389 * 0.288 / 2, delta=0.0002)
+        self.assertEqual((m["from"], m["surfaces"], m["walls"]),
+                         ("surfaces", [{"name": "ahmed", "file": "ahmed.stl", "triangles": 724}], []))
+        self.assertEqual(doc["room"], {"ahead": 3.83, "behind": 7.62, "beside": 1.25, "above": 1.11, "clearance": 0.05})
+        self.assertEqual((doc["blockage"], doc["half"]), (2.49, True))
+        self.assertEqual(doc["ground"], {"patch": "ground", "motion": "moving", "speed": 40.0, "withAir": True})
+        self.assertEqual(doc["wheels"], [])
+        self.assertEqual(doc["limits"], {"blockage": 1.5, "ahead": 3.0, "behind": 5.0, "beside": 1.0, "above": 1.0})
+        self.assertEqual(doc["warnings"], [
+            "The model blocks 2.49 % of the domain's cross-section: the usual limit is 1.5 %. Above it the domain's "
+            "sides and top squeeze the air past the model, so its forces read high: more drag, and more downforce or "
+            "lift, than in the open. Make the domain wider or taller."])
+        self.assertEqual(doc["notes"], [
+            "A half model: it touches one side of the domain, its symmetry plane; its blockage is the same as the "
+            "whole model's in the whole domain.",
+            "This is the Ahmed body template's own domain, sized to run quickly on a PC: a model of your own needs one "
+            "that meets the usual limits."])
+        self.assertNotIn(self.d, json.dumps(doc))                          # no paths
+
+    def test_the_wheel_and_wing_template_s_wheel_turns_with_the_road(self):
+        case = self.template("wheel-wing", "ww")
+        doc = self.dm.of("ww")[0]
+        self.assertEqual((doc["template"], doc["half"], doc["blockage"]), (None, False, 2.94))
+        self.assertEqual(doc["room"], {"ahead": 2.14, "behind": 3.77, "beside": 1.15, "above": 1.09, "clearance": 0.0})
+        self.assertEqual(doc["ground"], {"patch": "ground", "motion": "moving", "speed": 15.0, "withAir": True})
+        self.assertEqual(doc["wheels"], [{"patch": "model_wheel", "motion": "moving", "omega": 67.08, "tread": 15.0,
+                                          "withRoad": True}])
+        self.assertEqual([w.split(":")[0] for w in doc["warnings"]], [
+            "The model blocks 2.94 % of the domain's cross-section",
+            "The inlet is 2.1 model lengths ahead of the model",
+            "The outlet is 3.8 model lengths behind the model"])
+        u_path = os.path.join(case, "0", "U")
+        with open(u_path) as f:
+            u = f.read()
+
+        def check(old, new):
+            with open(u_path, "w") as f:
+                f.write(u.replace(old, new))
+            self.assertEqual(u.count(old), 1, old)
+            return self.dm.of("ww")[0]
+
+        # a wheel turning the wrong way
+        doc = check("omega   $omegaWheel;", "omega   -67.08;")
+        self.assertEqual((doc["wheels"][0]["tread"], doc["wheels"][0]["withRoad"]), (15.0, False))
+        self.assertIn("The wheel model_wheel turns, but its tread moves at 15 m/s where it meets the ground, not with "
+                      "the road (15 m/s, the air's speed, the same way): check its omega", doc["warnings"][-1])
+        # its origin on the ground: its tread doesn't move there
+        doc = check("origin  (0 0.45 0.2236);", "origin  (0 0 0);")
+        self.assertEqual((doc["wheels"][0]["tread"], doc["wheels"][0]["withRoad"]), (0.0, False))
+        # a still wheel on a moving ground
+        doc = check("type    rotatingWallVelocity;", "type    noSlip;")
+        self.assertEqual(doc["wheels"], [{"patch": "model_wheel", "motion": "still", "omega": None, "tread": None,
+                                          "withRoad": None}])
+        self.assertEqual(doc["warnings"][-1], "The wheels model_wheel are still on a moving ground: a car's wheels "
+                                              "turn with the road. Give them a rotatingWallVelocity: about each "
+                                              "wheel's axle, at the car's speed over its rolling radius.")
+        # a still ground
+        doc = check("ground      { type fixedValue;   value uniform $Uinf; }", "ground      { type noSlip; }")
+        self.assertEqual(doc["ground"], {"patch": "ground", "motion": "still", "speed": 0.0, "withAir": False})
+        self.assertTrue(doc["warnings"][-1].startswith("The ground under the model (ground) is still, as in a wind "
+                                                       "tunnel without a rolling road."), doc["warnings"])
+        # a ground moving the wrong way
+        doc = check("ground      { type fixedValue;   value uniform $Uinf; }",
+                    "ground      { type fixedValue;   value uniform (15 0 0); }")
+        self.assertEqual(doc["ground"]["withAir"], False)
+        self.assertIn("The ground under the model (ground) moves at 15 m/s, but not with the air (15 m/s along -x)",
+                      doc["warnings"][-1])
+
+    def test_each_surface_format_gives_the_same_model(self):
+        want = None
+        for fmt, geometry in [("ascii", 'car { type triSurfaceMesh; file "car.stl"; }'),
+                              ("binary", 'car { type triSurface; file "car.stl"; }'),
+                              ("gz", 'car { type triSurfaceMesh; file "car.stl"; }'),
+                              ("obj", "car.obj { type triSurfaceMesh; name car; }"),
+                              ("binary", 'car { type triSurfaceMesh; file "car.stl"; scale 1000; }')]:
+            with self.subTest(fmt, geometry=geometry):
+                self.car_case("c_" + fmt + str(len(geometry)), geometry, fmt=fmt)
+                doc = self.dm.of("c_" + fmt + str(len(geometry)))[0]
+                if "scale 1000" in geometry:                    # a surface in m read as one in mm
+                    self.assertIsNone(doc["model"])
+                    self.assertEqual(doc["notes"][0], "The surface car is 1e+03 m across, far larger than the domain: "
+                                                      "if it is in mm, a scale of 0.001 in its geometry entry reads it "
+                                                      "in m.")
+                    continue
+                got = (doc["domain"], doc["model"]["min"], doc["model"]["max"], doc["model"]["frontalArea"],
+                       doc["room"], doc["blockage"], doc["half"], doc["up"])
+                self.assertEqual(got[0], {"min": [-10.0, -2.0, 0.0], "max": [5.0, 2.0, 3.0], "size": [15.0, 4.0, 3.0],
+                                          "from": "blockMeshDict"})
+                self.assertEqual(got[3], 0.12)
+                self.assertEqual(got[4], {"ahead": 9.0, "behind": 5.0, "beside": 1.8, "above": 2.6,
+                                          "clearance": 0.1})
+                self.assertEqual((got[5], got[6], got[7]), (1.0, False, {"axis": "z", "sign": 1, "from": "ground"}))
+                self.assertEqual(doc["ground"], {"patch": "floor", "motion": "moving", "speed": 20.0, "withAir": True})
+                self.assertEqual((doc["warnings"], doc["notes"]), ([], []))
+                want = want or got
+                self.assertEqual(got, want)
+
+    def test_only_the_walls_surfaces_and_not_a_road(self):
+        road = box_triangles((-10, -2, 0), (5, 2, 0.01))
+        self.car_case(more="road { level (1 1); }", geometry='car { type triSurfaceMesh; file "car.stl"; }\n'
+                      '    road { type triSurfaceMesh; file "road.stl"; }\n'
+                      '    wake { type triSurfaceMesh; file "wake.stl"; }\n'           # a refinement region only
+                      '    tunnel { type searchableBox; min (-1 -1 0); max (1 1 1); }\n'
+                      '    secret { type triSurfaceMesh; file "../../secret.stl"; }')
+        geo = os.path.join(self.d, "cases", "car", "constant", "triSurface")
+        write_stl(os.path.join(geo, "road.stl"), [("road", road)])
+        write_stl(os.path.join(geo, "wake.stl"), [("wake", box_triangles((-5, -1, 0), (0, 1, 1)))])
+        doc = self.dm.of("car")[0]
+        self.assertEqual((doc["model"]["min"], doc["model"]["max"]), ([-1.0, -0.2, 0.1], [0.0, 0.2, 0.4]))
+        self.assertEqual(doc["model"]["surfaces"], [{"name": "car", "file": "car.stl", "triangles": 12}])
+        self.assertEqual(doc["notes"], ["The surface road runs along most of the domain: taken as a road or a tunnel, "
+                                        "not the model."])
+        # in refinementSurfaces, a file outside the case isn't read
+        snappy = os.path.join(self.d, "cases", "car", "system", "snappyHexMeshDict")
+        with open(snappy) as f:
+            txt = f.read()
+        with open(snappy, "w") as f:
+            f.write(txt.replace("road { level (1 1); }", "secret { level (1 1); }"))
+        self.assertEqual(self.dm.of("car")[0]["notes"], [
+            "The surface secret isn't read: ../../secret.stl: not a plain file name in the case."])
+
+    def test_without_surfaces_checkmesh_s_walls_give_the_model(self):
+        case = os.path.join(self.d, "cases", "meshed")
+        os.makedirs(os.path.join(case, "system"))
+        os.makedirs(os.path.join(case, "constant", "polyMesh"))
+        with open(os.path.join(case, "system", "controlDict"), "w") as f:
+            f.write("application foamRun;\n")
+        write_boundary(os.path.join(case, "constant", "polyMesh"),
+                       {"inlet": ("patch", 10), "outlet": ("patch", 10), "ground": ("wall", 10), "top": ("patch", 10),
+                        "side": ("patch", 10), "symmetry": ("symmetryPlane", 10), "car": ("wall", 10)})
+        with open(os.path.join(case, "log.checkMesh"), "w") as f:
+            f.write(CHECKMESH_LOG)
+        doc = self.dm.of("meshed")[0]
+        self.assertEqual(doc["domain"], {"min": [-10.0, 0.0, -2.77556e-17], "max": [5.0, 2.0, 3.0],
+                                         "size": [15.0, 2.0, 3.0], "from": "checkMesh"})
+        self.assertEqual({k: doc["model"][k] for k in ("min", "max", "frontalArea", "from", "walls")},
+                         {"min": [-1.0, 0.0, 0.1], "max": [0.0, 0.2, 0.4], "frontalArea": None, "from": "checkMesh",
+                          "walls": ["car"]})
+        self.assertEqual((doc["half"], doc["blockage"], doc["up"]["from"]), (True, None, "ground"))
+        self.assertEqual(doc["room"], {"ahead": 9.0, "behind": 5.0, "beside": 1.8, "above": 2.6, "clearance": 0.1})
+        self.assertEqual(doc["ground"], {"patch": "ground", "motion": None, "speed": None, "withAir": None})
+        self.assertIn("No frontal area, so no blockage: the model's surfaces can't be read (its box comes from "
+                      "checkMesh's walls).", doc["notes"])
+
+    def test_the_domain_from_the_newer_of_its_dictionary_and_its_logs(self):
+        case = self.car_case()
+        doc = self.dm.of("car")[0]
+        self.assertEqual(doc["domain"]["from"], "blockMeshDict")       # mm, with $names
+        log = os.path.join(case, "log.checkMesh")
+        with open(log, "w") as f:
+            f.write(CHECKMESH_LOG.replace("(5 2 3)\n    Patch", "(5 2 3.5)\n    Patch"))
+        self.assertEqual(self.dm.of("car")[0]["domain"]["from"], "checkMesh")
+        then = time.time() - 600
+        os.utime(log, (then, then))                                   # the dictionary changed after the mesh
+        self.assertEqual(self.dm.of("car")[0]["domain"]["from"], "blockMeshDict")
+        os.remove(log)
+        with open(os.path.join(case, "system", "blockMeshDict"), "w") as f:
+            f.write(DOMAIN_BLOCK.replace("($xmin $ymin $zmin) ($xmax", '(#calc "$xmin" $ymin $zmin) ($xmax'))
+        with open(os.path.join(case, "log.snappyHexMesh"), "w") as f:
+            f.write("Overall mesh bounding box  : (-10 -2 0) (5 2 3)\nRelative tolerance         : 1e-06\n")
+        self.assertEqual(self.dm.of("car")[0]["domain"]["from"], "snappyHexMesh")
+        with open(os.path.join(case, "log.blockMesh"), "w") as f:
+            f.write("Mesh Information\n----------------\n  boundingBox: (-10 -2 0) (5 2 3)\n  nPoints: 99\n")
+        doc = self.dm.of("car")[0]
+        self.assertEqual((doc["domain"]["from"], doc["blockage"]), ("blockMesh", 1.0))
+        # without its faces, the ground is the patch named so, and up the default
+        self.assertEqual((doc["up"], doc["ground"]), ({"axis": "z", "sign": 1, "from": "default"}, None))
+
+    def test_a_2d_case_and_a_bare_one(self):
+        case = os.path.join(self.d, "cases", "flat")
+        os.makedirs(os.path.join(case, "system"))
+        os.makedirs(os.path.join(case, "constant", "polyMesh"))
+        with open(os.path.join(case, "system", "controlDict"), "w") as f:
+            f.write("application foamRun;\n")
+        write_boundary(os.path.join(case, "constant", "polyMesh"), {"inlet": ("patch", 4),
+                                                                    "frontAndBack": ("empty", 8)})
+        doc = self.dm.of("flat")[0]
+        self.assertEqual((doc["domain"], doc["model"], doc["notes"]),
+                         (None, None, ["A 2D or axisymmetric case (an empty or wedge patch): its box isn't checked "
+                                       "here."]))
+        os.remove(os.path.join(case, "constant", "polyMesh", "boundary"))
+        doc = self.dm.of("flat")[0]
+        self.assertEqual((doc["domain"], doc["model"], doc["up"], doc["room"]), (None, None, None, None))
+        self.assertEqual(len(doc["notes"]), 2)
+
+    def test_too_many_triangles_give_no_frontal_area(self):
+        self.car_case(fmt="binary")
+        with mock.patch.object(self.dm, "TRIANGLES_MAX", 5):
+            doc = self.dm.of("car")[0]
+        self.assertEqual((doc["model"]["min"], doc["model"]["frontalArea"], doc["blockage"]),
+                         ([-1.0, -0.2, 0.1], None, None))
+        self.assertIn("The model's surfaces have 12 triangles: over the 5 drawn here for its frontal area, so it has "
+                      "none.", doc["notes"])
+
+    def test_the_frontal_area_is_what_the_triangles_cover(self):
+        def sets(tris):
+            cols = [array.array("f") for _ in range(6)]
+            for t in tris:
+                for k, x in enumerate((t[0][0], t[0][1], t[1][0], t[1][1], t[2][0], t[2][1])):
+                    cols[k].append(x)
+            return [cols]
+        import array
+        half = [((0, 0), (1, 0), (0, 1))]
+        self.assertAlmostEqual(self.dm.frontal_area(sets(half), (0, 0), (1, 1)), 0.5, delta=0.003)
+        self.assertAlmostEqual(self.dm.frontal_area(sets(half * 2 + [((0, 0), (0.5, 0), (0, 0.5))]), (0, 0), (1, 1)),
+                               0.5, delta=0.003)                      # covered twice counts once
+        n, at, size = 101, -0.003, 1.006 / 101                    # triangles smaller than a pixel tile a square
+        tiles = [t for i in range(n) for j in range(n) for t in (
+            ((at + i * size, at + j * size), (at + (i + 1) * size, at + j * size),
+             (at + (i + 1) * size, at + (j + 1) * size)),
+            ((at + i * size, at + j * size), (at + (i + 1) * size, at + (j + 1) * size),
+             (at + i * size, at + (j + 1) * size)))]
+        with mock.patch.object(self.dm, "RASTER", 40):
+            self.assertAlmostEqual(self.dm.frontal_area(sets(tiles), (0, 0), (1, 1)), 1.0, places=9)
+        self.assertEqual(self.dm.frontal_area(sets(half), (0, 0), (0, 1)), 0.0)
+
+    def test_wheels_by_their_names(self):
+        for name in ("model_wheel", "wheelFL", "tyre_rear", "FL_tire", "rimFront", "front_rim", "Wheels"):
+            self.assertTrue(self.dm._is_wheel(name), name)
+        for name in ("trim_tab", "primary", "entire_body", "floor", "ground"):
+            self.assertFalse(self.dm._is_wheel(name), name)
+
+    def test_get_domain_answers_the_same_and_matches_its_schema(self):
+        self.template("wheel-wing", "ww")
+        st, doc, _ = self.api.handle("GET", "/api/v1/domain/ww", {})
+        self.assertEqual((st, doc), (200, json.loads(json.dumps(self.dm.of("ww")[0]))))
+        ok = next(r.ok for r in self.api.ROUTES if r.template == "/domain/{case}")
+        self.assertEqual(self.schema.check(doc, ok), [])
+        self.car_case("meshed", fmt=None, block=None)
+        with open(os.path.join(self.d, "cases", "meshed", "log.checkMesh"), "w") as f:
+            f.write(CHECKMESH_LOG)
+        self.assertEqual(self.schema.check(self.api.handle("GET", "/api/v1/domain/meshed", {})[1], ok), [])
+        bare = os.path.join(self.d, "cases", "bare", "system")
+        os.makedirs(bare)
+        with open(os.path.join(bare, "controlDict"), "w") as f:
+            f.write("application foamRun;\n")
+        self.assertEqual(self.schema.check(self.api.handle("GET", "/api/v1/domain/bare", {})[1], ok), [])
+        self.assertEqual(self.api.handle("GET", "/api/v1/domain/nope", {})[:2],
+                         (404, {"error": {"code": "not-found", "message": "no case nope in the cases folder"}}))
+        self.assertEqual(self.api.handle("GET", "/api/v1/domain/..", {})[0], 400)
+        self.assertGreaterEqual(tuple(map(int, self.api.API_VERSION.split("."))), (1, 34))
+
+    def test_the_command_prints_its_check(self):
+        case = self.template("wheel-wing", "ww")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.dm.main(["ww"])
+        text = out.getvalue()
+        self.assertIn("ww: is the box big enough?\n", text)
+        self.assertIn("\nflow      toward -x at 15 m/s (from 0/U); up +z (from ground)\n", text)
+        self.assertIn("\ndomain    6 x 2.6 x 1.4 m (from system/blockMeshDict)\n", text)
+        self.assertIn("\nroom      ahead 2.14 L (at least 3), behind 3.77 L (at least 5), beside 1.15 L (at least 1), "
+                      "above 1.09 L (at least 1); clearance 0 mm\n", text)
+        self.assertIn("\nblockage  2.94 % (under 1.5)\n", text)
+        self.assertIn("\nground    ground: moving at 15 m/s, with the air\n", text)
+        self.assertIn("\nwheel     model_wheel: turning at 67.08 rad/s, its tread at 15 m/s on the ground, with the "
+                      "road\n", text)
+        self.assertEqual(text.count("\nwarning: "), 3)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.dm.main([case, "--json"])
+        self.assertEqual(json.loads(out.getvalue())["wheels"][0]["patch"], "model_wheel")
+        with self.assertRaises(SystemExit) as e:
+            self.dm.main(["nope"])
+        self.assertEqual(str(e.exception), "domain: no case nope in the cases folder")
+
+
 class TransientJudgeTest(unittest.TestCase):
     """abtest.judge on a synthetic transient (PIMPLE) run."""
 
@@ -8161,7 +8604,7 @@ class CommandHelpTest(unittest.TestCase):
         return out.getvalue()
 
     def test_each_command_names_itself(self):
-        import jobs, pairing, parts, report, schema, server, tplan, walls, yplus
+        import domain, jobs, pairing, parts, report, schema, server, tplan, walls, yplus
         from experimental import polish, ratchet
         cases = [
             ("meshdoctor full    <srcCase> <name>", lambda: repair.main([])),
@@ -8177,6 +8620,7 @@ class CommandHelpTest(unittest.TestCase):
             ("usage: meshdoctor transient-plan", lambda: tplan.main(["--help"])),
             ("usage: meshdoctor serve", lambda: server.main(["--help"])),
             ("usage: meshdoctor pair", lambda: pairing.main(["--help"])),
+            ("usage: meshdoctor domain", lambda: domain.main(["--help"])),
             ("usage: meshdoctor walls", lambda: walls.main(["--help"])),
             ("usage: meshdoctor yplus", lambda: yplus.main(["--help"])),
             ("usage: meshdoctor parts", lambda: parts.main(["--help"])),

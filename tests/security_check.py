@@ -223,6 +223,11 @@ CHECKS = [
     ("v1 wall layers of a missing case", "GET", "/api/v1/walls/nope", {}, 404, '"code": "not-found"'),
     ("v1 wall layers take no POST", "POST", "/api/v1/walls/nope", {"X-MD-Token": TOKEN, "Content-Type": JSON}, 405,
      '"code": "method-not-allowed"', b"{}"),
+    # is the box big enough (API 1.34): it only reads a case in the cases folder
+    ("v1 domain check takes no other case name", "GET", "/api/v1/domain/..", {}, 400, '"code": "bad-request"'),
+    ("v1 domain check of a missing case", "GET", "/api/v1/domain/nope", {}, 404, '"code": "not-found"'),
+    ("v1 domain check takes no POST", "POST", "/api/v1/domain/nope", {"X-MD-Token": TOKEN, "Content-Type": JSON},
+     405, '"code": "method-not-allowed"', b"{}"),
     ("v1 compare takes no path for a case", "GET", "/api/v1/compare?a=..&b=x", {}, 400, '"code": "bad-request"'),
     ("v1 compare of missing cases", "GET", "/api/v1/compare?a=nope&b=nada", {}, 404, '"code": "not-found"'),
     ("v1 wrong method", "GET", "/api/v1/jobs/20260101-000000-repair-x-abcd/cancel", {}, 405, '"code": "method-not-allowed"'),

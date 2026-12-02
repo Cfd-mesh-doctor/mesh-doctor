@@ -79,6 +79,11 @@ export const DESIGN: DocSection[] = [
               "a car's aero balance: a case's axles (its front axle along the flow axis, its wheelbase and its ground, in its own axes), kept in the workspace, never in the case (`meshdoctor axles`, `POST /cases/{case}/axles`); `columns()` moves a force group's moments to the front tyres' contact line on the ground, so its drag's pitching moment counts, for the rear axle's share of its vertical force, and to the middle of the wheelbase for a whole model's yaw and roll; `share_given()` says whether its vertical force is large enough for the share on the front axle and the centre of pressure, which results.py's `ratio_quantity()` gives as ratios of the window's means (API 1.28)"
             ],
             [
+              "`domain.py`",
+              "core + CLI",
+              "is the box big enough: `of_case()` reads a case's domain (its mesh's box from `log.checkMesh` when that is newer than `system/blockMeshDict`, else that dictionary's vertices, scaled, a `$name` in them looked up, else `log.blockMesh`'s or `log.snappyHexMesh`'s box) and its model (the surfaces `snappyHexMeshDict`'s `refinementSurfaces` make walls of: STL, ascii or binary, or OBJ, gzipped too, from `constant/geometry` or `constant/triSurface`, cut to the domain as snappyHexMesh cuts them; else the walls `checkMesh -allGeometry` lists inside the domain), and gives its frontal area (its triangles drawn on a grid of pixels seen along the flow), the blockage, the room ahead, behind, beside and above in model lengths, a half model, the ground's motion against the air's and each wheel's tread against the road's (`0/U`), with plain warnings where a case falls short of the usual limits (`meshdoctor domain`, `GET /domain/{case}`); it only reads the case (API 1.34)"
+            ],
+            [
               "`walls.py`",
               "core + CLI",
               "the wall layers snappyHexMesh added to a case: `of_case()` reads the last layer table in its `log.snappyHexMesh` (each patch's faces, how many layers grew on average, and their thickness in m and as a share of the thickness asked for) and the layers its `snappyHexMeshDict` asks of each patch, as snappyHexMesh reads them (by its name, a regular expression or a group, a later entry overriding an earlier one), and gives each patch's state (full, thin, missing, none) with plain warnings where they are missing or thin, or why there is no table (`meshdoctor walls`, `GET /walls/{case}`); it only reads the case (API 1.29); from their thickness and the expansion ratio asked for (or worked out from two of the thicknesses, as snappyHexMesh does), each wall's first layer, and the y+ it gives before a run on a flat plate as long as the case's lRef (else the wheel-and-wing template's wing chord) at its speed and viscosity (`0/U`'s inlet, `nu`), with Cf = 0.026 Re^(-1/7), against the range its wall treatment needs (`0/nut` and the turbulence model, as `yplus.py` judges a run's), on each still wall (its condition in `0/U`, a `$name` in it looked up in the field and the files it includes), with a plain warning where it is out (API 1.32)"
@@ -491,6 +496,11 @@ export const DESIGN: DocSection[] = [
               "`GET /results/{case}/forces`",
               "(new)",
               "a case's force history for charts: each force group's drag and vertical force over the whole run, in N and in the directions its results use, thinned to about 1000 runs of values, each kept by its lowest and highest so a swing or a spike still shows (`n` says how many there were); the total group first (API 1.24); with its axles, each group's `front`: the front axle's share of its vertical force (API 1.28)"
+            ],
+            [
+              "`GET /domain/{case}`",
+              "(new)",
+              "is the box big enough: a case's domain and model (their boxes, the model's length, width, height and frontal area), the room around the model in model lengths, the blockage, whether it is a half model, the ground's motion and whether it moves with the air, each wheel's motion and its tread's speed against the road's, the usual limits, notes and plain warnings; before or after meshing; `404` for a missing case (API 1.34)"
             ],
             [
               "`GET /walls/{case}`",

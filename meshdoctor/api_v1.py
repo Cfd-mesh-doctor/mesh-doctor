@@ -19,6 +19,7 @@ same table (GET /api/v1/openapi.json), so it cannot drift from the code.
 import json, math, os, re, threading, time
 
 import balance
+import domain
 import jobs
 import md_api
 import parts
@@ -33,7 +34,7 @@ import version
 import walls
 import yplus
 
-API_VERSION = "1.33"
+API_VERSION = "1.34"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -737,6 +738,121 @@ WALLS = {
        ok=WALLS)
 def walls_of(p, q, b):
     return _answer(walls.of(_name(p["case"])))      # only reads the case's log and dictionaries
+
+
+_AXIS = {"enum": list(domain.AXES)}
+_POINT = {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+_MOTION = {"type": ["string", "null"], "enum": list(walls.MOTIONS) + [None]}
+DOMAIN = {
+    "type": "object",
+    "required": ["case", "template", "flow", "up", "domain", "model", "room", "blockage", "half", "ground", "wheels",
+                 "limits", "notes", "warnings"],
+    "properties": {
+        "case": {"type": "string"},
+        "template": {"type": ["string", "null"],
+                     "description": "the template the case was made from, by its marker; null for one Mesh Doctor "
+                                    "didn't make"},
+        "flow": {"type": "object", "required": ["axis", "sign", "speed", "from"], "additionalProperties": False,
+                 "description": "where the air goes: along `axis`, toward its `sign` end",
+                 "properties": {"axis": _AXIS, "sign": {"enum": [-1, 1]},
+                                "speed": dict(_NUMBER_OR_NULL, description="the free stream's speed (m/s) in 0/U; "
+                                                                           "null where it gives none"),
+                                "from": {"enum": ["0/U", "config flow_axis", "default +x"]}}},
+        "up": {"type": ["object", "null"], "required": ["axis", "sign", "from"], "additionalProperties": False,
+               "description": "which way is up: the config's up_axis, else the axis of the domain's face a ground "
+                              "patch lies on, else a forceCoeffs liftDir's, else z (y for a flow along z), the floor "
+                              "being the face on it nearer the model; null without a model",
+               "properties": {"axis": _AXIS, "sign": {"enum": [-1, 1]},
+                              "from": {"enum": ["config up_axis", "ground", "forceCoeffs liftDir", "default"]}}},
+        "domain": {"type": ["object", "null"], "required": ["min", "max", "size", "from"],
+                   "additionalProperties": False,
+                   "description": "the domain's box, in m: the mesh's as checkMesh found it when its log is newer than "
+                                  "system/blockMeshDict, else that dictionary's vertices, else log.blockMesh's or "
+                                  "log.snappyHexMesh's box; null without any",
+                   "properties": {"min": _POINT, "max": _POINT, "size": _POINT,
+                                  "from": {"enum": ["checkMesh", "blockMeshDict", "blockMesh", "snappyHexMesh"]}}},
+        "model": {"type": ["object", "null"],
+                  "required": ["min", "max", "length", "width", "height", "frontalArea", "from", "surfaces", "walls"],
+                  "additionalProperties": False,
+                  "description": "the model: the surfaces its snappyHexMeshDict makes walls of (STL or OBJ, in "
+                                 "constant/geometry or constant/triSurface), cut to the domain as snappyHexMesh cuts "
+                                 "them; else the walls checkMesh lists inside the domain; null without either",
+                  "properties": {
+                      "min": _POINT, "max": _POINT,
+                      "length": {"type": "number", "minimum": 0, "description": "L: along the flow, in m"},
+                      "width": {"type": "number", "minimum": 0, "description": "across the flow, side to side, in m"},
+                      "height": {"type": "number", "minimum": 0, "description": "up, in m"},
+                      "frontalArea": dict(_NUMBER_OR_NULL, description="the area its surfaces cover seen along the "
+                                                                       "flow, in m^2 (a half model's half); null from "
+                                                                       "checkMesh's walls, or over "
+                                                                       f"{domain.TRIANGLES_MAX:,} triangles"),
+                      "from": {"enum": ["surfaces", "checkMesh"]},
+                      "surfaces": {"type": "array", "description": "the surfaces read, each its name in "
+                                                                   "snappyHexMeshDict, its file and its triangles",
+                                   "items": {"type": "object", "required": ["name", "file", "triangles"],
+                                             "additionalProperties": False,
+                                             "properties": {"name": {"type": "string"}, "file": {"type": "string"},
+                                                            "triangles": {"type": "integer", "minimum": 0}}}},
+                      "walls": {"type": "array", "items": {"type": "string"},
+                                "description": "from checkMesh, the walls taken as the model"}}},
+        "room": {"type": ["object", "null"], "required": ["ahead", "behind", "beside", "above", "clearance"],
+                 "additionalProperties": False,
+                 "description": "the room around the model, in model lengths L; null without a domain or a model",
+                 "properties": {
+                     "ahead": dict(_NUMBER_OR_NULL, description="from its front to the domain's inlet face"),
+                     "behind": dict(_NUMBER_OR_NULL, description="from its back to the domain's outlet face"),
+                     "beside": dict(_NUMBER_OR_NULL, description="to the nearer side: a side it touches is a half "
+                                                                 "model's symmetry plane and left out; null where it "
+                                                                 "touches both"),
+                     "above": dict(_NUMBER_OR_NULL, description="to the domain's top"),
+                     "clearance": dict(_NUMBER_OR_NULL, description="the gap under it, in m: 0 where it touches the "
+                                                                    "ground")}},
+        "blockage": dict(_NUMBER_OR_NULL, description="its frontal area over the domain's cross-section, in %; null "
+                                                      "without a frontal area"),
+        "half": {"type": "boolean", "description": "a half model: it touches one side of the domain"},
+        "ground": {"type": ["object", "null"], "required": ["patch", "motion", "speed", "withAir"],
+                   "additionalProperties": False,
+                   "description": "the patch on the floor under the model (else one named ground or road) and its "
+                                  "velocity in 0/U; null where none is found",
+                   "properties": {
+                       "patch": {"type": "string"},
+                       "motion": dict(_MOTION, description="still (noSlip, or a fixed velocity of zero), moving, "
+                                                           "slip; null where it can't be told"),
+                       "speed": dict(_NUMBER_OR_NULL, description="how fast it moves, in m/s"),
+                       "withAir": {"type": ["boolean", "null"],
+                                   "description": "whether it moves with the air, as a road does under a car: as fast, "
+                                                  f"the same way, within {domain.SPEED_OFF:.0%} of the air's speed; "
+                                                  "null where either can't be told"}}},
+        "wheels": {"type": "array", "description": "the patches named wheel, tyre, tire or rim",
+                   "items": {"type": "object", "required": ["patch", "motion", "omega", "tread", "withRoad"],
+                             "additionalProperties": False,
+                             "properties": {
+                                 "patch": {"type": "string"},
+                                 "motion": dict(_MOTION, description="still, moving (a turning wheel), slip; null "
+                                                                     "where it can't be told"),
+                                 "omega": dict(_NUMBER_OR_NULL, description="a rotatingWallVelocity's rad/s"),
+                                 "tread": dict(_NUMBER_OR_NULL, description="on the ground, how fast its tread moves "
+                                                                            "where it meets it, in m/s"),
+                                 "withRoad": {"type": ["boolean", "null"],
+                                              "description": "whether that is with the road: the air's velocity, "
+                                                             f"within {domain.SPEED_OFF:.0%} of its speed"}}}},
+        "limits": {"type": "object", "required": ["blockage", "ahead", "behind", "beside", "above"],
+                   "additionalProperties": False,
+                   "description": "the usual limits: the most blockage (%), the least room (model lengths)",
+                   "properties": {k: {"type": "number"} for k in ("blockage", "ahead", "behind", "beside", "above")}},
+        "notes": {"type": "array", "items": {"type": "string"},
+                  "description": "what to know, in plain words: a half model, why something can't be told"},
+        "warnings": {"type": "array", "items": {"type": "string"},
+                     "description": "plain warnings where the case falls short of a usual limit"}}}
+
+
+@route("GET", "/domain/{case}", "Is the box big enough?  A case's domain against its model, before or after it is "
+       "meshed: the blockage (its frontal area over the domain's cross-section), the room ahead, behind, beside and "
+       "above it in model lengths, whether its ground moves with the air and its wheels turn with the road, and plain "
+       "warnings where it falls short of the usual limits; `case` is a case in the cases folder (API 1.34)",
+       ok=DOMAIN)
+def domain_check(p, q, b):
+    return _answer(domain.of(_name(p["case"])))     # only reads the case: its dictionaries, surfaces and logs
 
 
 @route("GET", "/yplus/{case}", "y+ on each wall of a case, as a yplus job worked it out at its latest result: each "

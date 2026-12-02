@@ -39,6 +39,7 @@ meshdoctor results <case> [--from T] [--to T]        its forces averaged, how su
 meshdoctor compare <a> <b> [--mesh]                  b's forces against a's: is each difference real or noise?
 meshdoctor compare --abtest <name>                   an A/B test's two runs, compared the same way
 meshdoctor axles  <case> --front X --wheelbase W     where its axles are, for its results' aero balance
+meshdoctor domain <case>                             is the box big enough? blockage, room, ground and wheels
 meshdoctor walls  <case>                             the wall layers snappyHexMesh added, and y+ before a run
 meshdoctor yplus  <case> [--time T]                  each wall's y+ after a run, against its treatment's range
 meshdoctor parts  <case> [--time T]                  forces per part: each wall's drag and downforce, grouped
@@ -149,6 +150,12 @@ their spread, not just "it improved".
   share of the model's and its CdA and ClA; the walls' sum is checked against the run's own total, with a
   warning beyond 1 %. A transient run's comes from its mean flow. Naming walls by part in the mesh (fw_main,
   rw_flap, wheel_fl) means nothing needs setting.
+- **Is the box big enough? `domain`.** `meshdoctor domain <case>` checks a case's domain against its model,
+  before it is meshed or after: the blockage (the model's frontal area over the domain's cross-section, under
+  1.5 % by the usual limit), the room ahead of it (3 model lengths or more), behind it (5 or more), beside and
+  above it (1 or more), and whether its ground moves with the air and its wheels turn with the road. A box too
+  small, a still ground or a wheel turning the wrong way moves a car's forces with no other sign: check it
+  before a long solve.
 - **Did the wall layers grow? `walls`.** `meshdoctor walls <case>` reads the layer table at the end of
   `log.snappyHexMesh`: on each patch that asked for layers, how many grew on average and how thick they are, beside
   what its `snappyHexMeshDict` asks for, and warns where they are missing (under half the layers asked for) or

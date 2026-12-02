@@ -126,6 +126,7 @@ meshdoctor judge <case>               # is this run converged? (steady or transi
 meshdoctor results <case>             # its forces, coefficients and residuals, over the judge's window
 meshdoctor compare <a> <b>            # two runs' forces: is each difference real or inside the noise?
 meshdoctor axles <case>               # where its axles are (--front X --wheelbase W): its aero balance
+meshdoctor domain <case>              # is the box big enough? blockage, room around the model, ground, wheels
 meshdoctor walls <case>               # the wall layers snappyHexMesh added, and each wall's y+ before a run
 meshdoctor yplus <case>               # each wall's y+ after a run, against the range its treatment needs
 meshdoctor parts <case>               # forces per part: where its drag and downforce come from, by wall
