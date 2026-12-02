@@ -505,13 +505,18 @@ test("on a small phone a job's result path breaks after its slash, not inside a 
   for (const before of breaks) expect(before, "the path breaks inside a name").toMatch(/[-/]$/);
 });
 
-test("on a small phone, a case's size and its estimate show under the name", async ({ page }) => {
+/** A case's card on the Cases screen, on a phone: its name is the card's link. */
+const caseCard = (page: Page, name: string) => page.getByRole("list", { name: "Cases" }).getByRole("listitem")
+  .filter({ has: page.getByRole("link", { name, exact: true }) });
+
+test("on a small phone, a case's card gives its size on a line of its own, and its estimate with its actions", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/demo/cases");
-  const row = page.getByRole("row", { name: /pitzDaily/ });
-  // No Cells column on a phone: the size shows once, under the name, with the link.
-  await expect(row.getByText("12,225 cells").filter({ visible: true })).toHaveCount(1);
-  await row.getByRole("link", { name: "Size estimate for pitzDaily" }).click();
+  const card = caseCard(page, "pitzDaily");
+  // No columns on a phone: the size shows once, on the line under its name and verdict, and its estimate with the
+  // case's actions.
+  await expect(card.getByText(/12,225 cells/).filter({ visible: true })).toHaveCount(1);
+  await card.getByRole("link", { name: "Size estimate for pitzDaily" }).click();
   await expect(page).toHaveURL(/\/demo\/estimate\?cells=0\.012225$/);
   await expect(page.getByLabel("Mesh size")).toHaveValue("0.012225");
 });
@@ -569,13 +574,11 @@ test("on a phone the top bar and the case names each stay on one line", async ({
     const header = page.locator("header").first();
     await expect(header.getByRole("link", { name: pill, exact: true })).toBeVisible();
     expect((await header.getByText("Mesh Doctor").boundingBox())?.height, `${width} px`).toBeLessThan(24);
-    // The Report link sits under the verdict, so the names keep their room. (At 320 px the widest verdict,
-    // "2 better, 1 worse", leaves too little and a long name breaks at a hyphen, as it always has there.)
-    const row = page.getByRole("row", { name: /ahmed-25-medium/ });
-    if (width >= 360) {
-      expect((await row.getByText("ahmed-25-medium", { exact: true }).boundingBox())?.height, `${width} px`).toBeLessThan(26);
-    }
-    await expect(row.getByRole("link", { name: "Report of ahmed25-medium-fix" })).toBeVisible();
+    // A case's card has its verdict beside its name and its Report with its actions, so the names keep their room.
+    const card = caseCard(page, "ahmed-25-medium");
+    expect((await card.getByRole("link", { name: "ahmed-25-medium", exact: true }).boundingBox())?.height, `${width} px`)
+      .toBeLessThan(26);
+    await expect(card.getByRole("link", { name: "Report of ahmed25-medium-fix" })).toBeVisible();
   }
 });
 
@@ -747,7 +750,7 @@ test("on a phone a repair report's numbers go two by two, the first four on the 
   await expect(page).toHaveURL(/\/demo\/repairs$/);
 });
 
-test("on a phone the Cases rows' actions are 24 px tall or more, so a tap finds them", async ({ page }) => {
+test("on a phone the actions on the Cases screen's cards are 24 px tall or more, so a tap finds them", async ({ page }) => {
   await page.goto("/demo/cases");
   const main = page.getByRole("main");
   const actions = main.getByRole("button", { name: /^(Repair |Copy repair command: |Plan a transient run of )/ })
@@ -808,6 +811,7 @@ test("on a phone a list's row opens wherever it's tapped, not just on its name",
     ["/demo", (p) => p.getByRole("list", { name: "Recent jobs" })],
     ["/demo", (p) => p.getByRole("list", { name: "Repair runs" })],
     ["/demo/solve", (p) => p.getByRole("list", { name: "Runs" })],
+    ["/demo/cases", (p) => p.getByRole("list", { name: "Cases" })],
     ["/demo/results", (p) => p.locator('[data-tour="results"]').getByRole("list")],
     ["/docs", (p) => p.getByRole("region", { name: "On this site" }).getByRole("list")],
   ];
@@ -852,20 +856,20 @@ test("on a phone a repair run's card says which numbers changed, and a tap anywh
   }
 });
 
-test("on a phone the Cases screen says under a case's name which numbers its latest run changed, its verdict no Tab stop", async ({ page }) => {
+test("on a phone a case's card says under its name and verdict which numbers its latest run changed, its verdict no Tab stop", async ({ page }) => {
   await page.goto("/demo/cases");
-  const row = page.getByRole("row").filter({ has: page.getByText("pitzDaily", { exact: true }) });
-  // Its verdict's hint, which a tap doesn't open, in words of their own, beside the badge.
-  const why = row.getByText("Better: max skewness and min volume ratio. Worse: max non-orthogonality.");
+  const card = caseCard(page, "pitzDaily");
+  // Its verdict's hint, which a tap doesn't open, in words of their own, under the badge.
+  const why = card.getByText("Better: max skewness and min volume ratio. Worse: max non-orthogonality.");
   await expect(why).toBeVisible();
-  const badge = row.getByText("2 better, 1 worse");
+  const badge = card.getByText("2 better, 1 worse");
   await expect(badge).toBeVisible();
   const [w, b] = [(await why.boundingBox())!, (await badge.boundingBox())!];
-  expect(w.x + w.width <= b.x, "the words stay left of the badge's column").toBe(true);
-  // The Tab goes from the case's last action to its Report: the badge, with a hint a tap wouldn't open, is no stop.
-  await row.getByRole("button", { name: /^Copy repair command: / }).focus();
+  expect(w.y >= b.y + b.height, "the words go under the badge").toBe(true);
+  // The Tab goes from the case's name to its first action: the badge, with a hint a tap wouldn't open, is no stop.
+  await card.getByRole("link", { name: "pitzDaily", exact: true }).focus();
   await page.keyboard.press("Tab");
-  await expect(row.getByRole("link", { name: /^Report of / })).toBeFocused();
+  await expect(card.getByRole("button", { name: "Repair pitzDaily…" })).toBeFocused();
 });
 
 test("on a phone held sideways the menu scrolls as one: it opens on your screen with most of the others in sight, and the Tab brings each of the rest into sight", async ({ page }) => {

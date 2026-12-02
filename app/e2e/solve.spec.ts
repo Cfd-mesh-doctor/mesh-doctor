@@ -19,13 +19,15 @@ test("the Solve screen lists the cases Mesh Doctor made with their solves, and s
   const engine = await mockEngine(page, { made, runs: [solved], noJobs: true });
   await pair(page);
   await page.goto("/app/solve");
-  const runs = page.getByRole("list", { name: "Runs" });
-  await expect(runs.getByRole("listitem")).toHaveCount(2);
-  // The one solved comes first, a link to its page; the other has Solve….
-  await expect(runs.getByRole("listitem").first()).toContainText("Solved to iteration 2,000");
-  await expect(runs.getByRole("link", { name: "ahmed-coarse" })).toHaveAttribute("href", "/app/solve/ahmed-coarse");
+  const runs = page.getByRole("table", { name: "Runs" });
+  const rows = runs.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  // The one solved comes first, a link to its page, as its Open is; the other has Solve….
+  await expect(rows.first()).toContainText("Solved to iteration 2,000");
+  await expect(runs.getByRole("link", { name: "ahmed-coarse", exact: true })).toHaveAttribute("href", "/app/solve/ahmed-coarse");
+  await expect(runs.getByRole("link", { name: "Open the run ahmed-coarse" })).toHaveAttribute("href", "/app/solve/ahmed-coarse");
   // the template it was made from, by the label the engine gives it (GET /templates)
-  await expect(runs.getByRole("listitem").last()).toContainText("Made from the Wheel and front wing template");
+  await expect(rows.last()).toContainText("Made from the Wheel and front wing template");
 
   await runs.getByRole("button", { name: "Solve wheel-wing…" }).click();
   const dialog = page.getByRole("dialog", { name: "Solve wheel-wing" });
@@ -103,9 +105,9 @@ test("a run's page follows its solve, stops it and continues it", async ({ page 
   const engine = await mockEngine(page, { made, runs: [run("ahmed-coarse")], noJobs: true });
   await pair(page);
   await page.goto("/app/solve");
-  await expect(page.getByRole("list", { name: "Runs" }).getByRole("progressbar", { name: "Progress of the solve of ahmed-coarse" }))
+  await expect(page.getByRole("table", { name: "Runs" }).getByRole("progressbar", { name: "Progress of the solve of ahmed-coarse" }))
     .toHaveAttribute("aria-valuenow", "60");
-  await page.getByRole("link", { name: "ahmed-coarse" }).click();
+  await page.getByRole("link", { name: "ahmed-coarse", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/solve\/ahmed-coarse$/);
 
   await expect(page.getByText("Solving (foamRun)")).toBeVisible();
@@ -236,8 +238,8 @@ test("a transient run's page follows it in seconds with the transient judge, sto
   });
   await pair(page);
   await page.goto("/app/solve");
-  const runs = page.getByRole("list", { name: "Runs" });
-  await expect(runs.getByRole("listitem").filter({ hasText: "ahmed-coarse-ddes" }))
+  const runs = page.getByRole("table", { name: "Runs" });
+  await expect(runs.locator("tbody tr").filter({ hasText: "ahmed-coarse-ddes" }))
     .toContainText("0.0005 s of 0.001 s (a transient run of ahmed-coarse)");
   // The steady run's page lists the transient runs made of it.
   await runs.getByRole("link", { name: "ahmed-coarse", exact: true }).click();
@@ -341,8 +343,8 @@ test("a case you made is solved through a copy: the case, the copy's name, then 
   const engine = await mockEngine(page, { made: { "wing-run": { copyOf: "wing" } }, runs: [], noJobs: true });
   await pair(page);
   await page.goto("/app/solve");
-  const runs = page.getByRole("list", { name: "Runs" });
-  await expect(runs.getByRole("listitem")).toContainText("A copy of wing");
+  const runs = page.getByRole("table", { name: "Runs" });
+  await expect(runs.locator("tbody tr")).toContainText("A copy of wing");
   await page.getByRole("button", { name: "Solve a case you made…" }).click();
   const dialog = page.getByRole("dialog", { name: "Solve a copy of a case you made" });
   // Yours only, not the copy Mesh Doctor made; the name suggested is free.
@@ -369,9 +371,9 @@ test("a case you made is solved through a copy: the case, the copy's name, then 
 
 test("the demo's runs: listed on the Solve screen, each page with its charts, judge, accuracy check and plan", async ({ page }) => {
   await page.goto("/demo/solve");
-  const runs = page.getByRole("list", { name: "Runs" });
-  await expect(runs.getByRole("listitem")).toHaveCount(2);
-  await runs.getByRole("link", { name: "ahmed-25-coarse" }).click();
+  const runs = page.getByRole("table", { name: "Runs" });
+  await expect(runs.locator("tbody tr")).toHaveCount(2);
+  await runs.getByRole("link", { name: "ahmed-25-coarse", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\/solve\/ahmed-25-coarse$/);
   await expect(page.getByText("Solve · made from the Ahmed body template · to iteration 2,000 · recorded demo")).toBeVisible();
   await expect(page.getByText("Solved 0 → 2,000, on 6 processes.")).toBeVisible();

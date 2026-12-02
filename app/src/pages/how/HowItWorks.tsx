@@ -475,7 +475,7 @@ export function HowItWorks() {
                 In the web app, a solved run's page has Plan a transient run: the engine makes the same plan as a job
                 and the page shows it, with the hours on the run's own processes and where the fastest cells are. The
                 job saves their cell set in the workspace, in <InlineCode text={".tplans/<case>.sets"} trail="." /> The Cases screen
-                plans a case you made the same way once it has a result: Plan a transient run, under its name.
+                plans a case you made the same way once it has a result: Plan a transient run, in its row.
               </p>
               <p>
                 <strong>The transient run itself:</strong> <InlineCode text={"meshdoctor solve <name> --steady <run>"} />{" "}

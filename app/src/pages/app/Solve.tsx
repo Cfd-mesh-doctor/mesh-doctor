@@ -6,9 +6,10 @@
 // check (GET /check, API 1.4: what `meshdoctor check` prints, as JSON), in a line: what it found that a solve needs
 // most, with Show the checks for the list (each check with what it found, and a warning's or a problem's fix with its
 // command to copy, then the largest mesh the free memory takes), which opens by itself for a warning or a problem.
-// Then Runs: each case Mesh Doctor made with its solve (API 1.6: GET /runs), what it is doing and how far it has come,
-// a link to its page (Run.tsx) and Solve… for one not solved yet (SolveDialog.tsx); a transient run of a solved run
-// (started from that run's page) is listed as one, in seconds. Last, Verify install solves the coarse Ahmed body as
+// Then Runs: each case Mesh Doctor made with its solve (API 1.6: GET /runs), in the row pattern of every list
+// (listRow.tsx): its name with what it is doing and how far it has come, its state, its cells, when it ended, and its
+// page (Run.tsx), or Solve… for one not solved yet (SolveDialog.tsx); a transient run of a solved run (started from
+// that run's page) is listed as one, in seconds. Last, Verify install solves the coarse Ahmed body as
 // the accuracy check did and compares its drag (VerifyInstall.tsx).
 import { ChevronDown, CircleCheck, CircleX, CopyPlus, FolderPlus, Play, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
@@ -27,11 +28,14 @@ import { useAppPath, useEngine } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { useCases, useJobs, useReadiness, useRuns, useTemplates } from "@/engine/hooks";
 import { isActive, type Readiness, type ReadinessCheck, type Template } from "@/engine/types";
-import { formatCount, formatDateTime } from "@/lib/format";
+import { formatCellCount, formatCells, formatCount, formatDateTime } from "@/lib/format";
+import { usePhone } from "@/lib/usePhone";
 import { useTitle } from "@/lib/useTitle";
 import { cn } from "@/lib/utils";
 import { SearchInput } from "@/components/shared/SearchInput";
-import { CARD_LINK, OPENS_ON_PHONE } from "@/components/shared/listCard";
+import { When } from "@/components/shared/When";
+import { ACTION, NUMBERS, ROW_NAME, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
+import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { NewCaseDialog } from "./NewCase";
 import { RunLine } from "./RunLine";
 import { useFilterSaid, useNameFilter } from "./nameFilter";
@@ -287,42 +291,39 @@ function SolveCopyButton() {
   );
 }
 
-/** One case Mesh Doctor made, with its solve: a link to the run's page once it has one, else Solve…. */
-function RunItem({ row, cells, templates, onSolve }: {
-  row: RunRow;
-  cells: number | null | undefined;
-  /** The engine's templates (GET /templates), to name the one a case was made from. */
-  templates: readonly Template[] | undefined;
-  onSolve: () => void;
-}) {
+/** What one case Mesh Doctor made, with its solve, shows in its row (listRow.tsx): its name, a link to its run's page
+ * once it has one, with where it is under it and how far a running solve has come; its state; its cells; when it
+ * ended; and its action, Follow or Open its page, or Solve… one not solved yet. */
+function useRunParts(templates: readonly Template[] | undefined) {
   const to = useAppPath();
-  const page = row.run != null || row.job != null;
-  const now = current(row.run, row.shown);
-  const fraction = now && row.shown === "running" ? stretchFraction(now) : undefined;
-  return (
-    <li className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 py-3", page && OPENS_ON_PHONE)}>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          {page ? (
-            <Link to={to(`/solve/${encodeURIComponent(row.name)}`)}
-              className={cn("font-mono text-[0.8125rem] font-medium text-primary underline-offset-4 hover:underline", CARD_LINK)}>{row.name}</Link>
-          ) : (
-            <span className="font-mono text-[0.8125rem] font-medium">{row.name}</span>
-          )}
-          <RunStateBadge state={row.shown} />
-        </div>
-        <p className="mt-1 text-[0.8125rem] text-muted-foreground"><RunLine row={row} cells={cells} templates={templates} /></p>
-        {row.shown === "running" && (
-          <Progress className="mt-2 max-w-xs" value={fraction} label={`Progress of the solve of ${row.name}`} />
-        )}
-      </div>
-      {row.shown === "unsolved" && (
-        <Button size="sm" variant="secondary" className="relative" onClick={onSolve} aria-label={`Solve ${row.name}…`}>
+  return (row: RunRow, cells: number | null | undefined, onSolve: () => void) => {
+    const path = row.run != null || row.job != null ? to(`/solve/${encodeURIComponent(row.name)}`) : null;
+    const now = current(row.run, row.shown);
+    const live = row.shown === "running" || row.shown === "queued";
+    return {
+      path,
+      name: path ? <Link to={path} className={ROW_NAME_LINK}>{row.name}</Link> : <span className={ROW_NAME}>{row.name}</span>,
+      line: <RunLine row={row} templates={templates} time={false} />,
+      progress: row.shown === "running" && (
+        <Progress className="mt-2 max-w-xs" value={now ? stretchFraction(now) : undefined}
+          label={`Progress of the solve of ${row.name}`} />
+      ),
+      badge: <RunStateBadge state={row.shown} />,
+      cells,
+      finished: row.run?.finished ? <When iso={row.run.finished} /> : null,
+      // a link's look, as every list's actions have; on a phone, over the card's link and in line with its words
+      solve: row.shown === "unsolved" && (
+        <Button size="sm" variant="link" className="relative max-sm:px-0" onClick={onSolve} aria-label={`Solve ${row.name}…`}>
           <Play aria-hidden /> Solve…
         </Button>
-      )}
-    </li>
-  );
+      ),
+      open: path && (
+        <Button variant="link" size="sm" asChild>
+          <Link to={path} aria-label={`${live ? "Follow" : "Open"} the run ${row.name}`}>{live ? "Follow" : "Open"}</Link>
+        </Button>
+      ),
+    };
+  };
 }
 
 /** The cases Mesh Doctor made, each with its solve (API 1.6): the ones made with New case, and the copies it solves
@@ -335,6 +336,8 @@ function Runs() {
   const runs = useRuns(active);
   const [solving, setSolving] = useState<string | null>(null);
   const to = useAppPath();
+  const phone = usePhone();
+  const parts = useRunParts(templates.data?.items);
   const old = runs.isError && !runs.data && asEngineError(runs.error).code === "not-found";
   const rows = useMemo(() => runRows(cases.data?.made, runs.data?.items, jobs.data?.items), [cases.data, runs.data, jobs.data]);
   const loading = runs.isPending || cases.isPending;
@@ -344,6 +347,12 @@ function Runs() {
   // What the filter found, said to a screen reader once the typing in the box stops, in the list's own words.
   useFilterSaid(query, old || runs.isError || loading || !rows.length ? undefined
     : named.length ? `${named.length} of ${formatCount(rows.length, "run")}` : "No run matches");
+  // The runs in their table (a phone's cards), once there are some the filter keeps; else what there is instead.
+  const listed = !old && !runs.isError && !loading && named.length > 0;
+  // Cases that didn't load: the runs' cells, and which of them were made, are unknown.
+  const casesError = cases.isError && !old && (
+    <ErrorPanel compact className="mt-3" error={cases.error} onRetry={() => void cases.refetch()} retrying={cases.isFetching} />
+  );
   return (
     <Card className="mt-6">
       <CardHeader className="block">
@@ -366,37 +375,74 @@ function Runs() {
           />
         )}
       </CardHeader>
-      <CardContent>
-        {old ? (
-          <p className="text-sm text-muted-foreground"><TextWithCode text={OLD_ENGINE_RUNS} /></p>
-        ) : runs.isError ? (
-          <ErrorPanel compact error={runs.error} onRetry={() => void runs.refetch()} retrying={runs.isFetching} />
-        ) : loading ? (
-          <div className="space-y-3" aria-busy>
-            <p role="status" className="text-sm text-muted-foreground">Asking the engine for its runs…</p>
-            <Skeleton className="h-4 w-64" />
-          </div>
-        ) : rows.length === 0 ? (
-          <EmptyState icon={Play} title="No runs yet" className="py-6">
-            Make a case from a template with New case, or solve a copy of one of yours: both are at the top of this
-            screen. New here?{" "}
-            <Link to={to("/first-run")} className="font-medium text-primary underline-offset-4 hover:underline">
-              Try it on the Ahmed body</Link>, step by step.
-          </EmptyState>
-        ) : named.length === 0 ? (
-          <EmptyState icon={Search} title="No run matches" className="py-6">Try another part of its name.</EmptyState>
-        ) : (
-          <ul className="-my-3 divide-y divide-border" aria-label="Runs">
-            {named.map((r) => (
-              <RunItem key={r.name} row={r} cells={cases.data?.cells?.[r.name]} templates={templates.data?.items}
-                onSolve={() => setSolving(r.name)} />
-            ))}
-          </ul>
-        )}
-        {cases.isError && !old && (
-          <ErrorPanel compact className="mt-3" error={cases.error} onRetry={() => void cases.refetch()} retrying={cases.isFetching} />
-        )}
-      </CardContent>
+      {listed ? (
+        <>
+          {phone ? (
+            // On a phone, a run is a card in the same order, which opens its page as a whole once it has one.
+            <ul className="divide-y divide-border border-t border-border" aria-label="Runs">
+              {named.map((r) => {
+                const p = parts(r, cases.data?.cells?.[r.name], () => setSolving(r.name));
+                return (
+                  <RowCard key={r.name} opens={p.path != null} name={p.name} line={p.line} badge={p.badge}
+                    facts={[p.cells != null && formatCellCount(p.cells), p.finished]} actions={p.solve}>
+                    {p.progress}
+                  </RowCard>
+                );
+              })}
+            </ul>
+          ) : (
+            <Table aria-label="Runs">
+              <THead className="border-t">
+                <TR className="hover:bg-transparent">
+                  <TH>Run</TH>
+                  <TH>State</TH>
+                  <TH className={NUMBERS}>Cells</TH>
+                  <TH>Finished</TH>
+                  <TH className={ACTION}><span className="sr-only">Open</span></TH>
+                </TR>
+              </THead>
+              <TBody>
+                {named.map((r) => {
+                  const p = parts(r, cases.data?.cells?.[r.name], () => setSolving(r.name));
+                  return (
+                    <TR key={r.name}>
+                      <TD><RowName name={p.name} line={p.line}>{p.progress}</RowName></TD>
+                      <TD>{p.badge}</TD>
+                      <TD className={cn(NUMBERS, "text-[0.8125rem]")}>{formatCells(p.cells)}</TD>
+                      <TD className={TIME}>{p.finished ?? "–"}</TD>
+                      <TD className={ACTION}>{p.solve || p.open}</TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
+          )}
+          {casesError && <CardContent className="pt-1">{casesError}</CardContent>}
+        </>
+      ) : (
+        <CardContent>
+          {old ? (
+            <p className="text-sm text-muted-foreground"><TextWithCode text={OLD_ENGINE_RUNS} /></p>
+          ) : runs.isError ? (
+            <ErrorPanel compact error={runs.error} onRetry={() => void runs.refetch()} retrying={runs.isFetching} />
+          ) : loading ? (
+            <div className="space-y-3" aria-busy>
+              <p role="status" className="text-sm text-muted-foreground">Asking the engine for its runs…</p>
+              <Skeleton className="h-4 w-64" />
+            </div>
+          ) : rows.length === 0 ? (
+            <EmptyState icon={Play} title="No runs yet" className="py-6">
+              Make a case from a template with New case, or solve a copy of one of yours: both are at the top of this
+              screen. New here?{" "}
+              <Link to={to("/first-run")} className="font-medium text-primary underline-offset-4 hover:underline">
+                Try it on the Ahmed body</Link>, step by step.
+            </EmptyState>
+          ) : (
+            <EmptyState icon={Search} title="No run matches" className="py-6">Try another part of its name.</EmptyState>
+          )}
+          {casesError}
+        </CardContent>
+      )}
       <CardFooter className="flex-wrap">
         <span className="text-muted-foreground">
           In a terminal: <InlineCode text="meshdoctor new" /> lists the templates,{" "}

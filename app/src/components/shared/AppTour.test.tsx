@@ -32,7 +32,7 @@ const ringed = () => [...document.querySelectorAll("[data-tour-spot]")].map((el)
 describe("the app tour", () => {
   it("says, at the Cases screen, how to repair a case: its Repair button, or its command in a WSL or Linux terminal", () => {
     const cases = TOUR_STEPS.find((s) => s.spot === "cases")!;
-    expect(cases.text).toMatch(/To repair one, press Repair under its name, or copy its repair command and run it in a WSL or Linux terminal\.$/);
+    expect(cases.text).toMatch(/To repair one, press Repair… in its row, or copy its repair command and run it in a WSL or Linux terminal\.$/);
   });
 
   it("says, at a report, that your own engine's report offers to start the solver test when it has none", () => {

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The source cases the engine may read, with what has been done to each so far, the report of each one's latest
-// finished repair, the size estimate for its mesh, a Repair button that starts a repair of a copy of it (its dialog
-// is in StartRepair.tsx), and the command that does the same in a terminal; under a case you made that has a result
-// (API 1.8), Plan a transient run (CasePlanDialog in TransientPlan.tsx); under a case Mesh Doctor made, what from: its
-// template, with the settings it was made with that differ from the template's own (API 1.27). Each case's name leads
-// to its own page (CasePage.tsx). What's typed in the filter box stays in the
-// address (?q=), as in the site's other search boxes, so a reload or a link keeps it. On a phone, which numbers a
-// case's latest run changed shows under its name, as its verdict's hint doesn't open on a tap.
+// The source cases the engine may read, in the row pattern of every list (listRow.tsx): each one's name, and under a
+// case Mesh Doctor made what from (its template, with the settings it was made with that differ from the template's
+// own, API 1.27); the verdict of its latest finished repair with its report; its repair runs and its cells, with the
+// size estimate for its mesh; when it was last repaired; and its actions last: Repair…, which starts a repair of a
+// copy of it (its dialog is in StartRepair.tsx), the command that does the same in a terminal, and for a case you made
+// that has a result (API 1.8), Plan a transient run… (CasePlanDialog in TransientPlan.tsx). Each case's name leads to
+// its own page (CasePage.tsx). What's typed in the filter box stays in the address (?q=), as in the site's other
+// search boxes, so a reload or a link keeps it. On a phone each case is a card in the same order, which says which
+// numbers its latest run changed, as its verdict's hint doesn't open on a tap.
 import { Check, Copy, FolderOpen, Hourglass, Search, Wrench } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -16,6 +17,7 @@ import { ErrorPanel } from "@/components/shared/ErrorPanel";
 import { InlineCode } from "@/components/shared/InlineCode";
 import { SearchInput } from "@/components/shared/SearchInput";
 import { VerdictBadge } from "@/components/shared/badges";
+import { ACTION, NUMBERS, ROW_LINE, ROW_NAME_LINK, RowCard, RowName, TIME } from "@/components/shared/listRow";
 import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page";
 import { Card } from "@/components/ui/card";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
@@ -60,15 +62,16 @@ interface Row {
 
 const LINK = "font-medium text-primary hover:underline";
 /** A row's actions, links and link-style buttons alike, at least 24 px tall, so a tap on a phone finds them
- * (WCAG 2.5.8), though they look as before: stacked a few px apart, they were 15 to 19 px tall. */
-const ACTION = "inline-flex min-h-6 items-center";
-const ROW_BUTTON = `${ACTION} gap-1 text-xs font-medium text-primary underline-offset-4 hover:underline`;
+ * (WCAG 2.5.8): stacked a few px apart, they were 15 to 19 px tall. In the type of every list's actions (a Button's
+ * link at its small size), and `relative`, so on a phone's card a tap reaches them over the card's link. */
+const TAP = "relative inline-flex min-h-6 items-center text-[0.8125rem]";
+const ROW_BUTTON = `${TAP} gap-1 font-medium text-primary underline-offset-4 hover:underline`;
 
 /** The report of a case's latest finished run, named like the Overview's link. */
 function ReportLink({ run, className }: { run: string; className?: string }) {
   const to = useAppPath();
   return (
-    <Link to={to(`/repairs/${encodeURIComponent(run)}/report`)} aria-label={`Report of ${run}`} className={cn(LINK, ACTION, className)}>
+    <Link to={to(`/repairs/${encodeURIComponent(run)}/report`)} aria-label={`Report of ${run}`} className={cn(LINK, TAP, className)}>
       Report
     </Link>
   );
@@ -80,17 +83,18 @@ function EstimateLink({ name, cells, className }: { name: string; cells: number 
   const field = cellsField(cells);
   if (!field) return null;
   return (
-    <Link to={to(`/estimate?cells=${field}`)} aria-label={`Size estimate for ${name}`} className={cn(LINK, ACTION, className)}>
+    <Link to={to(`/estimate?cells=${field}`)} aria-label={`Size estimate for ${name}`} className={cn(LINK, TAP, className)}>
       Estimate
     </Link>
   );
 }
 
-/** On a phone, which numbers a case's latest run made better or worse, under the case's name: its verdict's hint,
- * which a tap doesn't open, in words of their own, as on the Repairs and Overview cards. None when none changed. */
+/** On a phone's card, which numbers a case's latest run made better or worse, under its name and verdict: the
+ * verdict's hint, which a tap doesn't open, in words of their own, as on the Repairs and Overview cards. None when none
+ * changed. */
 function LatestWhy({ run }: { run: RepairSummary | undefined }) {
   const why = verdictWhy(run?.verdict);
-  return why ? <p className="text-xs wrap-break-word text-muted-foreground">{why}</p> : null;
+  return why ? <p className="mt-1 text-xs wrap-break-word text-muted-foreground">{why}</p> : null;
 }
 
 /** Copies the command that repairs a copy of a case, to run in WSL or a Linux terminal; pointing at it or focusing it
@@ -124,7 +128,7 @@ export function Cases() {
   // The engine's templates, to name the one each case Mesh Doctor made is from, and its settings: asked for only
   // when there is one.
   const templates = useTemplates(Object.keys(cases.data?.made ?? {}).length > 0);
-  // A phone's: a verdict's hint doesn't open on a tap, so its words go under the case's name (LatestWhy).
+  // A phone's: each case a card, where a verdict's hint, which doesn't open on a tap, is said in words (LatestWhy).
   const phone = usePhone();
   // The case whose repair dialog is open, if any.
   const [repairing, setRepairing] = useState<string | null>(null);
@@ -167,6 +171,41 @@ export function Cases() {
   const failed = lists.find((list) => list.isError);
   const runsFailed = repairs.isError && !repairs.data;
 
+  /** A case's name, the link to its own page: on a phone, its card's. */
+  const name = (r: Row) => <Link to={to(casePath(r.name))} className={ROW_NAME_LINK}>{r.name}</Link>;
+  /** A case's actions: Repair… and its command, once its runs are known; Plan a transient run… of a case you made
+   *  with a result; and on a phone's card, which has no columns for them, its latest run's report and its size's
+   *  estimate. */
+  const actions = (r: Row, card = false) => (
+    <>
+      {r.command && (
+        <>
+          <button type="button" onClick={() => setRepairing(r.name)} aria-label={`Repair ${r.name}…`} className={ROW_BUTTON}>
+            <Wrench className="size-3.5 shrink-0" aria-hidden />
+            Repair…
+          </button>
+          <CopyRepairCommand command={r.command} />
+        </>
+      )}
+      {r.result && (
+        <button
+          type="button"
+          onClick={() => setPlanning({ name: r.name, result: r.result! })}
+          aria-label={`Plan a transient run of ${r.name}…`}
+          className={ROW_BUTTON}
+        >
+          <Hourglass className="size-3.5 shrink-0" aria-hidden />
+          Plan a transient run…
+        </button>
+      )}
+      {card && r.latest?.verdict && <ReportLink run={r.latest.name} />}
+      {card && <EstimateLink name={r.name} cells={r.cells} />}
+    </>
+  );
+  /** How many times a case was repaired, on a phone's card: unknown while its runs load or when they didn't. */
+  const runsText = (r: Row) => repairs.isPending ? "…" : runsFailed ? null
+    : r.runs.length ? `${r.runs.length} ${r.runs.length === 1 ? "run" : "runs"}` : "Not repaired yet";
+
   return (
     <>
       <PageHeader
@@ -175,7 +214,7 @@ export function Cases() {
         more={
           <>
             Mesh Doctor never changes them: every repair works on a copy, and a new case from a template goes in a
-            folder of its own. To repair one, press Repair under its name and follow the job on the Jobs screen, or
+            folder of its own. To repair one, press Repair… in its row and follow the job on the Jobs screen, or
             copy its repair command and run it in a WSL or Linux terminal. The run shows up here when it finishes.
           </>
         }
@@ -249,103 +288,66 @@ export function Cases() {
           </EmptyState>
         ) : shown.length === 0 ? (
           <EmptyState icon={Search} title="No case matches">Try another part of the name.</EmptyState>
+        ) : phone ? (
+          // On a phone, a case is a card in the same order, which opens its page as a whole: its name, what it was made
+          // from and its latest verdict beside them; which numbers that run changed, in words; its runs, its cells and
+          // when it was last repaired; then its actions, each over the card's link.
+          <ul className="divide-y divide-border" aria-label="Cases">
+            {shown.map((r) => (
+              <RowCard key={r.name} name={name(r)} line={r.made}
+                badge={r.latest && <VerdictBadge verdict={r.latest.verdict} empty="No verdict" plain />}
+                facts={[runsText(r), r.cells != null && formatCellCount(r.cells),
+                  r.latest?.finished && <>repaired <When iso={r.latest.finished} /></>]}
+                actions={actions(r, true)}>
+                <LatestWhy run={r.latest} />
+              </RowCard>
+            ))}
+          </ul>
         ) : (
           <Table>
             <THead>
               <TR className="hover:bg-transparent">
+                {/* Cells from md: below that, a case's size and its estimate go under its name. */}
                 <TH>Case</TH>
-                <TH className="hidden sm:table-cell">Repair runs</TH>
                 <TH>Latest verdict</TH>
-                <TH className="hidden md:table-cell">Cells</TH>
-                <TH className="hidden text-right sm:table-cell">Last repaired</TH>
+                <TH className={NUMBERS}>Repair runs</TH>
+                <TH className={cn(NUMBERS, "hidden md:table-cell")}>Cells</TH>
+                <TH>Last repaired</TH>
+                <TH className={ACTION}><span className="sr-only">Actions</span></TH>
               </TR>
             </THead>
             <TBody>
               {shown.map((r) => (
                 <TR key={r.name}>
                   <TD>
-                    <div className="flex items-center gap-3">
-                      <div className="hidden size-8 shrink-0 place-items-center rounded-lg bg-surface-2 ring-1 ring-border sm:grid">
-                        <FolderOpen className="size-4 text-muted-foreground" />
-                      </div>
-                      <div className="min-w-0">
-                        <div><Link to={to(casePath(r.name))} className={cn(LINK, ACTION, "wrap-anywhere")}>{r.name}</Link></div>
-                        {r.made && <div className="text-xs text-muted-foreground">{r.made}</div>}
-                        {/* Phones have only two columns: the runs and the date go under the name; nothing when the
-                            runs didn't load, as they are unknown. */}
-                        {!runsFailed && (
-                          <div className="text-xs text-muted-foreground sm:hidden">
-                            {repairs.isPending
-                              ? "…"
-                              : r.runs.length
-                                ? <>{r.runs.length} {r.runs.length === 1 ? "run" : "runs"} · <When iso={r.latest?.finished} /></>
-                                : "Not repaired yet"}
-                          </div>
-                        )}
-                        {phone && <LatestWhy run={r.latest} />}
-                        {/* The Cells column shows from md: below that, the size and its estimate go here. */}
-                        {r.cells != null && (
-                          <div className="text-xs text-muted-foreground md:hidden">
-                            {formatCellCount(r.cells)}
-                            {cellsField(r.cells) && <> · <EstimateLink name={r.name} cells={r.cells} /></>}
-                          </div>
-                        )}
-                        {(r.command || r.result) && (
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                            {r.command && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => setRepairing(r.name)}
-                                  aria-label={`Repair ${r.name}…`}
-                                  className={ROW_BUTTON}
-                                >
-                                  <Wrench className="size-3.5 shrink-0" aria-hidden />
-                                  Repair…
-                                </button>
-                                <CopyRepairCommand command={r.command} />
-                              </>
-                            )}
-                            {r.result && (
-                              <button
-                                type="button"
-                                onClick={() => setPlanning({ name: r.name, result: r.result! })}
-                                aria-label={`Plan a transient run of ${r.name}…`}
-                                className={ROW_BUTTON}
-                              >
-                                <Hourglass className="size-3.5 shrink-0" aria-hidden />
-                                Plan a transient run…
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </TD>
-                  <TD className="hidden tabular-nums sm:table-cell">
-                    {repairs.isPending ? "…" : runsFailed ? <span className="text-muted-foreground">–</span>
-                      : r.runs.length || <span className="text-muted-foreground">none</span>}
+                    <RowName name={name(r)} line={r.made}>
+                      {r.cells != null && (
+                        <div className={cn(ROW_LINE, "md:hidden")}>
+                          {formatCellCount(r.cells)}
+                          {cellsField(r.cells) && <> · <EstimateLink name={r.name} cells={r.cells} className="text-xs" /></>}
+                        </div>
+                      )}
+                    </RowName>
                   </TD>
                   <TD>
-                    {/* The latest run is the latest finished one when there is one (unfinished runs sort last). On
-                        phones the link goes under the badge, so this column stays narrow and the names keep their room.
-                        A run with no verdict says so in words, as on the Overview; a case never repaired keeps its
-                        dash. On a phone its hint, which a tap doesn't open, is said under the case's name, and the
-                        badge is no Tab stop of its own. */}
-                    <div className="flex flex-col items-start gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
-                      <VerdictBadge verdict={r.latest?.verdict} empty={r.latest && "No verdict"} plain={phone} />
-                      {r.latest?.verdict && <ReportLink run={r.latest.name} className="text-[0.8125rem]" />}
-                    </div>
-                  </TD>
-                  <TD className="hidden md:table-cell">
+                    {/* The latest run is the latest finished one when there is one (unfinished runs sort last). A run
+                        with no verdict says so in words, as on the Overview; a case never repaired keeps its dash. */}
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="tabular-nums">{formatCells(r.cells)}</span>
-                      <EstimateLink name={r.name} cells={r.cells} className="text-[0.8125rem]" />
+                      <VerdictBadge verdict={r.latest?.verdict} empty={r.latest && "No verdict"} />
+                      {r.latest?.verdict && <ReportLink run={r.latest.name} />}
                     </div>
                   </TD>
-                  <TD className="hidden text-right text-[0.8125rem] whitespace-nowrap text-muted-foreground sm:table-cell">
-                    {r.latest?.finished ? <When iso={r.latest.finished} /> : "–"}
+                  <TD className={cn(NUMBERS, "text-[0.8125rem]")}>
+                    {repairs.isPending ? "…" : runsFailed ? <span className="text-muted-foreground">–</span>
+                      : r.runs.length || <span className="text-muted-foreground">0</span>}
                   </TD>
+                  <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell")}>
+                    {/* the number on a line of its own, its estimate under it */}
+                    <div>{formatCells(r.cells)}</div>
+                    {cellsField(r.cells) && <EstimateLink name={r.name} cells={r.cells} className="text-xs" />}
+                  </TD>
+                  <TD className={TIME}>{r.latest?.finished ? <When iso={r.latest.finished} /> : "–"}</TD>
+                  <TD className={ACTION}><div className="flex flex-col items-end">{actions(r)}</div></TD>
                 </TR>
               ))}
             </TBody>

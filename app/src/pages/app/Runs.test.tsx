@@ -4,11 +4,12 @@
 // check; a transient run's, in seconds.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type { Job, MachineInfo, Made, PictureSetBrief, Run, RunValidation } from "@/engine/types";
 import { demoTransport } from "@/demo/transport";
+import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { RunPage } from "./Run";
 import { Solve } from "./Solve";
@@ -198,25 +199,51 @@ const COMPARED = "Against the accuracy check";
 const compared = () => within(screen.getByRole("heading", { name: COMPARED }).closest("section")!);
 
 describe("the Solve screen's runs", () => {
-  it("lists each case Mesh Doctor made with its solve: those solving first, a link to each run's page", async () => {
-    solvePage({
-      made: { a: { template: "ahmed-body" }, b: { template: "wheel-wing" }, c: { template: "ahmed-body" } },
-      runs: [run("a"), stopped("b")],
-      jobs: [job("a", "running")],
-    });
+  afterEach(() => vi.unstubAllGlobals());
+  const three = () => solvePage({
+    made: { a: { template: "ahmed-body" }, b: { template: "wheel-wing" }, c: { template: "ahmed-body" } },
+    runs: [run("a"), stopped("b")],
+    jobs: [job("a", "running")],
+  });
+
+  it("lists each case Mesh Doctor made with its solve, as every list's rows: those solving first, a link to each run's page", async () => {
+    three();
+    const table = within(await screen.findByRole("table", { name: "Runs" }));
+    // its name with where it is, its state, its cells, when it ended, and its action last
+    expect(table.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell").map((c) => c.textContent?.trim())))
+      .toEqual([
+        ["aSolving (foamRun) · iteration 120 of 200", "Solving", "0.48\u00a0M", "–", "Follow"],
+        ["bStopped at iteration 150", "Stopped", "0.48\u00a0M", expect.stringMatching(/^(about )?1 hour ago \(.+\)$/), "Open"], // and the exact time, said after it
+        ["cMade from the ahmed-body template", "Not solved", "0.48\u00a0M", "–", "Solve…"],
+      ]);
+    expect(table.getByRole("columnheader", { name: "Cells" })).toHaveClass("text-right", "tabular-nums");
+    expect(table.getByRole("link", { name: "a" })).toHaveAttribute("href", "/app/solve/a");
+    expect(table.getByRole("link", { name: "Follow the run a" })).toHaveAttribute("href", "/app/solve/a");
+    expect(table.getByRole("link", { name: "b" })).toHaveAttribute("href", "/app/solve/b");
+    expect(table.getByRole("link", { name: "Open the run b" })).toHaveAttribute("href", "/app/solve/b");
+    expect(table.queryByRole("link", { name: "c" })).toBeNull();
+    expect(table.getByRole("link", { name: "a" })).not.toHaveClass("font-mono"); // in the app's own type, as every list's names
+    expect(table.getByRole("progressbar", { name: "Progress of the solve of a" })).toHaveAttribute("aria-valuenow", "60");
+    expect(table.getAllByRole("button")).toHaveLength(1);
+    expect(table.getByRole("button", { name: "Solve c…" })).toBeInTheDocument();
+  });
+
+  it("on a phone lists each as a card in the same order, which opens its run's page; Solve… for one not solved yet", async () => {
+    stubPhone();
+    three();
     const list = within(await screen.findByRole("list", { name: "Runs" }));
-    const items = list.getAllByRole("listitem");
-    expect(items.map((i) => i.textContent)).toEqual([
-      "aSolvingSolving (foamRun) · iteration 120 of 200",
-      expect.stringMatching(/^bStoppedStopped at iteration 150, (about )?1 hour ago \(.+\)$/), // and the exact time, said after it
-      "cNot solvedMade from the ahmed-body template, 0.48\u00a0M\u00a0cells Solve…",
+    expect(screen.queryByRole("table")).toBeNull();
+    const cards = list.getAllByRole("listitem");
+    expect(cards.map((c) => c.textContent)).toEqual([
+      "aSolving (foamRun) · iteration 120 of 200Solving0.48\u00a0M\u00a0cells",
+      expect.stringMatching(/^bStopped at iteration 150Stopped0\.48\sM\scells · (about )?1 hour ago \(.+\)$/),
+      "cMade from the ahmed-body templateNot solved0.48\u00a0M\u00a0cells Solve…",
     ]);
-    expect(list.getByRole("link", { name: "a" })).toHaveAttribute("href", "/app/solve/a");
-    expect(list.getByRole("link", { name: "b" })).toHaveAttribute("href", "/app/solve/b");
-    expect(list.queryByRole("link", { name: "c" })).toBeNull();
-    expect(list.getByRole("progressbar", { name: "Progress of the solve of a" })).toHaveAttribute("aria-valuenow", "60");
-    expect(list.getAllByRole("button")).toHaveLength(1);
-    expect(list.getByRole("button", { name: "Solve c…" })).toBeInTheDocument();
+    expect(within(cards[0]!).getAllByRole("link")).toHaveLength(1); // its name, which covers the card
+    expect(within(cards[0]!).getByRole("link", { name: "a" })).toHaveClass("max-sm:after:inset-0");
+    expect(within(cards[0]!).getByRole("progressbar", { name: "Progress of the solve of a" })).toBeInTheDocument();
+    expect(within(cards[2]!).queryByRole("link")).toBeNull();
+    expect(within(cards[2]!).getByRole("button", { name: "Solve c…" })).toHaveClass("relative");
   });
 
   it("solves a case with Solve…, on the processes picked, and opens its page", async () => {
@@ -266,7 +293,7 @@ describe("the Solve screen's runs", () => {
     const runs = within(screen.getByRole("heading", { name: "Runs" }).closest("section")!);
     expect(await runs.findByText(/^Your engine is older than this page and can't solve cases from here yet/)).toBeInTheDocument();
     expect(OLD_ENGINE_RUNS).toContain("`git pull`");
-    expect(screen.queryByRole("list", { name: "Runs" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Runs" })).toBeNull();
     expect(screen.getByRole("button", { name: "Solve a case you made…" })).toBeDisabled();
   });
 });
@@ -275,7 +302,7 @@ describe("solving a copy of a case you made", () => {
   it("picks one of yours, suggests a free name for the copy, and starts the job that makes it and solves it", async () => {
     const user = userEvent.setup();
     const { posted, router } = solvePage({ made: { "mine-run": { copyOf: "mine" } } });
-    expect(await screen.findByText("A copy of mine, 0.48 M cells")).toBeInTheDocument();
+    expect(await screen.findByText("A copy of mine")).toBeInTheDocument(); // its cells in their column
     await user.click(screen.getByRole("button", { name: "Solve a case you made…" }));
     expect(dialog().getByRole("heading", { name: "Solve a copy of a case you made" })).toBeInTheDocument();
     const which = dialog().getByRole("combobox", { name: "Case" });
@@ -354,9 +381,9 @@ describe("solving a copy of a case you made", () => {
   it("lists a copy that waits to be made, and its page says what it copies", async () => {
     const copy = job("mine-run", "queued", "solve", { params: { name: "mine-run", source: "mine", to: 2000, np: 4 } });
     const view = solvePage({ jobs: [copy] });
-    const list = within(await screen.findByRole("list", { name: "Runs" }));
-    expect(list.getByRole("listitem")).toHaveTextContent("mine-runQueuedWaiting to start");
-    expect(list.getByRole("link", { name: "mine-run" })).toHaveAttribute("href", "/app/solve/mine-run");
+    const table = within(await screen.findByRole("table", { name: "Runs" }));
+    expect(table.getAllByRole("row")[1]).toHaveTextContent(/^mine-runWaiting to startQueued/);
+    expect(table.getByRole("link", { name: "mine-run" })).toHaveAttribute("href", "/app/solve/mine-run");
     view.unmount();
     runPage("mine-run", { jobs: [copy] });
     expect(await screen.findByText("Solve · a copy of mine")).toBeInTheDocument();

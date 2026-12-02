@@ -8,9 +8,11 @@ import { demoTransport } from "@/demo/transport";
 import { stubPhone } from "@/test/phone";
 import { renderScreen } from "@/test/render";
 import { AbTests } from "./AbTests";
+import { Cases } from "./Cases";
 import { Overview } from "./Overview";
 import { Pictures } from "./Pictures";
 import { Repairs } from "./Repairs";
+import { Solve } from "./Solve";
 
 const open = (ui: ReactNode, path: string) => renderScreen(ui, { path, transport: demoTransport(undefined, 0) });
 
@@ -66,6 +68,32 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     open(<Pictures />, "/demo/pictures");
     const [set] = await cards("Picture sets");
     expect(within(set!).getByRole("link")).toHaveAttribute("href", "/demo/pictures/ahmed-25-medium/2000");
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("on Solve: each run's name is the link of its card, with where it ended, its state, its cells and when", async () => {
+    stubPhone();
+    open(<Solve />, "/demo/solve");
+    const runs = await cards("Runs");
+    expect(runs.map((c) => within(c).getByRole("link").getAttribute("href")))
+      .toEqual(["/demo/solve/ahmed-25-coarse", "/demo/solve/ahmed-25-medium"]);
+    expect(runs[0]).toHaveTextContent(/^ahmed-25-coarseSolved to iteration 2,000Solved[\d.,]+\s(M\s)?cells · 4 hours ago \(.+\)$/);
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("on Cases: each case's name is the link of its card, its actions over it", async () => {
+    stubPhone();
+    open(<Cases />, "/demo/cases");
+    const items = within(await screen.findByRole("list", { name: "Cases" })).getAllByRole("listitem");
+    expect(items).toHaveLength(5);
+    for (const card of items) {
+      const [own, ...others] = within(card).getAllByRole("link");
+      expect(own).toHaveAttribute("href", `/demo/cases/${own!.textContent}`);
+      expect(own!.className).toContain("max-sm:after:inset-0");
+      expect(card).toHaveClass("relative");
+      // its actions, its report and its estimate, over the link that covers the card
+      for (const other of [...others, ...within(card).getAllByRole("button")]) expect(other).toHaveClass("relative");
+    }
     expect(screen.queryByRole("table")).toBeNull();
   });
 

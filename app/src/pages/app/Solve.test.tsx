@@ -228,15 +228,18 @@ describe("the Solve screen's other parts", () => {
     expect(screen.getByRole("button", { name: "New case…" })).toHaveAttribute("data-tour", "new-case"); // the tour's ring
     expect(screen.queryByRole("heading", { name: "Coming next on this screen" })).toBeNull();
     // The demo's runs: the recorded solves of the two cases it made from the Ahmed body template, the newest first,
-    // each a link to its page.
-    const list = within(await screen.findByRole("list", { name: "Runs" }));
-    expect(list.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["ahmed-25-coarse", "/demo/solve/ahmed-25-coarse"], ["ahmed-25-medium", "/demo/solve/ahmed-25-medium"],
+    // each a link to its page, as its Open is.
+    const table = within(await screen.findByRole("table", { name: "Runs" }));
+    expect(table.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["ahmed-25-coarse", "/demo/solve/ahmed-25-coarse"], ["Open", "/demo/solve/ahmed-25-coarse"],
+      ["ahmed-25-medium", "/demo/solve/ahmed-25-medium"], ["Open", "/demo/solve/ahmed-25-medium"],
     ]);
-    // when each ended, and the exact time, which a screen reader says after it
-    expect(list.getAllByText(/hours ago$/).map((t) => t.closest("p")!.textContent)).toEqual([
-      expect.stringMatching(/^Solved to iteration 2,000, 4 hours ago \(.+\)$/),
-      expect.stringMatching(/^Solved to iteration 2,000, 5 hours ago \(.+\)$/),
+    // where each ended, under its name; when, in a column of its own, and the exact time, which a screen reader says
+    // after it
+    expect(table.getAllByText("Solved to iteration 2,000")).toHaveLength(2);
+    expect(table.getAllByText(/hours ago$/).map((t) => t.closest("td")!.textContent)).toEqual([
+      expect.stringMatching(/^4 hours ago \(.+\)$/),
+      expect.stringMatching(/^5 hours ago \(.+\)$/),
     ]);
     expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
   });
@@ -255,21 +258,21 @@ describe("the Solve screen's other parts", () => {
   it("filters its runs by name, keeps what's typed in the address, and says what it found, or that no run matches", async () => {
     const user = userEvent.setup();
     const { router } = renderScreen(<Solve />, { path: "/demo/solve", transport: demoTransport(undefined, 0) });
-    const runs = async () => within(await screen.findByRole("list", { name: "Runs" }));
-    expect((await runs()).getAllByRole("link")).toHaveLength(2);
+    const runs = async () => within(await screen.findByRole("table", { name: "Runs" })).getAllByRole("row").slice(1);
+    expect(await runs()).toHaveLength(2);
     const box = screen.getByRole("searchbox", { name: "Filter runs" });
     await user.type(box, "MEDIUM"); // whatever the case of its letters
     expect(router.state.location.search).toBe("?q=MEDIUM");
-    expect((await runs()).getAllByRole("link").map((a) => a.textContent)).toEqual(["ahmed-25-medium"]);
+    expect((await runs()).map((r) => within(r).getAllByRole("link")[0]!.textContent)).toEqual(["ahmed-25-medium"]);
     await waitFor(() => expect(said()).toBe("1 of 2 runs"), { timeout: 2000 }); // once the typing stops
     await user.clear(box);
     await user.type(box, "nothing-like-it");
     expect(screen.getByRole("heading", { name: "No run matches" })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Runs" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Runs" })).toBeNull();
     await waitFor(() => expect(said()).toBe("No run matches"), { timeout: 2000 });
     await user.clear(box);
     expect(router.state.location.search).toBe("");
-    expect((await runs()).getAllByRole("link")).toHaveLength(2);
+    expect(await runs()).toHaveLength(2);
   });
 
   it("rounds a mesh size down, so it's never more than fits", () => {

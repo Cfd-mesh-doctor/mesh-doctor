@@ -99,6 +99,8 @@ const run = (name: string, source: string) =>
   ({ name, finished: "2026-11-21 12:05:00", nCells: 1000, profile: "openfoam", source, status: {}, verdict: null });
 /** The table row of the case with this name. */
 const caseRow = (name: string) => rows().find((r) => within(r).queryByText(name, { exact: true }))!;
+/** A phone's card of the case with this name: its name is the card's link. */
+const caseCard = (name: string) => within(screen.getByRole("link", { name }).closest("li")!);
 const COPY = /^Copy repair command/;
 
 describe("a case Mesh Doctor made", () => {
@@ -197,10 +199,8 @@ describe("the Cases screen of your own engine", () => {
     expect(alert).toHaveTextContent("The engine hit an error"); // why, at the top
     expect(screen.getByText("· repair runs didn't load")).toBeInTheDocument(); // and what, next to the count
     expect(screen.getByText("1 of 1 case")).toBeInTheDocument();
-    // Unknown, not none: neither "Not repaired yet" (phones) nor "none" (the Repair runs column).
-    expect(screen.queryByText("Not repaired yet")).toBeNull();
-    expect(screen.queryByText("none")).toBeNull();
-    expect(within(caseRow("wing")).getAllByRole("cell")[1]).toHaveTextContent(/^–$/);
+    // Unknown, not none: not 0 in the Repair runs column, but a dash.
+    expect(within(caseRow("wing")).getAllByRole("cell")[2]).toHaveTextContent(/^–$/);
     // Try again asks again for the runs alone: the cases loaded.
     const count = (route: string) => asked.filter((r) => r === route).length;
     const [cases, runs] = [count("/cases"), count("/repairs")];
@@ -210,10 +210,19 @@ describe("the Cases screen of your own engine", () => {
   });
 
   it("says nothing failed when the runs load, and counts them", async () => {
-    ownEngine(["wing"], undefined, [run("wing-fix", "wing")]);
-    // the phone's card: its runs, when the latest ended, and the exact time, which a screen reader says after it
-    expect((await screen.findByText(/^1 run ·$/)).textContent).toBe(`1 run · ${formatRelative("2026-11-21 12:05:00")} (${formatDateTime("2026-11-21 12:05:00")})`);
-    expect(within(caseRow("wing")).getAllByRole("cell")[1]).toHaveTextContent(/^1$/);
+    ownEngine(["wing", "cyl"], undefined, [run("wing-fix", "wing")]);
+    // in every list's order: its name, its latest verdict, its repair runs and cells, right-aligned in tabular figures,
+    // when it was last repaired (the exact time, which a screen reader says after it), and its actions last
+    await waitFor(() => expect(within(caseRow("wing")).getAllByRole("cell")[2]).toHaveTextContent(/^1$/));
+    const cells = within(caseRow("wing")).getAllByRole("cell");
+    expect(cells.map((c) => c.textContent)).toEqual([
+      "wing1,000 cells · Estimate", "No verdict", "1", "1,000Estimate", expect.any(String),
+      "Repair…Copy repair commandCopied",
+    ]);
+    expect(cells[4]).toHaveTextContent(`${formatRelative("2026-11-21 12:05:00")} (${formatDateTime("2026-11-21 12:05:00")})`);
+    expect(cells[2]).toHaveClass("text-right", "tabular-nums");
+    expect(screen.getByRole("columnheader", { name: "Repair runs" })).toHaveClass("text-right", "tabular-nums");
+    expect(within(caseRow("cyl")).getAllByRole("cell")[2]).toHaveTextContent(/^0$/); // never repaired
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText(/didn't load/)).toBeNull();
   });
@@ -221,14 +230,14 @@ describe("the Cases screen of your own engine", () => {
   it("says “No verdict”, in words, for a latest run with none, where a case never repaired keeps its dash", async () => {
     ownEngine(["wing", "cyl"], undefined, [run("wing-fix", "wing")]);
     expect(await screen.findByText("No verdict")).toBeInTheDocument();
-    expect(within(caseRow("wing")).getAllByRole("cell")[2]).toHaveTextContent(/^No verdict$/);
+    expect(within(caseRow("wing")).getAllByRole("cell")[1]).toHaveTextContent(/^No verdict$/);
     expect(within(caseRow("wing")).queryByRole("link", { name: "Report of wing-fix" })).toBeNull(); // nothing to report
-    expect(within(caseRow("cyl")).getAllByRole("cell")[2]).toHaveTextContent(/^–$/);
+    expect(within(caseRow("cyl")).getAllByRole("cell")[1]).toHaveTextContent(/^–$/);
   });
 
   it("says how to repair a case: its Repair button and the Jobs screen, or its command in a terminal", async () => {
     ownEngine(["wing"]);
-    expect(await screen.findByText(/To repair one, press Repair under its name and follow the job on the Jobs screen, or copy/))
+    expect(await screen.findByText(/To repair one, press Repair… in its row and follow the job on the Jobs screen, or copy/))
       .toHaveTextContent(/copy its repair command and run it in a WSL or Linux terminal\. The run shows up here when it finishes\.$/);
     expect(await screen.findByRole("button", { name: "Repair wing…" })).toBeInTheDocument();
   });
@@ -247,22 +256,38 @@ describe("the demo's Cases screen", () => {
   });
 });
 
-// A verdict's hint (which numbers its run made better or worse) doesn't open on a tap: on a phone it is said in the row.
+// On a phone each case is a card in every list's order; a verdict's hint (which numbers its run made better or worse)
+// doesn't open on a tap, so the card says it in words.
 describe("the demo's Cases screen on a phone", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   const PITZ = "Better: max skewness and min volume ratio. Worse: max non-orthogonality.";
 
-  it("says under a case's name which numbers its latest run changed, with its badge no Tab stop of its own", async () => {
+  it("says on a case's card which numbers its latest run changed, with its badge no Tab stop of its own", async () => {
     stubPhone();
     open(path);
     expect(await screen.findByText(PITZ)).toBeVisible();
-    const pitz = caseRow("pitzDaily");
-    expect(within(pitz).getByText(PITZ)).toBeVisible();
-    expect(within(pitz).getByText("2 better, 1 worse").closest("[tabindex]")).toBeNull(); // a hint a tap wouldn't open
-    expect(within(caseRow("ahmed-35-medium")).getByText(/^Better: .+\.$/)).toBeVisible();
+    expect(screen.queryByRole("table")).toBeNull();
+    const pitz = caseCard("pitzDaily");
+    expect(pitz.getByText(PITZ)).toBeVisible();
+    expect(pitz.getByText("2 better, 1 worse").closest("[tabindex]")).toBeNull(); // a hint a tap wouldn't open
+    expect(caseCard("ahmed-35-medium").getByText(/^Better: .+\.$/)).toBeVisible();
     // An unchanged run made nothing better or worse: its badge says all there is.
-    expect(within(caseRow("ahmed-25-coarse")).getByText("Unchanged")).toBeVisible();
-    expect(within(caseRow("ahmed-25-coarse")).queryByText(/^(Better|Worse): /)).toBeNull();
+    expect(caseCard("ahmed-25-coarse").getByText("Unchanged")).toBeVisible();
+    expect(caseCard("ahmed-25-coarse").queryByText(/^(Better|Worse): /)).toBeNull();
+  });
+
+  it("gives a case's runs, its cells and when it was last repaired on a line of their own, its actions last", async () => {
+    stubPhone();
+    ownEngine(["wing", "cyl"], undefined, [run("wing-fix", "wing")]);
+    const wing = within((await screen.findByRole("link", { name: "wing" })).closest("li")!);
+    expect(await wing.findByText(/^1 run · 1,000 cells · repaired$/)).toHaveTextContent(
+      `1 run · 1,000 cells · repaired ${formatRelative("2026-11-21 12:05:00")} (${formatDateTime("2026-11-21 12:05:00")})`);
+    expect(wing.getByText("No verdict")).toBeInTheDocument(); // beside its name
+    expect(wing.getByRole("button", { name: "Repair wing…" })).toBeInTheDocument();
+    expect(wing.getByRole("link", { name: "Size estimate for wing" })).toBeInTheDocument();
+    const cyl = within(screen.getByRole("link", { name: "cyl" }).closest("li")!);
+    expect(cyl.getByText("Not repaired yet")).toBeInTheDocument();
+    expect(cyl.queryByText("No verdict")).toBeNull(); // no badge for a case never repaired
   });
 
   it("but on a computer's screen leaves them to its badge's hint, which a pointer or the Tab opens", async () => {
