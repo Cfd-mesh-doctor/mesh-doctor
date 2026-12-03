@@ -3,9 +3,11 @@
 // numbers, its force charts and its own page, which says the demo can't average over another window; with your own
 // engine, the cases' results asked for with the pairing key, newest first, and another window averaged, kept in the
 // address and undone with Back, and one asked for from the charts, by a key and by dragging an edge of the window;
-// and a chart of several force groups names each line at its end, the names apart where two lines end close.
+// a chart of several force groups names each line at its end, the names apart where two lines end close; and a case's
+// numbers go two by two on a phone, one too wide for half the row with a reader's own text spacing taking it to itself.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { KEY, mockEngine, pairingLink, resultsDoc } from "./engine";
+import { TEXT_SPACING } from "./text";
 
 /** Pairs with the pretend engine. */
 async function pair(page: Page) {
@@ -170,6 +172,39 @@ for (const [width, size] of [[1280, 16], [390, 16], [390, 24]] as const) {
     }
   });
 }
+
+// A case's four numbers sit two by two on a phone, a half of the row each. With a reader's own text spacing (WCAG
+// 1.4.12) its ClA and CdA, "0.03333 m²" and "0.03344 m²", are too wide for half a 390 px row: each takes the row to
+// itself, rather than running out of its tile (4 px, as they did), and the other two still share theirs evenly.
+test("a case's numbers go two by two on a phone, and with a reader's own text spacing one too wide for half the row takes it to itself", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto("/demo/results/ahmed-25-coarse");
+  const tiles = page.getByText("0.03333 m²", { exact: true }).first().locator("xpath=ancestor::section[1]/../section");
+  await expect(tiles).toHaveCount(4);
+  const boxes = () => tiles.evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return { y: Math.round(r.y), width: r.width };
+  }));
+  // how far each tile's number runs out of the box it's laid out in, in px
+  const runs = () => tiles.evaluateAll((els) => els.map((el) => {
+    const box = el.querySelector("div.tabular-nums")!;
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    return Math.round(range.getBoundingClientRect().right - box.getBoundingClientRect().right);
+  }));
+  const [a, b, c, d] = await boxes();
+  expect([a!.y === b!.y, c!.y === d!.y, c!.y > a!.y], "two by two").toEqual([true, true, true]);
+  for (const t of [b, c, d]) expect(Math.abs(t!.width - a!.width), "each a half").toBeLessThanOrEqual(1);
+  expect(Math.max(...(await runs()))).toBeLessThanOrEqual(0);
+  await page.addStyleTag({ content: TEXT_SPACING });
+  const [a2, b2, c2, d2] = await boxes();
+  expect([a2!.y < b2!.y, b2!.y < c2!.y, c2!.y === d2!.y], "ClA, then CdA, each a row to itself, then the other two")
+    .toEqual([true, true, true]);
+  expect(Math.abs(a2!.width - b2!.width)).toBeLessThanOrEqual(1);
+  expect(a2!.width, "the whole row").toBeGreaterThan(2 * c2!.width);
+  expect(Math.abs(c2!.width - d2!.width), "the other two evenly").toBeLessThanOrEqual(1);
+  expect(Math.max(...(await runs())), "no number runs out of its tile").toBeLessThanOrEqual(0);
+});
 
 test("ClA can't be read as CIA: the force coefficients' symbols are in the mono font, whose l has a tail", async ({ page }) => {
   await page.goto("/demo/results/ahmed-25-coarse");

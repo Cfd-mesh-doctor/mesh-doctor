@@ -110,8 +110,13 @@ function Over({ doc, onChange }: { doc: CaseResults; onChange: () => void }) {
 /** The race-car numbers (raceNumbers.leadNumbers, as the Overview shows its newest case's): its total group's ClA, CdA
  * and ClA/CdA, each ± how sure it is, with the drift of the force each is of (a warning when that counts); and the
  * whole car's aero balance, the share of its downforce or lift on the front axle, with its centre of pressure.
- * Doubled: a half model's, for the whole car. Two by two on a phone, so all four are on its first screen. Why a
- * number isn't there in this page's words: the note under them says the rest. */
+ * Doubled: a half model's, for the whole car. Two by two on a phone, so all four are on its first screen, and four
+ * across from 1280 px. Why a number isn't there in this page's words: the note under them says the rest.
+ *
+ * A row that wraps, not a grid's columns: a tile is never narrower than its number and unit, which keep to one line
+ * (a flex item is at least as wide as what can't wrap in it), so where a reader's own letter spacing (WCAG 1.4.12)
+ * makes "0.03333 m²" too wide for half a 390 px phone's row, its tile takes the row to itself, rather than the number
+ * running out of it. */
 function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
   const to = useAppPath();
   const why = (w: LeadWhy | undefined): ReactNode =>
@@ -121,14 +126,21 @@ function Headline({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
           ? <><Link to={to(`${casePath(doc.case)}#${AXLES_ID}`)} className={LINK}>Set its axles</Link> on its case&apos;s page</>
           : w === "not-worked-out" ? "Not worked out: the note below says why" : undefined;
   return (
-    <div className="mb-4 grid grid-cols-1 gap-3 min-[18.75rem]:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+    <div className="mb-4 flex flex-wrap gap-3 sm:gap-4">
       {leadNumbers(doc, doubled).map((n) => (
         <StatTile key={n.label} label={<Symbols text={n.label} />} value={n.value} hint={n.note ?? why(n.why)}
-          tone={n.warn ? "warning" : undefined} icon={n.warn ? TriangleAlert : undefined} />
+          tone={n.warn ? "warning" : undefined} icon={n.warn ? TriangleAlert : undefined} className={TILE_IN_ROW} />
       ))}
     </div>
   );
 }
+
+/** Each of Headline's tiles in its row: the whole of it under 300 px, half from there and a quarter from 1280 px, less
+ *  the gaps (0.75rem, then 1rem from 640 px), then growing to fill it. Each is half a pixel short of its share, so
+ *  two that fit share a row evenly however it rounds, and one too wide for its share takes a row to itself rather than
+ *  squeezing the tile beside it. */
+const TILE_IN_ROW = "grow basis-full min-[18.75rem]:basis-[calc(50%-0.375rem-0.5px)] sm:basis-[calc(50%-0.5rem-0.5px)] " +
+  "xl:basis-[calc(25%-0.75rem-0.5px)]";
 
 /** A half model's line, under the numbers it doubles: a mesh with a single symmetry plane may be half a car, so they
  * are the whole car's, doubled, unless you say it isn't half a car. The forces and coefficients by group stay its

@@ -45,7 +45,8 @@ export const TILE_NUMBER = "text-lg font-semibold tracking-tight tabular-nums mi
 export function StatTile({ label, value, hint, icon: Icon, loading, tone, to, className }: {
   label: ReactNode; value: ReactNode; hint?: ReactNode; icon?: LucideIcon; loading?: boolean;
   tone?: "primary" | "success" | "warning" | "danger"; to?: string;
-  /** its place in a grid (the columns it spans), on the tile or on the link around it */
+  /** its place in a grid (the columns it spans) or a row that wraps (its share of the row), on the tile or on the link
+   *  around it */
   className?: string;
 }) {
   const ring = tone ? { primary: "text-primary", success: "text-success", warning: "text-warning", danger: "text-danger" }[tone] : "text-muted-foreground";

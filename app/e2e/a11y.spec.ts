@@ -5,13 +5,15 @@
 // contrast against what it sits on, in light mode and in dark (WCAG AA: 4.5:1, or 3:1 for large text); on a phone,
 // every control's size for a finger (WCAG 2.5.8: 24 by 24 px); with the browser's own text size made larger (WCAG
 // 1.4.4: 200 %), every word growing with it, nothing reaching past the window's edge or cut off, and no icon squeezed;
-// and with a reader's own wider spacing of lines, letters and words (WCAG 1.4.12), nothing past the edge or cut off.
+// and with a reader's own wider spacing of lines, letters and words (WCAG 1.4.12), nothing past the edge, running out
+// of its box or cut off.
 // Where the app's menu and the site's show in place of the sidebar and the site's links, the last three look at them
 // open too. The contrast sweep opens every dialog as well, which no screen shows until it opens.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { UNIT_AFTER } from "../src/lib/format";
 import { mockEngine, pairingLink } from "./engine";
 import { whollyInSight } from "./sight";
+import { TEXT_SPACING } from "./text";
 
 /** Every page and screen, the demo's for the app's. */
 const SCREENS = [
@@ -784,22 +786,19 @@ for (const [width, size] of [[1280, 32], [1024, 24], [390, 24], [390, 16], [280,
   });
 }
 
-/** WCAG 1.4.12's text spacing, as a reader's own style sheet sets it: lines 1.5 times the text's size apart, letters
- *  0.12 times it and words 0.16 times it, and twice it after a paragraph. */
-const TEXT_SPACING = "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } " +
-  "p { margin-bottom: 2em !important; }";
-
 // A reader's own text spacing on a laptop and on a phone, and there the app's menu and the site's open too: a name
 // that doesn't fit goes on to another line, rather than being cut off (as the sidebar's "Try it on the Ahmed body" was).
+// Nor does any text run out of its box: its letters 0.12 em apart make a number and its unit, kept on one line, about
+// 1.2 em wider (a case's "0.03333 m²" ran 4 px out of its results tile on the phone, two tiles a row).
 for (const width of [1280, 390] as const) {
-  test(`with a reader's own text spacing (WCAG 1.4.12) in a ${width} px window, nothing reaches past the edge or is cut off`, async ({ page }) => {
+  test(`with a reader's own text spacing (WCAG 1.4.12) in a ${width} px window, nothing reaches past the edge, runs out of its box or is cut off`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 800 });
     const found: string[] = [];
     const menus = await everyScreen(page, async (where) => {
       await page.addStyleTag({ content: TEXT_SPACING });
       await page.waitForTimeout(100);
-      for (const p of [...(await spills(page)), ...(await cutBelow(page))]) found.push(`${where}: ${p}`);
+      for (const p of [...(await spills(page, "body", true)), ...(await cutBelow(page))]) found.push(`${where}: ${p}`);
     });
     expect(found).toEqual([]);
     expect(menus, "the app's menu and the site's, on the phone").toBe(width < 1024 ? 2 : 0);
