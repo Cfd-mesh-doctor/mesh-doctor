@@ -458,7 +458,8 @@ export function HowItWorks() {
                 sets its axles. Its results page leads with them, and has the table, the aero balance, its forces and its
                 share on the front axle over the whole run with the averaging window shaded (drag its edges to average
                 over another; tick several force groups to draw them together, each one&apos;s running mean in its
-                colour), and Compare…, which puts another case beside it; an A/B test's page has Compare forces
+                colour and, up to four on a chart, named at its end), and Compare…, which puts another case beside
+                it; an A/B test's page has Compare forces
                 for its two runs. The Compare screen shows each side's air (its speed, density and q), the table and
                 the balance's, how the two are meshed side by side, both sides' forces and shares on one chart for
                 each, and the same picture of each side by side.

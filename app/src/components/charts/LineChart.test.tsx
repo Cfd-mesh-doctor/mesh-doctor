@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LineChart, type Level, type LineSeries } from "./LineChart";
 import { GREY, HUES, groupHues, hueOf } from "./palette";
 import { meanWidth, nearest, nearestIndex, niceTicks, runningMean, thin } from "./scale";
@@ -263,6 +263,65 @@ describe("line chart", () => {
     );
     const texts = [...container.querySelectorAll('text[text-anchor="end"]')].map((x) => Number(x.textContent));
     expect(Math.max(...texts)).toBeGreaterThanOrEqual(35);
+  });
+
+  it("names two to four lines at their right-hand ends, beside the plot, a line's height apart where they end close", () => {
+    // wheel and total end 0.1 apart, on a scale from 0 to 12; the wing halfway down
+    const series = [
+      line("forcesTotal", [10, 11, 11.6]), line("forcesWheel", [9, 10, 11.5]), line("forcesWing", [1, 5, 6]),
+    ];
+    const view = render(<LineChart label="drag" series={series} endLabels />);
+    const svg = view.container;
+    expect([...svg.querySelectorAll("[data-end-label]")].map((g) => g.getAttribute("data-end-label")))
+      .toEqual(["forcesTotal", "forcesWheel", "forcesWing"]);
+    // the plot gives up its right-hand side to them: 10 px to the longest's 76 (11 letters guessed at 0.62 of 11 px
+    // each in tests), and 4 after it, so its grid ends at 550 of the chart's 640
+    expect(svg.querySelector("line.stroke-border")).toHaveAttribute("x2", "550");
+    const name = (n: string) => svg.querySelector(`[data-end-label="${n}"] text`)!;
+    const lead = (n: string) => svg.querySelector(`[data-end-label="${n}"] line`)!;
+    for (const [i, n] of ["forcesTotal", "forcesWheel", "forcesWing"].entries()) {
+      expect(name(n)).toHaveTextContent(n);
+      expect(name(n)).toHaveAttribute("x", "560");
+      expect(name(n)).toHaveClass("fill-muted-foreground"); // in the text's colour, its short line in the line's
+      expect(lead(n)).toHaveClass("stroke-primary");
+      // from its line's end, at the plot's right edge, to its name
+      const end = svg.querySelectorAll("path")[i]!.getAttribute("d")!.split(/[ML]/).filter(Boolean).at(-1)!.split(" ");
+      expect(Number(lead(n).getAttribute("x1"))).toBeCloseTo(Number(end[0]) + 1, 0);
+      expect(Number(lead(n).getAttribute("y1"))).toBeCloseTo(Number(end[1]), 0);
+      expect(Number(lead(n).getAttribute("x2"))).toBe(557);
+      expect(lead(n).getAttribute("y2")).toBe(name(n).getAttribute("y"));
+    }
+    const y = (n: string) => Number(name(n).getAttribute("y"));
+    // the total above the wheel, as their lines end, a line's height (1.25 times 11 px) apart; the wing where it ends
+    expect(y("forcesWheel") - y("forcesTotal")).toBeCloseTo(13.75, 5);
+    expect(y("forcesWing")).toBeCloseTo(Number(lead("forcesWing").getAttribute("y1")), 5);
+
+    // one line, five, or none asked for: no names, and the plot to the chart's edge (14 px from it)
+    for (const chart of [
+      <LineChart key="one" label="drag" series={series.slice(0, 1)} endLabels />,
+      <LineChart key="five" label="drag" series={[...series, line("a", [1, 2, 3]), line("b", [3, 2, 1])]} endLabels />,
+      <LineChart key="plain" label="drag" series={series} />,
+    ]) {
+      view.rerender(chart);
+      expect(svg.querySelector("[data-end-label]")).toBeNull();
+      expect(svg.querySelector("line.stroke-border")).toHaveAttribute("x2", "626");
+    }
+  });
+
+  it("leaves its lines to the key where their names would squeeze the plot, as on a narrow phone", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(220);
+    try {
+      const view = render(
+        <LineChart label="drag" endLabels series={[line("forcesTotal", [1, 2, 3]), line("forcesWheel", [3, 2, 1])]} />,
+      );
+      expect(view.container.querySelector("[data-end-label]")).toBeNull();
+      expect(view.container.querySelector("line.stroke-border")).toHaveAttribute("x2", "206");
+      // short names fit: the plot keeps more than half of it, and 120 px
+      view.rerender(<LineChart label="drag" endLabels series={[line("a", [1, 2, 3]), line("b", [3, 2, 1])]} />);
+      expect([...view.container.querySelectorAll("[data-end-label]")]).toHaveLength(2);
+    } finally {
+      width.mockRestore();
+    }
   });
 
   it("gives each force group a colour of its own: the total group's the first, then by name, grey past five", () => {

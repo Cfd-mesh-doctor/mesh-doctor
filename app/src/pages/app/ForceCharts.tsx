@@ -7,11 +7,12 @@
 // there are more. One group's forces are drawn thin and light under their running mean, with its mean over the window
 // the numbers were averaged over dotted across it, over a band of ± how sure it is, as the page's tables give it;
 // several groups' are each one's running mean and mean over the window, in its colour, so a front wing's, a rear
-// wing's and a floor's downforce settle side by side. With the total and three or more others, the total has charts
-// of its own, above theirs, so it doesn't squash them. Past the five colours a group is grey, so one grey group at a
-// time. With the case's axles and a group's moments (API 1.28), a third chart has the share of its downforce or lift
-// on the front axle, whose line is its front axle's running mean over its vertical force's; the group the case's
-// balance is of comes first where the total group has none.
+// wing's and a floor's downforce settle side by side; up to four on a chart are each named at the line's end too
+// (LineChart's endLabels), as colour alone doesn't tell them apart. With the total and three or more others, the
+// total has charts of its own, above theirs, so it doesn't squash them. Past the five colours a group is grey, so one
+// grey group at a time. With the case's axles and a group's moments (API 1.28), a third chart has the share of its
+// downforce or lift on the front axle, whose line is its front axle's running mean over its vertical force's; the
+// group the case's balance is of comes first where the total group has none.
 import { useEffect, useId, useState } from "react";
 import { ChartKey, GroupSwatch, KeyItem } from "@/components/charts/ChartKey";
 import { LineChart, type Band, type Level, type LineSeries } from "@/components/charts/LineChart";
@@ -148,7 +149,7 @@ export function ForceCharts({ name, window: w, means, balanceGroup, onWindow, on
   const plot = (label: string, unit: string, empty: string, series: LineSeries[], levels: Level[]) => (
     <LineChart height={220} label={`${label} over the run, in ${unit}`} band={band} yFrom={yFrom}
       xLabel={doc.transient ? "time (s)" : "iteration"} xFormat={doc.transient ? timeNumber : formatInt}
-      empty={empty} levels={levels} series={series} />
+      empty={empty} levels={levels} series={series} endLabels />
   );
   const chart = (what: string, label: string, unit: string, y: readonly (number | null)[], mean: ForceMean | null | undefined,
                  running?: readonly (number | null)[]) => (
@@ -254,7 +255,8 @@ export function ForceCharts({ name, window: w, means, balanceGroup, onWindow, on
                 })}
               </div>
               <p id={`${id}-groups`} className="mt-1 text-xs text-muted-foreground">
-                Tick one or more: with several, each one&apos;s running mean in its colour
+                Tick one or more: with several, each one&apos;s running mean in its colour, named at its end where
+                there&apos;s room (up to four on a chart{/* LineChart's MAX_END_LABELS */})
                 {hues.size > 5 && "; past the five colours, grey, one at a time"}.
               </p>
             </fieldset>

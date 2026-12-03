@@ -12,10 +12,14 @@
 // thin and light under its running mean, which the read-out gives too, or under a running line its caller works out (a
 // share's, the ratio of its parts' running means); `levels` are means over a part of the chart (the averaging
 // window's), each a dotted line over a light band of ± its uncertainty. Its marks are palette.ts's MARK, the same on
-// every chart.
+// every chart. With `endLabels`, two to four lines are each named at their right-hand end, in a margin of their own,
+// a short line in its colour leading from its end to its name, and the names spread apart where lines end close
+// together (labels.ts): someone who can't tell two colours apart, or prints the page in grey, still knows whose line
+// is whose. Where the plot would keep too little room beside them, the caller's key names them alone, as it does more.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { spreadLabels, textWidth } from "./labels";
 import { MARK } from "./palette";
 import { decade, meanWidth, nearest, nearestIndex, niceTicks, runningMean, thin, type Pt } from "./scale";
 
@@ -50,6 +54,17 @@ export interface Level {
 }
 
 const M = { top: 10, right: 14, bottom: 36, left: 50 };
+
+/** The axes' text size in rem (their text-[0.6875rem]), which the lines' names are in too. */
+const AXIS_REM = 0.6875;
+/** At most this many lines are named at their ends, as a chart's direct labels are: past it, the key alone. */
+export const MAX_END_LABELS = 4;
+/** From the plot's right edge to its lines' names, across which a short line leads from each line's end to its name;
+ *  and the room after the longest. */
+const LEAD = 10, TAIL = 4;
+/** The names take their room only where the plot keeps at least this much (px), and this share of what's right of
+ *  its y axis: else the key alone names the lines. */
+const MIN_PLOT = 120, MIN_PLOT_SHARE = 0.55;
 
 type Edge = "from" | "to";
 
@@ -99,7 +114,7 @@ function points(s: LineSeries, log: boolean): Pt[] {
 
 export function LineChart({
   series, log = false, height = 260, xLabel = "x", xFormat = formatNumber, band, levels, yFrom, label,
-  empty = "Nothing to draw",
+  empty = "Nothing to draw", endLabels = false,
 }: {
   series: LineSeries[];
   log?: boolean;
@@ -117,10 +132,14 @@ export function LineChart({
   /** what the chart shows, for screen readers */
   label: string;
   empty?: string;
+  /** names each line at its right-hand end, with two to MAX_END_LABELS lines and room enough beside them */
+  endLabels?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const clip = `clip${useId().replace(/[^\w-]/g, "")}`;
   const [width, setWidth] = useState<number | null>(null);
+  // the axes' text size (px) and font, which the lines' names are measured in
+  const [font, setFont] = useState({ size: 16 * AXIS_REM, family: "sans-serif" });
   const [hoverX, setHoverX] = useState<number | null>(null);
   // An edge being moved, and the band it was moved from: once the band given changes, the move is over. `done`: let
   // go, and said.
@@ -129,7 +148,14 @@ export function LineChart({
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const measure = (w: number) => setWidth(w > 0 ? Math.max(160, Math.round(w)) : 640); // 0: no layout (tests)
+    const measure = (w: number) => {
+      setWidth(w > 0 ? Math.max(160, Math.round(w)) : 640); // 0: no layout (tests)
+      // the browser's text size moves the rem the axes' text is in; none in tests
+      const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const size = Math.round((root > 0 ? root : 16) * AXIS_REM * 100) / 100;
+      const family = getComputedStyle(el).fontFamily || "sans-serif";
+      setFont((f) => (f.size === size && f.family === family ? f : { size, family }));
+    };
     measure(el.clientWidth);
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver((entries) => measure(entries[0]?.contentRect.width ?? 0));
@@ -140,7 +166,14 @@ export function LineChart({
   const w = width ?? 640;
   // A band's name sits above the plot, where no line can cross it.
   const top = band ? M.top + 14 : M.top;
-  const plotW = w - M.left - M.right, plotH = height - top - M.bottom;
+  // The lines' names, right of the plot, where they fit beside a plot wide enough
+  const named = endLabels && series.length >= 2 && series.length <= MAX_END_LABELS;
+  const nameW = useMemo(() => (named ? Math.ceil(Math.max(...series.map((s) => textWidth(s.name, font.size, font.family)))) : 0),
+    [named, series, font]);
+  const gutter = LEAD + nameW + TAIL;
+  const withNames = named && w - M.left - gutter >= Math.max(MIN_PLOT, MIN_PLOT_SHARE * (w - M.left));
+  const right = withNames ? gutter : M.right;
+  const plotW = w - M.left - right, plotH = height - top - M.bottom;
   const data = useMemo(() => series.map((s) => {
     if (s.smooth && s.running) return { s, ...withRunning(s, s.running, log) };
     const pts = points(s, log);
@@ -200,6 +233,19 @@ export function LineChart({
     const xTicks = niceTicks(x0, x1, Math.max(2, Math.floor(plotW / 90)));
     return { x0, x1, X, Y, yTicks, xTicks, paths, bands };
   }, [data, shown, log, plotW, plotH, top, yFrom]);
+
+  // Each named line's end, and its name's place beside the plot: a line's height apart where lines end close
+  // together, inside the plot's height.
+  const names = useMemo(() => {
+    if (!withNames || !geo) return null;
+    const ends = data.flatMap(({ s, pts, mean }) => {
+      const p = (mean ?? pts).at(-1);
+      return p ? [{ s, x: geo.X(p[0]), y: geo.Y(p[1]) }] : [];
+    });
+    const gap = font.size * 1.25;
+    const at = spreadLabels(ends.map((e) => e.y), gap, top + gap / 2, height - M.bottom - gap / 2);
+    return ends.map((e, i) => ({ ...e, at: at[i]! }));
+  }, [withNames, geo, data, font, top, height]);
 
   const hover = useMemo(() => {
     if (!geo || hoverX == null) return null;
@@ -273,7 +319,7 @@ export function LineChart({
           <g className="text-[0.6875rem] tabular-nums">
             {geo.yTicks.map((t) => (
               <g key={t.v}>
-                <line x1={M.left} x2={w - M.right} y1={geo.Y(t.v)} y2={geo.Y(t.v)} className="stroke-border" />
+                <line x1={M.left} x2={w - right} y1={geo.Y(t.v)} y2={geo.Y(t.v)} className="stroke-border" />
                 <text x={M.left - 6} y={geo.Y(t.v)} dy="0.32em" textAnchor="end" className="fill-muted-foreground">{t.text}</text>
               </g>
             ))}
@@ -289,7 +335,7 @@ export function LineChart({
             })}
             <text x={M.left + plotW / 2} y={height - 3} textAnchor="middle" className="fill-muted-foreground">{xLabel}</text>
           </g>
-          <line x1={M.left} x2={w - M.right} y1={height - M.bottom} y2={height - M.bottom} className="stroke-border-strong" />
+          <line x1={M.left} x2={w - right} y1={height - M.bottom} y2={height - M.bottom} className="stroke-border-strong" />
           {band && lo < geo.x1 && (() => {
             const x = geo.X(Math.max(lo, geo.x0));
             const x2 = geo.X(Math.min(hi, geo.x1));
@@ -297,7 +343,7 @@ export function LineChart({
               <g>
                 <rect x={x} y={top} width={Math.max(0, x2 - x)} height={height - M.bottom - top}
                   className="fill-primary/10" />
-                <text x={Math.min(x + 4, w - M.right - band.label.length * 6.6)} y={top - 4}
+                <text x={Math.min(x + 4, w - right - band.label.length * 6.6)} y={top - 4}
                   className="fill-muted-foreground text-[0.6875rem]">{band.label}</text>
               </g>
             );
@@ -347,6 +393,18 @@ export function LineChart({
               </g>
             )}
           </g>
+          {/* Each line's name beside the plot, in the text's colour, a short line in its colour from its end to it. */}
+          {names && (
+            <g className="text-[0.6875rem]">
+              {names.map(({ s, x, y, at }) => (
+                <g key={`name-${s.name}`} data-end-label={s.name}>
+                  <line x1={x + 1} y1={y} x2={w - right + LEAD - 3} y2={at} className={s.stroke} strokeWidth={1.5}
+                    strokeLinecap="round" strokeDasharray={s.dashed ? MARK.dash : undefined} />
+                  <text x={w - right + LEAD} y={at} dy="0.32em" className="fill-muted-foreground">{s.name}</text>
+                </g>
+              ))}
+            </g>
+          )}
           <rect x={M.left} y={top} width={Math.max(0, plotW)} height={Math.max(0, plotH)} fill="transparent"
             className="touch-pan-y" onPointerMove={onPointer} onPointerDown={onPointer} onPointerLeave={() => setHoverX(null)} />
           {/* The band's edges, over the read-out's area so they take the pointer: each a slider. */}

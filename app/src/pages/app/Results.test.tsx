@@ -626,6 +626,8 @@ describe("a case's results", () => {
     expect(both.querySelector("path[data-faint]")).toBeNull();
     expect([...both.querySelectorAll("path:not([data-faint])")].map((p) => p.getAttribute("class")))
       .toEqual(expect.arrayContaining(["stroke-chart-1", "stroke-chart-2"]));
+    // and each named at its line's end, as colour alone doesn't tell them apart
+    expect([...both.querySelectorAll("[data-end-label]")].map((x) => x.textContent)).toEqual(["forceCoeffs", "mirrors"]);
     expect(screen.getByText("The drag and lift of forceCoeffs and mirrors over the whole run, in N, each in its colour."))
       .toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Lines" })).toHaveTextContent(
@@ -649,7 +651,8 @@ describe("a case's results", () => {
     await screen.findByRole("img", { name: "Drag of forceCoeffs over the run, in N" });
     const box = (name: string) => screen.getByRole("checkbox", { name });
     expect(screen.getByRole("group", { name: "Force groups" })).toHaveAccessibleDescription(
-      "Tick one or more: with several, each one's running mean in its colour; past the five colours, grey, one at a time.");
+      "Tick one or more: with several, each one's running mean in its colour, named at its end where there's room (up "
+      + "to four on a chart); past the five colours, grey, one at a time.");
     await user.click(box("wing"));
     const two = screen.getByRole("img", { name: "Drag of forceCoeffs and wing over the run, in N" });
     expect(two.querySelector('line[data-level="forceCoeffs\'s mean over the window"]')).toHaveClass("stroke-chart-1");
@@ -661,6 +664,11 @@ describe("a case's results", () => {
     expect(screen.getByRole("img", { name: "Drag of forceCoeffs over the run, in N" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Drag of floor, nose and wing over the run, in N" })).toBeInTheDocument();
     expect(screen.getByText("Drag of floor, nose and wing (N)")).toBeInTheDocument();
+    // each line named at its end: the total alone on its charts, needing none
+    const ends = (name: string) => [...screen.getByRole("img", { name }).querySelectorAll("[data-end-label]")]
+      .map((x) => x.textContent);
+    expect(ends("Drag of floor, nose and wing over the run, in N")).toEqual(["floor", "nose", "wing"]);
+    expect(ends("Drag of forceCoeffs over the run, in N")).toEqual([]);
     expect(screen.getByText(/ The total, forceCoeffs, has charts of its own, so the others' lines aren't squashed under it\.$/))
       .toBeInTheDocument();
     // without the total, one chart each again
@@ -670,7 +678,10 @@ describe("a case's results", () => {
     expect(screen.queryByText(/has charts of its own/)).not.toBeInTheDocument();
     // a fourth part: named by how many
     await user.click(box("body"));
-    expect(screen.getByRole("img", { name: "Drag of 4 groups over the run, in N" })).toBeInTheDocument();
+    expect(ends("Drag of 4 groups over the run, in N")).toEqual(["body", "floor", "nose", "wing"]);
+    // a fifth: past four on a chart, the key alone names them
+    await user.click(box("mirrors"));
+    expect(ends("Drag of 5 groups over the run, in N")).toEqual([]);
   });
 
   it("averages over the window its edges are moved to on a chart, and keeps it in the address", async () => {

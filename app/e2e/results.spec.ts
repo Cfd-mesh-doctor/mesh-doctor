@@ -2,8 +2,9 @@
 // The Results screen in a real browser: the demo's recorded case from the sidebar, the list's order, its headline
 // numbers, its force charts and its own page, which says the demo can't average over another window; with your own
 // engine, the cases' results asked for with the pairing key, newest first, and another window averaged, kept in the
-// address and undone with Back, and one asked for from the charts, by a key and by dragging an edge of the window.
-import { expect, test, type Page } from "@playwright/test";
+// address and undone with Back, and one asked for from the charts, by a key and by dragging an edge of the window;
+// and a chart of several force groups names each line at its end, the names apart where two lines end close.
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { KEY, mockEngine, pairingLink, resultsDoc } from "./engine";
 
 /** Pairs with the pretend engine. */
@@ -119,6 +120,55 @@ async function spaceAfter(page: Page, name: string): Promise<number> {
     range.setEnd(sym.nextSibling!, 2);
     return range.getBoundingClientRect().left - sym.getBoundingClientRect().right;
   }, name);
+}
+
+/** A chart's line names (LineChart's endLabels): each one's text and box, top to bottom. */
+async function endNames(chart: Locator) {
+  const names = chart.locator("[data-end-label] text");
+  const out: { name: string; box: { x: number; y: number; width: number; height: number } }[] = [];
+  for (const n of await names.all()) out.push({ name: (await n.textContent()) ?? "", box: (await n.boundingBox())! });
+  return out.sort((a, b) => a.box.y - b.box.y);
+}
+
+// The demo's ride-height-2 has three force groups, whose drag lines (the total's and the wheel's) end about 1 N apart:
+// on a laptop, a phone, and a phone with the browser's text at 24 px, each chart of the three names each line at its
+// end, inside the chart and apart, or, where they'd squeeze its plot, leaves them to the key.
+for (const [width, size] of [[1280, 16], [390, 16], [390, 24]] as const) {
+  test(`a chart of several force groups names each line at its end, inside the chart and apart, at ${width} px with the text at ${size} px`, async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium" && size !== 16, "the text size setting is set through Chrome's own protocol");
+    if (size !== 16) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Page.setFontSizes", { fontSizes: { standard: size, fixed: Math.round((size * 13) / 16) } });
+    }
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/demo/results/ride-height-2");
+    await page.getByRole("checkbox", { name: "forcesWheel" }).check();
+    await page.getByRole("checkbox", { name: "forcesWing" }).check();
+    for (const what of ["Drag", "Downforce"]) {
+      const chart = page.getByRole("img", { name: `${what} of forcesTotal, forcesWheel and forcesWing over the run, in N` });
+      await expect(chart).toBeVisible();
+      const names = await endNames(chart);
+      if (width === 390 && names.length === 0) continue; // the key alone, where they'd squeeze the plot
+      expect(names.map((n) => n.name).sort()).toEqual(["forcesTotal", "forcesWheel", "forcesWing"]);
+      const svg = (await chart.boundingBox())!;
+      for (const { name, box } of names) {
+        expect(box.x + box.width, `${what}: ${name} inside the chart`).toBeLessThanOrEqual(svg.x + svg.width + 0.5);
+        expect(box.y, `${what}: ${name} inside the chart`).toBeGreaterThanOrEqual(svg.y - 0.5);
+        expect(box.y + box.height, `${what}: ${name} inside the chart`).toBeLessThanOrEqual(svg.y + svg.height + 0.5);
+      }
+      for (let i = 1; i < names.length; i++) {
+        expect(names[i]!.box.y, `${what}: ${names[i]!.name} clear of ${names[i - 1]!.name}`)
+          .toBeGreaterThanOrEqual(names[i - 1]!.box.y + names[i - 1]!.box.height - 0.5);
+      }
+      // in the order their lines end: the total's drag highest, then the wheel's; the wing's downforce highest
+      expect(names[0]!.name).toBe(what === "Drag" ? "forcesTotal" : "forcesWing");
+      if (what === "Drag") expect(names[1]!.name).toBe("forcesWheel");
+    }
+    // at 1280 px there's room on both charts, which a phone may give the key alone
+    if (width === 1280) {
+      await expect(page.locator("[data-end-label]")).toHaveCount(6);
+    }
+  });
 }
 
 test("ClA can't be read as CIA: the force coefficients' symbols are in the mono font, whose l has a tail", async ({ page }) => {
