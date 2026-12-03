@@ -880,6 +880,166 @@ class ResultsTest(unittest.TestCase):
         self.assertEqual((doc["basis"], doc["warnings"]), ("forces", []))
         self.assertAlmostEqual(doc["groups"][0]["drag"]["diff"], 2.0)
 
+    def test_a_mesh_study_of_three_meshes_its_order_and_the_value_it_tends_to(self):
+        import api_v1, meshstudy, schema
+        wave = lambda t: 0.5 * math.sin(t / 7)                                       # noqa: E731
+        drag = lambda h: (lambda t: 48 + 2 * h ** 2 + wave(t))                       # noqa: E731
+        # one design meshed three times, on 200^3, 150^3 and 100^3 cells: its drag 48 + 2 (h/h1)^2 N, order 2
+        self.run_with_wing(600, drag(4 / 3))                                         # car: the medium mesh
+        self.cells(self.case, 3_375_000)
+        self.cells(self.second("fine", 600, drag(1)), 8_000_000)
+        self.cells(self.second("coarse", 700, drag(2)), 1_000_000)                   # solved further
+        doc, why = meshstudy.of("coarse", "car", "fine")                             # in any order
+        self.assertIsNone(why)
+        self.assertEqual([(s["case"], s["cells"], s["end"]) for s in doc["cases"]],
+                         [("fine", 8_000_000, 600), ("car", 3_375_000, 600), ("coarse", 1_000_000, 600)])
+        # up to the shortest run's end, from the latest of their judges' starts there: all three (200, 600]
+        self.assertEqual(doc["window"], {"from": 200, "to": 600, "how": "judges"})
+        self.assertAlmostEqual(doc["ratios"]["r21"], 4 / 3)
+        self.assertAlmostEqual(doc["ratios"]["r32"], 1.5)
+        self.assertEqual((doc["vertical"], doc["basis"], doc["warnings"]), ("downforce", "forces", []))
+        body, wing = doc["groups"]
+        self.assertEqual((body["name"], body["names"], body["total"], body["patches"], wing["name"], wing["total"]),
+                         ("body", ["body"] * 3, True, ["car", "wheels"], "wing", False))
+        m = statistics.fmean(wave(t) for t in range(201, 601))                       # the wave's mean over it
+        d = body["drag"]
+        for got, h in zip(d["phi"], (1, 4 / 3, 2)):
+            self.assertAlmostEqual(got, 48 + 2 * h ** 2 + m)
+        self.assertAlmostEqual(d["e21"], 2 * (16 / 9 - 1))
+        self.assertEqual(d["convergence"], "monotonic")
+        self.assertAlmostEqual(d["p"], 2.0, places=6)
+        self.assertAlmostEqual(d["extrapolated"], 48 + m, places=6)
+        self.assertAlmostEqual(d["band"], 2.5, places=6)                  # 1.25 times the fine mesh's 2 N from it
+        # each change judged against its two means' noise, each the larger of its uncertainty and its drift
+        x = [drag(1)(t) for t in range(201, 601)]
+        one = max(abtest.batch_means(x)["u"], abs(statistics.fmean(x[200:]) - statistics.fmean(x[:200])))
+        self.assertAlmostEqual(d["noise21"], math.hypot(one, one), places=6)
+        # 30 N of downforce on each and the wing's forces: the same inside the noise, with no order
+        for x in (body["vertical"], wing["drag"], wing["vertical"]):
+            self.assertEqual((x["e21"], x["e32"], x["convergence"], x["p"]), (0.0, 0.0, "noise", None))
+        # the API answers the same, refusals naming no folders
+        st, api_doc, _ = api_v1.handle("GET", "/api/v1/meshstudy", {"a": "coarse", "b": "car", "c": "fine"})
+        self.assertEqual((st, api_doc), (200, json.loads(json.dumps(doc))))
+        ok = next(r.ok for r in api_v1.ROUTES if r.template == "/meshstudy")
+        self.assertEqual(schema.check(api_doc, ok), [])
+        self.assertEqual(tuple(ok["properties"]["groups"]["items"]["properties"]["drag"]["properties"]["convergence"]
+                               ["enum"]), meshstudy.CONVERGENCE)
+        self.assertEqual(api_v1.openapi()["paths"]["/meshstudy"]["get"]["operationId"], "mesh_study")
+        for query, code in [({"a": "car", "b": "fine"}, 400), ({"a": "car", "b": "car", "c": "fine"}, 400),
+                            ({"a": "car", "b": "fine", "c": "nope"}, 404), ({"a": "..", "b": "car", "c": "fine"}, 400),
+                            ({"a": "car", "b": "fine", "c": "coarse", "from": "300", "to": "100"}, 400),
+                            ({"a": "car", "b": "fine", "c": "coarse", "from": "700"}, 409)]:
+            st, err, _ = api_v1.handle("GET", "/api/v1/meshstudy", query)
+            self.assertEqual(st, code, (query, err))
+            self.assertNotIn(self.d, err["error"]["message"])
+        self.assertEqual(meshstudy.of("car", "fine", "coarse", 700), (None, (
+            "not-ready", "car's forces end at 600, before the window's from (700): pick an earlier from, or let it "
+                         "solve longer")))
+        # three meshes of three sizes, each one's cells counted
+        self.cells(self.case, 1_000_000)
+        self.assertEqual(meshstudy.of("car", "fine", "coarse"), (None, (
+            "bad-request", "two of them have the same number of cells: a mesh study needs three meshes of different "
+                           "sizes")))
+        os.remove(os.path.join(self.case, "constant", "polyMesh", "owner"))
+        self.assertEqual(meshstudy.of("car", "fine", "coarse"), (None, (
+            "not-ready", "car has no mesh to count its cells in (constant/polyMesh), which a mesh study's refinement "
+                         "ratios are worked out from")))
+        self.cells(self.case, 3_375_000)
+        # the command says it in words
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            meshstudy.main(["car", "fine", "coarse"])
+        said = out.getvalue()
+        self.assertIn("Mesh study: fine (8,000,000 cells), car (3,375,000 cells), coarse (1,000,000 cells), finest "
+                      "first; refined by 1.333 and 1.500\nWindow: after 200 up to 600 (judges)\n", said)
+        self.assertIn("\n  body drag (N): 50 / 51.55 / 56, converging; order 2.00, extrapolated 48, GCI21 5.00 % "
+                      "(+/- 2.5 N)\n", said)
+        self.assertIn("\n  body downforce (N): 30 / 30 / 30, the same inside the noise\n", said)
+
+    def test_a_mesh_study_says_what_makes_it_less_to_be_trusted(self):
+        import meshstudy
+        drag = lambda h: (lambda t: 48 + 2 * h ** 2 + 0.5 * math.sin(t / 7))         # noqa: E731
+        self.run_with_wing(600, drag(4 / 3))
+        with open(os.path.join(self.case, ".meshdoctor-case.json"), "w") as f:
+            json.dump({"state": "done", "template": "ahmed-body", "size": "medium"}, f)
+        fine = self.second("fine", 600, drag(1), marker={"template": "ahmed-body", "size": "fine"})
+        coarse = self.second("coarse", 600, drag(2), marker={"template": "ahmed-body", "size": "coarse"})
+        for case, n in ((self.case, 3_375_000), (fine, 8_000_000), (coarse, 1_000_000)):
+            self.cells(case, n)
+            self.dicts(case, snappy=False)
+        study = lambda *names, **kw: meshstudy.of(*(names or ("car", "fine", "coarse")), **kw)[0]   # noqa: E731
+        # one template's three sizes, their domains the same: nothing to say
+        doc = study()
+        self.assertEqual(([s["made"]["size"] for s in doc["cases"]], doc["warnings"]), (["fine", "medium", "coarse"], []))
+        # one made from another template, in a larger domain
+        with open(os.path.join(coarse, ".meshdoctor-case.json"), "w") as f:
+            json.dump({"state": "done", "template": "wheel-wing", "size": "coarse"}, f)
+        self.dicts(coarse, xmax="3", snappy=False)
+        self.assertEqual(study()["warnings"], [
+            "They aren't all made from one template with the same settings: a mesh study is of one design meshed "
+            "three times, or part of each change is the design's.",
+            "Their domains differ, car's 6 x 2.6 x 1.4 m from (-3.5 -1 0) and coarse's 6.5 x 2.6 x 1.4 m from "
+            "(-3.5 -1 0): a mesh study keeps the domain and changes only the cells, or part of each change is the "
+            "domain's."])
+        with open(os.path.join(coarse, ".meshdoctor-case.json"), "w") as f:
+            json.dump({"state": "done", "template": "ahmed-body", "size": "coarse"}, f)
+        self.dicts(coarse, snappy=False)
+        # three meshes refined by 1.1 each, under Celik's 1.3
+        for case, n in ((self.case, 3_000_000), (fine, 4_000_000), (coarse, 2_250_000)):
+            self.cells(case, n)
+        self.assertEqual(study()["warnings"], [
+            "They are refined by 1.10 and 1.10 (each mesh's cell size over the next finer one's, the cube root of their "
+            "cells' ratio), where Celik's procedure asks for over 1.3: the changes between them may be too small next "
+            "to the noise to give an order."])
+        for case, n in ((self.case, 3_375_000), (fine, 8_000_000), (coarse, 1_000_000)):
+            self.cells(case, n)
+        # the coarse one at 25 m/s: studied in CdA and ClA, each force over its own run's q
+        self.speed(coarse, 25)
+        doc = study()
+        self.assertEqual((doc["basis"], doc["warnings"]), ("coefficients", [
+            "They run at different speeds or air densities, so they are studied in CdA and ClA (each force over its "
+            "own run's q = 1/2 rho U^2), not in N."]))
+        self.assertAlmostEqual(doc["groups"][0]["drag"]["phi"][2],
+                               statistics.fmean(drag(2)(t) for t in range(201, 601)) / 375)
+        self.assertEqual(doc["groups"][0]["vertical"]["convergence"], "settled")      # 30 N is less ClA at 25 m/s
+        # without its rhoInf, in N, and said so
+        with open(os.path.join(coarse, "system", "controlDict"), "w") as f:
+            f.write(RESULTS_CONTROL.replace("rhoInf      1.2;", ""))
+        self.assertEqual(study()["warnings"], [
+            "They run at different speeds, but coarse has no rhoInf, so they are studied in N, which grow with the "
+            "speed squared: give its forces function object rhoInf to study them in CdA and ClA."])
+        with open(os.path.join(coarse, "system", "controlDict"), "w") as f:
+            f.write(RESULTS_CONTROL)
+        self.speed(coarse, 20)
+        # a lift on one: only their drag is studied
+        path = os.path.join(coarse, "postProcessing", "body", "0", "forces.dat")
+        with open(path) as f:
+            rows = f.read()
+        with open(path, "w") as f:
+            f.write(rows.replace(" -30)", " 30)"))
+        doc = study()
+        self.assertEqual((doc["vertical"], [g["vertical"] for g in doc["groups"]], doc["warnings"]), (None, [None, None], [
+            "Their vertical forces don't all point the same way (fine's downforce, car's downforce, coarse's lift): "
+            "only their drag is studied."]))
+        with open(path, "w") as f:
+            f.write(rows)
+        # a run still drifting, a window too short to know the noise, and a group not all three have
+        self.cells(self.second("grows", 600, lambda t: 46 + 0.01 * t), 8_000_000)
+        self.assertIn("grows is still drifting over the window (over 1 % between its halves): run longer, or each "
+                      "change is partly the drift's.", study("grows", "car", "coarse")["warnings"])
+        self.assertIn("Too few values in the window (under 25) to know each mean's noise, so no change is judged "
+                      "against it: pick a longer window, or let them solve longer.", study(t_from=580)["warnings"])
+        self.cells(self.second("bare", 600, drag(1), wing=False), 8_000_000)
+        doc = study("bare", "car", "coarse")
+        self.assertEqual(([g["name"] for g in doc["groups"]], doc["warnings"]),
+                         (["body"], ["Not studied, as not all three have it: wing."]))
+        # steady and transient: refused, as one window can't be both
+        with open(os.path.join(coarse, "system", "fvSchemes"), "w") as f:
+            f.write("ddtSchemes\n{\n    default Euler;\n}\n")
+        self.assertEqual(meshstudy.of("car", "fine", "coarse"), (None, (
+            "bad-request", "car, fine and coarse aren't all steady or all transient: a mesh study averages all three "
+                           "over one window, in one unit")))
+
     @staticmethod
     def dicts(case, xmax="2.5", cells="(60 26 14)", wing="(5 6)", wake=False, layers=3, add="true", snappy=True):
         """A blockMeshDict and a snappyHexMeshDict in the case, as the wheel and wing template writes them: its domain
@@ -1176,6 +1336,81 @@ def write_moment_run(case, n, loads, cofr=(0.0, 0.0, 0.0), group="body"):
         f.write("".join(f"{t}\t(({F[0]} {F[1]} {F[2]}) (0 0 0)) (({Mc[0]} {Mc[1]} {Mc[2]}) (0 0 0))\n"
                         for t in range(1, n + 1)))
     return case
+
+
+class MeshStudyMathTest(unittest.TestCase):
+    """meshstudy.order and estimate: what three meshes' values say of the value the mesh converges to, by Celik et
+    al.'s procedure (J. Fluids Eng. 130, 2008, 078001)."""
+
+    def setUp(self):
+        import meshstudy
+        self.m = meshstudy
+
+    def test_celiks_own_example(self):
+        # his Table 1's first column: a reattachment length on 18000, 8000 and 4500 cells of a 2D mesh, refined by 1.5
+        # and 1.333; he gives the order 1.53, the extrapolated value 6.1685, e_a21 1.5 %, e_ext21 1.7 %, GCI21 2.2 %
+        x = self.m.estimate([6.063, 5.972, 5.863], 1.5, 4 / 3)
+        self.assertEqual(x["convergence"], "monotonic")
+        self.assertAlmostEqual(x["e21"], -0.091)
+        self.assertAlmostEqual(x["e32"], -0.109)
+        p = x["p"]
+        self.assertAlmostEqual(p, 1.53, delta=0.01)
+        self.assertAlmostEqual(p, abs(math.log(0.109 / 0.091) + math.log((1.5 ** p - 1) / ((4 / 3) ** p - 1)))
+                               / math.log(1.5), places=9)                   # his eq. 5 to 7, settled
+        self.assertAlmostEqual(x["extrapolated"], 6.1685, places=3)
+        self.assertAlmostEqual(x["ea21"], 0.015, places=3)
+        self.assertAlmostEqual(x["eext21"], 0.017, places=3)
+        self.assertAlmostEqual(x["gci21"], 0.022, places=3)
+        self.assertAlmostEqual(x["gci21"], 1.25 * x["ea21"] / (1.5 ** p - 1))
+        self.assertAlmostEqual(x["gci32"], 1.25 * (0.109 / 5.972) / ((4 / 3) ** p - 1))
+        self.assertAlmostEqual(x["asymptotic"], x["gci32"] / (1.5 ** p * x["gci21"]))
+        self.assertAlmostEqual(x["band"], x["gci21"] * 6.063)
+        self.assertEqual((x["noise21"], x["noise32"]), (None, None))
+
+    def test_an_exact_power_law_gives_its_order_and_its_limit(self):
+        # 48 + 2 (h/h1)^2 on meshes refined by 4/3 and then 3/2: order 2, tending to 48
+        phi = [48 + 2 * h ** 2 for h in (1, 4 / 3, 2)]
+        x = self.m.estimate(phi, 4 / 3, 3 / 2)
+        self.assertEqual(x["convergence"], "monotonic")
+        self.assertAlmostEqual(x["p"], 2.0, places=9)
+        self.assertAlmostEqual(x["extrapolated"], 48.0, places=9)
+        self.assertAlmostEqual(x["eext21"], 2 / 48, places=9)
+        self.assertAlmostEqual(x["band"], 2.5, places=9)                    # 1.25 times the fine mesh's 2 from it
+        self.assertAlmostEqual(x["asymptotic"], phi[0] / phi[1], places=9)  # each GCI a share of its own fine value
+        # falling to its limit as well as rising
+        self.assertAlmostEqual(self.m.order(phi[0] - phi[1], phi[1] - phi[2], 4 / 3, 3 / 2), 2.0, places=9)
+
+    def test_an_oscillating_one_is_worked_out_and_said_so(self):
+        x = self.m.estimate([1.0, 1.1, 0.95], 1.5, 1.5)                     # up from the fine mesh, then down
+        self.assertEqual(x["convergence"], "oscillating")
+        self.assertAlmostEqual(x["p"], 1.0)                                # r21 = r32: p = ln|e32/e21| / ln r
+        self.assertAlmostEqual(x["extrapolated"], 0.8)
+
+    def test_a_finer_mesh_moving_it_as_much_or_more_has_no_order(self):
+        for phi in ([1.0, 1.2, 1.3], [1.0, 1.5, 2.0], [1.0, 1.5, 1.5]):
+            x = self.m.estimate(phi, 1.5, 1.5)
+            self.assertEqual((x["convergence"], x["p"], x["extrapolated"], x["gci21"], x["band"]),
+                             ("diverging", None, None, None, None), phi)
+
+    def test_changes_inside_the_noise(self):
+        noise = (0.01, 0.01, 0.01)
+        x = self.m.estimate([10.0, 10.003, 10.008], 1.5, 1.5, noise)        # both changes inside 0.014
+        self.assertEqual((x["convergence"], x["p"]), ("noise", None))
+        self.assertAlmostEqual(x["noise21"], math.hypot(0.01, 0.01))
+        self.assertAlmostEqual(x["noise32"], math.hypot(0.01, 0.01))
+        x = self.m.estimate([10.0, 10.003, 10.5], 1.5, 1.5, noise)          # the coarse mesh's isn't: settled
+        self.assertEqual((x["convergence"], x["p"]), ("settled", None))
+        # without a noise known, every change counts
+        for unknown in ((None, None, None), (0.01, None, 0.01)):
+            x = self.m.estimate([10.0, 10.003, 10.008], 1.5, 1.5, unknown)
+            self.assertEqual((x["convergence"], x["noise21"], x["noise32"]), ("monotonic", None, None))
+            self.assertAlmostEqual(x["p"], math.log(5 / 3) / math.log(1.5), places=6)
+        # the same on the fine and medium meshes is settled by the medium one, noise or none
+        self.assertEqual(self.m.estimate([10.0, 10.0, 10.5], 1.5, 1.5)["convergence"], "settled")
+        self.assertEqual(self.m.estimate([10.0, 10.0, 10.0], 1.5, 1.5)["convergence"], "noise")
+        # no order where a change is none or a ratio isn't over 1
+        self.assertIsNone(self.m.order(0.0, 0.1, 1.5, 1.5))
+        self.assertIsNone(self.m.order(0.1, 0.2, 1.0, 1.5))
 
 
 class BalanceTest(unittest.TestCase):
@@ -9263,7 +9498,7 @@ class CommandHelpTest(unittest.TestCase):
         return out.getvalue()
 
     def test_each_command_names_itself(self):
-        import domain, jobs, pairing, parts, report, schema, server, study, tplan, walls, yplus
+        import domain, jobs, meshstudy, pairing, parts, report, schema, server, study, tplan, walls, yplus
         from experimental import polish, ratchet
         cases = [
             ("meshdoctor full    <srcCase> <name>", lambda: repair.main([])),
@@ -9284,6 +9519,7 @@ class CommandHelpTest(unittest.TestCase):
             ("usage: meshdoctor yplus", lambda: yplus.main(["--help"])),
             ("usage: meshdoctor parts", lambda: parts.main(["--help"])),
             ("meshdoctor study <name> --template T --vary S", lambda: study.main(["--help"])),
+            ("usage: meshdoctor meshstudy", lambda: meshstudy.main(["--help"])),
         ]
         for want, call in cases:
             with self.subTest(want):

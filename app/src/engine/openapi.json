@@ -2938,7 +2938,7 @@
       "name": "GPL-3.0-or-later"
     },
     "title": "Mesh Doctor API",
-    "version": "1.36"
+    "version": "1.37"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7836,6 +7836,647 @@
           }
         },
         "summary": "Repair map: where the mesh was repaired, over where the flow does not settle"
+      }
+    },
+    "/meshstudy": {
+      "get": {
+        "operationId": "mesh_study",
+        "parameters": [
+          {
+            "description": "a case in the cases folder with a force history (GET /results)",
+            "in": "query",
+            "name": "a",
+            "required": false,
+            "schema": {
+              "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "another mesh of the same design",
+            "in": "query",
+            "name": "b",
+            "required": false,
+            "schema": {
+              "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "a third: the three in any order, put in order by their cells",
+            "in": "query",
+            "name": "c",
+            "required": false,
+            "schema": {
+              "description": "plain folder name: letters, digits, _ . - (no leading dot), at most 80 characters",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "average all three after this iteration or second of flow (default: the latest of their judges' starts)",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "up to and with this iteration or second (default: the shortest run's end)",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "basis": {
+                      "description": "forces: in N; coefficients: they run at different speeds or air densities, so each force is over its own run's q, its drag as CdA and its vertical force as ClA, in m^2",
+                      "enum": [
+                        "forces",
+                        "coefficients"
+                      ]
+                    },
+                    "cases": {
+                      "description": "the three cases, the finest (the most cells) first: meshes 1, 2 and 3",
+                      "items": {
+                        "properties": {
+                          "Uinf": {
+                            "description": "its free stream's speed, m/s, as its results read it; null where 0/U doesn't give it (API 1.35)",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "axles": {
+                            "description": "the axles its balance is about, as its results give them; null without (API 1.28)",
+                            "properties": {
+                              "front": {
+                                "description": "the front axle's coordinate along the flow axis, where its tyres touch the ground",
+                                "maximum": 1000,
+                                "minimum": -1000,
+                                "type": "number"
+                              },
+                              "ground": {
+                                "description": "the ground's coordinate along the up axis",
+                                "maximum": 1000,
+                                "minimum": -1000,
+                                "type": "number"
+                              },
+                              "rear": {
+                                "description": "the rear axle's coordinate along the flow axis",
+                                "type": "number"
+                              },
+                              "wheelbase": {
+                                "description": "the distance between the axles: the rear axle is this far downstream",
+                                "exclusiveMinimum": 0,
+                                "maximum": 100,
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "front",
+                              "wheelbase",
+                              "ground",
+                              "rear"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "balanceGroup": {
+                            "description": "the force group whose balance is its whole car's, as its results say (API 1.28)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "case": {
+                            "type": "string"
+                          },
+                          "cells": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "end": {
+                            "type": "number"
+                          },
+                          "made": {
+                            "description": "the template, mesh size and settings it was made from, back through the cases it is a copy or a transient run of; null for a case you made",
+                            "properties": {
+                              "settings": {
+                                "additionalProperties": {
+                                  "type": "number"
+                                },
+                                "description": "the template's settings it was made with, for a template that has some (API 1.27)",
+                                "type": "object"
+                              },
+                              "size": {
+                                "type": "string"
+                              },
+                              "template": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "template",
+                              "size"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "q": {
+                            "description": "its dynamic pressure 1/2 rho Uinf^2, Pa, which its CdA and ClA are its forces over; null without both (API 1.35)",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "rho": {
+                            "description": "its air's density, kg/m^3: its rhoInf; null without one (API 1.35)",
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "start": {
+                            "type": "number"
+                          },
+                          "symmetry": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "transient": {
+                            "type": "boolean"
+                          },
+                          "verdict": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "vertical": {
+                            "enum": [
+                              "downforce",
+                              "lift"
+                            ]
+                          },
+                          "warnings": {
+                            "description": "its own results' warnings",
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "window": {
+                            "description": "its own results' window",
+                            "properties": {
+                              "from": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "how": {
+                                "enum": [
+                                  "given",
+                                  "settled",
+                                  "judge"
+                                ]
+                              },
+                              "n": {
+                                "type": "integer"
+                              },
+                              "to": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to",
+                              "how",
+                              "n"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "case",
+                          "transient",
+                          "cells",
+                          "start",
+                          "end",
+                          "window",
+                          "verdict",
+                          "vertical",
+                          "symmetry",
+                          "made",
+                          "warnings"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 3,
+                      "minItems": 3,
+                      "type": "array"
+                    },
+                    "groups": {
+                      "description": "each force group all three have, by name, the total groups first (together when their names differ)",
+                      "items": {
+                        "properties": {
+                          "drag": {
+                            "description": "a force on the three meshes (in N, or in m^2 as CdA or ClA where basis is coefficients) and what they say of the value the mesh converges to, by Celik et al.'s procedure (J. Fluids Eng. 130, 2008, 078001); null where not all three have it",
+                            "properties": {
+                              "asymptotic": {
+                                "description": "gci32 / (r21^p gci21): about 1 where the meshes are in the asymptotic range",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "band": {
+                                "description": "gci21 times |phi1|: the band about the fine mesh's value, in its units",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "convergence": {
+                                "description": "noise: both changes inside their noise, the three meshes agreeing as closely as the runs can tell; settled: the fine and medium meshes agree inside it and the coarse one doesn't, so the medium mesh is fine enough; monotonic: 0 < e21/e32 < 1; oscillating: e21/e32 < 0, its order and band worked out as Celik does but less to be trusted; diverging: e21/e32 >= 1, the finer mesh moving it as much as the coarser one or more, with no order",
+                                "enum": [
+                                  "noise",
+                                  "settled",
+                                  "monotonic",
+                                  "oscillating",
+                                  "diverging"
+                                ]
+                              },
+                              "e21": {
+                                "description": "phi2 less phi1: the change from the fine mesh to the medium one",
+                                "type": "number"
+                              },
+                              "e32": {
+                                "description": "phi3 less phi2: the change from the medium mesh to the coarse one",
+                                "type": "number"
+                              },
+                              "ea21": {
+                                "description": "the approximate relative error |e21 / phi1|, a fraction",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "eext21": {
+                                "description": "the extrapolated relative error |(extrapolated - phi1) / extrapolated|, a fraction",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "extrapolated": {
+                                "description": "the Richardson extrapolated value, (r21^p phi1 - phi2) / (r21^p - 1)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "gci21": {
+                                "description": "the fine-grid convergence index, 1.25 ea21 / (r21^p - 1), a fraction: phi1 is within it of the converged value about 95 % of the time",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "gci32": {
+                                "description": "the medium mesh's convergence index, a fraction",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "noise21": {
+                                "description": "the noise e21 is judged against: its two means' (each the larger of its uncertainty and its drift, as GET /compare judges a difference) in quadrature; null with too few values to know it",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "noise32": {
+                                "description": "the noise e32 is judged against, likewise",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "p": {
+                                "description": "the apparent order, where it converges (monotonic or oscillating) and Celik's fixed-point iteration settles on a positive one; else null, as is all below",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "phi": {
+                                "description": "its mean on each mesh, the finest first: phi1, phi2, phi3",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "maxItems": 3,
+                                "minItems": 3,
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "phi",
+                              "e21",
+                              "e32",
+                              "noise21",
+                              "noise32",
+                              "convergence",
+                              "p",
+                              "extrapolated",
+                              "ea21",
+                              "eext21",
+                              "gci21",
+                              "gci32",
+                              "asymptotic",
+                              "band"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "names": {
+                            "description": "its name in each, the finest first (the totals' may differ)",
+                            "items": {
+                              "type": "string"
+                            },
+                            "maxItems": 3,
+                            "minItems": 3,
+                            "type": "array"
+                          },
+                          "patches": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": [
+                              "array",
+                              "null"
+                            ]
+                          },
+                          "total": {
+                            "type": "boolean"
+                          },
+                          "vertical": {
+                            "description": "a force on the three meshes (in N, or in m^2 as CdA or ClA where basis is coefficients) and what they say of the value the mesh converges to, by Celik et al.'s procedure (J. Fluids Eng. 130, 2008, 078001); null where not all three have it",
+                            "properties": {
+                              "asymptotic": {
+                                "description": "gci32 / (r21^p gci21): about 1 where the meshes are in the asymptotic range",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "band": {
+                                "description": "gci21 times |phi1|: the band about the fine mesh's value, in its units",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "convergence": {
+                                "description": "noise: both changes inside their noise, the three meshes agreeing as closely as the runs can tell; settled: the fine and medium meshes agree inside it and the coarse one doesn't, so the medium mesh is fine enough; monotonic: 0 < e21/e32 < 1; oscillating: e21/e32 < 0, its order and band worked out as Celik does but less to be trusted; diverging: e21/e32 >= 1, the finer mesh moving it as much as the coarser one or more, with no order",
+                                "enum": [
+                                  "noise",
+                                  "settled",
+                                  "monotonic",
+                                  "oscillating",
+                                  "diverging"
+                                ]
+                              },
+                              "e21": {
+                                "description": "phi2 less phi1: the change from the fine mesh to the medium one",
+                                "type": "number"
+                              },
+                              "e32": {
+                                "description": "phi3 less phi2: the change from the medium mesh to the coarse one",
+                                "type": "number"
+                              },
+                              "ea21": {
+                                "description": "the approximate relative error |e21 / phi1|, a fraction",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "eext21": {
+                                "description": "the extrapolated relative error |(extrapolated - phi1) / extrapolated|, a fraction",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "extrapolated": {
+                                "description": "the Richardson extrapolated value, (r21^p phi1 - phi2) / (r21^p - 1)",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "gci21": {
+                                "description": "the fine-grid convergence index, 1.25 ea21 / (r21^p - 1), a fraction: phi1 is within it of the converged value about 95 % of the time",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "gci32": {
+                                "description": "the medium mesh's convergence index, a fraction",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "noise21": {
+                                "description": "the noise e21 is judged against: its two means' (each the larger of its uncertainty and its drift, as GET /compare judges a difference) in quadrature; null with too few values to know it",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "noise32": {
+                                "description": "the noise e32 is judged against, likewise",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "p": {
+                                "description": "the apparent order, where it converges (monotonic or oscillating) and Celik's fixed-point iteration settles on a positive one; else null, as is all below",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "phi": {
+                                "description": "its mean on each mesh, the finest first: phi1, phi2, phi3",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "maxItems": 3,
+                                "minItems": 3,
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "phi",
+                              "e21",
+                              "e32",
+                              "noise21",
+                              "noise32",
+                              "convergence",
+                              "p",
+                              "extrapolated",
+                              "ea21",
+                              "eext21",
+                              "gci21",
+                              "gci32",
+                              "asymptotic",
+                              "band"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "names",
+                          "total",
+                          "patches",
+                          "drag",
+                          "vertical"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "ratios": {
+                      "description": "the refinement ratios, each mesh's representative cell size (the cube root of its domain's volume over its cells) over the next finer one's; Celik asks for over 1.3",
+                      "properties": {
+                        "r21": {
+                          "description": "(N1/N2)^(1/3)",
+                          "type": "number"
+                        },
+                        "r32": {
+                          "description": "(N2/N3)^(1/3)",
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "r21",
+                        "r32"
+                      ],
+                      "type": "object"
+                    },
+                    "vertical": {
+                      "description": "what all three vertical forces are; null when they don't all point the same way, and only their drag is studied",
+                      "enum": [
+                        "downforce",
+                        "lift",
+                        null
+                      ],
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "warnings": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "window": {
+                      "description": "the window all three are averaged over (the forces after from, up to and with to)",
+                      "properties": {
+                        "from": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "how": {
+                          "description": "judges: from the latest of their judges' starts",
+                          "enum": [
+                            "given",
+                            "judges"
+                          ]
+                        },
+                        "to": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to",
+                        "how"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "cases",
+                    "window",
+                    "ratios",
+                    "vertical",
+                    "basis",
+                    "groups",
+                    "warnings"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Error (the code says which; see STATUS in api_v1.py)"
+          }
+        },
+        "summary": "A mesh study of three cases, one design meshed three times, over the same window, up to the shortest run's end, from the latest of their judges' starts unless from is given: each force group's drag and vertical force on each mesh, the finest first, how they converge (inside the noise, settled, monotonic, oscillating or diverging), and where they converge, the apparent order, the Richardson extrapolated value and the grid convergence index, by Celik et al.'s procedure (J. Fluids Eng. 2008); and plain warnings (API 1.37)"
       }
     },
     "/openapi.json": {

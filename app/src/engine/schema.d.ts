@@ -478,6 +478,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/meshstudy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A mesh study of three cases, one design meshed three times, over the same window, up to the shortest run's end, from the latest of their judges' starts unless from is given: each force group's drag and vertical force on each mesh, the finest first, how they converge (inside the noise, settled, monotonic, oscillating or diverging), and where they converge, the apparent order, the Richardson extrapolated value and the grid convergence index, by Celik et al.'s procedure (J. Fluids Eng. 2008); and plain warnings (API 1.37) */
+        get: operations["mesh_study"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/openapi.json": {
         parameters: {
             query?: never;
@@ -3852,6 +3869,201 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Map"];
+                };
+            };
+            /** @description Error (the code says which; see STATUS in api_v1.py) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    mesh_study: {
+        parameters: {
+            query?: {
+                /** @description a case in the cases folder with a force history (GET /results) */
+                a?: string;
+                /** @description another mesh of the same design */
+                b?: string;
+                /** @description a third: the three in any order, put in order by their cells */
+                c?: string;
+                /** @description average all three after this iteration or second of flow (default: the latest of their judges' starts) */
+                from?: number;
+                /** @description up to and with this iteration or second (default: the shortest run's end) */
+                to?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description forces: in N; coefficients: they run at different speeds or air densities, so each force is over its own run's q, its drag as CdA and its vertical force as ClA, in m^2
+                         * @enum {unknown}
+                         */
+                        basis: "forces" | "coefficients";
+                        /** @description the three cases, the finest (the most cells) first: meshes 1, 2 and 3 */
+                        cases: {
+                            /** @description the axles its balance is about, as its results give them; null without (API 1.28) */
+                            axles?: {
+                                /** @description the front axle's coordinate along the flow axis, where its tyres touch the ground */
+                                front: number;
+                                /** @description the ground's coordinate along the up axis */
+                                ground: number;
+                                /** @description the rear axle's coordinate along the flow axis */
+                                rear: number;
+                                /** @description the distance between the axles: the rear axle is this far downstream */
+                                wheelbase: number;
+                            } | null;
+                            /** @description the force group whose balance is its whole car's, as its results say (API 1.28) */
+                            balanceGroup?: string | null;
+                            case: string;
+                            cells: number | null;
+                            end: number;
+                            /** @description the template, mesh size and settings it was made from, back through the cases it is a copy or a transient run of; null for a case you made */
+                            made: {
+                                /** @description the template's settings it was made with, for a template that has some (API 1.27) */
+                                settings?: {
+                                    [key: string]: number;
+                                };
+                                size: string;
+                                template: string;
+                            } | null;
+                            /** @description its dynamic pressure 1/2 rho Uinf^2, Pa, which its CdA and ClA are its forces over; null without both (API 1.35) */
+                            q?: number | null;
+                            /** @description its air's density, kg/m^3: its rhoInf; null without one (API 1.35) */
+                            rho?: number | null;
+                            start: number;
+                            symmetry: string[];
+                            transient: boolean;
+                            /** @description its free stream's speed, m/s, as its results read it; null where 0/U doesn't give it (API 1.35) */
+                            Uinf?: number | null;
+                            verdict: string | null;
+                            /** @enum {unknown} */
+                            vertical: "downforce" | "lift";
+                            /** @description its own results' warnings */
+                            warnings: string[];
+                            /** @description its own results' window */
+                            window: {
+                                from: number | null;
+                                /** @enum {unknown} */
+                                how: "given" | "settled" | "judge";
+                                n: number;
+                                to: number | null;
+                            };
+                        }[];
+                        /** @description each force group all three have, by name, the total groups first (together when their names differ) */
+                        groups: {
+                            /** @description a force on the three meshes (in N, or in m^2 as CdA or ClA where basis is coefficients) and what they say of the value the mesh converges to, by Celik et al.'s procedure (J. Fluids Eng. 130, 2008, 078001); null where not all three have it */
+                            drag: {
+                                /** @description gci32 / (r21^p gci21): about 1 where the meshes are in the asymptotic range */
+                                asymptotic: number | null;
+                                /** @description gci21 times |phi1|: the band about the fine mesh's value, in its units */
+                                band: number | null;
+                                /**
+                                 * @description noise: both changes inside their noise, the three meshes agreeing as closely as the runs can tell; settled: the fine and medium meshes agree inside it and the coarse one doesn't, so the medium mesh is fine enough; monotonic: 0 < e21/e32 < 1; oscillating: e21/e32 < 0, its order and band worked out as Celik does but less to be trusted; diverging: e21/e32 >= 1, the finer mesh moving it as much as the coarser one or more, with no order
+                                 * @enum {unknown}
+                                 */
+                                convergence: "noise" | "settled" | "monotonic" | "oscillating" | "diverging";
+                                /** @description phi2 less phi1: the change from the fine mesh to the medium one */
+                                e21: number;
+                                /** @description phi3 less phi2: the change from the medium mesh to the coarse one */
+                                e32: number;
+                                /** @description the approximate relative error |e21 / phi1|, a fraction */
+                                ea21: number | null;
+                                /** @description the extrapolated relative error |(extrapolated - phi1) / extrapolated|, a fraction */
+                                eext21: number | null;
+                                /** @description the Richardson extrapolated value, (r21^p phi1 - phi2) / (r21^p - 1) */
+                                extrapolated: number | null;
+                                /** @description the fine-grid convergence index, 1.25 ea21 / (r21^p - 1), a fraction: phi1 is within it of the converged value about 95 % of the time */
+                                gci21: number | null;
+                                /** @description the medium mesh's convergence index, a fraction */
+                                gci32: number | null;
+                                /** @description the noise e21 is judged against: its two means' (each the larger of its uncertainty and its drift, as GET /compare judges a difference) in quadrature; null with too few values to know it */
+                                noise21: number | null;
+                                /** @description the noise e32 is judged against, likewise */
+                                noise32: number | null;
+                                /** @description the apparent order, where it converges (monotonic or oscillating) and Celik's fixed-point iteration settles on a positive one; else null, as is all below */
+                                p: number | null;
+                                /** @description its mean on each mesh, the finest first: phi1, phi2, phi3 */
+                                phi: number[];
+                            } | null;
+                            name: string;
+                            /** @description its name in each, the finest first (the totals' may differ) */
+                            names: string[];
+                            patches: string[] | null;
+                            total: boolean;
+                            /** @description a force on the three meshes (in N, or in m^2 as CdA or ClA where basis is coefficients) and what they say of the value the mesh converges to, by Celik et al.'s procedure (J. Fluids Eng. 130, 2008, 078001); null where not all three have it */
+                            vertical: {
+                                /** @description gci32 / (r21^p gci21): about 1 where the meshes are in the asymptotic range */
+                                asymptotic: number | null;
+                                /** @description gci21 times |phi1|: the band about the fine mesh's value, in its units */
+                                band: number | null;
+                                /**
+                                 * @description noise: both changes inside their noise, the three meshes agreeing as closely as the runs can tell; settled: the fine and medium meshes agree inside it and the coarse one doesn't, so the medium mesh is fine enough; monotonic: 0 < e21/e32 < 1; oscillating: e21/e32 < 0, its order and band worked out as Celik does but less to be trusted; diverging: e21/e32 >= 1, the finer mesh moving it as much as the coarser one or more, with no order
+                                 * @enum {unknown}
+                                 */
+                                convergence: "noise" | "settled" | "monotonic" | "oscillating" | "diverging";
+                                /** @description phi2 less phi1: the change from the fine mesh to the medium one */
+                                e21: number;
+                                /** @description phi3 less phi2: the change from the medium mesh to the coarse one */
+                                e32: number;
+                                /** @description the approximate relative error |e21 / phi1|, a fraction */
+                                ea21: number | null;
+                                /** @description the extrapolated relative error |(extrapolated - phi1) / extrapolated|, a fraction */
+                                eext21: number | null;
+                                /** @description the Richardson extrapolated value, (r21^p phi1 - phi2) / (r21^p - 1) */
+                                extrapolated: number | null;
+                                /** @description the fine-grid convergence index, 1.25 ea21 / (r21^p - 1), a fraction: phi1 is within it of the converged value about 95 % of the time */
+                                gci21: number | null;
+                                /** @description the medium mesh's convergence index, a fraction */
+                                gci32: number | null;
+                                /** @description the noise e21 is judged against: its two means' (each the larger of its uncertainty and its drift, as GET /compare judges a difference) in quadrature; null with too few values to know it */
+                                noise21: number | null;
+                                /** @description the noise e32 is judged against, likewise */
+                                noise32: number | null;
+                                /** @description the apparent order, where it converges (monotonic or oscillating) and Celik's fixed-point iteration settles on a positive one; else null, as is all below */
+                                p: number | null;
+                                /** @description its mean on each mesh, the finest first: phi1, phi2, phi3 */
+                                phi: number[];
+                            } | null;
+                        }[];
+                        /** @description the refinement ratios, each mesh's representative cell size (the cube root of its domain's volume over its cells) over the next finer one's; Celik asks for over 1.3 */
+                        ratios: {
+                            /** @description (N1/N2)^(1/3) */
+                            r21: number;
+                            /** @description (N2/N3)^(1/3) */
+                            r32: number;
+                        };
+                        /**
+                         * @description what all three vertical forces are; null when they don't all point the same way, and only their drag is studied
+                         * @enum {string|null}
+                         */
+                        vertical: "downforce" | "lift" | null;
+                        warnings: string[];
+                        /** @description the window all three are averaged over (the forces after from, up to and with to) */
+                        window: {
+                            from: number | null;
+                            /**
+                             * @description judges: from the latest of their judges' starts
+                             * @enum {unknown}
+                             */
+                            how: "given" | "judges";
+                            to: number;
+                        };
+                    };
                 };
             };
             /** @description Error (the code says which; see STATUS in api_v1.py) */

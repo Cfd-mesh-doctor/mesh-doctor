@@ -35,7 +35,7 @@ import version
 import walls
 import yplus
 
-API_VERSION = "1.36"
+API_VERSION = "1.37"
 PREFIX = "/api/v1"
 WRITES_MAX = solve.transient.MAX_WRITES   # the most times a stretch of a transient run writes
 MAX_BODY = 64 * 1024
@@ -1060,6 +1060,83 @@ COMPARE = {
                                  "drag": COMPARED, "vertical": COMPARED, "balance": BALANCE_COMPARED}}},
         "warnings": {"type": "array", "items": {"type": "string"}}}}
 
+STUDIED = {
+    "type": ["object", "null"],
+    "required": ["phi", "e21", "e32", "noise21", "noise32", "convergence", "p", "extrapolated", "ea21", "eext21",
+                 "gci21", "gci32", "asymptotic", "band"],
+    "description": "a force on the three meshes (in N, or in m^2 as CdA or ClA where basis is coefficients) and what "
+                   "they say of the value the mesh converges to, by Celik et al.'s procedure (J. Fluids Eng. 130, "
+                   "2008, 078001); null where not all three have it",
+    "properties": {
+        "phi": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3,
+                "description": "its mean on each mesh, the finest first: phi1, phi2, phi3"},
+        "e21": {"type": "number", "description": "phi2 less phi1: the change from the fine mesh to the medium one"},
+        "e32": {"type": "number", "description": "phi3 less phi2: the change from the medium mesh to the coarse one"},
+        "noise21": {"type": ["number", "null"],
+                    "description": "the noise e21 is judged against: its two means' (each the larger of its "
+                                   "uncertainty and its drift, as GET /compare judges a difference) in quadrature; "
+                                   "null with too few values to know it"},
+        "noise32": {"type": ["number", "null"], "description": "the noise e32 is judged against, likewise"},
+        "convergence": {"enum": ["noise", "settled", "monotonic", "oscillating", "diverging"],
+                        "description": "noise: both changes inside their noise, the three meshes agreeing as closely "
+                                       "as the runs can tell; settled: the fine and medium meshes agree inside it and "
+                                       "the coarse one doesn't, so the medium mesh is fine enough; monotonic: 0 < "
+                                       "e21/e32 < 1; oscillating: e21/e32 < 0, its order and band worked out as "
+                                       "Celik does but less to be trusted; diverging: e21/e32 >= 1, the finer mesh "
+                                       "moving it as much as the coarser one or more, with no order"},
+        "p": {"type": ["number", "null"],
+              "description": "the apparent order, where it converges (monotonic or oscillating) and Celik's "
+                             "fixed-point iteration settles on a positive one; else null, as is all below"},
+        "extrapolated": {"type": ["number", "null"],
+                         "description": "the Richardson extrapolated value, (r21^p phi1 - phi2) / (r21^p - 1)"},
+        "ea21": {"type": ["number", "null"], "description": "the approximate relative error |e21 / phi1|, a fraction"},
+        "eext21": {"type": ["number", "null"],
+                   "description": "the extrapolated relative error |(extrapolated - phi1) / extrapolated|, a fraction"},
+        "gci21": {"type": ["number", "null"],
+                  "description": "the fine-grid convergence index, 1.25 ea21 / (r21^p - 1), a fraction: phi1 is "
+                                 "within it of the converged value about 95 % of the time"},
+        "gci32": {"type": ["number", "null"], "description": "the medium mesh's convergence index, a fraction"},
+        "asymptotic": {"type": ["number", "null"],
+                       "description": "gci32 / (r21^p gci21): about 1 where the meshes are in the asymptotic range"},
+        "band": {"type": ["number", "null"],
+                 "description": "gci21 times |phi1|: the band about the fine mesh's value, in its units"}}}
+
+MESH_STUDY = {
+    "type": "object", "required": ["cases", "window", "ratios", "vertical", "basis", "groups", "warnings"],
+    "properties": {
+        "cases": {"type": "array", "items": COMPARE_SIDE, "minItems": 3, "maxItems": 3,
+                  "description": "the three cases, the finest (the most cells) first: meshes 1, 2 and 3"},
+        "window": {"type": "object", "required": ["from", "to", "how"],
+                   "description": "the window all three are averaged over (the forces after from, up to and with to)",
+                   "properties": {"from": {"type": ["number", "null"]}, "to": {"type": "number"},
+                                  "how": {"enum": ["given", "judges"],
+                                          "description": "judges: from the latest of their judges' starts"}}},
+        "ratios": {"type": "object", "required": ["r21", "r32"],
+                   "description": "the refinement ratios, each mesh's representative cell size (the cube root of "
+                                  "its domain's volume over its cells) over the next finer one's; Celik asks for "
+                                  "over 1.3",
+                   "properties": {"r21": {"type": "number", "description": "(N1/N2)^(1/3)"},
+                                  "r32": {"type": "number", "description": "(N2/N3)^(1/3)"}}},
+        "vertical": {"type": ["string", "null"], "enum": ["downforce", "lift", None],
+                     "description": "what all three vertical forces are; null when they don't all point the same "
+                                    "way, and only their drag is studied"},
+        "basis": {"enum": ["forces", "coefficients"],
+                  "description": "forces: in N; coefficients: they run at different speeds or air densities, so "
+                                 "each force is over its own run's q, its drag as CdA and its vertical force as ClA, "
+                                 "in m^2"},
+        "groups": {"type": "array", "description": "each force group all three have, by name, the total groups first "
+                                                   "(together when their names differ)",
+                   "items": {"type": "object", "required": ["name", "names", "total", "patches", "drag", "vertical"],
+                             "properties": {
+                                 "name": {"type": "string"},
+                                 "names": {"type": "array", "items": {"type": "string"}, "minItems": 3, "maxItems": 3,
+                                           "description": "its name in each, the finest first (the totals' may "
+                                                          "differ)"},
+                                 "total": {"type": "boolean"},
+                                 "patches": {"type": ["array", "null"], "items": {"type": "string"}},
+                                 "drag": STUDIED, "vertical": STUDIED}}},
+        "warnings": {"type": "array", "items": {"type": "string"}}}}
+
 
 @route("GET", "/compare", "Two runs' results compared over the same window, up to the shorter run's end, from the "
        "later of their judges' starts unless from is given: each force group's drag and vertical force in both, b's "
@@ -1090,6 +1167,25 @@ COMPARE = {
 def compare_runs(p, q, b):
     import compare                         # only reads the two runs' force files and logs
     return _answer(compare.of(q.get("a"), q.get("b"), q.get("abtest"), q.get("from"), q.get("to"), q.get("mesh")))
+
+
+@route("GET", "/meshstudy", "A mesh study of three cases, one design meshed three times, over the same window, up to "
+       "the shortest run's end, from the latest of their judges' starts unless from is given: each force group's drag "
+       "and vertical force on each mesh, the finest first, how they converge (inside the noise, settled, monotonic, "
+       "oscillating or diverging), and where they converge, the apparent order, the Richardson extrapolated value and "
+       "the grid convergence index, by Celik et al.'s procedure (J. Fluids Eng. 2008); and plain warnings (API 1.37)",
+       query={"a": {"schema": NAME, "description": "a case in the cases folder with a force history (GET /results)"},
+              "b": {"schema": NAME, "description": "another mesh of the same design"},
+              "c": {"schema": NAME, "description": "a third: the three in any order, put in order by their cells"},
+              "from": {"schema": {"type": "number", "minimum": 0},
+                       "description": "average all three after this iteration or second of flow (default: the "
+                                      "latest of their judges' starts)"},
+              "to": {"schema": {"type": "number", "minimum": 0},
+                     "description": "up to and with this iteration or second (default: the shortest run's end)"}},
+       ok=MESH_STUDY)
+def mesh_study(p, q, b):
+    import meshstudy                       # only reads the three runs' force files and logs
+    return _answer(meshstudy.of(q.get("a"), q.get("b"), q.get("c"), q.get("from"), q.get("to")))
 
 
 @route("GET", "/live", "The live (transient) case: forces, averaging window, time step, processes, memory",

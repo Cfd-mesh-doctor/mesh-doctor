@@ -74,6 +74,11 @@ export const DESIGN: DocSection[] = [
               "two runs' results over the same window (up to the shorter run's end, from the later of their judges' starts): each force group's difference in N and %, real or inside the noise (both means' uncertainty and drift, added in quadrature); a mesh study (one template at two sizes with the same settings, found back through copies and transient runs, or any two with `--mesh`) also says whether each force moves less between the meshes than it swings; plain warnings (meshes over 2 % apart in cells, a half model against a whole one, a run still drifting). `meshdoctor compare` prints it; it only reads the two runs (API 1.25). It also gives each run of an A/B test its force history for charts, a test made with `--base-from` taking the run it reused (API 1.26). With both cases' axles, each group's balance too: its front and rear axles' shares and the share on the front axle, each real or inside the noise, an A/B test's runs taking its source case's axles (API 1.28). Two runs at different speeds or air densities are compared in CdA and ClA, each force over its own run's q, not in N; two designs, and two meshes of one, also by how they are meshed: each setting of their dictionaries that differs, side by side (`meshset.py`), with a warning for two designs meshed differently and for a mesh study whose domains differ (API 1.35)"
             ],
             [
+              "`meshstudy.py`",
+              "core + CLI",
+              "a mesh study of three meshes of one design, by Celik et al.'s procedure (J. Fluids Eng. 2008): all three averaged over the same window, as `compare.py` averages two, put in order by their cells, finest first, and refined by the cube root of their cells' ratios; for each force group all three have, its drag and vertical force on each mesh and how they converge (both changes inside the noise, settled on the medium mesh, monotonic, oscillating or diverging), and where they converge, the apparent order, the Richardson extrapolated value, the relative errors and the grid convergence index, with the band it gives the fine mesh's value; plain warnings (ratios under 1.3, domains or templates that differ, runs at different speeds, vertical forces that point different ways, a run still drifting). `meshdoctor meshstudy` prints it; it only reads the three runs (API 1.37)"
+            ],
+            [
               "`meshset.py`",
               "core",
               "how a case is meshed, from its dictionaries: `read()` gives its domain's box and background cells (`system/blockMeshDict`: its vertices, scaled, a `$name` in them looked up, and each block's cells) and what its `system/snappyHexMeshDict` asks for (each surface's and its regions' levels, each refinement region's mode and levels, the feature edges' levels, `nCellsBetweenLevels`, the `addLayers` switch, the layers' thickness settings and each entry of its `layers`), and `compare()` sets two cases' side by side by name: each setting that differs in words, what was found the same and what couldn't be read; a refinement region only one of them has differs, a surface only one has is the design's; it only reads the cases (API 1.35)"
@@ -223,8 +228,8 @@ export const DESIGN: DocSection[] = [
             ],
             [
               "comparisons",
-              "`compare` (CLI), the API (`GET /compare`)",
-              "people comparing two designs, two mesh sizes or an A/B test's two runs; the web app's Compare screen"
+              "`compare` and `meshstudy` (CLI), the API (`GET /compare`, `GET /meshstudy`)",
+              "people comparing two designs, two or three mesh sizes or an A/B test's two runs; the web app's Compare screen"
             ],
             [
               "`meshDoctor/map.json`",
@@ -541,6 +546,11 @@ export const DESIGN: DocSection[] = [
               "`GET /abtests/{name}/forces?side=base|fixed`",
               "(new)",
               "one run of an A/B test's force history for charts, as `GET /results/{case}/forces` gives a case's, named as `GET /compare` names the run; a test that reused another's original-mesh run (`--base-from`) gives that run's, as its comparison and its judge take it; `404` for a missing run, `409 not-ready` without forces (API 1.26)"
+            ],
+            [
+              "`GET /meshstudy?a=&b=&c=&from=&to=`",
+              "(new)",
+              "a mesh study of three cases, one design meshed three times, over the same window (up to the shortest run's end, from the latest of their judges' starts): the three in order by their cells, finest first, with each one's cells, window, verdict and what it was made from; the refinement ratios; for each force group all three have, its drag and vertical force (in CdA and ClA where they run at different speeds or air densities) on each mesh, the changes between them and their noise, how they converge (`noise`, `settled`, `monotonic`, `oscillating` or `diverging`), and where they converge, the apparent order `p`, the `extrapolated` value, the relative errors, the convergence indices `gci21` and `gci32`, the asymptotic ratio and the `band` about the fine mesh's value; plain warnings; `400` for three that aren't three different cases of different sizes or a bad window, `404` for a missing case, `409 not-ready` without forces to average or a mesh to count (API 1.37)"
             ],
             [
               "`GET /studies`",

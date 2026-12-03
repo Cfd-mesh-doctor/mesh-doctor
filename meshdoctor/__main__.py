@@ -15,6 +15,7 @@
     python3 -m meshdoctor judge  <case> [window|auto] [--to N]        convergence verdict
     python3 -m meshdoctor results <case> [--from T] [--to T]          forces, coefficients, residuals
     python3 -m meshdoctor compare <a> <b> [--from T] [--to T]         two runs' forces: real or inside the noise
+    python3 -m meshdoctor meshstudy <a> <b> <c> [--from T] [--to T]   three meshes: order, extrapolation, GCI
     python3 -m meshdoctor axles  <case> [--front X --wheelbase W]     a case's axles, for its aero balance
     python3 -m meshdoctor domain <case>                               is the box big enough? blockage, room, ground
     python3 -m meshdoctor walls  <case>                               the wall layers snappyHexMesh added
@@ -51,6 +52,7 @@ SCRIPTS = {
     "judge": "abtest.py",
     "results": "results.py",
     "compare": "compare.py",
+    "meshstudy": "meshstudy.py",
     "axles": "balance.py",
     "domain": "domain.py",
     "walls": "walls.py",
