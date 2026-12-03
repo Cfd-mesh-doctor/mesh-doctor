@@ -375,7 +375,7 @@ test("a case you made is solved through a copy: the case, the copy's name, then 
 test("the demo's runs: listed on the Solve screen, each page with its charts, judge, accuracy check and plan", async ({ page }) => {
   await page.goto("/demo/solve");
   const runs = page.getByRole("table", { name: "Runs" });
-  await expect(runs.locator("tbody tr")).toHaveCount(2);
+  await expect(runs.locator("tbody tr")).toHaveCount(7); // the two Ahmed bodies' and its study's five
   await runs.getByRole("link", { name: "ahmed-25-coarse", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\/solve\/ahmed-25-coarse$/);
   await expect(page.getByText("Solve · made from the Ahmed body template · to iteration 2,000 · recorded demo")).toBeVisible();

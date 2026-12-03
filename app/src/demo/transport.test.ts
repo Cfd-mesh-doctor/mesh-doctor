@@ -19,9 +19,19 @@ import runCoarse from "./run-coarse.json";
 import runMedium from "./run-medium.json";
 import { DEMO_CASE_JUDGE_NOTE } from "./runs";
 import runs from "./runs.json";
-import { RECORDED_STUDY, STUDY_CASES, studyCaseNote } from "./studies";
+import { RECORDED_STUDY, STUDY_CASES, STUDY_FINISHED } from "./studies";
 import study from "./study.json";
-import { DEMO_AXLES, demoTransport, shiftTimes, withAxles, withCaseSizes, withMadeCases } from "./transport";
+import studyAnswers from "./study-answers.json";
+import studyListed from "./study-cases.json";
+import studyCase1 from "./study/ride-height-1.json";
+import studyCase2 from "./study/ride-height-2.json";
+import studyCase3 from "./study/ride-height-3.json";
+import studyCase4 from "./study/ride-height-4.json";
+import studyCase5 from "./study/ride-height-5.json";
+import { isStudyCase } from "./studyCases";
+import {
+  DEMO_AXLES, demoTransport, shiftTimes, withAxles, withCaseSizes, withMadeCases, withStudyCases,
+} from "./transport";
 import { MESHED_BEFORE_RUN_MS } from "./walls";
 import walls from "./walls.json";
 
@@ -140,10 +150,12 @@ describe("demo transport", () => {
   });
 
   it("says each case's size, as the recording's own repairs counted it", async () => {
-    // The recording's engine predates API 1.2; these are the cell counts its repairs of each case give.
+    // The recording's engine predates API 1.2; these are the cell counts its repairs of each case give, and its study's
+    // cases' as the study's engine counted them.
     expect((await api.cases(demoTransport(undefined, 0))).cells).toEqual({
       "ahmed-25-coarse": 478_901, "ahmed-25-fine": 1_565_115, "ahmed-25-medium": 835_565, "ahmed-35-medium": 837_235,
-      pitzDaily: 12_225,
+      pitzDaily: 12_225, "ride-height-1": 920_843, "ride-height-2": 938_124, "ride-height-3": 925_825,
+      "ride-height-4": 944_660, "ride-height-5": 969_434,
     });
     const repairs = { items: [{ name: "wing-fix", source: "~/cases/wing", nCells: 2_000_000 }] };
     expect(withCaseSizes({ "/cases": { items: ["wing", "bracket"] }, "/repairs": repairs })["/cases"])
@@ -192,7 +204,9 @@ describe("demo transport", () => {
   it("has the results of its recorded cases, their forces written 4 and 5 h ago, and says what it didn't record", async () => {
     const t = demoTransport({ ...answers(), "/cases": { items: [...RECORDED, "ahmed-25-fine"] } }, 0);
     const list = await api.resultsList(t);
-    expect(list).toMatchObject({ items: [{ case: RECORDED_RESULTS }, { case: "ahmed-25-medium" }], waiting: [] });
+    // newest first: the Ahmed bodies', 4 and 5 h ago, then its study's cases', the last one solved first
+    expect(list.items.map((d) => d.case)).toEqual([RECORDED_RESULTS, "ahmed-25-medium", ...[...STUDY_CASES].reverse()]);
+    expect(list.waiting).toEqual([]);
     const doc = await api.caseResults(t, RECORDED_RESULTS, { from: null, to: null });
     expect(doc).toMatchObject({ schemaVersion: "1.2", balanceGroup: "forcesTotal", transient: false, window: { from: 1600, to: 2000, how: "judge", n: 400 } });
     const hours = (Date.now() - Date.parse(doc.updated!)) / 3_600_000;
@@ -207,7 +221,8 @@ describe("demo transport", () => {
     await expect(api.caseResults(t, RECORDED_RESULTS, { from: 1000, to: null }))
       .rejects.toMatchObject({ code: "unavailable", message: DEMO_RESULTS_NOTE });
     await expect(api.caseResults(t, "ahmed-25-fine", { from: null, to: null }))
-      .rejects.toMatchObject({ code: "unavailable", message: expect.stringContaining(`${RECORDED.join(" and ")} only`) });
+      .rejects.toMatchObject({ code: "unavailable", message: expect.stringContaining(
+        `${RECORDED.join(", ")} and the study ${RECORDED_STUDY}'s cases only`) });
     await expect(api.caseResults(t, "nope", { from: null, to: null })).rejects.toMatchObject({ code: "not-found" });
 
     // its force history: each group's every 4th iteration, the total group first, whose window's mean is its results'
@@ -236,7 +251,7 @@ describe("demo transport", () => {
     ]);
   });
 
-  it("has its study of the wheel and wing's ride height, finished 2 h ago, its table, and says what it didn't record", async () => {
+  it("has its study of the wheel and wing's ride height, finished 6 h ago, before the Ahmed bodies' runs, and its table", async () => {
     const t = demoTransport(undefined, 0);
     const values = [20, 30, 40, 60, 100];
     const list = await api.studies(t);
@@ -245,9 +260,10 @@ describe("demo transport", () => {
     const s = list.items[0]!;
     expect(s.points.map((p) => [p.case, p.value, p.state, p.iteration]))
       .toEqual(STUDY_CASES.map((c, i) => [c, values[i], "done", 2000]));
-    // made and finished as far apart as the real one, finished 2 h before the demo is asked
-    expect((Date.now() - Date.parse(s.finished!)) / 3_600_000).toBeCloseTo(2, 2);
+    // made and finished as far apart as the real one, finished 6 h before the demo is asked
+    expect((Date.now() - Date.parse(s.finished!)) / 3_600_000).toBeCloseTo(6, 2);
     const rec = study.study;
+    expect(rec.finished).toBe(STUDY_FINISHED);
     expect(Date.parse(s.finished!) - Date.parse(s.created)).toBe(Date.parse(rec.finished!) - Date.parse(rec.created));
     expect(Date.parse(s.started!)).toBeGreaterThanOrEqual(Date.parse(s.created));
 
@@ -269,24 +285,104 @@ describe("demo transport", () => {
 
     await expect(api.study(t, "rh")).rejects.toMatchObject({ code: "not-found", message: "no study rh" });
     await expect(api.studyTable(t, "rh")).rejects.toMatchObject({ code: "not-found", message: "no study rh" });
-    // its cases' own runs and results, which it didn't record
-    expect(studyCaseNote("ride-height-3")).toBe("The demo recorded the study ride-height itself, not its cases' own "
-      + "runs and results: connect your own engine to see ride-height-3's.");
-    for (const c of [STUDY_CASES[0], STUDY_CASES[4]]) {
-      await expect(api.run(t, c)).rejects.toMatchObject({ code: "not-found", message: studyCaseNote(c) });
-      await expect(api.runLive(t, c)).rejects.toMatchObject({ code: "not-found", message: studyCaseNote(c) });
-      await expect(api.caseResults(t, c, { from: null, to: null }))
-        .rejects.toMatchObject({ code: "unavailable", message: studyCaseNote(c) });
-      await expect(api.forceHistory(t, c)).rejects.toMatchObject({ code: "unavailable", message: studyCaseNote(c) });
+  });
+
+  it("has its study's cases as its own: their runs and pages, results, force histories, judges, walls and domains", async () => {
+    // One moment for the whole test: each answer moves the study's times from the clock, to the second
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+    onTestFinished(() => { vi.useRealTimers(); });
+    const t = demoTransport(undefined, 0);
+    const refused = (p: Promise<unknown>, code: string, message: string) => expect(p).rejects.toMatchObject({ code, message });
+    // listed with its other cases, as the study's engine listed them: made from the wheel and front wing template
+    const cases = await api.cases(t);
+    expect(cases.items).toEqual([...recorded.answers["/cases"].items, ...STUDY_CASES]);
+    const values = [20, 30, 40, 60, 100];
+    for (const [i, c] of STUDY_CASES.entries()) {
+      expect(cases.made?.[c]).toEqual({ template: "wheel-wing", settings: { speed: 15, aoa: 6, clearance: values[i], sink: 5 } });
+      expect(cases.cells?.[c]).toBe(studyListed.cells[c]);
+      expect(cases.axles?.[c]).toBeUndefined();          // none set, so their results give no aero balance
     }
+
+    // each one's run, solved one after another, the last ending as the study did
+    const doc = await api.study(t, RECORDED_STUDY);
+    const runs = (await api.runs(t)).items.filter((r) => isStudyCase(r.name));
+    expect(runs.map((r) => [r.name, r.state, r.written, r.nProcs, r.stretches, r.times])).toEqual(
+      [...STUDY_CASES].reverse().map((c) => [c, "done", 2000, 6, [{ from: 0, to: 2000 }], [1500, 2000]]));
+    expect(runs[0]!.finished).toBe(doc.finished);
+    for (const [i, r] of runs.slice(1).entries()) expect(Date.parse(r.finished!)).toBeLessThanOrEqual(Date.parse(runs[i]!.started!));
+
+    for (const c of STUDY_CASES) {
+      const run = runs.find((r) => r.name === c)!;
+      expect(await api.run(t, c)).toMatchObject({ name: c, links: { self: `/api/v1/runs/${c}`, judge: `/api/v1/judge?case=${c}` } });
+      // its page: its residuals and its three force groups every 4th iteration, the forces its history's
+      const live = await api.runLive(t, c);
+      expect(live.run).toEqual(run);
+      expect(live.stages).toEqual([{ name: "First solve", from: 0, to: 2000 }]);
+      expect(live.residuals.rows!.map((r) => r[0])).toEqual(Array.from({ length: 501 }, (_, i) => 4 * i));
+      // At 100 mm the whole model lifts a little, so that case's own forces are lift (its study gives them as
+      // downforce, as most of its cases do: study.one_way)
+      const vertical = c === "ride-height-5" ? "lift" : "downforce";
+      expect(live.forceInfo).toMatchObject({ total: "forcesTotal", groups: ["forcesTotal", "forcesWheel", "forcesWing"],
+                                             vertical });
+      const h = await api.forceHistory(t, c);
+      expect([h.case, h.transient, h.vertical]).toEqual([c, false, vertical]);
+      const forces = live.forces as Record<string, number[][]>;
+      expect(h.groups.map((g) => [g.name, g.total, g.n, g.t.length, g.front])).toEqual([
+        ["forcesTotal", true, 501, 501, null], ["forcesWheel", false, 501, 501, null], ["forcesWing", false, 501, 501, null],
+      ]);
+      for (const g of h.groups) expect(forces[g.name]).toEqual(g.t.map((x, i) => [x, g.drag[i], g.vertical[i]]));
+
+      // its results over its judge's window, its forces last written as its run ended; the study's numbers are theirs
+      const res = await api.caseResults(t, c, { from: null, to: null });
+      expect(res).toMatchObject({ case: c, window: { from: 1600, to: 2000, how: "judge", n: 400 }, axles: null, balanceGroup: null });
+      const written = Date.parse(run.finished!) - Date.parse(res.updated!);
+      expect(written).toBeGreaterThanOrEqual(0);
+      expect(written).toBeLessThan(10_000);
+      const point = doc.points.find((p) => p.case === c)!;
+      expect(point.forces!.groups.map((g) => g.drag!.mean)).toEqual(res.groups.map((g) => g.drag!.mean));
+      const total = h.groups[0]!;
+      const inWindow = total.t.flatMap((x, i) => (x > 1600 ? [total.drag[i]!] : []));
+      expect(inWindow.reduce((sum, v) => sum + v, 0) / inWindow.length).toBeCloseTo(res.groups[0]!.drag!.mean, 1);
+      await refused(api.caseResults(t, c, { from: 1000, to: null }), "unavailable", DEMO_RESULTS_NOTE);
+
+      // its judge; its walls, meshed once its run had started (the study makes each case as it comes to it); its box
+      expect(await api.caseJudge(t, c)).toMatchObject({ transient: false, window: 200, group: "forcesTotal" });
+      const w = await api.walls(t, c);
+      expect([w.case, w.state, w.patches.map((p) => p.name)]).toEqual([c, "added", ["model_wing", "model_wheel"]]);
+      expect(Date.parse(w.updated!)).toBeGreaterThan(Date.parse(run.started!));
+      expect(Date.parse(w.updated!)).toBeLessThan(Date.parse(run.finished!));
+      const d = await api.domain(t, c);
+      expect([d.case, d.template, d.half, d.blockage]).toEqual([c, "wheel-wing", false, 2.94]);
+
+      // what the engine refuses of it, it refuses the same way: no yplus or parts job was run on it, and it isn't
+      // an Ahmed body for the accuracy check
+      await refused(api.yplus(t, c), "not-found", `no y+ of ${c}: a yplus job works it out`);
+      await refused(api.parts(t, c), "not-found", `no forces per part of ${c}: a parts job works them out`);
+      await refused(api.runValidation(t, c), "unsupported", `${c} isn't made from the Ahmed body template: the accuracy `
+        + "check has only that template's runs to compare with");
+      await refused(api.stopRun(t, c), "not-ready", `${c} isn't solving now`);
+      await refused(api.transientPlan(t, c), "not-found", `no transient plan of ${c}: a tplan job makes one`);
+    }
+  });
+
+  it("lists its study's cases with its others, as the study's engine listed them, and leaves an answer that has one alone", () => {
+    expect(withStudyCases({ "/cases": { items: ["ahmed-25-coarse", "zz"], cells: { "ahmed-25-coarse": 1 }, made: {} } })["/cases"])
+      .toEqual({ items: ["ahmed-25-coarse", ...STUDY_CASES, "zz"], cells: { "ahmed-25-coarse": 1, ...studyListed.cells },
+                 made: studyListed.made });
+    const told = { "/cases": { items: ["ride-height-1"] } };
+    expect(withStudyCases(told)).toBe(told);
+    const none = { "/jobs": { items: [] } };
+    expect(withStudyCases(none)).toBe(none);
   });
 
   it("has the solves of its recorded cases, ended when their forces were last written, and their pages", async () => {
     const t = demoTransport(undefined, 0);
     const list = await api.runs(t);
+    // newest first: the Ahmed bodies', then its study's cases' (in their own test)
     expect(list.items.map((r) => [r.name, r.state, r.step, r.written, r.nProcs, r.stretches, r.transient, r.times])).toEqual([
       ["ahmed-25-coarse", "done", "done", 2000, 6, [{ from: 0, to: 2000 }], null, [1500, 2000]],
       ["ahmed-25-medium", "done", "done", 2000, 6, [{ from: 0, to: 2000 }], null, [2000]],
+      ...[...STUDY_CASES].reverse().map((c) => [c, "done", "done", 2000, 6, [{ from: 0, to: 2000 }], null, [1500, 2000]]),
     ]);
     // Each ended when its forces were last written, 4 and 5 h ago, after as long as it took: 14 and 33 minutes.
     const [coarse, medium] = list.items;
@@ -296,8 +392,10 @@ describe("demo transport", () => {
     expect((Date.parse(coarse!.finished!) - Date.parse(coarse!.started!)) / 1000).toBe(14 * 60 + 9);
     expect((Date.parse(medium!.finished!) - Date.parse(medium!.started!)) / 1000).toBe(33 * 60 + 12);
     expect(coarse!.updated).toBe(coarse!.finished);
-    // Its cases are the ones Mesh Doctor made, from the Ahmed body template.
-    expect((await api.cases(t)).made).toEqual({ "ahmed-25-coarse": { template: "ahmed-body" }, "ahmed-25-medium": { template: "ahmed-body" } });
+    // Its cases are the ones Mesh Doctor made, from the Ahmed body template (and its study's, from the wheel and wing's).
+    expect((await api.cases(t)).made).toEqual({
+      "ahmed-25-coarse": { template: "ahmed-body" }, "ahmed-25-medium": { template: "ahmed-body" }, ...studyListed.made,
+    });
 
     // One run, with its links as the engine gives them
     expect(await api.run(t, "ahmed-25-medium")).toMatchObject({
@@ -464,7 +562,8 @@ describe("demo transport", () => {
     expect([pitz.state, pitz.log, pitz.updated, pitz.patches]).toEqual(["no-log", null, null, []]);
     expect(pitz.note).toMatch(/^No log\.snappyHexMesh in this case: the wall layers are read from the table at the end of /);
     await expect(api.walls(t, "wing")).rejects.toMatchObject({ code: "not-found", message: "no case wing in the cases folder" });
-    expect(Object.keys(walls).sort()).toEqual((await api.cases(t)).items.slice().sort());
+    // every case has its walls: its study's cases' as recorded from the study (in their own test)
+    expect([...Object.keys(walls), ...STUDY_CASES].sort()).toEqual((await api.cases(t)).items.slice().sort());
   });
 
   it("has its cases' domain checks, each Ahmed body's blockage over the usual, and refuses a case it doesn't have", async () => {
@@ -486,14 +585,15 @@ describe("demo transport", () => {
     expect([pitz.domain, pitz.model, pitz.room, pitz.blockage, pitz.warnings]).toEqual([null, null, null, null, []]);
     expect(pitz.notes).toEqual(["A 2D or axisymmetric case (an empty or wedge patch): its box isn't checked here."]);
     await expect(api.domain(t, "wing")).rejects.toMatchObject({ code: "not-found", message: "no case wing in the cases folder" });
-    expect(Object.keys(domain).sort()).toEqual((await api.cases(t)).items.slice().sort());
+    expect([...Object.keys(domain), ...STUDY_CASES].sort()).toEqual((await api.cases(t)).items.slice().sort());
   });
 
   it("ships no paths from the recording machine", () => {
     expect(JSON.stringify(clusters)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(results)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(forces)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
-    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium, walls, domain, study]) {
+    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium, walls, domain, study,
+      studyListed, studyAnswers, studyCase1, studyCase2, studyCase3, studyCase4, studyCase5]) {
       expect(JSON.stringify(doc)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     }
     const text = JSON.stringify(recorded);

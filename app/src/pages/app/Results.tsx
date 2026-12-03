@@ -7,8 +7,8 @@
 // those numbers (Sort, kept in the address as the filter is). A case opens on its own page (CaseResults.tsx), with its
 // forces in N, every force group, its coefficients and residuals, and another window to average over. The cases whose
 // forces can't be averaged yet are listed with why. Asked for every 15 s: a run that solves writes its forces as it
-// goes. Its rows as every list's (listRow.tsx): a case, its verdict, its numbers, when its forces were written and
-// Open last; on a phone each case is a card in that order, its numbers two by two.
+// goes. Its rows as every list's (listRow.tsx): a case, its verdict (with its drift under it), its numbers, when its
+// forces were written and Open last; on a phone each case is a card in that order, its numbers two by two.
 import { ArrowLeftRight, ChartLine, Hourglass, Play, Search, TriangleAlert } from "lucide-react";
 import { useId } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -45,16 +45,18 @@ const LINK = "font-medium text-primary underline-offset-4 hover:underline";
 /** An engine without the results routes (before API 1.23) answers not-found. */
 const tooOld = (q: { isError: boolean; error: unknown }) => q.isError && asEngineError(q.error).code === "not-found";
 
-/** The headline drift: a warning over 1 % (run longer before comparing), else plain. */
-export function DriftBadge({ drift }: { drift: number | null }) {
+/** The headline drift: a warning over 1 % (run longer before comparing), else plain; `named` says "drift" before it,
+ *  where no heading or label says what it is (under the verdict, on the list). */
+export function DriftBadge({ drift, named = false }: { drift: number | null; named?: boolean }) {
+  const text = `${named ? "drift " : ""}${driftText(drift)}`;
   if (drift != null && drift > DRIFT_WARN) {
     return (
       <Badge tone="warning" title="Its forces still change by this much between the window's two halves: run it longer before comparing">
-        <TriangleAlert aria-hidden /> {driftText(drift)}
+        <TriangleAlert aria-hidden /> {text}
       </Badge>
     );
   }
-  return <span className="text-[0.8125rem] tabular-nums text-muted-foreground">{driftText(drift)}</span>;
+  return <span className="text-[0.8125rem] tabular-nums text-muted-foreground">{text}</span>;
 }
 
 /** A column's heading that may take two lines, as a long one's would widen the table past its card. */
@@ -63,10 +65,6 @@ const WRAPS = "whitespace-normal";
 /** A column of numbers here, with half the left padding: right-aligned, the room before them is blank anyway, and the
  *  table needs it beside the sidebar (at 1024 px it was 4 px wider than its card). */
 const NUMS = cn(NUMBERS, "pl-2");
-
-/** A column shown on a tablet (from 768 px) that steps aside from 1024 px, where the sidebar takes its room, to
- *  1280 px: the drift, so the verdict's badge keeps to one line and the table to its card. */
-const ASIDE_LG = "hidden md:table-cell lg:hidden xl:table-cell";
 
 /** What its aero balance is called on the list: the share on the front axle, as its results page's tile has it. */
 const BALANCE = "Aero balance (front)";
@@ -308,7 +306,9 @@ export function Results() {
               <TR className="hover:bg-transparent">
                 {/* In every list's order (listRow.tsx): the case, its verdict, its numbers, its time and Open. The table
                     shows from 640 px, a phone's cards below that: its case, its ClA, CdA, ClA/CdA and aero balance
-                    always; its verdict and the drift from md, below which the case's second line says its verdict;
+                    always; its verdict and its drift under it from md, below which the case's second line says its
+                    verdict (a column of the drift's own took 102 px: with a study's drifting cases, their badges
+                    wider, the table was 40 px wider than its card at 768 px and 59 at 1280);
                     when its forces were written and Open from xl, below which its name opens it (from lg, the sidebar
                     takes the room: at 1024 px the table was 108 px wider than its card). Its ClA's line says whether
                     it is a downforce or a lift, as its results page's tile does. */}
@@ -319,7 +319,6 @@ export function Results() {
                 <TH className={NUMS}><Sym text="ClA/CdA" /></TH>
                 {/* The long heading wraps, so the table keeps to its card from 768 px up with the sidebar beside it */}
                 <TH className={cn(NUMS, WRAPS)}>{BALANCE}</TH>
-                <TH className={cn(NUMS, ASIDE_LG)}>Drift</TH>
                 <TH className="hidden xl:table-cell">Forces written</TH>
                 <TH className={cn(ACTION, "hidden xl:table-cell")}><span className="sr-only">Open</span></TH>
               </TR>
@@ -344,7 +343,10 @@ export function Results() {
                         )}
                       />
                     </TD>
-                    <TD className="hidden md:table-cell"><JudgeBadge verdict={doc.verdict} /></TD>
+                    <TD className="hidden md:table-cell">
+                      <JudgeBadge verdict={doc.verdict} />
+                      <div className="mt-1"><DriftBadge drift={headlineDrift(doc)} named /></div>
+                    </TD>
                     <TD className={NUMS}>
                       {formatNumber(n.cla?.value)}
                       {/* its word and its ± on a line each where the table needs the room (at 1024 px, beside the
@@ -368,7 +370,6 @@ export function Results() {
                       {front}
                       {sure && <div className="text-xs text-muted-foreground">{sure}</div>}
                     </TD>
-                    <TD className={cn(NUMS, ASIDE_LG)}><DriftBadge drift={headlineDrift(doc)} /></TD>
                     <TD className={cn(TIME, "hidden xl:table-cell")}><When iso={doc.updated} /></TD>
                     <TD className={cn(ACTION, "hidden xl:table-cell")}>
                       <Button variant="link" size="sm" asChild>

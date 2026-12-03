@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The demo: answers recorded from a real engine (the public Ahmed-body example, see fixtures.json's
 // "_about"; two cases' results, see results.ts, and their runs, see runs.ts; a study of the wheel and front wing
-// template, see studies.ts), served without any engine. It can cancel its own jobs and delete its set of pictures,
+// template, see studies.ts, and its five cases' runs and results, see studyCases.ts), served without any engine. It can cancel its own jobs and delete its set of pictures,
 // in this tab only; it cannot start anything.
 import type { Method, Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
@@ -20,6 +20,7 @@ import {
   DEMO_RUNS_TEMPLATE, demoCaseJudge, demoRun, demoRunLive, demoRuns, demoRunValidation, demoStopRun, demoTransientPlan,
 } from "./runs";
 import { demoStudies, demoStudy, demoStudyTable } from "./studies";
+import { STUDY_CASES_LISTED } from "./studyCases";
 import templates from "./templates.json";
 import { demoWalls } from "./walls";
 import { demoDomain } from "./domain";
@@ -113,6 +114,26 @@ export function withAxles(answers: Answers): Answers {
   return { ...answers, "/cases": { ...cases, axles } };
 }
 
+/**
+ * The demo's study's five cases (studyCases.ts), which the recording's engine predates: listed with its other cases,
+ * as GET /cases listed them in the study's own folder (each one's size, and the template and settings it was made
+ * with), in the engine's order. Answers that already list one stay as they are.
+ */
+export function withStudyCases(answers: Answers): Answers {
+  const cases = answers["/cases"] as CaseList | undefined;
+  const study = STUDY_CASES_LISTED;
+  if (!cases || study.items.some((n) => cases.items.includes(n))) return answers;
+  return {
+    ...answers,
+    "/cases": {
+      ...cases,
+      items: [...cases.items, ...study.items].sort(),
+      cells: { ...cases.cells, ...study.cells },
+      made: { ...cases.made, ...study.made },
+    },
+  };
+}
+
 /** The API version the demo answers as: its answers after the recording's (its computer, its self check, its
  *  templates, results, comparisons and pictures) are written by hand as an engine of this version gives them. */
 export const DEMO_API_VERSION = "1.36";
@@ -133,10 +154,10 @@ export function withInfo(answers: Answers): Answers {
   return { ...answers, "/": { ...info, apiVersion: DEMO_API_VERSION, jobKinds: [...DEMO_JOB_KINDS] } };
 }
 
-/** The demo's answers: the recording, with the cases' sizes and the ones Mesh Doctor made added, and its engine's
- *  version brought up to date. */
+/** The demo's answers: the recording, with the cases' sizes and the ones Mesh Doctor made added, its study's cases
+ *  listed, and its engine's version brought up to date. */
 export const DEMO_ANSWERS: Answers =
-  withInfo(withAxles(withMadeCases(withCaseSizes((recorded as { answers: Answers }).answers))));
+  withInfo(withStudyCases(withAxles(withMadeCases(withCaseSizes((recorded as { answers: Answers }).answers)))));
 
 const DELAY_MS = 220;
 

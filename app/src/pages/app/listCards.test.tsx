@@ -119,8 +119,8 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     stubPhone();
     open(<Solve />, "/demo/solve");
     const runs = await cards("Runs");
-    expect(runs.map((c) => within(c).getByRole("link").getAttribute("href")))
-      .toEqual(["/demo/solve/ahmed-25-coarse", "/demo/solve/ahmed-25-medium"]);
+    expect(runs.map((c) => within(c).getByRole("link").getAttribute("href"))).toEqual(["/demo/solve/ahmed-25-coarse",
+      "/demo/solve/ahmed-25-medium", ...[5, 4, 3, 2, 1].map((i) => `/demo/solve/ride-height-${i}`)]);
     expect(runs[0]).toHaveTextContent(/^ahmed-25-coarseSolved to iteration 2,000Solved[\d.,]+\s(M\s)?cells · 4 hours ago \(.+\)$/);
     expect(screen.queryByRole("table")).toBeNull();
   });
@@ -129,7 +129,7 @@ describe("on a phone, a list's row is a card that opens as a whole", () => {
     stubPhone();
     open(<Cases />, "/demo/cases");
     const items = within(await screen.findByRole("list", { name: "Cases" })).getAllByRole("listitem");
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(10);
     for (const card of items) {
       const [own, ...others] = within(card).getAllByRole("link");
       expect(own).toHaveAttribute("href", `/demo/cases/${own!.textContent}`);

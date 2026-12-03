@@ -190,9 +190,9 @@ describe("Results", () => {
     // in every list's order (listRow.tsx): the case, its verdict, its numbers right-aligned in tabular figures, when its
     // forces were written, and Open last; its numbers those its results page leads with
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Case", "Verdict", "ClA (m²)", "CdA (m²)", "ClA/CdA", "Aero balance (front)", "Drift", "Forces written", "Open",
+      "Case", "Verdict", "ClA (m²)", "CdA (m²)", "ClA/CdA", "Aero balance (front)", "Forces written", "Open",
     ]);
-    for (const name of ["ClA (m²)", "CdA (m²)", "ClA/CdA", "Drift"]) {
+    for (const name of ["ClA (m²)", "CdA (m²)", "ClA/CdA"]) {
       expect(screen.getByRole("columnheader", { name })).toHaveClass("text-right", "tabular-nums");
     }
     // its symbols in the mono font, so ClA can't be read as CIA
@@ -213,10 +213,10 @@ describe("Results", () => {
     expect(car.getByText("42.0 %")).toBeInTheDocument();
     expect(car.getByText("± 0.40 points")).toBeInTheDocument();
     expect(car.getByText("Converged")).toBeInTheDocument(); // the judge's "converged (steady)", why on hover
-    expect(car.getByText("0.8 %")).toBeInTheDocument();
+    expect(car.getByText("drift 0.8 %")).toBeInTheDocument(); // under its verdict, named as no heading names it
     expect(car.getByText("1 hour ago")).toBeInTheDocument();
     // only its total group: the mirrors' 30 % drift isn't its headline
-    expect(car.queryByText("30.0 %")).not.toBeInTheDocument();
+    expect(car.queryByText("drift 30.0 %")).not.toBeInTheDocument();
 
     const wing = within(row("wing"));
     expect(wing.getByText("0.125")).toBeInTheDocument(); // 120.5 N of downforce over q
@@ -224,7 +224,7 @@ describe("Results", () => {
     expect(wing.getByText("7.48")).toBeInTheDocument();
     expect(wing.getByText("–")).toBeInTheDocument(); // no axles set: no balance
     expect(wing.getByText("Not converged")).toBeInTheDocument();
-    expect(wing.getByText("3.1 %").closest("[title]")).toHaveAttribute("title", expect.stringMatching(/run it longer before comparing/));
+    expect(wing.getByText("drift 3.1 %").closest("[title]")).toHaveAttribute("title", expect.stringMatching(/run it longer before comparing/));
     expect(screen.queryByText("Not averaged yet")).not.toBeInTheDocument();
     // two cases with results, so two to compare
     expect(screen.getByRole("link", { name: "Compare two cases" })).toHaveAttribute("href", "/app/compare");
@@ -407,7 +407,7 @@ describe("Results on a phone", () => {
       within(li).getByText((_, el) => el?.tagName === "DT" && el.textContent === label).nextElementSibling as HTMLElement;
     const warns = (el: HTMLElement) => within(el).queryByTitle(/run it longer/) !== null;
 
-    // its forces: the drag's on the left and the lift's on the right, then L/D; the standard deviation from md, as in
+    // its forces: the drag's on the left and the lift's on the right, then L/D; the standard deviation from xl, as in
     // the table, so the words don't say it
     const forces = await card("Forces");
     expect(within(forces).queryByRole("table")).toBeNull();

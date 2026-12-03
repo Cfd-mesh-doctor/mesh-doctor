@@ -8,11 +8,12 @@
 // (its runs' own were 43 to 59 on average, 73 to 102 at the 95th percentile); the ground moves with the air, so it
 // has none. pitzDaily's mesh is blockMesh's alone, so it has none to show. A case with a run (runs.ts) was meshed just before
 // its run started, as the coarse one's log says; the others when the recording's times put them, moved as the coarse
-// run's times are.
+// run's times are. The demo's study's cases have theirs as recorded from the study's own folder (studyCases.ts).
 import { EngineError } from "@/engine/errors";
 import type { Walls } from "@/engine/types";
 import { toMillis } from "@/lib/format";
 import { demoRuns } from "./runs";
+import { isStudyCase, studyWalls } from "./studyCases";
 
 const recording = async () => (await import("./walls.json")).default as unknown as Record<string, Walls>;
 const recordedRuns = async () => (await import("./runs.json")).default.items as { name: string; started: string | null }[];
@@ -27,6 +28,7 @@ const utc = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z")
 /** GET /walls/{case}: a case's wall layers, with when its log was written moved as the demo's runs are; not-found as the
  *  engine words it for a case the demo doesn't have. */
 export async function demoWalls(name: string, cases: readonly string[], now = Date.now()): Promise<Walls> {
+  if (isStudyCase(name) && cases.includes(name)) return studyWalls(name, now);
   const doc = (await recording())[name];
   if (!doc || !cases.includes(name)) throw new EngineError("not-found", `no case ${name} in the cases folder`, 404);
   const out = structuredClone(doc);

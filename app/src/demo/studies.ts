@@ -5,9 +5,10 @@
 // processes, one after another, by `meshdoctor study` (study.py) in a folder of its own. Recorded through the engine's
 // own code with no folder paths (study.json): the studies as GET /studies lists them, the study as GET
 // /studies/ride-height gives it (each case's forces over its judge's window, and where each force group's ClA is
-// highest) and its table for a lap simulation (GET /studies/ride-height/csv). It finished a couple of hours before
-// the demo is asked, after as long as it took, as the demo moves its other times to look recent. Its cases' own runs
-// and results weren't recorded: their pages say so (studyCaseNote), and that your own engine has them.
+// highest) and its table for a lap simulation (GET /studies/ride-height/csv). Its cases' own runs, results, walls
+// and domains were recorded from the same folder, so the demo has them as its own (studyCases.ts). It finished six
+// hours before the demo is asked, after as long as it took (three hours), before the Ahmed bodies' runs (results.ts),
+// as the demo moves its other times to look recent; its cases' times move with it.
 import { EngineError } from "@/engine/errors";
 import type { StudyDetail, StudyList } from "@/engine/types";
 import { toMillis } from "@/lib/format";
@@ -18,18 +19,17 @@ export const STUDY_CASES = [
   "ride-height-1", "ride-height-2", "ride-height-3", "ride-height-4", "ride-height-5",
 ] as const;
 
-/** How long before the demo is asked its study finished, in hours. */
-const FINISHED_HOURS = 2;
+/** How long before the demo is asked its study finished, in hours: before the Ahmed bodies' runs, so one of theirs
+ *  stays the newest case the Overview leads with. */
+const FINISHED_HOURS = 6;
+/** When the recorded study finished (UTC), as study.json gives it: its last case's run ended then. */
+export const STUDY_FINISHED = "2026-12-03T00:33:09Z";
+
+/** How far to move the recording's times (ms) for its study to have finished FINISHED_HOURS before `now`. */
+export const studyShift = (now = Date.now()) => now - FINISHED_HOURS * 3600_000 - toMillis(STUDY_FINISHED);
 
 interface Recorded { list: StudyList; study: StudyDetail; csv: string }
 const recording = async () => (await import("./study.json")).default as unknown as Recorded;
-
-/** Is `name` one of the recorded study's cases? */
-export const isStudyCase = (name: string) => (STUDY_CASES as readonly string[]).includes(name);
-
-/** Why the demo has no run or results of one of its study's cases. */
-export const studyCaseNote = (name: string) => `The demo recorded the study ${RECORDED_STUDY} itself, not its cases' `
-  + `own runs and results: connect your own engine to see ${name}'s.`;
 
 /** As the engine says it. */
 const noStudy = (name: string) => new EngineError("not-found", `no study ${name}`, 404);
@@ -47,10 +47,9 @@ function moved<T extends Timed>(doc: T, by: number): T {
   return out as T;
 }
 
-/** The recording, and how far to move its times for its study to have finished FINISHED_HOURS before `now`. */
+/** The recording, and how far to move its times. */
 async function recorded(now: number): Promise<{ rec: Recorded; by: number }> {
-  const rec = await recording();
-  return { rec, by: now - FINISHED_HOURS * 3600_000 - toMillis(rec.study.finished ?? rec.study.time) };
+  return { rec: await recording(), by: studyShift(now) };
 }
 
 /** The demo's answer to GET /studies: its study. */

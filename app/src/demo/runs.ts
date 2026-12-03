@@ -10,12 +10,14 @@
 // /tplans/{name}), made from its 6 processes' result as a tplan job makes it; run-coarse.json and run-medium.json
 // have each run's page (GET /runs/{name}/live), its residuals and forces every 4th iteration, to 4 figures. Each run
 // ended when its forces were last written (results.ts' forcesWritten), a few hours before the demo is asked, after
-// as long as it took: 14 minutes for the coarse mesh, 33 for the medium one.
+// as long as it took: 14 minutes for the coarse mesh, 33 for the medium one. With them, the runs of the demo's study's
+// five cases, each as recorded (studyCases.ts): their pages, their judges, and the engine's refusal of an accuracy
+// check of a case not made from the Ahmed body template.
 import { EngineError } from "@/engine/errors";
 import type { CaseJudge, Run, RunDetail, RunList, RunLive, RunValidation, TransientPlan } from "@/engine/types";
 import { toMillis } from "@/lib/format";
 import { RECORDED, forcesWritten } from "./results";
-import { isStudyCase, studyCaseNote } from "./studies";
+import { isStudyCase, notAhmed, studyJudge, studyRunPage, studyRuns } from "./studyCases";
 
 type Name = (typeof RECORDED)[number];
 interface Recorded {
@@ -35,12 +37,11 @@ const isRun = (name: string): name is Name => (RECORDED as readonly string[]).in
 /** The template the demo's runs' cases are made from, as GET /cases' `made` names it. */
 export const DEMO_RUNS_TEMPLATE = "ahmed-body";
 
-export const DEMO_CASE_JUDGE_NOTE = `The demo recorded the judge of ${RECORDED.join(" and ")} only, over its own `
-  + "window: connect your own engine to judge another case, or over another window.";
+export const DEMO_CASE_JUDGE_NOTE = "The demo recorded the judge of its runs' cases only, each over its own window: "
+  + "connect your own engine to judge another case, or over another window.";
 
-/** As the engine says it; of one of the demo's study's cases, why the demo has none. */
-const noRun = (name: string) =>
-  new EngineError("not-found", isStudyCase(name) ? studyCaseNote(name) : `no run ${name}`, 404);
+/** As the engine says it. */
+const noRun = (name: string) => new EngineError("not-found", `no run ${name}`, 404);
 const utc = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** A recorded run with its times moved: it ended when its forces were last written, a few hours before `now`, after
@@ -51,9 +52,11 @@ function moved(run: Run, now: number): Run {
   return { ...run, started: at(run.started), updated: at(run.updated), finished: at(run.finished) };
 }
 
-/** The demo's runs, newest first, as GET /runs lists them. */
+/** The demo's runs, newest first (by when each was last updated), as GET /runs lists them: the Ahmed bodies' and its
+ *  study's cases'. */
 export async function demoRuns(now = Date.now()): Promise<RunList> {
-  return { items: structuredClone((await recording()).items).map((r) => moved(r, now)) };
+  const items = [...structuredClone((await recording()).items).map((r) => moved(r, now)), ...await studyRuns(now)];
+  return { items: items.sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? "")) };
 }
 
 /** GET /runs/{name}: the run with its links, as the engine gives them; not-found as the engine words it. */
@@ -67,22 +70,25 @@ export async function demoRun(name: string, now = Date.now()): Promise<RunDetail
 /** GET /runs/{name}/live: the run's page as recorded, with the run and the time it is asked (in s, as the engine's
  *  clock gives it). */
 export async function demoRunLive(name: string, now = Date.now()): Promise<RunLive> {
-  if (!isRun(name)) throw noRun(name);
-  const page = structuredClone((await PAGES[name]()).default) as Omit<RunLive, "run" | "now">;
-  const run = (await demoRuns(now)).items.find((r) => r.name === name)!;
+  const run = (await demoRuns(now)).items.find((r) => r.name === name);
+  if (!run) throw noRun(name);
+  if (isStudyCase(name)) return studyRunPage(name, run, now);
+  const page = structuredClone((await PAGES[name as Name]()).default) as Omit<RunLive, "run" | "now">;
   return { ...page, run, now: now / 1000 };
 }
 
-/** GET /runs/{name}/validation: how the run compares with the wind tunnel and with the accuracy check's run of the
- *  same mesh, which it is: the same drag, give or take its rounding. */
+/** GET /runs/{name}/validation: how an Ahmed body's run compares with the wind tunnel and with the accuracy check's run
+ *  of the same mesh, which it is: the same drag, give or take its rounding. A study case's isn't made from that
+ *  template, as the engine says. */
 export async function demoRunValidation(name: string): Promise<RunValidation> {
+  if (isStudyCase(name)) throw notAhmed(name);
   if (!isRun(name)) throw noRun(name);
   return structuredClone((await recording()).validation[name]);
 }
 
 /** POST /runs/{name}/stop: the demo's runs have ended, and the engine says so. */
 export function demoStopRun(name: string): never {
-  if (!isRun(name)) throw noRun(name);
+  if (!isRun(name) && !isStudyCase(name)) throw noRun(name);
   throw new EngineError("not-ready", `${name} isn't solving now`, 409);
 }
 
@@ -93,14 +99,14 @@ export async function demoTransientPlan(name: string): Promise<TransientPlan> {
   return structuredClone(plan);
 }
 
-/** GET /judge?case=: a recorded run's judge over its own window; refusals as the engine words them, and another of
- *  the demo's cases (named in `cases`), or another window, need your own engine. */
+/** GET /judge?case=: a recorded run's judge over its own window (an Ahmed body's, or a study case's); refusals as the
+ *  engine words them, and another of the demo's cases (named in `cases`), or another window, need your own engine. */
 export async function demoCaseJudge(query: URLSearchParams, cases: readonly string[]): Promise<CaseJudge> {
   const name = query.get("case");
   if (name == null) throw new EngineError("bad-request", "missing query parameter case", 400);
   if (!cases.includes(name)) throw new EngineError("not-found", `no case ${name} in the cases folder`, 404);
-  if (!isRun(name) || ["window", "avgFrom", "log"].some((k) => query.has(k))) {
+  if (!(isRun(name) || isStudyCase(name)) || ["window", "avgFrom", "log"].some((k) => query.has(k))) {
     throw new EngineError("unavailable", DEMO_CASE_JUDGE_NOTE, 503);
   }
-  return structuredClone((await recording()).judge[name]);
+  return isStudyCase(name) ? studyJudge(name) : structuredClone((await recording()).judge[name as Name]);
 }

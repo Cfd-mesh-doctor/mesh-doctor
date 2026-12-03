@@ -268,7 +268,10 @@ function SpeedsCard({ doc, doubled }: { doc: CaseResults; doubled: boolean }) {
                     <span className="text-xs tabular-nums text-muted-foreground">{ms(r)}</span>
                     {r.own && <Badge tone="primary">Its run</Badge>}
                   </div>
-                  <dl className="mt-2 grid grid-cols-3 gap-x-4">
+                  {/* Three across from 22.5rem (360 px at the usual text size), two below it with the drag power
+                      under them: in a third of a 280 px window, or of a 390 px one with the text at 24 px, "Downforce"
+                      ran 5 and 17 px out of its column. */}
+                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 min-[22.5rem]:grid-cols-3">
                     <Field label={word}><span className="tabular-nums">{N(r.vertical)}</span></Field>
                     <Field label="Drag"><span className="tabular-nums">{N(r.drag)}</span></Field>
                     <Field label="Drag power"><span className="tabular-nums">{powerText(r.power)}</span></Field>
@@ -385,7 +388,12 @@ function Drift({ f, doc }: { f: ResultForce | null; doc: CaseResults }) {
     : <span className="text-[0.8125rem] tabular-nums text-muted-foreground">{driftText(f?.drift)}</span>;
 }
 
-/** A force's three cells: its mean ± how sure it is, its standard deviation (from md) and its drift. */
+/** The standard deviations' columns: they join from xl, where the table has room for them. From md, beside a drift's
+ *  warning (a badge as wide as 109 px), the table was 25 px wider than its card at 768 px and 41 at 1024 px, the
+ *  sidebar beside it, with a study's drifting cases. */
+const SD = "hidden text-right xl:table-cell";
+
+/** A force's three cells: its mean ± how sure it is, its standard deviation (from xl) and its drift. */
 function ForceCells({ f, doc }: { f: ResultForce | null; doc: CaseResults }) {
   return (
     <>
@@ -393,7 +401,7 @@ function ForceCells({ f, doc }: { f: ResultForce | null; doc: CaseResults }) {
         {newtons(f)}
         <div className="text-xs text-muted-foreground">{plusMinus(f)}</div>
       </TD>
-      <TD className="hidden text-right tabular-nums text-muted-foreground md:table-cell">{formatNumber(f?.sd, 3)}</TD>
+      <TD className={cn(SD, "tabular-nums text-muted-foreground")}>{formatNumber(f?.sd, 3)}</TD>
       <TD className="text-right"><Drift f={f} doc={doc} /></TD>
     </>
   );
@@ -464,7 +472,13 @@ function ForcesCard({ doc }: { doc: CaseResults }) {
           <CardTitle>Forces</CardTitle>
           <CardDescription>
             Each force group&apos;s mean over the window, in N, ± how sure it is
-            {phone ? " and its drift." : ", its standard deviation and its drift."}
+            {/* the standard deviation where its column shows */}
+            {phone ? " and its drift." : (
+              <>
+                <span className="xl:hidden"> and its drift.</span>
+                <span className="hidden xl:inline">, its standard deviation and its drift.</span>
+              </>
+            )}
           </CardDescription>
           <CardMore>
             How sure it is: the 95&nbsp;% interval of 5 batch means, from 25 values. Its drift: how far its mean changed
@@ -473,7 +487,7 @@ function ForcesCard({ doc }: { doc: CaseResults }) {
         </div>
       </CardHeader>
       {/* On a phone, the drag's numbers on the left and the downforce's or lift's on the right; the standard deviation
-          shows from md, as in the table. */}
+          shows from xl, as in the table. */}
       {phone ? (
         <GroupCards doc={doc} fields={(g) => (
           <>
@@ -490,10 +504,10 @@ function ForcesCard({ doc }: { doc: CaseResults }) {
             <TR className="hover:bg-transparent">
               <TH>Force group</TH>
               <TH className="text-right">Drag (N)</TH>
-              <TH className="hidden text-right md:table-cell">sd</TH>
+              <TH className={SD}>sd</TH>
               <TH className="text-right">Drift</TH>
               <TH className="text-right">{word} (N)</TH>
-              <TH className="hidden text-right md:table-cell">sd</TH>
+              <TH className={SD}>sd</TH>
               <TH className="text-right">Drift</TH>
               <TH className="text-right">L/D</TH>
             </TR>

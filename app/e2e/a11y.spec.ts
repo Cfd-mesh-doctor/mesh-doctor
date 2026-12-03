@@ -22,6 +22,8 @@ const SCREENS = [
   "/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium&mesh=true", "/demo/nowhere",
   "/demo/solve", "/demo/solve/ahmed-25-coarse", "/demo/abtests", "/demo/abtests/ahmed25-coarse-fix", "/demo/first-run",
   "/demo/cases/ahmed-25-medium", "/demo/studies", "/demo/studies/ride-height",
+  // a study's case: its results (three force groups, each drifting) and its run, each under its study's way through
+  "/demo/results/ride-height-2", "/demo/solve/ride-height-1",
 ];
 
 /** Goes to a page and waits for it to settle: its data, its heading, and past the screens' fade-in. */

@@ -37,7 +37,7 @@ test("what a list's filter found is said to a screen reader once the typing stop
   await box.pressSequentially("pitz"); // fast, one key after another
   await expect(box).toBeFocused();
   // the page's polite live region (lib/announce.ts), out of sight
-  await expect(page.locator("body > [aria-live=polite]")).toHaveText("1 of 5 cases");
+  await expect(page.locator("body > [aria-live=polite]")).toHaveText("1 of 10 cases");
   await box.fill("nothing-like-it");
   await expect(page.locator("body > [aria-live=polite]")).toHaveText("No case matches");
 });

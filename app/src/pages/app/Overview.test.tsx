@@ -471,10 +471,11 @@ describe("the Overview's tiles", () => {
   it("count the way through on the demo, under its numbers: its solved cases and its pictures", async () => {
     open();
     const tile = async (label: string) => (await screen.findByText(label, { selector: "span" })).closest("section")!;
-    // The recording's two solved cases, neither converged, and its one set of pictures.
+    // The recording's seven solved cases (two Ahmed bodies and its study's five), none converged, and its one set of
+    // pictures.
     const solved = await tile("Solved cases");
     await waitFor(() => expect(within(solved).getByText("None converged yet")).toBeInTheDocument());
-    expect(solved).toHaveTextContent(/^Solved cases2None converged yet$/);
+    expect(solved).toHaveTextContent(/^Solved cases7None converged yet$/);
     const sets = await tile("Picture sets");
     await waitFor(() => expect(within(sets).getByText(/^\d+ pictures of 1 case$/)).toBeInTheDocument());
     // In the way's order: its cases, their repairs, the solved cases and their pictures, then the jobs. Not the

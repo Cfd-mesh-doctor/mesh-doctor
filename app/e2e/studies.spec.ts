@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Studies screens in a real browser: the demo's study of the wheel and front wing's ride height, recorded from a
 // real one, from the sidebar to its page, its peak at the template's lowest clearance and its table saved as a file;
-// one of its cases' results, which it didn't record, say so and lead back to it; Start a study gives the command that
-// starts one. With your own engine, a study from the sidebar to its page: where it is, its curves of ClA and CdA
+// one of its cases' results, recorded from the study's own runs, step to the case beside it, open its run and lead back
+// to the study; Start a study gives the command that starts one. With your own engine, a study from the sidebar to its page: where it is, its curves of ClA and CdA
 // against the setting with the highest ClA ringed, a case's numbers on pointing at it, another force group's curves,
 // its cases, and its table for a lap simulation saved as a file; and a study's case, whose run's page says so, steps to
 // the case beside it and leads back to the study.
@@ -35,13 +35,22 @@ test("the demo's study: its page, its peak at the template's lowest clearance, i
   expect(file.suggestedFilename()).toBe("ride-height.csv");
   expect(await readFile(await file.path(), "utf-8")).toMatch(/^clearance_mm,[^\n]*,case\n20,[^\n]*,ride-height-1\n/);
 
-  // its cases' own results weren't recorded: the page says so, and leads to the case beside it and back to the study
+  // its cases' own results and runs, recorded from the study's: a case's results, the case beside it, its run, and
+  // back to the study
   await page.getByRole("link", { name: "Results of ride-height-2" }).click();
   await expect(page).toHaveURL(/\/demo\/results\/ride-height-2$/);
-  await expect(page.getByText("The demo recorded the study ride-height itself, not its cases' own runs and results",
-    { exact: false })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "ride-height-2" })).toBeVisible();
+  await expect(page.getByText("Averaged over the judge's window: after iteration 1,600, up to 2,000 (400 values)"))
+    .toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("img", { name: "Downforce of forcesTotal over the run, in N" })).toBeVisible();
   const study = page.getByRole("navigation", { name: "Its study, ride-height" });
   await expect(study).toContainText(/Case 2 of 5 of the study ride-height, at ground clearance 30\smm/);
+  await study.getByRole("link", { name: /^Higher ground clearance: ride-height-3, 40\smm$/ }).click();
+  await expect(page).toHaveURL(/\/demo\/results\/ride-height-3$/);
+  await expect(study).toContainText(/Case 3 of 5 of the study ride-height, at ground clearance 40\smm/);
+  await page.getByRole("link", { name: "Its run", exact: true }).click();
+  await expect(page).toHaveURL(/\/demo\/solve\/ride-height-3$/);
+  await expect(page.getByText("Solved 0 → 2,000, on 6 processes.")).toBeVisible();
   await study.getByRole("link", { name: "ride-height", exact: true }).click();
   await expect(page).toHaveURL(/\/demo\/studies\/ride-height$/);
 

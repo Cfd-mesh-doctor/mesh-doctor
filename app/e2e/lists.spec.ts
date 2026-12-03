@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Every list on the app's screens in one row pattern (listRow.tsx), and the tables of a study's cases, a case's walls
-// and Compare, in a real browser: each one's table keeps to its card at every width it shows at (from 640 px; a
+// Every list on the app's screens in one row pattern (listRow.tsx), and the tables of a study's cases, a case's walls,
+// its forces and Compare, in a real browser: each one's table keeps to its card at every width it shows at (from 640 px; a
 // phone's cards below that), so none scrolls its numbers or its action out of sight; and a verdict's badge keeps to
 // one line, as a number does.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -25,10 +25,14 @@ const LISTS: [string, (p: Page) => Locator][] = [
   ["/demo/results/ahmed-25-medium", (p) => p.getByRole("table", { name: "Wall y+ of ahmed-25-medium" })],
   ["/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium", (p) => p.getByRole("table", { name: "Differences" })],
   ["/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium", (p) => p.getByRole("table", { name: "Aero balance" })],
+  // And a study's case's forces: three groups, each with a drift's warning (its table was 41 px wider than its card at
+  // 1024 px)
+  ["/demo/results/ride-height-2",
+    (p) => p.locator("section").filter({ has: p.getByRole("heading", { name: "Forces", exact: true }) }).getByRole("table")],
 ];
 
-test("every list's table, and a study's, a case's walls' and Compare's, keeps to its card at every width", async ({ page }) => {
-  // 15 tables at 11 widths each.
+test("every list's table, and a study's, a case's walls' and forces' and Compare's, keeps to its card at every width", async ({ page }) => {
+  // 16 tables at 11 widths each.
   test.slow();
   for (const [path, table] of LISTS) {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -47,11 +51,11 @@ test("every list's table, and a study's, a case's walls' and Compare's, keeps to
 test("a case's name and its verdict on the Results list keep their lines from 768 px up, as a job's do", async ({ page }) => {
   await page.goto("/demo/results");
   const names = page.getByRole("table").locator("tbody td:first-child a");
-  await expect(names).toHaveCount(2); // the demo's two cases with results
+  await expect(names).toHaveCount(7); // the demo's cases with results: its two Ahmed bodies and its study's five
   // At 1280 px "ahmed-25-medium" broke after "ahmed-25-": a name that may break anywhere took the least of the room.
   // And the judge's verdict broke in two, "Not" over "converged", from 768 to 1440 px.
   const verdicts = page.getByRole("table").getByText(/^(Not converged|Converged)$/);
-  await expect(verdicts).toHaveCount(2);
+  await expect(verdicts).toHaveCount(7);
   for (const width of [768, 900, 1023, 1024, 1100, 1279, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const el of [...await names.all(), ...await verdicts.all()]) {

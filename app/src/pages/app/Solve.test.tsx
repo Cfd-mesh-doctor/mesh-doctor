@@ -227,20 +227,18 @@ describe("the Solve screen's other parts", () => {
     });
     expect(screen.getByRole("button", { name: "New case…" })).toHaveAttribute("data-tour", "new-case"); // the tour's ring
     expect(screen.queryByRole("heading", { name: "Coming next on this screen" })).toBeNull();
-    // The demo's runs: the recorded solves of the two cases it made from the Ahmed body template, the newest first,
-    // each a link to its page, as its Open is.
+    // The demo's runs: the recorded solves of the two cases it made from the Ahmed body template, and of its study's
+    // five, the newest first, each a link to its page, as its Open is.
     const table = within(await screen.findByRole("table", { name: "Runs" }));
-    expect(table.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
-      ["ahmed-25-coarse", "/demo/solve/ahmed-25-coarse"], ["Open", "/demo/solve/ahmed-25-coarse"],
-      ["ahmed-25-medium", "/demo/solve/ahmed-25-medium"], ["Open", "/demo/solve/ahmed-25-medium"],
-    ]);
+    const names = ["ahmed-25-coarse", "ahmed-25-medium", "ride-height-5", "ride-height-4", "ride-height-3",
+      "ride-height-2", "ride-height-1"];
+    expect(table.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]))
+      .toEqual(names.flatMap((n) => [[n, `/demo/solve/${n}`], ["Open", `/demo/solve/${n}`]]));
     // where each ended, under its name; when, in a column of its own, and the exact time, which a screen reader says
-    // after it
-    expect(table.getAllByText("Solved to iteration 2,000")).toHaveLength(2);
-    expect(table.getAllByText(/hours ago$/).map((t) => t.closest("td")!.textContent)).toEqual([
-      expect.stringMatching(/^4 hours ago \(.+\)$/),
-      expect.stringMatching(/^5 hours ago \(.+\)$/),
-    ]);
+    // after it: the study's last case when the study finished, 6 h ago, its others one after another before
+    expect(table.getAllByText("Solved to iteration 2,000")).toHaveLength(7);
+    expect(table.getAllByText(/hours ago$/).map((t) => t.closest("td")!.textContent))
+      .toEqual([4, 5, 6, 7, 7, 8, 8].map((h) => expect.stringMatching(new RegExp(`^${h} hours ago \\(.+\\)$`))));
     expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
   });
 
@@ -259,12 +257,12 @@ describe("the Solve screen's other parts", () => {
     const user = userEvent.setup();
     const { router } = renderScreen(<Solve />, { path: "/demo/solve", transport: demoTransport(undefined, 0) });
     const runs = async () => within(await screen.findByRole("table", { name: "Runs" })).getAllByRole("row").slice(1);
-    expect(await runs()).toHaveLength(2);
+    expect(await runs()).toHaveLength(7);
     const box = screen.getByRole("searchbox", { name: "Filter runs" });
     await user.type(box, "MEDIUM"); // whatever the case of its letters
     expect(router.state.location.search).toBe("?q=MEDIUM");
     expect((await runs()).map((r) => within(r).getAllByRole("link")[0]!.textContent)).toEqual(["ahmed-25-medium"]);
-    await waitFor(() => expect(said()).toBe("1 of 2 runs"), { timeout: 2000 }); // once the typing stops
+    await waitFor(() => expect(said()).toBe("1 of 7 runs"), { timeout: 2000 }); // once the typing stops
     await user.clear(box);
     await user.type(box, "nothing-like-it");
     expect(screen.getByRole("heading", { name: "No run matches" })).toBeInTheDocument();
@@ -272,7 +270,7 @@ describe("the Solve screen's other parts", () => {
     await waitFor(() => expect(said()).toBe("No run matches"), { timeout: 2000 });
     await user.clear(box);
     expect(router.state.location.search).toBe("");
-    expect(await runs()).toHaveLength(2);
+    expect(await runs()).toHaveLength(7);
   });
 
   it("rounds a mesh size down, so it's never more than fits", () => {
