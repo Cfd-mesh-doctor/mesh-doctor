@@ -39,7 +39,7 @@ function DemoNotice({ onTour }: { onTour: () => void }) {
       <span className="inline-flex items-center gap-2">
         {/* Its size kept as the words wrap beside it, on a phone. */}
         <Info className="size-4 shrink-0" />
-        Demo: recorded from a real run of the public Ahmed-body example. Nothing here runs.
+        Demo: recorded from real runs of the public examples. Nothing here runs.
       </span>
       {/* A minute's walk through the app in plain words: the first thing a newcomer to the demo can do. */}
       <button

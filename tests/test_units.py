@@ -7083,19 +7083,23 @@ class StudyTest(unittest.TestCase):
     Q = 0.5 * 1.225 * 15 ** 2
     CURVES = {35: (3.0, 2.6), 50: (2.8, 2.9), 80: (2.4, 2.5), 120: (2.0, 2.0)}    # clearance: total's, wing's ClA
 
-    def stand_in_results(self):
+    def stand_in_results(self, curves=None, lift_at=()):
+        """results.of for the study gap's cases: each group's downforce from `curves` (CURVES), and given as lift
+        (positive up) at the clearances `lift_at`, as a case whose whole model's force points up gives it."""
         def qty(mean, u):
             return {"mean": mean, "sd": u * 3, "drift": 0.001, "u": u, "n": 400}
 
         def of(name):
             value = {"gap-1": 80, "gap-2": 35, "gap-3": 120, "gap-4": 50}[name]
-            total, wing = self.CURVES[value]
+            total, wing = (curves or self.CURVES)[value]
+            k = -1 if value in lift_at else 1
             groups = [{"name": "forces", "total": True, "drag": qty(1.2 * self.Q, 0.01 * self.Q),
-                       "vertical": qty(total * self.Q, 0.15 * self.Q), "LD": total / 1.2,
+                       "vertical": qty(k * total * self.Q, 0.15 * self.Q), "LD": k * total / 1.2,
                        "balance": {"share": qty(0.4, 0.01)}},
                       {"name": "wing", "total": False, "drag": qty(0.3 * self.Q, 0.01 * self.Q),
-                       "vertical": qty(wing * self.Q, 0.02 * self.Q), "LD": wing / 0.3, "balance": None}]
-            return {"case": name, "Uinf": 15.0, "rho": 1.225, "q": self.Q, "axes": {"vertical": "downforce"},
+                       "vertical": qty(k * wing * self.Q, 0.02 * self.Q), "LD": k * wing / 0.3, "balance": None}]
+            return {"case": name, "Uinf": 15.0, "rho": 1.225, "q": self.Q,
+                    "axes": {"vertical": "lift" if k < 0 else "downforce"},
                     "window": {"from": 500, "to": 1000, "how": "judge", "n": 400}, "verdict": "converged",
                     "groups": groups, "balanceGroup": "forces", "warnings": []}, None
         return mock.patch.object(self.st.results, "of", of)
@@ -7133,6 +7137,36 @@ class StudyTest(unittest.TestCase):
         for path, status in (("/api/v1/studies/nope", 404), ("/api/v1/studies/.x", 400),
                              ("/api/v1/studies/" + "g" * 61, 400)):
             self.assertEqual(self.api.handle("GET", path, {})[0], status, path)
+
+    def test_its_cases_give_their_vertical_force_one_way_as_most_of_them_do(self):
+        # At the highest clearance the whole model lifts a little, so that case's own results give lift, positive up:
+        # the study turns it over, and its curves, peaks and table give downforce in each case.
+        self.solved_study()
+        with self.stand_in_results({**self.CURVES, 120: (-0.5, 1.9)}, lift_at={120}):
+            doc = self.api.handle("GET", "/api/v1/studies/gap", {})[1]
+            rows = self.st.csv_text("gap")[0].splitlines()
+        self.assertEqual({p["forces"]["vertical"] for p in doc["points"]}, {"downforce"})
+        high = next(p for p in doc["points"] if p["value"] == 120)["forces"]
+        total, wing = high["groups"]
+        self.assertAlmostEqual(total["ClA"]["mean"], -0.5)
+        self.assertAlmostEqual(total["ClA"]["noise"], 0.15)                  # a noise is a size: it stays
+        self.assertAlmostEqual(total["vertical"]["mean"], -0.5 * self.Q)
+        self.assertAlmostEqual(total["CdA"]["mean"], 1.2)                    # its drag as it was
+        self.assertAlmostEqual(wing["ClA"]["mean"], 1.9)
+        self.assertAlmostEqual(wing["LD"], 1.9 / 0.3)
+        self.assertAlmostEqual(high["front"]["mean"], 40)                    # a share of it: the same either way
+        self.assertEqual({k["group"]: k["value"] for k in doc["peaks"]}, {"forces": 35, "wing": 50})
+        self.assertEqual(rows[0].split(",")[7], "downforce_N")
+        self.assertEqual(rows[-1].split(",")[:2], ["120", "-0.5"])
+        # most of its cases giving lift, the study gives lift; on a tie, downforce
+        for lift_at, way in (({35, 50, 80}, "lift"), ({35, 50}, "downforce")):
+            with self.subTest(lift_at=lift_at), self.stand_in_results(lift_at=lift_at):
+                doc = self.api.handle("GET", "/api/v1/studies/gap", {})[1]
+            self.assertEqual({p["forces"]["vertical"] for p in doc["points"]}, {way})
+            sign = -1 if way == "lift" else 1
+            self.assertEqual([round(p["forces"]["groups"][0]["ClA"]["mean"], 9) for p in doc["points"]],
+                             [sign * self.CURVES[v][0] for v in (80, 35, 120, 50)])
+        self.assertIsNone(self.st.one_way([{"value": 1, "forces": None}]))
 
     def test_a_peak_with_no_noise_known_says_so(self):
         def point(value, mean, noise):

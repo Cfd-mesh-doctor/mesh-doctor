@@ -1423,7 +1423,9 @@ STUDY_FORCES = {"type": ["object", "null"], "required": ["Uinf", "rho", "q", "ve
     "Uinf": dict(_NUM_OR_NULL, description="its free stream's speed, m/s"),
     "rho": dict(_NUM_OR_NULL, description="its air's density, kg/m3"),
     "q": dict(_NUM_OR_NULL, description="its dynamic pressure, 1/2 rho U^2, Pa: CdA and ClA are its forces over it"),
-    "vertical": {"enum": ["downforce", "lift"], "description": "what its vertical force is, positive"},
+    "vertical": {"enum": ["downforce", "lift"], "description": "what its vertical force is, positive: the same for "
+                                                               "each of a study's cases, as most of them give it "
+                                                               "(downforce on a tie)"},
     "window": {"type": "object", "description": "the iterations averaged over (from, to], how they were chosen and "
                                                 "how many values"},
     "verdict": dict(_TEXT, description="the judge's verdict on its run"),

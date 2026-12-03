@@ -53,7 +53,7 @@ test("the home page explains the app and links to the demo", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Your meshes never leave your computer" })).toBeVisible();
   await page.getByRole("link", { name: "Explore the demo" }).first().click();
   await expect(page).toHaveURL(/\/demo$/);
-  await expect(page.getByText(/Demo: recorded from a real run/)).toBeVisible();
+  await expect(page.getByText(/Demo: recorded from real runs of the public examples/)).toBeVisible();
   // and each of those links leads to its page there
   for (const [to, heading] of demo) {
     await page.goto(to);

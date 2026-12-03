@@ -10803,7 +10803,7 @@
                                       ]
                                     },
                                     "vertical": {
-                                      "description": "what its vertical force is, positive",
+                                      "description": "what its vertical force is, positive: the same for each of a study's cases, as most of them give it (downforce on a tie)",
                                       "enum": [
                                         "downforce",
                                         "lift"
@@ -11302,7 +11302,7 @@
                                 ]
                               },
                               "vertical": {
-                                "description": "what its vertical force is, positive",
+                                "description": "what its vertical force is, positive: the same for each of a study's cases, as most of them give it (downforce on a tie)",
                                 "enum": [
                                   "downforce",
                                   "lift"

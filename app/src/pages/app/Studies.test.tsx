@@ -43,10 +43,14 @@ const studyJob = (state: string) => ({
 });
 
 describe("the Studies screen", () => {
-  it("says what a study is in the demo, which has none, and gives the command that starts one", async () => {
+  it("lists the demo's study of the wheel and wing's ride height, and gives the command that starts one", async () => {
     renderScreen(<Studies />, { path: "/demo/studies", transport: demo() });
-    expect(await screen.findByText("No studies yet")).toBeVisible();
-    expect(screen.getByText(/The demo's runs are of the Ahmed body, which has no settings to vary/)).toBeVisible();
+    const link = await screen.findByRole("link", { name: "ride-height" });
+    expect(link).toHaveAttribute("href", "/demo/studies/ride-height");
+    const row = link.closest("tr")!;
+    expect(within(row).getByText(wholeText("Wheel and front wing · ground clearance, 5 values, 20 to 100 mm"))).toBeVisible();
+    expect(within(row).getByText("Done")).toBeVisible();
+    expect(within(row).getByText("5 of 5")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Start a study…" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Template")).toHaveValue("wheel-wing");
@@ -101,6 +105,32 @@ describe("the Studies screen", () => {
 
 describe("a study's page", () => {
   const path = "/app/studies/:name";
+
+  it("has the demo's study, solved to the end: its plan, its curves, its peak at the template's lowest clearance and its cases", async () => {
+    renderScreen(<StudyPage />, { path: "/demo/studies/:name", at: "/demo/studies/ride-height", transport: demo() });
+    expect(await screen.findByText("Where it is")).toBeVisible();
+    expect(screen.getByText(/5 of 5 solved/)).toBeVisible();
+    expect(screen.getByText(wholeText("Wheel and front wing, medium mesh"))).toBeVisible();
+    expect(screen.getByText(wholeText("Ground clearance: 20, 30, 40, 60 and 100 mm"))).toBeVisible();
+    expect(screen.getByText("the template's own")).toBeVisible();
+    expect(screen.getByText(wholeText("solved to iteration 2,000 on 6 processes"))).toBeVisible();
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual([
+      "forcesTotal (whole model)", "forcesWheel", "forcesWing",
+    ]);
+    // 20 mm is as low as the template goes: not "solve lower values too"
+    expect(screen.getByText(wholeText(new RegExp("^The whole model's ClA is highest at 20 mm: .*That is the lowest value "
+      + "solved and the lowest the template makes: a peak, if there is one, lies below the template's range\\.$")))).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "forcesWing" }));
+    expect(screen.getByText(wholeText(/^forcesWing's ClA is highest at 20 mm/))).toBeVisible();
+    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[0]!.textContent)).toEqual([20, 30, 40, 60, 100].map(
+      (v, i) => `ride-height-${i + 1}ground clearance ${v}\u00a0mm`));
+    expect(within(rows[0]!).getByRole("link", { name: "ride-height-1" })).toHaveAttribute("href", "/demo/solve/ride-height-1");
+    expect(within(rows[4]!).getByRole("link", { name: "Results of ride-height-5" }))
+      .toHaveAttribute("href", "/demo/results/ride-height-5");
+    expect(screen.getByRole("button", { name: "Table (CSV)" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Go on…" })).toBeNull();
+  });
 
   it("says where it is, its plan, its curves with the peak, and each case", async () => {
     renderScreen(<StudyPage />, { path, at: "/app/studies/rh", transport: engine([studyDoc()]) });

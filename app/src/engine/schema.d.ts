@@ -5151,7 +5151,7 @@ export interface operations {
                                     /** @description the judge's verdict on its run */
                                     verdict: string | null;
                                     /**
-                                     * @description what its vertical force is, positive
+                                     * @description what its vertical force is, positive: the same for each of a study's cases, as most of them give it (downforce on a tie)
                                      * @enum {unknown}
                                      */
                                     vertical: "downforce" | "lift";
@@ -5320,7 +5320,7 @@ export interface operations {
                                 /** @description the judge's verdict on its run */
                                 verdict: string | null;
                                 /**
-                                 * @description what its vertical force is, positive
+                                 * @description what its vertical force is, positive: the same for each of a study's cases, as most of them give it (downforce on a tie)
                                  * @enum {unknown}
                                  */
                                 vertical: "downforce" | "lift";

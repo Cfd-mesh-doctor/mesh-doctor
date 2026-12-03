@@ -19,7 +19,10 @@ export function useConnection(): Connection {
   const { pairing } = usePairing();
   const info = useEngineInfo();
   if (mode === "demo") {
-    return { tone: "info", label: "Demo data", short: "Demo", detail: "Recorded from a real run of the public Ahmed-body example" };
+    return {
+      tone: "info", label: "Demo data", short: "Demo",
+      detail: "Recorded from real runs of the public examples: the Ahmed body, and a study of the wheel and wing",
+    };
   }
   if (!pairing) return { tone: "neutral", label: "Not paired", detail: "Pair this browser with your engine" };
   if (info.isError) {

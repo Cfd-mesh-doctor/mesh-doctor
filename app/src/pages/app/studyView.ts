@@ -183,16 +183,24 @@ export function noiseText(noise: number, mean: string): string {
 }
 
 /** Where a force group's ClA is highest, in a sentence that says whether it is a peak: at an end of the values solved
- *  the peak may lie beyond them; inside, it is one when it stands clear of its neighbours' noise. */
-export function peakText(peak: StudyPeak, study: Pick<StudyDetail, "points" | "unit">, total: boolean): string {
+ *  the peak may lie beyond them, or beyond the template's range when that end is as far as its setting goes (`range`,
+ *  the setting's, from GET /templates); inside, it is one when it stands clear of its neighbours' noise. */
+export function peakText(
+  peak: StudyPeak, study: Pick<StudyDetail, "points" | "unit">, total: boolean,
+  range?: Pick<TemplateSetting, "min" | "max">,
+): string {
   const solved = study.points.filter((p) => p.forces).map((p) => p.value);
   const at = withUnit(peak.value, study.unit);
   const whose = total ? "The whole model's ClA" : `${peak.group}'s ClA`;
   const first = `${whose} is highest at ${at}: ${areaWithNoise(peak.ClA)}.`;
   if (peak.edge) {
     const low = solved.length > 0 && peak.value <= Math.min(...solved);
-    return `${first} That is the ${low ? "lowest" : "highest"} value solved, so the peak may lie ${low ? "below" : "above"} `
-      + `it: solve ${low ? "lower" : "higher"} values too.`;
+    const [end, beyond, more] = low ? ["lowest", "below", "lower"] : ["highest", "above", "higher"];
+    if (range && (low ? peak.value <= range.min : peak.value >= range.max)) {
+      return `${first} That is the ${end} value solved and the ${end} the template makes: a peak, if there is one, `
+        + `lies ${beyond} the template's range.`;
+    }
+    return `${first} That is the ${end} value solved, so the peak may lie ${beyond} it: solve ${more} values too.`;
   }
   if (peak.clear === true) return `${first} It is higher than both its neighbours by more than their noise: a peak.`;
   if (peak.clear === false) {

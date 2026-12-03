@@ -120,6 +120,13 @@ describe("a study's curves", () => {
     expect(peakText({ ...inside, clear: null }, s, false)).toMatch(/noise isn't known yet, so it may not be a peak\.$/);
     expect(peakText({ ...inside, value: 30, edge: true, clear: null }, s, false))
       .toMatch(/That is the lowest value solved, so the peak may lie below it: solve lower values too\.$/);
+    // At an end of the template's own range, it says so, rather than to solve values the template can't make.
+    expect(peakText(s.peaks[0]!, s, true, { min: 20, max: 50 })).toBe(nb("The whole model's ClA is highest at 50~mm: "
+      + "0.0341~m² ±~0.0004. That is the highest value solved and the highest the template makes: a peak, if there is "
+      + "one, lies above the template's range."));
+    expect(peakText(s.peaks[0]!, s, true, { min: 20, max: 200 })).toMatch(/so the peak may lie above it: solve higher values too\.$/);
+    expect(peakText({ ...inside, value: 30, edge: true, clear: null }, s, false, { min: 30, max: 200 }))
+      .toMatch(/That is the lowest value solved and the lowest the template makes: a peak, if there is one, lies below the template's range\.$/);
   });
 });
 

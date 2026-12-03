@@ -27,7 +27,7 @@ import { usePhone } from "@/lib/usePhone";
 import { cn } from "@/lib/utils";
 import { useTitle } from "@/lib/useTitle";
 import { saveFile } from "@/report/save";
-import { settingsOf, settingsText } from "./caseStart";
+import { settingsOf, settingsText, type TemplateSetting } from "./caseStart";
 import { percentText } from "./raceNumbers";
 import { resultsPagePath } from "./resultsView";
 import { GoOnDialog } from "./StartStudy";
@@ -134,7 +134,7 @@ export function StudyPage() {
       {saveError != null && <ErrorPanel className="mb-6" error={saveError} />}
       <div className="space-y-6">
         <Status study={study} template={template} />
-        <Curves study={study} />
+        <Curves study={study} range={settingsOf(template).find((s) => s.name === study.setting)} />
         <Cases study={study} />
       </div>
     </>
@@ -172,8 +172,9 @@ function Status({ study, template }: { study: StudyDetail; template: Template | 
   );
 }
 
-/** Each force group's curves against the setting, the group picked, and its peak's sentence. */
-function Curves({ study }: { study: StudyDetail }) {
+/** Each force group's curves against the setting, the group picked, and its peak's sentence (`range`: the setting's,
+ *  from its template, as far as it goes). */
+function Curves({ study, range }: { study: StudyDetail; range: TemplateSetting | undefined }) {
   const groups = groupsOf(study);
   const [picked, setPicked] = useState<string | null>(null);
   const group = groups.find((g) => g.name === picked) ?? groups[0];
@@ -221,7 +222,7 @@ function Curves({ study }: { study: StudyDetail }) {
               ))}
             </div>
             {peak && (
-              <p className="mt-2 max-w-3xl text-sm"><Symbols text={peakText(peak, study, group.total)} /></p>
+              <p className="mt-2 max-w-3xl text-sm"><Symbols text={peakText(peak, study, group.total, range)} /></p>
             )}
           </>
         )}

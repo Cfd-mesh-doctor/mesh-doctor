@@ -16,7 +16,7 @@ import { EmptyState, PageHeader, TableSkeleton } from "@/components/shared/page"
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
-import { useAppPath, useEngine } from "@/engine/context";
+import { useAppPath } from "@/engine/context";
 import { asEngineError } from "@/engine/errors";
 import { ACTIVE_POLL_MS, IDLE_POLL_MS, useJobs, useStudies, useTemplates } from "@/engine/hooks";
 import { isActive, type StudyBrief } from "@/engine/types";
@@ -32,7 +32,7 @@ import { spanText } from "./studyView";
 export const OLD_ENGINE_STUDIES = "Your engine is older than this page and can't run studies yet. Update Mesh Doctor "
   + "(`git pull` in its folder) and restart the engine.";
 
-function NoStudiesYet({ canStart, onStart, demo }: { canStart: boolean; onStart: () => void; demo: boolean }) {
+function NoStudiesYet({ canStart, onStart }: { canStart: boolean; onStart: () => void }) {
   return (
     <EmptyState
       icon={SlidersHorizontal}
@@ -45,7 +45,6 @@ function NoStudiesYet({ canStart, onStart, demo }: { canStart: boolean; onStart:
       wing&apos;s ground clearance from 30 to 80&nbsp;mm, say. Each case is an ordinary run, and the study&apos;s page
       draws how <span className="sym">ClA</span> and <span className="sym">CdA</span> change with the setting, with the
       noise of each and where <span className="sym">ClA</span> is highest.
-      {demo && " The demo's runs are of the Ahmed body, which has no settings to vary, so it has no studies."}
     </EmptyState>
   );
 }
@@ -53,7 +52,6 @@ function NoStudiesYet({ canStart, onStart, demo }: { canStart: boolean; onStart:
 export function Studies() {
   useTitle("Studies");
   const to = useAppPath();
-  const { mode } = useEngine();
   const jobs = useJobs();
   const busy = jobs.data?.items.some((j) => j.kind === "study" && isActive(j.state)) ?? false;
   const list = useStudies(busy ? ACTIVE_POLL_MS : IDLE_POLL_MS);
@@ -117,7 +115,7 @@ export function Studies() {
           <TableSkeleton rows={3} cols={4} />
         ) : !rows.length ? (
           list.isError ? <EmptyState icon={SlidersHorizontal} title="The studies didn't load" />
-            : <NoStudiesYet canStart={canStart} onStart={() => setStarting(true)} demo={mode === "demo"} />
+            : <NoStudiesYet canStart={canStart} onStart={() => setStarting(true)} />
         ) : phone ? (
           <ul className="divide-y divide-border" aria-label="Studies">
             {rows.map((s) => {

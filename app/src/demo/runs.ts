@@ -15,6 +15,7 @@ import { EngineError } from "@/engine/errors";
 import type { CaseJudge, Run, RunDetail, RunList, RunLive, RunValidation, TransientPlan } from "@/engine/types";
 import { toMillis } from "@/lib/format";
 import { RECORDED, forcesWritten } from "./results";
+import { isStudyCase, studyCaseNote } from "./studies";
 
 type Name = (typeof RECORDED)[number];
 interface Recorded {
@@ -37,7 +38,9 @@ export const DEMO_RUNS_TEMPLATE = "ahmed-body";
 export const DEMO_CASE_JUDGE_NOTE = `The demo recorded the judge of ${RECORDED.join(" and ")} only, over its own `
   + "window: connect your own engine to judge another case, or over another window.";
 
-const noRun = (name: string) => new EngineError("not-found", `no run ${name}`, 404);
+/** As the engine says it; of one of the demo's study's cases, why the demo has none. */
+const noRun = (name: string) =>
+  new EngineError("not-found", isStudyCase(name) ? studyCaseNote(name) : `no run ${name}`, 404);
 const utc = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** A recorded run with its times moved: it ended when its forces were last written, a few hours before `now`, after

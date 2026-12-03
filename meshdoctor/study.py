@@ -24,7 +24,10 @@ tries that case again.  Its plan and where it is are in the workspace (.studies/
 Its answer (GET /api/v1/studies/{name}) gives each solved case's forces over its judge's window, as results.py gives
 them: each force group's drag and vertical force (the mean, and its noise: the larger of its uncertainty and its
 drift, as compare.py judges a difference), CdA and ClA (each force over the case's own q, so a sweep of the speed
-compares in m2), and with the case's axles its share on the front axle.  And for each group, where its ClA is highest:
+compares in m2), and with the case's axles its share on the front axle.  Its cases give their vertical force one way,
+as most of them do (downforce on a tie): a case's own results give lift when its whole model's force points up
+(caseinfo.describe), as a race car's can at a high ride height, and the study turns that case's over, so its curves,
+peaks and table compare like with like.  And for each group, where its ClA is highest:
 whether that is at an end of the values solved (the peak may lie beyond them: vary it further) and whether it stands
 clear of its neighbours' noise (a ground-effect curve: downforce rising as the gap closes, then falling).  --csv (GET
 /api/v1/studies/{name}/csv) is the table a lap simulation takes: a row per solved case, in the order of the setting.
@@ -459,6 +462,31 @@ def forces(case):
             "warnings": doc["warnings"]}, None
 
 
+def one_way(points):
+    """The solved cases of a study (`points` with their forces) given their vertical force one way, as most of them
+    give it, downforce on a tie: a case's own results take the way its whole model's force points (caseinfo.describe),
+    so a race car's case with a little lift, at a high ride height, would otherwise give its groups' downforce as lift,
+    turned over, among the others'.  A case given the other way has each group's vertical force, ClA and L/D turned
+    over in place (a noise is a size, and its share on the front axle a ratio of two of them: both stay).  Returns the
+    way, or None with no case solved."""
+    ways = [p["forces"]["vertical"] for p in points if p.get("forces")]
+    if not ways:
+        return None
+    way = "lift" if ways.count("lift") > ways.count("downforce") else "downforce"
+    for p in points:
+        f = p.get("forces")
+        if not f or f["vertical"] == way:
+            continue
+        for g in f["groups"]:
+            for k in ("vertical", "ClA"):
+                if g[k]:
+                    g[k] = {**g[k], "mean": -g[k]["mean"]}
+            if g["LD"] is not None:
+                g["LD"] = -g["LD"]
+        f["vertical"] = way
+    return way
+
+
 def peaks(points):
     """For each force group of the solved cases (`points` with their forces), where its ClA is highest: the value, its
     ClA, whether it is at an end of the values solved (edge: the peak may lie beyond them) and whether it stands clear
@@ -501,6 +529,7 @@ def describe(name):
     for p in doc["points"]:
         got, why = forces(p["case"]) if p["state"] in ("done", "stopped") else (None, None)
         points.append({**p, "forces": got, "why": why})
+    one_way(points)
     out["points"] = points
     out["peaks"] = peaks([p for p in points if p["state"] == "done"])
     return out, None

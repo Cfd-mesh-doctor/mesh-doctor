@@ -19,6 +19,8 @@ import runCoarse from "./run-coarse.json";
 import runMedium from "./run-medium.json";
 import { DEMO_CASE_JUDGE_NOTE } from "./runs";
 import runs from "./runs.json";
+import { RECORDED_STUDY, STUDY_CASES, studyCaseNote } from "./studies";
+import study from "./study.json";
 import { DEMO_AXLES, demoTransport, shiftTimes, withAxles, withCaseSizes, withMadeCases } from "./transport";
 import { MESHED_BEFORE_RUN_MS } from "./walls";
 import walls from "./walls.json";
@@ -234,6 +236,51 @@ describe("demo transport", () => {
     ]);
   });
 
+  it("has its study of the wheel and wing's ride height, finished 2 h ago, its table, and says what it didn't record", async () => {
+    const t = demoTransport(undefined, 0);
+    const values = [20, 30, 40, 60, 100];
+    const list = await api.studies(t);
+    expect(list.items.map((s) => [s.name, s.template, s.size, s.setting, s.values, s.settings, s.to, s.np, s.state]))
+      .toEqual([[RECORDED_STUDY, "wheel-wing", "medium", "clearance", values, { speed: 15, aoa: 6, sink: 5 }, 2000, 6, "done"]]);
+    const s = list.items[0]!;
+    expect(s.points.map((p) => [p.case, p.value, p.state, p.iteration]))
+      .toEqual(STUDY_CASES.map((c, i) => [c, values[i], "done", 2000]));
+    // made and finished as far apart as the real one, finished 2 h before the demo is asked
+    expect((Date.now() - Date.parse(s.finished!)) / 3_600_000).toBeCloseTo(2, 2);
+    const rec = study.study;
+    expect(Date.parse(s.finished!) - Date.parse(s.created)).toBe(Date.parse(rec.finished!) - Date.parse(rec.created));
+    expect(Date.parse(s.started!)).toBeGreaterThanOrEqual(Date.parse(s.created));
+
+    // in full: each case's forces over its judge's window, its ClA its downforce over its own q, and each group's peak
+    const doc = await api.study(t, RECORDED_STUDY);
+    expect([doc.created, doc.finished]).toEqual([s.created, s.finished]);
+    expect(doc.points.map((p) => [p.case, p.forces?.window, p.forces?.vertical, p.forces?.groups.map((g) => g.name)]))
+      .toEqual(STUDY_CASES.map((c) => [c, { from: 1600, to: 2000, how: "judge", n: 400 }, "downforce",
+        ["forcesTotal", "forcesWheel", "forcesWing"]]));
+    for (const p of doc.points) {
+      for (const g of p.forces!.groups) expect(g.ClA!.mean).toBeCloseTo(g.vertical!.mean / p.forces!.q!, 9);
+    }
+    expect(doc.peaks.map((p) => p.group)).toEqual(["forcesTotal", "forcesWheel", "forcesWing"]);
+
+    // its table for a lap simulation: a row per case, in the order of its values
+    const table = await (await api.studyTable(t, RECORDED_STUDY)).text();
+    expect(table.trim().split("\n").map((r) => [r.split(",")[0], r.split(",").at(-1)]))
+      .toEqual([["clearance_mm", "case"], ...STUDY_CASES.map((c, i) => [String(values[i]), c])]);
+
+    await expect(api.study(t, "rh")).rejects.toMatchObject({ code: "not-found", message: "no study rh" });
+    await expect(api.studyTable(t, "rh")).rejects.toMatchObject({ code: "not-found", message: "no study rh" });
+    // its cases' own runs and results, which it didn't record
+    expect(studyCaseNote("ride-height-3")).toBe("The demo recorded the study ride-height itself, not its cases' own "
+      + "runs and results: connect your own engine to see ride-height-3's.");
+    for (const c of [STUDY_CASES[0], STUDY_CASES[4]]) {
+      await expect(api.run(t, c)).rejects.toMatchObject({ code: "not-found", message: studyCaseNote(c) });
+      await expect(api.runLive(t, c)).rejects.toMatchObject({ code: "not-found", message: studyCaseNote(c) });
+      await expect(api.caseResults(t, c, { from: null, to: null }))
+        .rejects.toMatchObject({ code: "unavailable", message: studyCaseNote(c) });
+      await expect(api.forceHistory(t, c)).rejects.toMatchObject({ code: "unavailable", message: studyCaseNote(c) });
+    }
+  });
+
   it("has the solves of its recorded cases, ended when their forces were last written, and their pages", async () => {
     const t = demoTransport(undefined, 0);
     const list = await api.runs(t);
@@ -446,7 +493,7 @@ describe("demo transport", () => {
     expect(JSON.stringify(clusters)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(results)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     expect(JSON.stringify(forces)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
-    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium, walls, domain]) {
+    for (const doc of [resultsMedium, forcesMedium, compared, forcesAb, runs, runCoarse, runMedium, walls, domain, study]) {
       expect(JSON.stringify(doc)).not.toMatch(/\/home\/|\/mnt\/|\/tmp\/|[A-Z]:\\\\|Users[\\/]/);
     }
     const text = JSON.stringify(recorded);

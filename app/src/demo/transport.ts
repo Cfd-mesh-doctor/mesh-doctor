@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The demo: answers recorded from a real engine (the public Ahmed-body example, see fixtures.json's
-// "_about"; two cases' results, see results.ts, and their runs, see runs.ts), served without any engine. It can cancel
-// its own jobs and delete its set of pictures, in this tab only; it cannot start anything.
+// "_about"; two cases' results, see results.ts, and their runs, see runs.ts; a study of the wheel and front wing
+// template, see studies.ts), served without any engine. It can cancel its own jobs and delete its set of pictures,
+// in this tab only; it cannot start anything.
 import type { Method, Transport } from "@/engine/client";
 import { EngineError } from "@/engine/errors";
 import type {
@@ -18,6 +19,7 @@ import { RECORDED as RECORDED_CASES, demoAbtestForces, demoCompare, demoResultsA
 import {
   DEMO_RUNS_TEMPLATE, demoCaseJudge, demoRun, demoRunLive, demoRuns, demoRunValidation, demoStopRun, demoTransientPlan,
 } from "./runs";
+import { demoStudies, demoStudy, demoStudyTable } from "./studies";
 import templates from "./templates.json";
 import { demoWalls } from "./walls";
 import { demoDomain } from "./domain";
@@ -355,9 +357,10 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
         const cases = (data["/cases"] as CaseList | undefined)?.items ?? [];
         return (await demoCaseJudge(new URLSearchParams(path.split("?")[1] ?? ""), cases)) as T;
       }
-      // The demo's runs are of the Ahmed body, whose template has no settings to vary: it has no studies.
-      if (route === "/studies") return { items: [] } as T;
-      if (route.startsWith("/studies/")) throw new EngineError("not-found", "The demo has no studies", 404);
+      // Its study of the wheel and front wing's ride height, recorded (studies.ts); its table is a file (blob).
+      if (route === "/studies") return (await demoStudies()) as T;
+      const study = /^\/studies\/([^/]+)$/.exec(route);
+      if (study) return (await demoStudy(decodeURIComponent(study[1] ?? ""))) as T;
       if (route === "/abtests") {
         const tests = await abtests();
         const items = [...tests.keys()].sort();
@@ -424,9 +427,11 @@ export function demoTransport(answers: Answers = DEMO_ANSWERS, delayMs = DELAY_M
       if (!(route in data)) throw new EngineError("not-found", "Not in the demo data", 404);
       return structuredClone(data[route]) as T;
     },
-    /** A picture of its set, or its dark twin: the bundle's copy of the gallery's. */
+    /** A picture of its set, or its dark twin: the bundle's copy of the gallery's; or its study's table. */
     async blob(path: string, signal?: AbortSignal): Promise<Blob> {
       await wait(delayMs, signal);
+      const table = /^\/studies\/([^/]+)\/csv$/.exec(path.split("?")[0] ?? "");
+      if (table) return demoStudyTable(decodeURIComponent(table[1] ?? ""));
       const set = setOf(path);
       const file = path.split("/").slice(4).map(decodeURIComponent).join("/");
       if (!set.pictures.some((p) => p.file === file || p.dark === file)) {
