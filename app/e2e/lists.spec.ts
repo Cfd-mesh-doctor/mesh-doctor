@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Every list on the app's screens in one row pattern (listRow.tsx), in a real browser: each one's table keeps to its
-// card at every width it shows at (from 640 px; a phone's cards below that), so none scrolls its numbers or its
-// action out of sight.
+// Every list on the app's screens in one row pattern (listRow.tsx), and the tables of a study's cases, a case's walls
+// and Compare, in a real browser: each one's table keeps to its card at every width it shows at (from 640 px; a
+// phone's cards below that), so none scrolls its numbers or its action out of sight; and a verdict's badge keeps to
+// one line, as a number does.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { lineBreaks } from "./text";
 
@@ -19,15 +20,21 @@ const LISTS: [string, (p: Page) => Locator][] = [
   ["/demo", (p) => p.getByRole("region", { name: "Repair runs" }).getByRole("table")],
   ["/demo/solve/ahmed-25-medium",
     (p) => p.locator("section").filter({ has: p.getByRole("heading", { name: "Pictures of its flow" }) }).getByRole("table")],
+  // And the tables of a study's cases, a case's walls' y+ (on its results page and its own page alike) and Compare's two.
+  ["/demo/studies/ride-height", (p) => p.getByRole("table")],
+  ["/demo/results/ahmed-25-medium", (p) => p.getByRole("table", { name: "Wall y+ of ahmed-25-medium" })],
+  ["/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium", (p) => p.getByRole("table", { name: "Differences" })],
+  ["/demo/compare?a=ahmed-25-coarse&b=ahmed-25-medium", (p) => p.getByRole("table", { name: "Aero balance" })],
 ];
 
-test("every list's table keeps to its card at every width, so none scrolls its numbers or its action out of sight", async ({ page }) => {
-  // 11 lists at 11 widths each.
+test("every list's table, and a study's, a case's walls' and Compare's, keeps to its card at every width", async ({ page }) => {
+  // 15 tables at 11 widths each.
   test.slow();
   for (const [path, table] of LISTS) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(path);
-    await expect(table(page).getByRole("row").nth(1)).toBeVisible();
+    // A slow test's room: on a busy PC (a half's 4 workers, or a solve in WSL) a list's first rows came after 5 s.
+    await expect(table(page).getByRole("row").nth(1)).toBeVisible({ timeout: 15_000 });
     // Each side of each breakpoint: where a column joins (640, 768, 1024, 1280) or the sidebar takes its room (1024).
     for (const width of [640, 700, 767, 768, 900, 1023, 1024, 1100, 1279, 1280, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -37,15 +44,18 @@ test("every list's table keeps to its card at every width, so none scrolls its n
   }
 });
 
-test("a case's name on the Results list keeps its line from 768 px up, as a job's does", async ({ page }) => {
+test("a case's name and its verdict on the Results list keep their lines from 768 px up, as a job's do", async ({ page }) => {
   await page.goto("/demo/results");
   const names = page.getByRole("table").locator("tbody td:first-child a");
   await expect(names).toHaveCount(2); // the demo's two cases with results
   // At 1280 px "ahmed-25-medium" broke after "ahmed-25-": a name that may break anywhere took the least of the room.
+  // And the judge's verdict broke in two, "Not" over "converged", from 768 to 1440 px.
+  const verdicts = page.getByRole("table").getByText(/^(Not converged|Converged)$/);
+  await expect(verdicts).toHaveCount(2);
   for (const width of [768, 900, 1023, 1024, 1100, 1279, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const name of await names.all()) {
-      expect(await lineBreaks(name), `${await name.textContent()} at ${width} px`).toEqual([]);
+    for (const el of [...await names.all(), ...await verdicts.all()]) {
+      expect(await lineBreaks(el), `${await el.textContent()} at ${width} px`).toEqual([]);
     }
   }
 });

@@ -64,6 +64,10 @@ const WRAPS = "whitespace-normal";
  *  table needs it beside the sidebar (at 1024 px it was 4 px wider than its card). */
 const NUMS = cn(NUMBERS, "pl-2");
 
+/** A column shown on a tablet (from 768 px) that steps aside from 1024 px, where the sidebar takes its room, to
+ *  1280 px: the drift, so the verdict's badge keeps to one line and the table to its card. */
+const ASIDE_LG = "hidden md:table-cell lg:hidden xl:table-cell";
+
 /** What its aero balance is called on the list: the share on the front axle, as its results page's tile has it. */
 const BALANCE = "Aero balance (front)";
 
@@ -315,7 +319,7 @@ export function Results() {
                 <TH className={NUMS}><Sym text="ClA/CdA" /></TH>
                 {/* The long heading wraps, so the table keeps to its card from 768 px up with the sidebar beside it */}
                 <TH className={cn(NUMS, WRAPS)}>{BALANCE}</TH>
-                <TH className={cn(NUMS, "hidden md:table-cell")}>Drift</TH>
+                <TH className={cn(NUMS, ASIDE_LG)}>Drift</TH>
                 <TH className="hidden xl:table-cell">Forces written</TH>
                 <TH className={cn(ACTION, "hidden xl:table-cell")}><span className="sr-only">Open</span></TH>
               </TR>
@@ -364,7 +368,7 @@ export function Results() {
                       {front}
                       {sure && <div className="text-xs text-muted-foreground">{sure}</div>}
                     </TD>
-                    <TD className={cn(NUMS, "hidden md:table-cell")}><DriftBadge drift={headlineDrift(doc)} /></TD>
+                    <TD className={cn(NUMS, ASIDE_LG)}><DriftBadge drift={headlineDrift(doc)} /></TD>
                     <TD className={cn(TIME, "hidden xl:table-cell")}><When iso={doc.updated} /></TD>
                     <TD className={cn(ACTION, "hidden xl:table-cell")}>
                       <Button variant="link" size="sm" asChild>

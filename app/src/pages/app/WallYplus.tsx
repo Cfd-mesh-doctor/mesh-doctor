@@ -134,8 +134,8 @@ export function WallYplus({ name, solved, id, children }: {
                       <TH className="hidden xl:table-cell">Treatment</TH>
                       <TH>Needs</TH>
                       <TH className={NUMBERS}>Mean</TH>
-                      <TH className={cn(NUMBERS, "hidden lg:table-cell")}>95&nbsp;%</TH>
-                      <TH className={cn(NUMBERS, "hidden lg:table-cell")}>Highest</TH>
+                      <TH className={cn(NUMBERS, "hidden xl:table-cell")}>95&nbsp;%</TH>
+                      <TH className={cn(NUMBERS, "hidden xl:table-cell")}>Highest</TH>
                       <TH className={NUMBERS}>In range (%)</TH>
                       <TH className={cn(NUMBERS, "hidden md:table-cell")}>Under (%)</TH>
                       <TH className={cn(NUMBERS, "hidden md:table-cell")}>Over (%)</TH>
@@ -149,8 +149,8 @@ export function WallYplus({ name, solved, id, children }: {
                         <TD className="hidden xl:table-cell">{TREATMENTS[w.treatment]}</TD>
                         <TD className="whitespace-nowrap">{rangeText(w.range)}</TD>
                         <TD className={NUMBERS}>{yplusText(w.mean)}</TD>
-                        <TD className={cn(NUMBERS, "hidden lg:table-cell")}>{yplusText(w.p95)}</TD>
-                        <TD className={cn(NUMBERS, "hidden lg:table-cell")}>{yplusText(w.max)}</TD>
+                        <TD className={cn(NUMBERS, "hidden xl:table-cell")}>{yplusText(w.p95)}</TD>
+                        <TD className={cn(NUMBERS, "hidden xl:table-cell")}>{yplusText(w.max)}</TD>
                         <TD className={NUMBERS}>{formatNumber(w.inRange, 3)}</TD>
                         <TD className={cn(NUMBERS, "hidden md:table-cell")}>{formatNumber(w.below, 3)}</TD>
                         <TD className={cn(NUMBERS, "hidden md:table-cell")}>{formatNumber(w.above, 3)}</TD>

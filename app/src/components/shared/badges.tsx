@@ -129,7 +129,7 @@ export function JudgeBadge({ verdict, why, term = false, plain = false }: {
 }) {
   if (!verdict) return <span className="text-xs text-muted-foreground">–</span>;
   const v = judgeText(verdict);
-  const badge = <Badge tone={v.tone} className="whitespace-normal">{v.label}</Badge>;
+  const badge = <Badge tone={v.tone}>{v.label}</Badge>;
   if (plain) return badge;
   if (why) {
     return (

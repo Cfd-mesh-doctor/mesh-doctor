@@ -287,8 +287,8 @@ function Cases({ study }: { study: StudyDetail }) {
               <TH>State</TH>
               <TH className={NUMBERS}><Sym text="ClA" /> (m²)</TH>
               <TH className={cn(NUMBERS, "hidden md:table-cell")}><Sym text="CdA" /> (m²)</TH>
-              <TH className={cn(NUMBERS, "hidden lg:table-cell")}>Front (%)</TH>
-              <TH className="hidden lg:table-cell">Judge</TH>
+              <TH className={cn(NUMBERS, "hidden xl:table-cell")}>Front (%)</TH>
+              <TH className="hidden xl:table-cell">Judge</TH>
               <TH className={cn(ACTION, "hidden sm:table-cell")}><span className="sr-only">Results</span></TH>
             </TR>
           </THead>
@@ -301,8 +301,8 @@ function Cases({ study }: { study: StudyDetail }) {
                   <TD><StudyStateBadge state={p.state} point /></TD>
                   <TD className={cn(NUMBERS, "text-[0.8125rem]")}>{c.claCell}</TD>
                   <TD className={cn(NUMBERS, "hidden text-[0.8125rem] md:table-cell")}>{c.cdaCell}</TD>
-                  <TD className={cn(NUMBERS, "hidden text-[0.8125rem] lg:table-cell")}>{c.frontCell}</TD>
-                  <TD className="hidden lg:table-cell"><JudgeBadge verdict={p.forces?.verdict} /></TD>
+                  <TD className={cn(NUMBERS, "hidden text-[0.8125rem] xl:table-cell")}>{c.frontCell}</TD>
+                  <TD className="hidden xl:table-cell"><JudgeBadge verdict={p.forces?.verdict} /></TD>
                   <TD className={cn(ACTION, "hidden sm:table-cell")}>
                     {p.forces && (
                       <Link to={to(resultsPagePath(p.case))} className={cn(LINK, "text-[0.8125rem]")}

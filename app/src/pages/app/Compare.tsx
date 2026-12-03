@@ -304,8 +304,8 @@ function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue
           <TR className="hover:bg-transparent">
             <TH>Force group</TH>
             <TH>Force</TH>
-            <TH className="hidden text-right sm:table-cell">a ({unit})</TH>
-            <TH className="hidden text-right sm:table-cell">b ({unit})</TH>
+            <TH className="hidden text-right md:table-cell">a ({unit})</TH>
+            <TH className="hidden text-right md:table-cell">b ({unit})</TH>
             <TH className="text-right">b − a ({unit})</TH>
             <TH className="text-right">%</TH>
             <TH className="hidden text-right md:table-cell">Noise ({unit})</TH>
@@ -323,8 +323,8 @@ function DifferencesCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue
                 <TD className="whitespace-nowrap">
                   <Symbols text={label} />{x.small && <Badge className="ml-2">small</Badge>}
                 </TD>
-                <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(x.a)}</TD>
-                <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(x.b)}</TD>
+                <TD className="hidden text-right tabular-nums md:table-cell">{formatNumber(x.a)}</TD>
+                <TD className="hidden text-right tabular-nums md:table-cell">{formatNumber(x.b)}</TD>
                 <TD className="text-right font-medium tabular-nums whitespace-nowrap">{signed(x.diff)}</TD>
                 <TD className="text-right tabular-nums whitespace-nowrap">{signedPercent(x.pct)}</TD>
                 <TD className="hidden text-right tabular-nums text-muted-foreground md:table-cell">
@@ -383,8 +383,8 @@ function BalanceCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue> })
           <TR className="hover:bg-transparent">
             <TH>Force group</TH>
             <TH>What</TH>
-            <TH className="hidden text-right sm:table-cell">a</TH>
-            <TH className="hidden text-right sm:table-cell">b</TH>
+            <TH className="hidden text-right md:table-cell">a</TH>
+            <TH className="hidden text-right md:table-cell">b</TH>
             <TH className="text-right">b − a</TH>
             <TH className="text-right">%</TH>
             <TH className="hidden text-right md:table-cell">Noise</TH>
@@ -399,11 +399,11 @@ function BalanceCard({ doc, hues }: { doc: Comparison; hues: Map<string, Hue> })
             return (
               <TR key={`${g.name}:${key}`}>
                 {first && <GroupCell g={g} span={span} hue={hueOf(hues, g.name)} />}
-                <TD className="whitespace-nowrap">
+                <TD className="min-w-28">
                   {label}{x.small && <Badge className="ml-2">small</Badge>}
                 </TD>
-                <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(x.a * k)}</TD>
-                <TD className="hidden text-right tabular-nums sm:table-cell">{formatNumber(x.b * k)}</TD>
+                <TD className="hidden text-right tabular-nums md:table-cell">{formatNumber(x.a * k)}</TD>
+                <TD className="hidden text-right tabular-nums md:table-cell">{formatNumber(x.b * k)}</TD>
                 <TD className="text-right font-medium tabular-nums whitespace-nowrap">{signed(x.diff * k)}</TD>
                 <TD className="text-right tabular-nums whitespace-nowrap">{signedPercent(x.pct)}</TD>
                 <TD className="hidden text-right tabular-nums text-muted-foreground md:table-cell">
